@@ -6,6 +6,6 @@
 07_fig2ps
 08_gzipbest
 09_config_hppa64
-10_mupad
 11_manpage_section
-12_config_amd64
+12_config_amd64.dpatch
+

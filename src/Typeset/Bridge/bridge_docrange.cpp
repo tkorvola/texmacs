@@ -142,6 +142,8 @@ bridge_docrange_rep::notify_assign (path p, tree u) {
 
 void
 bridge_docrange_rep::notify_insert (path p, tree u) {
+  // cout << "Notify insert " << p << ", " << N(u)
+  //      << " [ " << begin << "--" << end << " ]\n";
   if (nil (p))
     fatal_error ("Erroneous nil path", "bridge_docrange_rep::notify_insert");
   if (p->item > end) {
@@ -162,14 +164,16 @@ bridge_docrange_rep::notify_insert (path p, tree u) {
       acc[i]->notify_insert (p, u);
       mid[i+1] += N(u);
     }
-    // cout << "mid= " << mid << "\n";
+    // cout << "mid[ins,0]= " << mid << "\n";
     rebalance ();
-    // cout << "mid= " << mid << "\n";
+    // cout << "mid[ins,1]= " << mid << "\n";
   }
 }
 
 void
 bridge_docrange_rep::notify_remove (path p, int nr) {
+  // cout << "Notify insert " << p << ", " << nr
+  //      << " [ " << begin << "--" << end << " ]\n";
   if (nil (p))
     fatal_error ("Erroneous nil path", "bridge_docrange_rep::notify_insert");
   if (p->item >= end)
@@ -193,9 +197,9 @@ bridge_docrange_rep::notify_remove (path p, int nr) {
       acc[i]->notify_remove (p, nr);
       mid[i+1]= max (mid[i+1]-nr, p->item);
     }
-    // cout << "mid= " << mid << "\n";
+    // cout << "mid[rem,0]= " << mid << "\n";
     rebalance ();
-    // cout << "mid= " << mid << "\n";
+    // cout << "mid[rem,1]= " << mid << "\n";
   }
 }
 
@@ -204,6 +208,7 @@ bridge_docrange_rep::notify_macro (int type, string v, int l, path p, tree u) {
   (void) type; (void) v; (void) l; (void) p; (void) u;
   fatal_error ("Method should never be called",
 	       "bridge_docrange_rep::notify_macro");
+  return false;
 }
 
 void

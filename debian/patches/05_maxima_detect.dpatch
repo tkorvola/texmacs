@@ -23,9 +23,8 @@ esac
 exit 0
 
 @DPATCH@
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect	2004-04-17 11:46:34.000000000 +0200
-+++ texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect	2004-07-21 20:34:13.000000000 +0200
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect
++++ texmacs-1.0.3-R2/plugins/maxima/bin/maxima_detect
 @@ -1,4 +1,4 @@
 -#!/bin/sh
 +#!/bin/bash

@@ -411,7 +411,7 @@ tmg_set_name_buffer (SCM arg1) {
 
 SCM
 tmg_set_abbr_buffer (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-abbr-buffer");
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "set-abbr-buffer");
 
   string in1= scm_to_string (arg1);
 

@@ -240,8 +240,22 @@ bridge_rep::exec_until (path p, bool skip_flag) {
   // cout << "  Done\n";
 }
 
+extern tree the_et;
+
 void
 bridge_rep::typeset (int desired_status) {
+  // FIXME: this dirty hack ensures a perfect coherence between
+  // the bridge and the edit tree at the typesetting stage.
+  // This should not be necessary, but we use because the ip_observers
+  // may become wrong otherwise.
+  if (is_accessible (ip))
+    st= subtree (the_et, reverse (ip));
+  if (!is_accessible (ip)) {
+    path ip2= obtain_ip (st);
+    if (ip2 != path (DETACHED))
+      ip= ip2;
+  }
+
   // cout << "Typesetting " << st << ", " << desired_status << "\n";
   if ((status==desired_status) && (N(ttt->old_patch)==0)) {
     // cout << "  cached\n";

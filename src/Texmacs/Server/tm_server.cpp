@@ -11,6 +11,7 @@
 ******************************************************************************/
 
 #include "tm_server.hpp"
+#include "drd_std.hpp"
 #include "convert.hpp"
 #include "connect.hpp"
 #include "sys_utils.hpp"
@@ -83,7 +84,8 @@ server_rep::server_rep () {}
 server_rep::~server_rep () {}
 
 tm_server_rep::tm_server_rep (display dis2):
-  dis (dis2), vw (NULL), banner_nr (-1), full_screen (false), def_sfactor (5),
+  dis (dis2), vw (NULL), banner_nr (-1),
+  full_screen (false), full_screen_edit (false), def_sfactor (5),
   style_cache (hashmap<string,tree> (UNINIT)),
   style_drd (tree (COLLECTION))
 {
@@ -163,6 +165,8 @@ tm_server_rep::get_view (bool must_be_valid) {
 void
 tm_server_rep::set_view (tm_view vw2) {
   vw= vw2;
+  if (vw != NULL)
+    the_drd= vw->ed->drd;
 }
 
 tm_buffer
@@ -394,7 +398,7 @@ tm_server_rep::in_full_screen_mode () {
 
 bool
 tm_server_rep::in_full_screen_edit_mode () {
-  return full_screen_edit;
+  return full_screen && full_screen_edit;
 }
 
 /******************************************************************************

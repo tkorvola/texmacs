@@ -8,10 +8,10 @@ Standards-Version: 3.6.1
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients
+Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra
 Recommends: gs, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
 Suggests: wget, python
-Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
+Enhances: axiom, maxima, octave, pari-gp, yacas
 Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
  by TeX and GNU Emacs. The editor allows you to write structured
@@ -32,7 +32,7 @@ Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
 
 Package: texmacs-common
 Architecture: all
-Depends: texmacs (= ${Source-Version})
+Depends: texmacs (= ${Source-Version}), xbase-clients
 Replaces: texmacs (<= 1.0.3-4)
 Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired

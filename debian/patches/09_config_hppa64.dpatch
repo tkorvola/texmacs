@@ -23,9 +23,8 @@ esac
 exit 0
 
 @DPATCH@
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in texmacs-1.0.4-R3/configure.in
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in	2004-09-17 20:09:55.000000000 +0200
-+++ texmacs-1.0.4-R3/configure.in	2004-09-17 20:11:22.000000000 +0200
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3-R2/configure.in
++++ texmacs-1.0.3-R2/configure.in
 @@ -631,7 +631,7 @@
      CONFIG_WORD_MASK="0xfffffffc"
      CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
@@ -48,3 +47,4 @@ diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in texm
      CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
    ;;
    m68k-*-linux*)
+

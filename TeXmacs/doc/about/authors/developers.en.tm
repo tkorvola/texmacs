@@ -1,4 +1,4 @@
-<TeXmacs|1.0.3>
+<TeXmacs|1.0.4.3>
 
 <style|tmdoc>
 
@@ -14,7 +14,10 @@
     C++ template system. He also made many other patches, bug reports and he
     did a lot of the administration of TeXmacs.
 
-    <item>Dan Martens made the current experimental port for <name|Windows>.
+    <item>Dan Martens made the <name|Windows> port.
+
+    <item>Henri Lesourd is working on native technical drawing support in
+    <TeXmacs>. He also fixed a bug in the presentation mode.
 
     <item>Dan Grayson helped me to implement communications with computer
     algebra systems via pipes. He also provided some money support for
@@ -24,19 +27,24 @@
     interfacing <TeXmacs> with scientific computation or computer algebra
     systems. He also implemented the interface with the Pari system.
 
-    <item>Felix Breuer helped with the support of Unicode and other character
-    encodings. He also made a donation to the project.
-
-    <item>Bill Page and David Mentré for the support of the free version of
-    <name|Axiom>.
-
-    <item>Stéphane Payrard made an important bugfix for destroying windows.
-
     <item>Andreas Seidl has been helping with documentation, a Cygwin package
     and several other things.
 
-    <item>Henri Lesourd is working on native technical drawing support in
+    <item>Felix Breuer helped with the support of Unicode and other character
+    encodings. He also made a donation to the project.
+
+    <item>Josef Weidendorfer made several patches for improving the
+    performance of <TeXmacs>.
+
+    <item>Stéphane Payrard made an important bugfix for destroying windows.
+
+    <item>Josef Weidendorfer for two patches to improve the speed of
     <TeXmacs>.
+
+    <item>Johann Dréo for the new <TeXmacs> icon and many other graphics.
+
+    <item>Bill Page and David Mentré for the support of the free version of
+    <name|Axiom>.
 
     <item>Chu-Ching Huang for writing CAS documentation and making a Knoppix
     CD for <TeXmacs>.
@@ -71,27 +79,6 @@
 
 <\initial>
   <\collection>
-    <associate|page-even|30mm>
-    <associate|page-reduce-bot|15mm>
-    <associate|page-reduce-right|25mm>
-    <associate|page-reduce-left|25mm>
-    <associate|sfactor|4>
-    <associate|page-top|30mm>
-    <associate|page-type|a4>
-    <associate|page-right|30mm>
-    <associate|par-width|150mm>
-    <associate|page-odd|30mm>
-    <associate|page-bot|30mm>
     <associate|language|english>
-    <associate|page-reduce-top|15mm>
   </collection>
 </initial>
-
-<\references>
-  <\collection>
-    <associate|idx-1|<tuple|<uninit>|?>>
-    <associate|toc-1|<tuple|<uninit>|?>>
-    <associate|toc-2|<tuple|<uninit>|?>>
-    <associate|idx-2|<tuple|<uninit>|?>>
-  </collection>
-</references>

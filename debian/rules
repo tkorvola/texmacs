@@ -28,7 +28,6 @@ endif
 # Stripping is done by dh_strip if not disabled by DEB_BUILD_OPTIONS.
 
 configure: Makefile
-
 Makefile: Makefile-stamp
 Makefile-stamp: patch
 	dh_testdir
@@ -61,9 +60,9 @@ build-stamp:
 	     ia64)	  TARGET="LDBSTATIC=-lltdl STATIC_TEXMACS";;\
 	     *)		  TARGET="TEXMACS";;\
          esac;\
-	 $(MAKE) $$TARGET) 
-
+	 $(MAKE) $$TARGET)
 	touch build-stamp
+
 
 clean: unpatch
 	dh_testdir
