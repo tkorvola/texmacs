@@ -13,7 +13,12 @@ else
 fi
 
 PATH="$TEXMACS_BIN_PATH/bin:$PATH"
-LD_LIBRARY_PATH="$TEXMACS_BIN_PATH/lib${LD_LIBRARY_PATH+":$LD_LIBRARY_PATH"}"
-export PATH LD_LIBRARY_PATH
+@CONFIG_LIB_PATH@="$TEXMACS_BIN_PATH/lib${@CONFIG_LIB_PATH@+":$@CONFIG_LIB_PATH@"}"
+export PATH @CONFIG_LIB_PATH@
 
-exec texmacs.bin "$@"
+if [ -f "/usr/bin/cygwin1.dll" ] ; then
+   # For auxiliary file creation by subprograms like ps2pdf under cygwin
+   export TEMP=/tmp
+fi
+
+exec texmacs.bin "$@" < /dev/null

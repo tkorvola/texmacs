@@ -1,0 +1,35 @@
+TeXmacs can include graphics of different formats by using external
+graphic conversion programs. Here is the chain of graphic conversion
+formats used for the different graphic formats known to TeXmacs,
+together with the debian package(s) containing them. In case of
+several debian packages being listed for one graphic conversion
+program you may install any of these. These packages are also listed
+in the "recommends" field of the package control information.
+
+
+
+Format	| Program 	| Debian Package (use any of your choice)
+--------+---------------+-----------------------------------------	
+.gif	| giftopnm      | netpbm
+	| & pnmtops     | netpbm
+.jpg    | djpeg		| libjpeg-progs, libjpeg-mmx-progs
+	| & pnmtops	| netpbm
+.pdf	| pdf2ps	| gs
+.png	| pngtopnm	| netpbm
+	| & pnmtops     | netpbm
+.ppm	| ppmtogif	| netpbm
+        | & giftopnm 	| netpbm
+        | & pnmtops	| netpbm
+.pnm    | pnmtops	| netpbm
+.tiff   | tiff2ps	| libtiff-tools
+.xpm	| xpmtoppm 	| netpbm
+	| & ppmtogif    | netpbm
+        | & giftopnm 	| netpbm
+        | & pnmtops	| netpbm
+
+
+This information has been compiled for version 1.0.1.4 of TeXmacs.
+
+Ralf Treinen
+<treinen@debian.org>
+March 10, 2003 (last updated September 15, 2004)

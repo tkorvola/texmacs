@@ -14,73 +14,106 @@ bindir = @bindir@
 datadir = @datadir@
 mandir = @mandir@
 tmdir = @tmdir@
-tmsrc = @tmsrc@
+tmtgz = @tmtgz@
 tmbin = @tmbin@
 tmdata = @tmdata@
+so = @CONFIG_SO@
 
 DESTDIR =
 
-MAKE = make
 MKDIR = mkdir -p
 RM = rm -f
 CP = cp -r -f
 MV = mv -f
-CHMOD = chmod -f
+LN = ln -f
+CHMOD = @CONFIG_CHMOD@
 GZIP = gzip -f
-STRIP = strip
+STRIP = @CONFIG_STRIP@
 TOUCH = touch
 
 ###############################################################################
 # Main makes
 ###############################################################################
 
-TEXMACS: GEN_CC_DEP
-	cd src; $(MAKE) -f makefile
-	cd misc; $(MAKE) -f Makefile
+TEXMACS: EMPTY_DIRS
+	cd src; $(MAKE) -f makefile link=shared
+	$(MAKE) -f Makefile PLUGINS
+	$(MAKE) -f Makefile EX_PLUGINS
+	$(CP) misc/scripts/fig2ps $(tmdir)/bin
+	$(CP) misc/scripts/texmacs $(tmdir)/bin
+	$(CP) misc/scripts/tm_gs $(tmdir)/bin
 	$(CHMOD) 755 $(tmdir)/bin/*
+	$(CHMOD) 755 plugins/*/bin/*
+	$(RM) $(tmdir)/plugins
+	$(LN) -s ../plugins $(tmdir)/plugins
 	@echo ----------------------------------------------------
 	@echo dynamic TeXmacs has been successfully compiled
 
-MIXED_TEXMACS: GEN_CC_DEP
-	cd src; $(MAKE) -f makefile MIXED
-	cd misc; $(MAKE) -f Makefile
+STATIC_TEXMACS: EMPTY_DIRS
+	cd src; $(MAKE) -f makefile link=static
+	$(MAKE) -f Makefile PLUGINS
+	$(MAKE) -f Makefile EX_PLUGINS
+	$(CP) misc/scripts/fig2ps $(tmdir)/bin
+	$(CP) misc/scripts/texmacs $(tmdir)/bin
+	$(CP) misc/scripts/tm_gs $(tmdir)/bin
 	$(CHMOD) 755 $(tmdir)/bin/*
-	@echo ----------------------------------------------------
-	@echo mixed TeXmacs has been successfully compiled
-
-STATIC_TEXMACS: GEN_CC_DEP
-	cd src; $(MAKE) -f makefile STATIC
-	cd misc; $(MAKE) -f Makefile
-	$(CHMOD) 755 $(tmdir)/bin/*
+	$(CHMOD) 755 plugins/*/bin/*
+	$(RM) $(tmdir)/plugins
+	$(LN) -s ../plugins $(tmdir)/plugins
 	@echo ----------------------------------------------------
 	@echo static TeXmacs has been successfully compiled
 
-GEN_CC_DEP:
-	cd gencc/src; $(MAKE) -f Makefile
+DEPS: EMPTY_DIRS
+	cd src; $(MAKE) -f makefile deps
 
-GLUE:
-	cd src; $(MAKE) -f makefile GLUE
+EMPTY_DIRS:
+	$(MKDIR) src/Deps
+	$(MKDIR) src/Objects
+	$(MKDIR) TeXmacs/bin
+	$(MKDIR) TeXmacs/lib
 
-EXPERIMENTAL:
-	cd misc; $(MAKE) -f Makefile EXPERIMENTAL
+.PHONY: TEXMACS STATIC_TEXMACS DEPS EXPERIMENTAL
 
-###############################################################################
-# make OTHER when switching between static <-> dynamic libraries
-###############################################################################
-
-OTHER:
-	$(RM) src/*.d
-	$(RM) $(tmdir)/lib/*
-	$(RM) $(tmdir)/bin/texmacs.bin
-
-###############################################################################
-# Standard makes for compatibility with GNU
-###############################################################################
-
+deps: DEPS
 install: INSTALL
 uninstall: UNINSTALL
 clean: CLEAN
 distclean: DISTCLEAN
+
+.PHONY: deps install uninstall clean distclean
+
+###############################################################################
+# Plugins
+###############################################################################
+
+PLUGINS_ALL := $(wildcard plugins/*)
+PLUGINS_MAKEFILE := $(wildcard plugins/*/Makefile)
+PLUGINS_COMPILE := $(patsubst %Makefile,%COMPILE,$(PLUGINS_MAKEFILE))
+PLUGINS_CLEAN := $(patsubst %Makefile,%CLEAN,$(PLUGINS_MAKEFILE))
+
+plugins/%/COMPILE:
+	$(MKDIR) plugins/$*/bin
+	cd plugins/$*; $(MAKE) -i -f Makefile CC="@CC@" CXX="@CXX@"
+
+plugins/%/CLEAN:
+	cd plugins/$*; $(MAKE) -i -f Makefile clean
+
+PLUGINS: $(PLUGINS_COMPILE)
+
+CLEAN_PLUGINS: $(PLUGINS_CLEAN)
+
+.PHONY: PLUGINS CLEAN_PLUGINS
+
+EX_PLUGINS_PRG := $(wildcard TeXmacs/examples/plugins/*/progs)
+EX_PLUGINS_BIN := $(patsubst %/progs,%/bin,$(EX_PLUGINS_PRG))
+
+TeXmacs/examples/plugins/%/bin:
+	$(MKDIR) TeXmacs/examples/plugins/$*/bin
+
+EX_PLUGINS: $(EX_PLUGINS_BIN)
+	$(MKDIR) TeXmacs/examples/plugins/dynlink/lib
+
+.PHONY: EX_PLUGINS
 
 ###############################################################################
 # Installing and removing TeXmacs (for system administrators)
@@ -91,27 +124,35 @@ INSTALL:
 	$(MKDIR) $(DESTDIR)$(tmbin)/bin
 	$(MKDIR) $(DESTDIR)$(tmbin)/lib
 	$(CP) $(tmdir)/bin/texmacs.bin $(DESTDIR)$(tmbin)/bin
-	$(CP) $(tmdir)/bin/tm_* $(DESTDIR)$(tmbin)/bin
-	$(CP) $(tmdir)/bin/*_filter* $(DESTDIR)$(tmbin)/bin
-	$(CP) $(tmdir)/bin/*_setup* $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/bin/tm_gs $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/plugins/*/bin/* $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/plugins/*/lib/*.$(so) $(DESTDIR)$(tmbin)/lib 2>/dev/null || :
 	$(STRIP) $(DESTDIR)$(tmbin)/bin/texmacs.bin
-	$(CP) $(tmdir)/lib/*.so $(DESTDIR)$(tmbin)/lib 2>/dev/null || :
-	$(STRIP) $(DESTDIR)$(tmbin)/lib/*.so 2>/dev/null || :
+	$(CP) $(tmdir)/lib/*.$(so) $(DESTDIR)$(tmbin)/lib 2>/dev/null || :
+	$(STRIP) $(DESTDIR)$(tmbin)/lib/*.$(so) 2>/dev/null || :
 	$(CHMOD) 755 $(DESTDIR)$(tmbin)/bin/*
-	$(CHMOD) 755 $(DESTDIR)$(tmbin)/lib/*.so 2>/dev/null || :
+	$(CHMOD) 755 $(DESTDIR)$(tmbin)/lib/*.$(so) 2>/dev/null || :
 	$(RM) $(DESTDIR)$(tmbin)/lib/*.a
 	@echo installed TeXmacs executables in $(DESTDIR)$(tmbin)
 	$(MKDIR) $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/LICENSE $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/doc $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/examples $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/fonts $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/langs $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/misc $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/packages $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/progs $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/styles $(DESTDIR)$(tmdata)
 	$(CP) $(tmdir)/texts $(DESTDIR)$(tmdata)
 	$(CHMOD) -R go=rX $(DESTDIR)$(tmdata)
 	@echo installed TeXmacs data in $(DESTDIR)$(tmdata)
+	$(CP) plugins $(DESTDIR)$(tmdata)
+	$(RM) $(DESTDIR)$(tmdata)/plugins/*/Makefile
+	$(RM) -r $(DESTDIR)$(tmdata)/plugins/*/src
+	$(RM) -r $(DESTDIR)$(tmdata)/plugins/*/bin
+	$(RM) -r $(DESTDIR)$(tmdata)/plugins/*/lib
+	@echo installed TeXmacs plugins data in $(DESTDIR)$(tmdata)/plugins
 	$(MKDIR) $(DESTDIR)$(bindir)
 	$(CHMOD) 755 $(tmdir)/bin/*
 	$(CP) $(tmdir)/bin/fig2ps $(DESTDIR)$(bindir)
@@ -149,9 +190,23 @@ UNINSTALL:
 	@echo ----------------------------------------------------
 	@echo TeXmacs has been successfully removed
 
+.PHONY: INSTALL UNINSTALL
+
 ###############################################################################
 # Cleaning and backups
 ###############################################################################
+
+CLEAN_DOC:
+	$(RM) -r $(tmdir)/doc/examples
+	$(RM) -r $(tmdir)/doc/images
+	$(RM) -r $(tmdir)/doc/tutorial
+	$(RM) -r $(tmdir)/doc/web
+	$(RM) -r $(tmdir)/doc/plugins
+	$(RM) -r $(tmdir)/doc/CVS
+	$(RM) -r $(tmdir)/doc/*/CVS
+	$(RM) -r $(tmdir)/doc/*/*/CVS
+	$(RM) -r $(tmdir)/doc/*/*/*/CVS
+	$(RM) -r $(tmdir)/doc/*/*/*/*/CVS
 
 RDISTR:
 	$(RM) $(tmdir)/TEX_PATHS
@@ -163,118 +218,70 @@ RDISTR:
 	$(RM) */*/*/*/*/*~
 	$(RM) core
 	$(RM) */core
-	$(RM) */*/core
-	$(RM) */*/*/core
-	$(RM) */*/*/*/core
-	$(RM) */*/*/*/*/core
+	$(RM) src/*/core
+	$(RM) src/*/*/core
+	$(RM) src/*/*/*/core
+	$(RM) misc/*/core
+	$(RM) plugins/*/core
+	$(RM) plugins/*/*/core
 	$(RM) $(tmdir)/lib/*.a
-	$(RM) $(tmdir)/fonts/error/*
-	$(RM) $(tmdir)/doc/*/*.toc
-	$(RM) $(tmdir)/doc/*/*.log
-	$(RM) $(tmdir)/doc/*/*.aux
+	$(RM) $(tmdir)/fonts/error/* 2>/dev/null || :
+	$(RM) -r autom*.cache
 
 DISTR: RDISTR
-	cd gencc/src; $(MAKE) -f Makefile DISTR
 	cd src; $(MAKE) -f makefile DISTR
 
 RCLEAN: RDISTR
-	$(RM) misc/scripts/*_filter*
-	$(RM) $(tmdir)/lib/*
-	$(RM) $(tmdir)/bin/*
+	$(RM) $(tmdir)/examples/plugins/bin/* 2>/dev/null || :
+	$(RM) $(tmdir)/plugins
+	$(RM) $(tmdir)/lib/* 2>/dev/null || :
+	$(RM) $(tmdir)/bin/* 2>/dev/null || :
+	$(RM) -r $(tmdir)/misc/images/.xvpics
 	$(RM) -r $(tmdir)/progs/ice-9
-	rm -rf X11
+	$(RM) -r X11
 
 SCLEAN:
-	cd gencc/src; $(MAKE) -f Makefile CLEAN
 	cd src; $(MAKE) -f makefile CLEAN
 
-CLEAN: SCLEAN RCLEAN
+CLEAN: SCLEAN RCLEAN CLEAN_PLUGINS
 
 DISTCLEAN: CLEAN
-	$(RM) misc/Makefile
-	$(RM) src/Basic/tm_config.h
-	$(RM) src/makefile
-	$(RM) gencc/src/gg_system.cc
-	$(RM) gencc/src/Makefile
+	$(RM) src/Objects/* 2>/dev/null || :
+	$(RM) misc/doxygen/Doxyfile
+	$(RM) misc/man/texmacs.1
+	$(RM) misc/scripts/fig2ps
+	$(RM) misc/scripts/texmacs
+	$(RM) src/System/tm_configure.hpp
+	$(RM) src/common.makefile
+	$(RM) TeXmacs/examples/plugins/dynlink/Makefile
 	$(RM) config.cache
 	$(RM) config.log
 	$(RM) config.status
 	$(RM) Makefile
 
+.PHONY: RDISTR DISTR RCLEAN SCLEAN DISTCLEAN
+
 ###############################################################################
-# Making distributions: for personal use only
+# Miscellaneous targets
 ###############################################################################
 
 TOUCH:
 	$(TOUCH) */*.make
-	$(TOUCH) */*/*.h
-	$(TOUCH) */*/*/*.h
-	$(TOUCH) */*/*.cc
-	$(TOUCH) */*/*/*.cc
-	$(TOUCH) */*/*/*/*.cc
+	$(TOUCH) */*/*.hpp
+	$(TOUCH) */*/*/*.hpp
+	$(TOUCH) */*.cpp
+	$(TOUCH) */*/*.cpp
+	$(TOUCH) */*/*/*.cpp
+	$(TOUCH) */*/*/*/*.cpp
 
 STRIP:
 	$(STRIP) $(tmdir)/bin/texmacs.bin
-	$(STRIP) $(tmdir)/lib/*.so 2>/dev/null || >/dev/null
-
-EXTERN: STRIP
-	rm -f $(tmdir)/bin/wget
-	rm -r -f $(tmdir)/progs/ice-9
-	cp -f `which wget` $(tmdir)/bin
-	GUILE_DATA_PATH=`guile-config info pkgdatadir`; \
-	export GUILE_DATA_PATH; \
-	GUILE_LOAD_PATH=`find $$GUILE_DATA_PATH -type d | grep ice-9`; \
-	export GUILE_LOAD_PATH; \
-	cp -r -f $$GUILE_LOAD_PATH $(tmdir)/progs/
-	chmod 644 $(tmdir)/progs/ice-9/*
-	chmod 755 $(tmdir)/progs/ice-9
-	$(RM) $(tmdir)/lib/libguile*
-	$(RM) $(tmdir)/bin/texmacs
-	ln -s texmacs.bin $(tmdir)/bin/texmacs
-
-COPY_GUILE:
-	GUILE_LIB_PATH=`guile-config info libdir`; \
-	export GUILE_LIB_PATH; \
-	$(CP) $$GUILE_LIB_PATH/libguile.so.4.0.0 $(tmdir)/lib;
-	ln -s libguile.so.4.0.0 $(tmdir)/lib/libguile.so.4
-	ln -s libguile.so.4.0.0 $(tmdir)/lib/libguile.so
+	$(STRIP) $(tmdir)/lib/*.$(so) 2>/dev/null || >/dev/null
+	$(STRIP) $(tmdir)/plugins/*/bin/* 2>/dev/null || >/dev/null
 
 ACCESS_FLAGS:
 	$(CHMOD) -R go+rX *
 	$(CHMOD) -R go+x $(tmdir)/bin
 	$(CHMOD) -R go+x $(tmdir)/lib
 
-SHARED_DISTR: DISTR EXTERN ACCESS_FLAGS
-	tar -cf $(tmdir)-shared-@CONFIG_OS@.tar $(tmdir)
-	$(GZIP) $(tmdir)-shared-@CONFIG_OS@.tar
-	$(MV) $(tmdir)-shared-@CONFIG_OS@.tar.gz $$HOME/distr
-
-MIXED_DISTR: SHARED_DISTR
-
-STATIC_DISTR: DISTR EXTERN ACCESS_FLAGS
-	tar -cf $(tmdir)-static-@CONFIG_OS@.tar $(tmdir)
-	$(GZIP) $(tmdir)-static-@CONFIG_OS@.tar
-	$(MV) $(tmdir)-static-@CONFIG_OS@.tar.gz $$HOME/distr
-
-SUN_DISTR: DISTR EXTERN COPY_GUILE ACCESS_FLAGS
-	tar -cf $(tmdir)-static-@CONFIG_OS@.tar $(tmdir)
-	$(GZIP) $(tmdir)-static-@CONFIG_OS@.tar
-	$(MV) $(tmdir)-static-@CONFIG_OS@.tar.gz $$HOME/distr
-
-SRC_DISTR: DISTCLEAN ACCESS_FLAGS
-	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-src.tar $(tmdir)-src --exclude $(tmdir)-src/Makefile
-	$(GZIP) $$HOME/distr/$(tmdir)-src.tar
-
-WEB_DISTR:
-	$(RM) $$HOME/texmacs/web/*~
-	$(RM) $$HOME/texmacs/web/*/*~
-	$(RM) $$HOME/texmacs/web/*/*/*~
-	$(RM) $$HOME/texmacs/web/*/*/*/*~
-	$(RM) $$HOME/texmacs/web/*/*/*/*/*~
-	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-web.tar $(tmdir)-web
-	$(GZIP) $$HOME/distr/$(tmdir)-web.tar
-
-MISC_DISTR:
-	cd $$HOME/texmacs/misc; $(MAKE) CLEAN
-	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-misc.tar $(tmdir)-misc
-	$(GZIP) $$HOME/distr/$(tmdir)-misc.tar
+.PHONY: TOUCH STRIP ACCESS_FLAGS

@@ -1,4 +1,0 @@
-#!/bin/sh
-TEXMACS_MAXIMA_PATH="$TEXMACS_PATH/misc/maxima"
-export TEXMACS_MAXIMA_PATH
-exec maxima -load "$TEXMACS_MAXIMA_PATH/texmacs.lisp" | maxima_filter

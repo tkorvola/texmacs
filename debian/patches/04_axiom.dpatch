@@ -1,0 +1,51 @@
+#!/bin/sh -e
+## 04_axiom.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: modify the axiom plugin to use /usr/bin/axiom instead of AXIOMsys
+
+if [ $# -lt 1 ]; then
+    echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
+    exit 1
+fi
+
+[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
+patch_opts="${patch_opts:--f --no-backup-if-mismatch}"
+
+case "$1" in
+       -patch) patch $patch_opts -p1 < $0;;
+       -unpatch) patch $patch_opts -p1 -R < $0;;
+        *)
+                echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
+                exit 1;;
+esac
+
+exit 0
+
+@DPATCH@
+diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm
+--- /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm	2004-01-13 21:00:39.000000000 +0100
++++ texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm	2004-01-23 21:12:22.000000000 +0100
+@@ -17,7 +17,7 @@
+   (lazy-input-converter (axiom-input) axiom))
+ 
+ (plugin-configure axiom
+-  (:require (url-exists-in-path? "AXIOMsys"))
++  (:require (url-exists-in-path? "/usr/bin/axiom"))
+   (:initialize (axiom-initialize))
+   (:launch "tm_axiom")
+   (:session "Axiom"))
+diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom.c texmacs-1.0.3/plugins/axiom/src/tm_axiom.c
+--- /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom.c	2004-01-13 21:00:39.000000000 +0100
++++ texmacs-1.0.3/plugins/axiom/src/tm_axiom.c	2004-01-23 21:12:20.000000000 +0100
+@@ -299,8 +299,8 @@
+     case 0: /* Axiom */
+       dup2(p1[1],1); close(p1[1]); close(p1[0]);
+       dup2(p2[0],0); close(p2[0]); close(p2[1]);
+-      execlp("AXIOMsys","AXIOMsys","-noclef",0);
+-      fatal("exec AXIOMsys");
++      execlp("/usr/bin/axiom","/usr/bin/axiom","-noclef",0);
++      fatal("exec /usr/bin/axiom");
+     default: /* parent */
+       close(p1[1]); close(p2[0]);
+       axin=fdopen(p2[1],"w"); axout=fdopen(p1[0],"r");

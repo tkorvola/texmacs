@@ -1,0 +1,128 @@
+#! /bin/sh -e
+## 01_american.dpatch for the texmacs package
+## Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: replace language "english" by "british" and "american", and make
+## DP: the default language.
+
+[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
+patch_opts="${patch_opts:--f --no-backup-if-mismatch}"
+
+if [ $# -ne 1 ]; then
+    echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
+    exit 1
+fi
+case "$1" in
+       -patch) patch $patch_opts -p1 < $0;;
+       -unpatch) patch $patch_opts -E -p1 -R < $0;;
+        *)
+                echo >&2 "`basename $0`: script expects -patch|-unpatch as argum
+ent"
+                exit 1;;
+esac
+
+exit 0
+@DPATCH@
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp	2004-07-29 22:30:43.000000000 +0200
++++ texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp	2004-07-29 22:35:51.000000000 +0200
+@@ -45,6 +45,8 @@
+ 
+ dictionary
+ load_dictionary (string from, string to) {
++  if (to == "british" || to == "american")
++    to = "english";
+   string name= from * "-" * to;
+   if (dictionary::instances -> contains (name))
+     return dictionary (name);
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Languages/text_language.cpp texmacs-1.0.4/src/Resource/Languages/text_language.cpp
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Languages/text_language.cpp	2004-07-29 22:27:34.000000000 +0200
++++ texmacs-1.0.4/src/Resource/Languages/text_language.cpp	2004-07-29 22:37:08.000000000 +0200
+@@ -99,6 +99,7 @@
+ string
+ locale_to_language (string s) {
+   if (N(s) > 5) s= s (0, 5);
++  if (s == "en_US") return "american";
+   if (s == "en_GB") return "british";
+   if (N(s) > 2) s= s (0, 2);
+   if (s == "cs") return "czech";
+@@ -155,7 +156,7 @@
+   if (env_lan != "") return locale_to_language (env_lan);
+   env_lan= get_env ("GDM_LANG");
+   if (env_lan != "") return locale_to_language (env_lan);
+-  return "english";
++  return "american";
+ }
+ 
+ static string
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm	2004-07-29 22:29:33.000000000 +0200
++++ texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm	2004-07-29 22:38:24.000000000 +0200
+@@ -30,6 +30,10 @@
+   ("Other style" ... (interactive '("Document style:") 'init-style)))
+ 
+ (menu-bind global-language-menu
++  ("American"
++   (begin
++     (init-language "american")
++     (set-output-language "american")))
+   ("British"
+    (begin
+      (init-language "british")
+@@ -46,10 +50,6 @@
+    (begin
+      (init-language "dutch")
+      (set-output-language "dutch")))
+-  ("English"
+-   (begin
+-     (init-language "english")
+-     (set-output-language "english")))
+   ("Finnish"
+    (begin
+      (init-language "finnish")
+@@ -290,11 +290,11 @@
+   (-> "Language"
+       ("Default" (init-default "language"))
+       ---
++      ("American" (init-language "american"))
+       ("British" (init-language "british"))
+       ("Czech" (init-language "czech"))
+       ("Danish" (init-language "danish"))
+       ("Dutch" (init-language "dutch"))
+-      ("English" (init-language "english"))
+       ("Finnish" (init-language "finnish"))
+       ("French" (init-language "french"))
+       ("German" (init-language "german"))
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm	2004-07-29 22:29:35.000000000 +0200
++++ texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm	2004-07-29 22:39:10.000000000 +0200
+@@ -353,11 +353,11 @@
+   ("Other" ... (interactive '("Color:") 'make-with-color)))
+ 
+ (menu-bind language-menu
++  ("American" (make-with "language" "american"))
+   ("British" (make-with "language" "british"))
+   ("Czech" (make-with "language" "czech"))
+   ("Danish" (make-with "language" "danish"))
+   ("Dutch" (make-with "language" "dutch"))
+-  ("English" (make-with "language" "english"))
+   ("Finnish" (make-with "language" "finnish"))
+   ("French" (make-with "language" "french"))
+   ("German" (make-with "language" "german"))
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm	2004-07-29 22:29:39.000000000 +0200
++++ texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm	2004-07-29 22:39:43.000000000 +0200
+@@ -46,11 +46,11 @@
+ ;	  ("Normal" "normal")
+ ;	  ("Advanced" "advanced"))
+     (enum ("Language" "language")
++	  ("American" "american")
+ 	  ("British" "british")
+ 	  ("Czech" "czech")
+ 	  ("Dutch" "dutch")
+ 	  ("Danish" "danish")
+-	  ("English" "english")
+ 	  ("Finnish" "finnish")
+ 	  ("French" "french")
+ 	  ("German" "german")

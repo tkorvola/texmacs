@@ -1,11 +1,615 @@
-texmacs (1.0.0.1-2.woody1) woody-proposed-updates; urgency=high
+texmacs (1:1.0.4-R3-4) unstable; urgency=high
 
-  * This is a backport of 1.0.0.1-3 to woody.
+  * Re-inserted dependency of the Makefile target on patch target.
+  * Undid recompression of manpage since this is done by a dpatch
+  * Removed mention of src-stamp in clean target since this file is 
+    not used.
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 22 Dec 2004 05:30:36 +0100
+
+texmacs (1:1.0.4-R3-3) unstable; urgency=high
+  
+  * Introduced an epoch in the version number to overwrite an accidential
+    upload of experimental version 1.0.4.4 to the unstable archive.
+  * Build-depend on guile-1.6 since this package contains guile-1.6-config.
+  * Moved dependency of xbase-clients from the texmacs-common package to
+    the texmacs package.
+  * Re-compress texmacs.1 manpage with maximal compression
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 20 Dec 2004 09:47:35 +0100
+
+texmacs (1.0.4.4-2) unstable; urgency=high
+
+  * Applied  Lionel Elie Mamane's patch, making configure detect the
+    correct arch (closes: Bug#283670)
+  * Added dependency on xbase-clients (closes: Bug#283912)
+  * Added Makefile stamp so Makefile isn't run every time (closes:
+    #283671)
+
+ -- Magnus Ekdahl <magnus@debian.org>  Sat,  4 Dec 2004 17:43:05 +0100
+
+texmacs (1.0.4-R3-2) unstable; urgency=low
+
+  * Removed the "netpbm-nonfree" package from the Suggests list since
+    ppmtogif is now in the netpbm package. Updated README.graphic-formats
+    accordingly (closes: #271683).
+  * Patch 12_config_amd64: configure.in block for amd64 architecture
+    (closes: Bug#271991).
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 17 Sep 2004 20:16:49 +0200
+
+texmacs (1.0.4-R3-1) unstable; urgency=low
+
+  * New upstream release
+  * Remove spurious blank lines in control file to help woody backporters
+    (closes: #265401). 
+  * Install upstream's texmacs.deskop file instead of our own.
+  * Removed spurious debian/missfonts.log file
+
+ -- Ralf Treinen <treinen@debian.org>  Tue, 31 Aug 2004 22:07:57 +0200
+
+texmacs (1.0.4-R2-1) unstable; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Tue,  3 Aug 2004 18:08:56 +0200
+
+texmacs (1.0.4-2) unstable; urgency=low
+
+  * Invoce autoconf in the "configure" target in order to make the patch
+    to configure.in effective. Added autoconf to the build-dependencies.
+  * Clean target removes generated file misc/admin/admin.makefile
+  * Put the lintian override in the texmacs-common package
+  * Removed from the diff the spurious code for maxima detection which had
+    been inserted into System/Boot/init_texmacs.cpp
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 31 Jul 2004 13:51:20 +0200
+
+texmacs (1.0.4-1) unstable; urgency=low
+
+  * New upstream release.
+  * Added Magnus Ekdahl as uploader of the package.
+  * Adapted patch 01_american to upstream version 1.04.
+  * Removed patch 06_stylesdoc since fixed by upstream now.
+  * Adapted patch 09_config_hppa64 to upstream version 1.0.4.
+  * Adapted patch 11_manpage_section to upstream version 1.0.4.
+  * Added a lintian override for the menu file being in texmacs-common
+
+ -- Ralf Treinen <treinen@debian.org>  Thu, 29 Jul 2004 22:45:09 +0200
+
+texmacs (1.0.3-R2-4) unstable; urgency=low
+
+  * Re-introduced patch 05_maxima_detect (makes maxima_detect a bash
+    script instead of a /bin/sh script) since this is not fixed yet in
+    upstream (closes: #250278).
+  * Dependencies between texmacs and texmacs-common on exactly the same
+    source-version.
+  * Patch 11_manpage_section: Fix section number of texmacs manpage
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 21 Jul 2004 21:12:42 +0200
+
+texmacs (1.0.3-R2-3) unstable; urgency=low
+
+  * Patch 10_mupad: fix perl invocation in mupad plugin.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 19 Apr 2004 20:34:00 +0200
+
+texmacs (1.0.3-R2-2) unstable; urgency=low
+
+  * Patch 09_config_hppa64: Correct WORD_MASK etc. for hppa which is only
+    32-bit in user space. Thanks a lot to Lamont Jones (closes: Bug#242482).
+  * Configuration options: use OPTFLAGS="" by default, instead of forcing
+    "--disable-optimize".
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 17 Apr 2004 11:05:27 +0200
+
+texmacs (1.0.3-R2-1) unstable; urgency=low
+
+  * New upstream release.
+  * Fixed debian/watch, and accomodate for sub-releases of stable upstream
+    versions.
+  * Removed patch 05_maximadetect (fixed by upstream).
+  * Disabled compiler optimization. Fixes crash on typesetting the complete
+    manual.
+  * Simplified variables in debian/rules (dropped TMV).
+  * Replaced non-ascii character in changelog entry for 1.0.0.7-1.
+
+ -- Ralf Treinen <treinen@debian.org>  Tue,  6 Apr 2004 21:50:05 +0200
+
+texmacs (1.0.3-7) unstable; urgency=low
+
+  * Simplified gcc/g++ dependency to "g++ (>= 4:3.3.3)" (thanks to 
+    Matthias Klose for the hint).
+  * Added debian/watch.
+  * Copyright: added copyright owner.
+  * Don't use dh_installmanpages, patch Makefile.in (08_gzipbest.dpatch) to
+    use maximal compression level
+  * Install fig2ps in /usr/lib/texmacs to avoid conflicts with the fig2ps
+    package.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon,  5 Apr 2004 23:07:22 +0200
+
+texmacs (1.0.3-6) unstable; urgency=low
+
+  * Declare in texmacs-common: Replaces: texmacs (<= 1.0.3-4).
+    (closes: Bug#236143).
+  * Quote all strings in texmacs-common.menu.
+  * Added to dependency of texmacs-common on texmacs that >= 1.0.3-5.
+
+ -- Ralf Treinen <treinen@debian.org>  Thu,  4 Mar 2004 21:09:20 +0100
+
+texmacs (1.0.3-5) unstable; urgency=low
+
+  * Split off an arch-independent package texmacs-common (closes: Bug#233450).
+  * Compile with gcc-3.3 on hppa, specify the minimal version of gcc that we
+    know to compile texmacs on hppa (closes: Bug#199701).
+  * patch 06_stylesdoc: backport modification of the documentation on writing
+    styles files, to fix incorrect documentation on keyboard shortcuts.
+    (closes: Bug#219598).
+  * Removed in debian/rules useless target to purge the font directory.
+  * Removed dh_installinfo in debian/rules (there are no info files).
+  * Removed debian/doc-base.texmacs since we don't need it.
+  * Removed the --disable-guess-guile flag from .configure invocation
+    (upstream's ddaa says it is obsolete).
+  * Have the clean target of debian rules remove config.log
+  * make awk scripts in /usr/share/texmacs/TeXmacs/langs/encoding executable.
+
+ -- Ralf Treinen <treinen@debian.org>  Thu, 19 Feb 2004 21:48:13 +0100
+
+texmacs (1.0.3-4) unstable; urgency=low
+
+  * patch 05_maximadetect: make maxima_detect a /bin/bash script.
+    (closes: Bug#229880).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon,  2 Feb 2004 20:57:29 +0100
+
+texmacs (1.0.3-3) unstable; urgency=low
+
+  * debian/rules: put LDBSTATIC flag for compilation on ia64 only (should
+    solve autobuild failure on ia64)
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 25 Jan 2004 20:57:39 +0100
+
+texmacs (1.0.3-2) unstable; urgency=low
+
+  * patch 04_axiom: change in the axiom plugin "AXIOMsys" to "/usr/bin/axiom"
+    (closes: Bug#229172).
+  * debian/rules: removed the LDBSTATIC flag from the make invokation.
+  * Added build-dependency on libfreetype6-dev.
+  * Removed packages for computer algebra systems from the suggests, put
+    them instead in the least of enhances.
+  * Added enhances on octave, yacas, axiom.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 23 Jan 2004 21:19:45 +0100
+
+texmacs (1.0.3-1) unstable; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 14 Jan 2004 19:52:56 +0100
+
+texmacs (1.0.2.10-1) experimental; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 10 Dec 2003 20:12:24 +0100
+
+texmacs (1.0.2.9-1) experimental; urgency=low
+
+  * New upstream release
+  * removed patch for german date - fixed by upstream
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 28 Nov 2003 20:28:40 +0100
+
+texmacs (1.0.2.8-1) experimental; urgency=low
+
+  * New upstream release
+  * removed patch for finnish dictionary - fixed by upstream
+  * removed patch for the freetype plugin - fixed by upstream
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 17 Nov 2003 20:47:31 +0100
+
+texmacs (1.0.2.7-2) experimental; urgency=low
+
+  * Restored the finnish dictionary from version 1.0.2 (closes:
+    Bug#220463).
+  * Fixed german date format (06_germandate.dpatch).
+  * Fixed 01_american.dpatch (language "american" in context menu)
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 16 Nov 2003 19:58:09 +0100
+  
+texmacs (1.0.2.7-1) experimental; urgency=low
+
+  * New upstream release
+  * debian/patches/04_freetype: Fix by Joris van der Hoeven (thanks!) to
+    fix compilation of the Freetype plugin.
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 12 Nov 2003 20:42:06 +0100
+
+texmacs (1.0.2.6-1) experimental; urgency=low
+
+  * New upstream release
+  * Adapted 01_american.dpatch to upstream's modification of the menu
+    files.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon,  3 Nov 2003 20:21:29 +0100
+
+texmacs (1.0.2-3) unstable; urgency=low
+
+  * Build-depends: removed erroneous space in [! hppa] (closes: Bug#216640).
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 29 Oct 2003 10:30:20 +0100
+
+texmacs (1.0.2-2) unstable; urgency=low
+
+  * Build against guile1.6 instead of guile1.4 (thanks to Philippe
+    Audebaud for the hint).
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 27 Sep 2003 13:48:08 +0200
+
+texmacs (1.0.2-1) unstable; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Thu, 25 Sep 2003 22:42:03 +0200
+
+texmacs (1.0.1.24-1) unstable; urgency=low
+
+  * New upstream release. This upstream release fixes a bug with search
+    in the online documentation (closes: Bug#209187).
+  * Removed instruction from debian/rules which moved the internal binary
+    tm_gs out of /usr/bin (upstream has fixed his installer).
+  * Enable optimization flags to gcc (default), force gcc >= 3.3 (except
+    hppa).
+  * Updated patch 03_maxima since upstream changed his file formatting.
+  * Remove the CPPFLAG setting introduced in 1.0.16-2 - no longer needed.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 22 Sep 2003 21:11:56 +0200
+
+texmacs (1.0.1.21-2) unstable; urgency=low
+
+  * File src/System/Boot/init_texmacs.cpp: remove code to set
+    TM_MAXIMA_HOME. Modified plugins/maxima/progs/maxima-init.scm to use
+    directly the right location of maxima-toc.html instead of the
+    TM_MAXIMA_HOME variable. Thanks a lot to Jarno Elonen for the hint!
+    (closes: Bug#195954).
+  * Standards-Version: 3.6.1.0
+
+ -- Ralf Treinen <treinen@debian.org>  Sun,  7 Sep 2003 17:36:30 +0200
+
+texmacs (1.0.1.21-1) unstable; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Sun,  3 Aug 2003 19:16:11 +0200
+
+texmacs (1.0.1.16-2) unstable; urgency=low
+
+  * debian/rules: set CPPFLAG to -ITeXmacs/include to resolve the autobuilder
+    failures on 1.0.1.16-1.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 14 Jul 2003 22:15:00 +0200
+
+texmacs (1.0.1.16-1) unstable; urgency=low
+
+  * New upstream release.
+  * Removed bogus file debian/rules.new.
+  * Converted to the dpatch patch managing system:
+    - Build-depends on dpatch
+    - debian/rules: include dpatch.make, have the Makefile target depend
+      on patch, and the clean target depend on unpatch.
+    - create directory debian/patches, and put there the patches for 
+      implementing the "american" and "british" languages.
+  * debian/rules: call configure with the new --disable-guess-guile option.
+    This makes the old patch to disable guile guessing obsolete.
+  * Removed the "getupstreamversion" script from the debian directory. We
+    don't need it any more since upstream stopped to change names of
+    subdirectories with every version.
+  * Add a patch 02_config.dpatch to replace config.{guess,sub} by symbolic
+    links to the respective files in /usr/share/misc.  Build-depend on
+    autotools-dev.
+  * Don't install extra GPL copy in TeXmacs/plugins/octave/doc.
+  * Standards-Version 3.6.0.
+  * Force use of g++-3.2 and gcc-3.2 on hppa (build-depends; set in
+    debian/rules variables CC an CXX accordingly before invoking
+    configure_.  This should resolve temporarily the failure to build on
+    hppa (Bug# 199701).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 14 Jul 2003 17:47:18 +0200
+
+texmacs (1.0.1.14-2) unstable; urgency=low
+
+  * Fixed setting of guile_path in src/System/Boot/init_texmacs.cc
+    (closes: Bug#194587).
+  * Fixed a typo ("url->resolve") in
+    TeXmacs-1.0.1.14/progs/texmacs/texmacs/tm-help.scm.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 25 May 2003 20:56:53 +0200
+
+texmacs (1.0.1.14-1) unstable; urgency=low
+
+  * New upstream release. This release fixes an upstream bug causing
+    crash in the Mathematics menu (closes: Bug#193558).
+  * Move DH_COMPAT from debian/rules to debian/compat.
+  * Build-Conflicts: guile-1.6.-libs.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 23 May 2003 21:31:28 +0200
+
+texmacs (1.0.1.9-6) unstable; urgency=low
+
+  * Patched the gs call in src/Window/X/x_drawable.cc (option -dNOEPS),
+    as proposed by Kostas Oikonomou (closes: Bug#190102).
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 11 May 2003 13:16:35 +0200
+
+texmacs (1.0.1.9-5) unstable; urgency=low
+
+  * Removed the forcing of gcc-3.2 for mips[el] in debian/rules, and the
+    build-dependency on gcc,g++ 3.2 for mips[el] (closes: Bug#191049).
+  * Fixed in debian/rules the test for noopt in DEB_BUILD_OPTIONS, and
+    commented it out since gcc optimization currently makes texmacs fail
+    (closes: Bug#191053).
+  * Patched src/Edit/Replace/edit_spell.cc to implement better search for
+    ispell dictionnaries.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat,  3 May 2003 13:51:58 +0200
+
+texmacs (1.0.1.9-4) unstable; urgency=low
+
+  * Recompiled since the binary package version 1.0.1.9-3 for i386
+    accidentially used guile 1.6 instead of guile 1.4. However, guile 1.6
+    hangs when called from within texmacs (reported to upstream BTS, #3345
+    at savannah). Closes: Bug#190900.
+  * Standards-Version: 3.5.9
+  * Extended description: removed the paragraph about future developments.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 27 Apr 2003 18:55:50 +0200
+
+texmacs (1.0.1.9-3) unstable; urgency=low
+
+  * Put back into the texmacs package the prebuild pk font files, since
+    texmacs seems to be unable to launch mktexpk. This seems to be the
+    same bug than the one that lead to bug#189547.(closes: Bug#190807).
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 26 Apr 2003 12:10:31 +0200
+
+texmacs (1.0.1.9-2) unstable; urgency=low
+
+  * Undid the attempt to remove font files that are already present in
+    tetex. TeXmacs seems to be unable to start mktextfm, hence we just
+    leave the tfm files which are distributed with the original texmacs.
+    (closes: Bug#189547). Thanks to Karl Hegbloom for his assistance.
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 23 Apr 2003 22:32:49 +0200
+
+texmacs (1.0.1.9-1) unstable; urgency=low
+
+  * New upstream release.
+  * Removed a bogus trace file from the diff which had slipped in by accident.
+  
+ -- Ralf Treinen <treinen@debian.org>  Mon,  7 Apr 2003 22:39:46 +0200
+
+texmacs (1.0.1.4-3) unstable; urgency=low
+
+  * Added Recommends "libjpeg-progs | libjpeg-mmx-progs" and
+    libtiff-tools, and Suggests netpbm-nonfree. Installed an explanation
+    about graphics format conversion programs in file
+    /usr/share/doc/README.graphic-formats (closes: Bug#183715).
+  * File misc/axiom/tm_axiom.c, functions tail, iline and line:
+    Changed declaration of c from char to int (closes: Bug#182164).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 10 Mar 2003 21:46:15 +0100
+
+texmacs (1.0.1.4-2) unstable; urgency=low
+
+  * Removed the setting of CC=2.95 which has accidentially slipped in.
+  * Disable compiler optimzation (known bug)
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 16 Feb 2003 18:42:26 +0100
+
+texmacs (1.0.1.4-1) unstable; urgency=low
+
+  * New upstream release. This upstream release closes: Bug#177248.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 16 Feb 2003 16:12:00 +0100
+
+texmacs (1.0.1-2.1) unstable; urgency=low
+
+  * Experimental - with gcc 2.95
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 19 Jan 2003 15:44:15 +0100
+
+texmacs (1.0.1-2) unstable; urgency=low
+
+  * Use the config.guess of [2002/11/30] since the one coming with the
+    upstream source does not recognize mipsel.
+  * debian/rules: Compile without optimizations (assuming that gcc 3.2
+    is used - there is a known bug in either texmacs or gcc, which makes
+    texmacs crash when compiled with gcc-3.* and optimization).
+  * configure.in: fixed a bug which prevented enabeling of compiler
+    optimizations for gcc-3.* .
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 11 Jan 2003 20:14:32 +0100
+
+texmacs (1.0.1-1) unstable; urgency=low
+
+  * New upstream release (closes: Bug#173804).
+  * Created a new TeXmacs icon (32x32, reduced color), using upstream
+    TeXmacs.xpm. 
+  * Removed build-dependency on g++ >= 2.95.2 since there are no older gcc
+    than that in woody.
+  * Build-dependency on gcc,g++ >= 3.2 on mips,mipsel.
+  * debian/rules: added a target "src" to prepare the source tree. List
+    the fonts present in tetex in debian/tetex-fonts, and use the contents
+    of this file to purge the font directory.
+  * copyright: added GNU Free Documentation Licence for the documentation.
+  * Don't install the pk files of the fonts.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 29 Dec 2002 14:45:06 +0100
+
+texmacs (1.0.0.23-1) unstable; urgency=low
+
+  * New upstream release. 
+  * debian/rules, target clean: added removal of
+    TeXmacs-<version>/misc/pixmaps/.xvpics (closes: Bug#169827).
+  * Removed some cruft (LOCALINST) from debian/rules
+  * Standards Version: 3.5.8. Added to debian/rules code to honor
+    DEB_BUILD_OPTIONS.
+  * debian/rules: removed code to install texmacs.dvi, as this file is
+    no longer part of the texmacs distribution. Removed the texmacs.dvi 
+    entry in doc-base.texmacs.
+  * DH_COMPAT=4, build-depends on debhelper >= 4.0.
+  * Removed build-dependency on autoconf, since we don't need it.
+  * Removed README.Debian, since it is obsolete now.
+  * debian/rules: remove setting of optimization options in the rules
+    file, use the optimization flags provided by upstream instead.
+  * Applied patch by David Allouche to cleanup pointer hashing.
+  * The -fPIC compilation flag now in configure.in.
+  * Compile with gcc 3.2 on mips and mipsel.
+  * Replace configure-stamp by dependency on Makefile.
+  * Use the ngerman dictionary for the german language (file:
+    src/Edit/Replace/edit_spell.cc).  
+    
+ -- Ralf Treinen <treinen@debian.org>  Tue, 17 Dec 2002 23:52:59 +0100
+
+texmacs (1.0.0.17-5) unstable; urgency=low
+
+  * Changed in Edit/Modify/edit_text.hh and in Edit/editor.hh the
+    declaraion of make_postscript: The next-to-last argument should be x2,
+    instead of y2. Closes: Bug#160254.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 26 Oct 2002 23:14:33 +0200
+
+texmacs (1.0.0.17-4) unstable; urgency=low
+
+  * Better support for Finnish: Create a basic dictionary
+    english-finnish.scm, and add finnish word definitions to TeXmacs.sty
+    (thanks to Kalle Olavi Niemitalo <kon@iki.fi> for his help). Add
+    "\usepackage[finnish]{babel}" when converting to LaTeX (file
+    tmtex-preamble.scm). Closes: Bug #16333.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat,  5 Oct 2002 14:28:55 +0200
+
+texmacs (1.0.0.17-3) unstable; urgency=low
+
+  * configure.in: Added entries for mips, mipsel, arm.
+  * configure.in: changed in the *linux-gnu* fallback the value of
+    CONFIG_OS to GNU_LINUX.
+  * Added support for the Finnish language (closes: Bug#163338). Files
+    src/Resource/Languages/text_language.cc,
+    src/Resource/Dictionaries/dictionary.cc, and some menus.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri,  4 Oct 2002 22:10:30 +0200
+
+texmacs (1.0.0.17-2) unstable; urgency=low
+
+  * Added in configure.in in the code for *linux-gnu* variable settings
+    CONFIG_OS_SUFFIX and CONFIG_CXXOPTIMIZE. This should resolve the
+    compile problems on mips{el} seen with 1.0.0.17, and at least get back
+    to the state achieved with 1.0.0.16-2.
+  * Compile with -fPIC (closes: Bug#162644).
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 28 Sep 2002 11:13:46 +0200
+
+texmacs (1.0.0.17-1) unstable; urgency=low
+
+  * New upstream release.
+  * Changed the menu entries from "English" to "American" (various lisp
+    files in TeXmacs-*/progs/menu). Changed the test on the LANG variable
+    in function locale_to_language, file text_language.cc, to accept any
+    string with prefix "en_GB" for British (closes: Bug#161588).
+  * Run autoconf, to make the addition of hppa64 to configure.in effective
+    (should have done this for 1.0.0.16-2 :-( )
+  * configure.in: Added display of the versions of gcc and g++.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 23 Sep 2002 09:22:14 +0200
+
+texmacs (1.0.0.16-2) unstable; urgency=low
+
+  * debian/rules: removed some cases in the architecture test which are
+    useless since subsumed by the default case.
+  * configure.in: Added detection of and setting for hppa64 (the same as
+    for ia64).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 16 Sep 2002 20:22:47 +0200
+
+texmacs (1.0.0.16-1) unstable; urgency=low
+
+  * New upstream release.
+  * Build as "TEXMACS" on archs where "MIXED_TEXMACS" used to be build,
+    since the MIXED_TEXMACS target disappeared from the upstream Makefile.
+  * mips/mipsel: removed the forcing of gcc-3.1 (earlier, mips(el)
+    autobuilders failed with gcc-2.95. This is to give the new build-system
+    a try).
+  * removed the no-implict-templates option from invocations of make in
+    debian/rules, to accomodate for the new gencc-free build system.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 15 Sep 2002 19:39:49 +0200
+
+texmacs (1.0.0.7-2) unstable; urgency=low
+
+  * Fixed the specification of CC and CXX for make (file debian/rules).
+  * Added a configure.in section for sparc*-*-linux-gnu (closes:
+    Bug#123834). Compile for sparc and sparc64 to MIXED_TEXMACS.
+
+ -- Ralf Treinen <treinen@debian.org>  Thu, 27 Jun 2002 08:53:26 +0200
+
+texmacs (1.0.0.7-1) unstable; urgency=low
+
+  * New upstream release.
+  * Remove the Build-Conflicts with g{cc,++} >= 2:3.0, since Stephane
+    Payrard posted to the texmacs-dev that it compiles now with gcc 3.1.1.
+    Applied his patch to src/Convert/Connect/pipes.gen.cc (declaration of
+    connection_start).
+  * Force gcc 3.1 on mips and mipsel
+  
+ -- Ralf Treinen <treinen@debian.org>  Sat, 15 Jun 2002 17:12:25 +0200
+
+texmacs (1.0.0.6-3) unstable; urgency=low
+
+  * Exclude "tm_axiom" from dh_shlibdeps (ldd tm_axiom => not a dynamic
+    executable). The autobuilders have choked on this.
+
+ -- Ralf Treinen <treinen@debian.org>  Thu,  6 Jun 2002 15:35:50 +0200
+
+texmacs (1.0.0.6-2) unstable; urgency=low
+
+  * Use $(shell ...) call in rules to call the script which gives us the
+    current upstream version (closes: Bug#149061). Rename
+    debian/gettmversion into debian/getupstreamversion.
+  * Add autoconf entry for  ia64 architecture, and case for ia64 in
+    debian/rules (seems only to work for static texmacs).
+  * Add autoconf entry for *-*-linux-gnu. Set architecture to "any"
+    (keep you fingers crossed !)
+
+ -- Ralf Treinen <treinen@debian.org>  Wed,  5 Jun 2002 22:08:48 +0200
+
+texmacs (1.0.0.6-1) unstable; urgency=low
+
+  * New upstream release.
+  * Create debian/texmacs.desktop derived from the upstream texmacs.desktop.
+    Install it in /usr/share/gnome/apps and /usr/share/applnk/Editors.
+  * Install texmacs.applications in /usr/share/application-registry.
+  * Install pixmaps in /usr/share/pixmaps, change TEXMACS_PIXMAPS_PATH
+    accordingly (file src/Basic/System/dir.gen.cc). Keep a symlink in
+    /usr/share/pixmaps since some texmaps documents seem to carry the
+    pixmaps path (upstream bug?)
+  * Remove our TeXmacs-small.xpm, use upstream texmacs icons instead.
+  * Added texmacs.mime.
+  * Use "american" ispell dictionary for the "english" language (file
+    src/Edit/Replace/edit_spell.gen.cc). From now on we use in the
+    user menus the language options "british" and "english", the latter
+    standing for "american". This to follow upstream usage.
+
+ -- Ralf Treinen <treinen@debian.org>  Tue,  4 Jun 2002 20:31:24 +0200
+
+texmacs (1.0.0.1-3) unstable; urgency=low
+
   * Added in src/Basic/System/file.gen.cc in the defintion of the function
     set_env a case for "alpha=gnu-linux" (closes: Bug#147455).
   * Added the missing CONFIG_LSTATIC="-static" for *alpha* in configure.in
 
- -- Ralf Treinen <treinen@debian.org>  Wed, 29 May 2002 08:08:43 +0200
+ -- Ralf Treinen <treinen@debian.org>  Sun, 19 May 2002 20:23:42 +0200
 
 texmacs (1.0.0.1-2) unstable; urgency=low
 

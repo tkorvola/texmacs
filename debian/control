@@ -2,16 +2,16 @@ Source: texmacs
 Section: editors
 Priority: optional
 Maintainer: Ralf Treinen <treinen@debian.org>
-Build-Depends: debhelper, autoconf, guile1.4, libguile-dev, g++ (>= 2.95.2), xlibs-dev, libltdl3-dev
-Build-Conflicts: g++ (>= 2:3.0), gcc (>= 2:3.0) 
-Standards-Version: 3.5.6.0
+Uploaders: Magnus Ekdahl <magnus@debian.org>
+Build-Depends: debhelper (>= 4.0), guile-1.6-dev, guile-1.6, xlibs-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, g++ (>= 4:3.3.3), autoconf
+Standards-Version: 3.6.1
 
 Package: texmacs
-Architecture: i386 sparc powerpc hurd-i386 s390 m68k alpha
-Depends: ${shlibs:Depends}, tetex-base, tetex-bin, tetex-extra
-Recommends: gs, netpbm, ispell
-Suggests: xfig, wget, maxima, pari-gp
-Enhances: maxima, pari-gp
+Architecture: any
+Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients
+Recommends: gs, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
+Suggests: wget, python
+Enhances: axiom, maxima, octave, pari-gp, yacas
 Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
  by TeX and GNU Emacs. The editor allows you to write structured
@@ -26,8 +26,16 @@ Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
  extension language, so that you may customize the interface and
  write your own extensions to the editor.
  .
- In the future, TeXmacs is planned to evolve towards a complete
- scientific office suite, with spreadsheet capacities,
- a technical drawing editor and a presentation mode.
+ This package contains the architecture dependent files.
  .
  See the TeXmacs home page http://www.texmacs.org.
+
+Package: texmacs-common
+Architecture: all
+Depends: texmacs (= ${Source-Version})
+Replaces: texmacs (<= 1.0.3-4)
+Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
+ GNU TeXmacs is a free scientific text editor, which was both inspired
+ by TeX and GNU Emacs.
+ .
+ This package contains the architecture-independent files.

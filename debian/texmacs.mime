@@ -1,0 +1,1 @@
+text/texmacs; /usr/bin/texmacs %s; compose=/usr/bin/texmacs %s; edit=/usr/bin/texmacs; description="GNU TeXmacs document"; test=test -n "$DISPLAY"; priority=5

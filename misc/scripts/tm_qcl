@@ -1,2 +1,0 @@
-#!/bin/sh
-exec qcl -x -b 8 2>&1 | qcl_filter

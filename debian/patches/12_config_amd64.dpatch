@@ -1,0 +1,54 @@
+#! /bin/sh -e
+## 12_config_amd64.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: Configure.in block for x86_64 architectures
+
+if [ $# -lt 1 ]; then
+    echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
+    exit 1
+fi
+
+[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
+patch_opts="${patch_opts:--f --no-backup-if-mismatch} ${2:+-d $2}"
+
+case "$1" in
+    -patch) patch -p1 ${patch_opts} < $0;;
+    -unpatch) patch -R -p1 ${patch_opts} < $0;;
+    *)
+        echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
+        exit 1;;
+esac
+
+exit 0
+
+@DPATCH@
+diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in texmacs-1.0.4-R3/configure.in
+--- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in	2004-09-17 20:11:56.000000000 +0200
++++ texmacs-1.0.4-R3/configure.in	2004-09-17 20:14:42.000000000 +0200
+@@ -376,6 +376,25 @@
+     CONFIG_WORD_MASK="0xfffffffc"
+     CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+   ;;
++  *x86_64*-*-linux-gnu*)
++    AC_MSG_RESULT(final setup for an AMD/Intel x64 GNU-Linux host)
++    CONFIG_OS="OPTERON_GNU_LINUX"
++    CONFIG_OS_SUFFIX="opteron-gnu-linux"
++    CONFIG_CX="$X_CFLAGS"
++    CONFIG_CXXOPTIMIZE="-O2"
++    CONFIG_LSTATIC="-static"
++    CONFIG_LSHARED="-shared"
++    CONFIG_LPATH="-Wl,-rpath,"
++    CONFIG_LX="$X_LIBS -lXext -lX11"
++    CONFIG_BSTATIC="-Wl, -Bstatic"
++    CONFIG_BSHARED="-Wl, -Bdynamic"
++    CONFIG_BPATH="-Wl,-rpath,"
++    CONFIG_BX="$X_LIBS -lXext -lX11"
++    CONFIG_WORD_LENGTH="8"
++    CONFIG_WORD_LENGTH_INC="7"
++    CONFIG_WORD_MASK="0xfffffffffffffff8"
++    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
++  ;;
+   mips-*-linux-gnu)
+     AC_MSG_RESULT(final setup for a Mips/GNU-linux host)
+     CONFIG_OS="MIPS_GNU_LINUX"

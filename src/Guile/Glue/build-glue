@@ -4,5 +4,5 @@
 if test $# = 2; then
   guile -l build-glue.scm -l $1 -c "(quit)" | cat > $2
 else
-  echo "Usage: build-glue <input.scm> <output.cc>"
+  echo "Usage: build-glue <input.scm> <output.cpp>"
 fi

@@ -1,9 +1,9 @@
 Summary: A structured wysiwyg scientific text editor
 Name: TeXmacs
-Version: 1.0.0.1
-Release: 1
+Version: 1.0.4
+Release: 3
 Url: http://www.texmacs.org
-Source: ftp://ftp.texmacs.org/pub/TeXmacs/TeXmacs-%{version}-src.tar.gz
+Source: ftp://ftp.texmacs.org/pub/TeXmacs/TeXmacs-1.0.4-R3-src.tar.gz
 License: GNU GPL 2.0
 Packager: Joris van der Hoeven <vdhoeven@texmacs.org>
 Distribution: GNU/Linux
@@ -11,7 +11,7 @@ Vendor: Jo the ripper software
 Group: Applications/Editors
 Requires: tetex
 Buildrequires: guile-devel
-BuildRoot: %{_tmppath}/%{name}-%{version}-root
+BuildRoot: %{_tmppath}/TeXmacs-1.0.4-R3-root
 
 %description
 
@@ -33,54 +33,36 @@ a complete scientific office suite, with spreadsheet capacities,
 a technical drawing editor and a presentation mode.
 
 %prep
-%setup -q -n TeXmacs-%{version}-src
+%setup -q -n TeXmacs-1.0.4-R3-src
 
 %build
-%ifarch i386 i486 i586 i686 i786 i886 i986 k5 k6 k7 k8 k9
-    OPTFLAGS="-O3 -fexpensive-optimizations -malign-loops=2 -malign-jumps=2 -malign-functions=2 -fno-exceptions -fno-rtti -fno-implicit-templates"
-%else
-%ifarch sparc sparc64
-    OPTFLAGS="-O3 -fexpensive-optimizations -fno-exceptions -fno-rtti -fno-implicit-templates"
-%else
-%ifarch ppc
-    OPTFLAGS="-O3 -fsigned-char -fno-exceptions -fno-rtti -fno-implicit-templates"
-%else
-%ifarch m68k
-    OPTFLAGS="-O2 -ffloat-store"
-%else
-    OPTFLAGS="-O2"
-%endif
-%endif
-%endif
-%endif
-export CXXFLAGS="$OPTFLAGS"
 %configure
-make CXXFLAGS="$OPTFLAGS" STATIC_TEXMACS
+make STATIC_TEXMACS
 
 %install
 make DESTDIR=$RPM_BUILD_ROOT install
 export GUILE_DATA_PATH=`guile-config info pkgdatadir`
 export GUILE_LOAD_PATH=`find $GUILE_DATA_PATH -type d | grep ice-9`
-cp -r -f $GUILE_LOAD_PATH $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/progs
-chmod -f 644 $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/progs/ice-9/*
-chmod -f 755 $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/progs/ice-9
+cp -r -f $GUILE_LOAD_PATH $RPM_BUILD_ROOT%{_datadir}/TeXmacs/progs
+chmod -f 644 $RPM_BUILD_ROOT%{_datadir}/TeXmacs/progs/ice-9/*
+chmod -f 755 $RPM_BUILD_ROOT%{_datadir}/TeXmacs/progs/ice-9
 mkdir -p $RPM_BUILD_ROOT/etc/X11/applnk/Applications
 mkdir -p $RPM_BUILD_ROOT/usr/share/application-registry
 mkdir -p $RPM_BUILD_ROOT/usr/share/mime-info
 mkdir -p $RPM_BUILD_ROOT/usr/share/pixmaps
-cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/mime/texmacs.desktop $RPM_BUILD_ROOT/etc/X11/applnk/Applications
-cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/mime/texmacs.applications $RPM_BUILD_ROOT/usr/share/application-registry
-cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/mime/texmacs.keys $RPM_BUILD_ROOT/usr/share/mime-info
-cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/mime/texmacs.mime $RPM_BUILD_ROOT/usr/share/mime-info
-cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/pixmaps/TeXmacs.xpm $RPM_BUILD_ROOT/usr/share/pixmaps
+cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.desktop $RPM_BUILD_ROOT/etc/X11/applnk/Applications
+cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.applications $RPM_BUILD_ROOT/usr/share/application-registry
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.keys $RPM_BUILD_ROOT/usr/share/mime-info
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.mime $RPM_BUILD_ROOT/usr/share/mime-info
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/pixmaps/TeXmacs.xpm $RPM_BUILD_ROOT/usr/share/pixmaps
 
 %files
 %{_bindir}/fig2ps
 %{_bindir}/texmacs
 %{_includedir}/TeXmacs.h
 %doc %{_mandir}/*/*
-%{_libexecdir}/TeXmacs-%{version}
-%{_datadir}/TeXmacs-%{version}
+%{_libexecdir}/TeXmacs
+%{_datadir}/TeXmacs
 /etc/X11/applnk/Applications/texmacs.desktop
 /usr/share/application-registry/texmacs.applications
 /usr/share/mime-info/texmacs.keys
@@ -91,6 +73,21 @@ cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs-%{version}/misc/pixmaps/TeXmacs.xpm $RPM_B
 rm -rf $RPM_BUILD_ROOT
 
 %changelog
+
+* Thu Aug 30 2004   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.4.2 correct name of tarball for release>1
+
+* Thu Jan 22 2004   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.3.2 change VERSION -> DEVEL_VERSION, RELEASE -> DEVEL_RELEASE
+
+* Mon Sep 22 2003   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.1.24 Release tag set by the configure script
+
+* Sat Jun 28 2003   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.1.16 Moved "TeXmacs-%{version}" in root directory to "TeXmacs"
+
+* Tue Jul 22 2002   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.0.10 Migrated architecture dependent options to configure.in
 
 * Thu Feb 07 2002   Joris van der Hoeven <vdhoeven@texmacs.org>
 - 0.3.5.14 Added -f for chmod
