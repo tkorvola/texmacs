@@ -1,3 +1,12 @@
+texmacs (1:1.0.4-R3-5) unstable; urgency=low
+
+  * Rebuild the R plugin. Thanks to Albrecht Gebhardt for the proposed
+    patch (closes: Bug#295715). This makes it necessary to build-depend
+    on r-base-core (>= 2.0).
+  * Enhances r-base.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 20 Feb 2005 09:28:55 +0100
+
 texmacs (1:1.0.4-R3-4) unstable; urgency=high
 
   * Re-inserted dependency of the Makefile target on patch target.

@@ -46,18 +46,29 @@ build: Makefile build-stamp
 build-stamp:
 	dh_testdir
 
+	# rebuild the R plugin - remove this one upstream fixes his
+	# R plugin
+	[[ -e r-plugin.save ]] || cp -r plugins/r/r r-plugin.save
+	(cd plugins/r/r/TeXmacs;\
+	 sed -e "/^Built/d" < DESCRIPTION > DESCRIPTION.cut;\
+	 mv DESCRIPTION.cut DESCRIPTION;\
+	 cd ..;\
+	 R CMD build --force TeXmacs;\
+	 R CMD INSTALL -l `pwd` TeXmacs_0.1.tar.gz)
+
 	(case "$(DEB_BUILD_ARCH)" in\
 	     alpha)	  TARGET="STATIC_TEXMACS";;\
 	     ia64)	  TARGET="LDBSTATIC=-lltdl STATIC_TEXMACS";;\
 	     *)		  TARGET="TEXMACS";;\
          esac;\
-	 $(MAKE) $$TARGET)
-	touch build-stamp
+	 $(MAKE) $$TARGET) 
 
+	touch build-stamp
 
 clean: unpatch
 	dh_testdir
 	dh_testroot
+	-[[ -e r-plugin.save ]] && rm -r plugins/r/r && mv r-plugin.save plugins/r/r
 	rm -f build-stamp Makefile-stamp
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
 	-$(MAKE) distclean
