@@ -1,0 +1,240 @@
+texmacs (1.0.0.1-2.woody1) woody-proposed-updates; urgency=high
+
+  * This is a backport of 1.0.0.1-3 to woody.
+  * Added in src/Basic/System/file.gen.cc in the defintion of the function
+    set_env a case for "alpha=gnu-linux" (closes: Bug#147455).
+  * Added the missing CONFIG_LSTATIC="-static" for *alpha* in configure.in
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 29 May 2002 08:08:43 +0200
+
+texmacs (1.0.0.1-2) unstable; urgency=low
+
+  * Run autoconf to activate the modifications done to configure.in
+    for 1.0.0.1-1 (shame on me)
+  * Added compiler flag LDBSTATIC="-lltdl" since recently the compilation
+    of static texmacs failed on linking (undefined reference to
+    lt_dlopenext etc.). Added build-dependency on libltdl3-dev.
+
+ -- Ralf Treinen <treinen@debian.org>  Tue,  9 Apr 2002 21:02:36 +0200
+
+texmacs (1.0.0.1-1) unstable; urgency=low
+
+  * New upstream release (closes: Bug#140905 - upstream bug).
+  * Added alpha setting to configure.in.
+  * Use in debian/rules for the sparc architectures the vanilla options
+    (OPTFLAGS="-O2"; TARGET="STATIC_TEXMACS"), since upstream reports
+    that he cannot reproduce the sparc crash when compiled as static,
+    and since recently the autobuilder choked on compiling texmacs.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun,  7 Apr 2002 19:42:20 +0200
+
+texmacs (1.0-2) unstable; urgency=low
+
+  * Added alpha architecture, compiled as static since dynamic and mixed
+    texmacs crash on alpha (closes: Bug104358).
+  * Changed compiler flag for sparc from -O3 to -O2, since sparc autobuilder
+    choked on texmacs 1.0-1.
+  * Fixed typo in description (closes: Bug#139905).
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 30 Mar 2002 12:41:23 +0100
+
+texmacs (1.0-1) unstable; urgency=low
+
+  * New upstream release
+  * Remove -O2 compile flag for m68k since all m68k autobuilders failed
+    on 0.3.5.12 with this option enabled.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 16 Mar 2002 15:39:05 +0100
+
+texmacs (0.3.5.12-3) unstable; urgency=low
+
+  * Added in debian/rules compile flags for m68k as provided by Rick
+    Younie <rick@def.debian.net> (thanks!). Closes: Bug#135969.
+  * Replaces "english" language by "british" and "american" (Closes:#135683).
+    
+ -- Ralf Treinen <treinen@debian.org>  Thu, 28 Feb 2002 14:42:21 +0100
+
+texmacs (0.3.5.12-2) unstable; urgency=low
+
+  * Remove the debconf code that generates fonts at installation time,
+    since debconf-devel says: "The config script should not need to modify
+    the filesystem at all". Closes: Bug#134766.
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 20 Feb 2002 18:32:20 +0100
+
+texmacs (0.3.5.12-1) unstable; urgency=low
+
+  * New upstream release.
+  * Compile as MIXED_TEXMACS, such that no dynamic texmacs libraries are
+    created and only external libraries are dynamically linked. According
+    to the upstream author: "Static linking eliminates all unused
+    routines, so the generated code will be shorter and slightly faster."
+  * Updated package description, using the text from upstream rpm spec.
+  * Set in debian/rules compiler flags for architectures i386, sparc, sparc64,
+    powerpc, using the values from the upstream rpm spec. Use the variable
+    DEB_BUILD_ARCH instead of inquiring dpkg-architecture.
+  * Force creation of the link /usr/share/texmacs/TeXmacs-*/LICENSE to
+    the GPL standard license.
+  * TeXmacs-*/misc/latex/post.tex: add package "color" in the \usepackage
+    (patch sent in by Juhan Ernits <juhan@cc.ioc.ee> - thanks!)
+    Closes: Bug#134321.
+  * Added debconf script to pre-generate TeX fonts.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 17 Feb 2002 20:29:02 +0100
+
+texmacs (0.3.5.8-2) unstable; urgency=low
+
+  * Enable m68k architecture since texmacs compiles and runs on m68k (thanks
+    to Rick Younie for reporting this). Closes: Bug#133525.
+  * Fixed a typo in short description (closes: Bug#125417).
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 13 Feb 2002 20:52:11 +0100
+
+texmacs (0.3.5.8-1) unstable; urgency=low
+
+  * New upstream release.
+  * Enabled s390 architecture (closes: Bug#123307).
+  * Removed xdvi from Suggests since it is part of tetex-bin (which texmacs
+    already depends on).
+  * Some cleanup in debian/rules.
+  * clean target in debian/rules: call "make distclean" instead of "make
+    clean".
+  * Removed gruft from diff file (generated files that should not be
+    there anyway, and changes that have been incorporated by upstream). 
+    Removed the patches from Makefile.in, everything can be controlled
+    from debian/rules.
+
+ -- Ralf Treinen <treinen@debian.org>  Tue, 11 Dec 2001 18:42:28 +0100
+
+texmacs (0.3.5.0-1) unstable; urgency=low
+
+  * New upstream release
+  * With this version upstream has incorporated my patch to determine
+    the default paper size according to the libpaperg mechanism
+    (closes: Bug#110745).
+  * Fixed location of the texmacs.dvi.gz as given in doc-base.texmacs
+    (closes: Bug#110399).
+  * Changed the Document line in doc-base.texmacs to texmacs.
+  * Removed user variable setting in changelog file.
+  * Renamed README.debian into README.Debian.
+  * Added build-conflicts on gcc >= 2:3.0 and g++ >=2:3.0 since texmacs does
+    currently not compile on gcc-3. Added a note on this to README.Debian.
+  * Added "Suggests: wget, maxima, pari-gp".
+  * Added "Enhances: maxima, pari-gp".
+  * Added "Architecture: hurd-i386".
+  * Have the clean target remove config.cache and config.status.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 12 Oct 2001 20:43:07 +0200
+
+texmacs (0.3.4.6-2) unstable; urgency=low
+
+  * reset the architecture field to "i386, sparc, powerpc" since it was
+    accidentially set to "any".
+  * changed datadir from /usr/share/lib/texmacs to /usr/share/texmacs.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri,  3 Aug 2001 20:30:10 +0200
+
+texmacs (0.3.4.6-1) unstable; urgency=low
+
+  * New upstream release
+  * moved from a statically linked texmacs to a dynamically linked texmacs
+    which uses shared libraries as "plug ins" since Policy, v. 3.5.6.0,
+    section 11.2, states that the usual rule for shared libraries do not
+    apply in this case (there was a problem compiling texmacs libraries
+    with -fPIC). Removed the corresponding remark in README.Debian.
+    Changed Depends accordingly.
+    Closes: #78091. 
+  * Standards-Version: 3.5.6.0
+  * DH_COMPAT=3
+
+ -- Ralf Treinen <treinen@debian.org>  Fri,  3 Aug 2001 12:12:45 +0200
+
+texmacs (0.3.4.4-1) unstable; urgency=low
+
+  * New upstream release
+  * Restricted architecture to i386,  sparc,  ppc since these are,
+    according to upstream, the only tested architecture, and
+    since it does not run an alpha (see bug #104358).
+  * configure: use --libexecdir=/usr/lib/texmacs (mostly architecture
+    dependent) and set --datadir=/usr/share/lib/texmacs (architecture
+    independent).
+  * create symbolic link /usr/share/texmacs/TeXmacs-*/LICENSE ->
+    /usr/share/common-licenses/GPL since this is where texmacs expects
+    its license (closes: Bug#100711).
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 13 Jul 2001 22:11:50 +0200
+
+texmacs (0.3.3.15-2) unstable; urgency=low
+
+  * Changing back to guile1.4 since guile1.3 is not in unstable
+    (Closes: #98231, #98671)
+  * Removed xlib6g-static from Build-Depends to force compilation
+    against XFree 4
+  * Standards-Version 3.5.4.0
+
+ -- Ralf Treinen <treinen@debian.org>  Fri,  1 Jun 2001 21:29:49 +0200
+
+texmacs (0.3.3.15-1) unstable; urgency=low
+
+  * New upstream release
+  * Downgraded the dependency on guile from guile1.4 to guile1.3 and
+    since guile1.4 doesn't seem to make it into testing.
+  * Removed dependency on libguile (covered by dependency on guile)
+  * Removed dependency on xlibs
+  * Upgraded Standards Version to 3.5.4.0
+  * Build-Depends xlib6g-static: added alternative xlibs-dev to allow for
+    compilationa against XF4
+  * fixed a typo in Description
+  * patched in src/Texmacs/Texmacs/texmacs.gen.cc the code to display the
+    dvi documentation, in order to search the dvi doc as gzipped dvi
+    in /usr/share/doc/texmacs. Added Suggests: xdvi.
+  * Updated the url of the texmacs home page in README.Debian
+  
+ -- Ralf Treinen <treinen@debian.org>  Sat, 19 May 2001 14:57:08 +0200
+
+texmacs (0.3.0.7-1) unstable; urgency=low
+
+  * removed from debian/rules the rm's in the clean target since
+    upstream fixed the Makefile
+
+  * remove manpage for fig2ps from the debian dir - upstream now provides
+    a man page.
+
+  * changed Depends: ispell to Recommends: ispell
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Mon,  4 Dec 2000 19:40:45 +0100
+
+texmacs (0.3.0.5-3) unstable; urgency=low
+
+  * debian/rules: have align flags only for i386 architecture, patch
+    by Christopher C. Chimelis <chris@debian.org> acknowledged (closes:
+    bug#77719). 
+    
+  * added dependency on ispell
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 22 Nov 2000 22:34:43 +0100
+
+texmacs (0.3.0.5-2) unstable; urgency=low
+
+  * Removed from src/Basic/System/dir.gen.cc the code that calls
+    guile-config  since this would require the libguile9-dev package for
+    execution of texmacs (closes: bug#77602).
+
+ -- Ralf Treinen <treinen@debian.org>  Tue, 21 Nov 2000 11:00:18 +0100
+
+texmacs (0.3.0.5-1) unstable; urgency=low
+
+  * New upstream release
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 19 Nov 2000 18:59:43 +0100
+
+texmacs (0.3.0-3-1) unstable; urgency=low
+
+  * Initial Package (not released).
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 21 Oct 2000 12:07:51 +0200
+
+mode: debian-changelog
+End:

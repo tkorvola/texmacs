@@ -57,6 +57,10 @@
 	---
 	("other style" (interactive '("Document style:") 'init-style)))
     (=> (balloon (icon "tm_language.xpm") "Select a language")
+	("American"
+	 (begin
+	   (init-env "language" "american")
+	   (set-output-language "american")))
 	("British"
 	 (begin
 	   (init-env "language" "british")
@@ -69,10 +73,6 @@
 	 (begin
 	   (init-env "language" "dutch")
 	   (set-output-language "dutch")))
-	("English"
-	 (begin
-	   (init-env "language" "english")
-	   (set-output-language "english")))
 	("French"
 	 (begin
 	   (init-env "language" "french")

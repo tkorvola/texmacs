@@ -783,6 +783,9 @@ install_texmacs () {
     cerr << "TeXmacs]\n";
     exit (1);
   }
+  // [RT] Remove this stuff for the debian version since we do not
+  // want to depend on libguile9-dev for execution of texmacs
+  /* 
   if (!file_exists ("$GUILE_LOAD_PATH", "ice-9/boot-9.scm")) {
     int i;
     string guile_data    = var_eval_system ("guile-config info datadir");
@@ -802,6 +805,8 @@ install_texmacs () {
       fatal_error ("guile seems not to be installed on your system",
 		   "install_texmacs");
   }
+  */
+
 
   // Get TeXmacs user home path
   string root= get_env ("HOME");

@@ -121,6 +121,7 @@ locale_to_language (string s) {
 
 string
 language_to_locale (string s) {
+  if (s == "american") return "en_US";
   if (s == "british") return "en_GB";
   if (s == "czech") return "cs_CZ";
   if (s == "dutch") return "nl_NL";
@@ -144,7 +145,7 @@ get_locale_language () {
   if (env_lan != "") return locale_to_language (env_lan);
   env_lan= get_env ("GDM_LANG");
   if (env_lan != "") return locale_to_language (env_lan);
-  return "english";
+  return "american";
 }
 
 static string
@@ -180,6 +181,7 @@ get_date (string lan, string fm) {
 language
 text_language (string s) {
   if (resource<language> -> contains (s)) return language (s);
+  if (s == "american") return new text_language_rep (s, "us");
   if (s == "british") return new text_language_rep (s, "ukenglish");
   if (s == "czech") return new text_language_rep (s, "czech");
   if (s == "dutch") return new text_language_rep (s, "dutch");

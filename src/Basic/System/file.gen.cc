@@ -677,6 +677,10 @@ set_env (string var, string with) {
   char* _var = as_charp (var);
   char* _with= as_charp (with);
   setenv (_var, _with, 1);
+#os alpha-gnu-linux
+  char* _var = as_charp (var);
+  char* _with= as_charp (with);
+  setenv (_var, _with, 1);
 #os sun
   char* _varw= as_charp (var * "=" * with);
   (void) putenv (_varw);

@@ -49,6 +49,8 @@ dictionary_rep::load (string fname) {
 
 dictionary
 load_dictionary (string from, string to) {
+  if (to == "british" || to == "american")
+    to = "english";
   string name= from * "-" * to;
   if (resource<dictionary> -> contains (name))
     return dictionary (name);

@@ -768,10 +768,10 @@
 	(-> "font" (link prog-font-menu)))
     (-> "color" (link color-menu))
     (-> "language"
+	("American" (make-with "language" "american"))
 	("British" (make-with "language" "british"))
 	("Czech" (make-with "language" "czech"))
 	("Dutch" (make-with "language" "dutch"))
-	("English" (make-with "language" "english"))
 	("French" (make-with "language" "french"))
 	("German" (make-with "language" "german"))
 	("Hungarian" (make-with "language" "hungarian"))
@@ -1091,10 +1091,10 @@
     (-> "language"
 	("default" (init-default "language"))
 	---
+	("American" (init-env "language" "american"))
 	("British" (init-env "language" "british"))
 	("Czech" (init-env "language" "czech"))
 	("Dutch" (init-env "language" "dutch"))
-	("English" (init-env "language" "english"))
 	("French" (init-env "language" "french"))
 	("German" (init-env "language" "german"))
 	("Hungarian" (init-env "language" "hungarian"))
@@ -1261,10 +1261,10 @@
 	("preamble" (begin (init-env "preamble" "true") (update-buffer)))
 	("normal" (begin (init-env "preamble" "false") (update-buffer))))
     (-> "language"
+	("American" (set-output-language "american"))
 	("British" (set-output-language "british"))
 	("Czech" (set-output-language "czech"))
 	("Dutch" (set-output-language "dutch"))
-	("English" (set-output-language "english"))
 	("French" (set-output-language "french"))
 	("German" (set-output-language "german"))
 	("Hungarian" (set-output-language "hungarian"))

@@ -1,0 +1,94 @@
+#!/usr/bin/make -f
+# debian/rules for texmacs
+
+#export DH_VERBOSE=1
+export DH_COMPAT=3
+
+TMPDIR = `pwd`/debian/texmacs
+
+configure: configure-stamp
+configure-stamp:
+	dh_testdir
+	./configure\
+		--prefix=/usr/\
+		--libexecdir=/usr/lib/texmacs\
+		--datadir=/usr/share/texmacs\
+		--mandir=/usr/share/man
+	touch configure-stamp
+
+build: configure-stamp build-stamp
+build-stamp:
+	dh_testdir
+
+	(TARGET="MIXED_TEXMACS";\
+	  case "$(DEB_BUILD_ARCH)" in\
+	    i386) OPTFLAGS="-O3 -fexpensive-optimizations\
+		    -malign-loops=2 -malign-jumps=2 -malign-functions=2\
+		    -fno-exceptions -fno-rtti -fno-implicit-templates";;\
+	    sparc|sparc64) OPTFLAGS="-O2"; TARGET="STATIC_TEXMACS";;\
+	    powerpc) OPTFLAGS="-O3 -fsigned-char -fno-exceptions\
+		    -fno-rtti -fno-implicit-templates";;\
+	    m68k) OPTFLAGS="-ffloat-store";;\
+	    alpha) OPTFLAGS="-O2"; TARGET="STATIC_TEXMACS";;\
+	    *) OPTFLAGS="-O2";;\
+	 esac;\
+	 $(MAKE) CXXFLAGS="$$OPTFLAGS" LDBSTATIC="-lltdl" $$TARGET;\
+	)
+
+	touch build-stamp
+
+clean:
+	dh_testdir
+	dh_testroot
+	rm -f build-stamp configure-stamp
+	-$(MAKE) distclean
+	dh_clean
+
+install: build
+	dh_testdir
+	dh_testroot
+	dh_clean -k
+	dh_installdirs
+	$(MAKE) install DESTDIR=$(TMPDIR)
+
+binary-indep: build install
+
+binary-arch: build install
+	dh_testdir
+	dh_testroot
+	dh_installdocs
+	# put some things in the right place
+	# move docs
+	mv debian/texmacs/usr/share/texmacs/TeXmacs*/doc/dvi/texmacs.dvi\
+		 debian/texmacs/usr/share/doc/texmacs
+	cp debian/TeXmacs-small.xpm\
+		debian/texmacs/usr/share/pixmaps/TeXmacs-small.xpm
+	# remove fonts that are already in tetex
+	(cd debian/texmacs/usr/share/texmacs/TeXmacs*/fonts;\
+	 for f in cmex10 cmmi10 cmr10 cmsy10 msam10 msbm10 stmary10 wasy10;\
+	 	do rm tfm/$$f.tfm; done\
+	)
+	(cd debian/texmacs/usr/share/texmacs/TeXmacs-*;\
+	 ln -sf ../../common-licenses/GPL LICENSE)
+	dh_installmenu
+	dh_installmanpages
+	dh_installinfo
+	dh_installchangelogs 
+	dh_link
+	dh_strip
+	dh_compress
+	dh_fixperms
+	dh_installdeb
+	dh_shlibdeps
+	dh_gencontrol
+	dh_md5sums
+	dh_builddeb
+
+binary: binary-indep binary-arch
+.PHONY: build clean binary-indep binary-arch binary install configure
+
+
+
+
+
+

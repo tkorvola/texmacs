@@ -113,7 +113,9 @@ TeXmacs_main (int argc, char** argv) {
 	exit (0);
       }
       else if ((s == "-x") || (s == "manual")) {
-	system ("xdvi $TEXMACS_PATH/doc/dvi/texmacs.dvi &");
+	/* patched for Debian [RT] */
+	/* system ("xdvi $TEXMACS_PATH/doc/dvi/texmacs.dvi &"); */
+	system ("xdvi /usr/share/doc/texmacs/texmacs.dvi.gz &");
         exit (0);
       }
       else if ((s == "-Oc") || (s == "-no-char-clipping")) char_clip= FALSE;

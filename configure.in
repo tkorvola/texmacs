@@ -189,6 +189,23 @@ case "${host}" in
     CONFIG_WORD_MASK="0xfffffffc"
     CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
+ *alpha*-*-linux-gnu*)
+    AC_MSG_RESULT(final setup for an Alpha/GNU-Linux host)
+    CONFIG_OS="alpha-gnu-linux"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BSTATIC=""
+    CONFIG_BSHARED="-shared"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="8"
+    CONFIG_WORD_LENGTH_INC="7"
+    CONFIG_WORD_MASK="0xfffffffffffffff8"
+    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
+  ;;
   *sun*)
     AC_MSG_RESULT(final setup for a SUN/solaris host)
     CONFIG_OS="sun"
