@@ -2,7 +2,9 @@
 ## 12_config_amd64.dpatch by Ralf Treinen <treinen@debian.org>
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
-## DP: Configure.in block for x86_64 architectures
+## DP: Configure.in block for x86_64 architectures, and modfiy some
+## DP: type casts from (int) to (long) 
+## DP: thanks to Andreas Jochens for the patch
 
 if [ $# -lt 1 ]; then
     echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
@@ -23,32 +25,41 @@ esac
 exit 0
 
 @DPATCH@
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in texmacs-1.0.4-R3/configure.in
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4-R3/configure.in	2004-09-17 20:11:56.000000000 +0200
-+++ texmacs-1.0.4-R3/configure.in	2004-09-17 20:14:42.000000000 +0200
-@@ -376,6 +376,25 @@
-     CONFIG_WORD_MASK="0xfffffffc"
-     CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
-   ;;
-+  *x86_64*-*-linux-gnu*)
-+    AC_MSG_RESULT(final setup for an AMD/Intel x64 GNU-Linux host)
-+    CONFIG_OS="OPTERON_GNU_LINUX"
-+    CONFIG_OS_SUFFIX="opteron-gnu-linux"
-+    CONFIG_CX="$X_CFLAGS"
-+    CONFIG_CXXOPTIMIZE="-O2"
-+    CONFIG_LSTATIC="-static"
-+    CONFIG_LSHARED="-shared"
-+    CONFIG_LPATH="-Wl,-rpath,"
-+    CONFIG_LX="$X_LIBS -lXext -lX11"
-+    CONFIG_BSTATIC="-Wl, -Bstatic"
-+    CONFIG_BSHARED="-Wl, -Bdynamic"
-+    CONFIG_BPATH="-Wl,-rpath,"
-+    CONFIG_BX="$X_LIBS -lXext -lX11"
-+    CONFIG_WORD_LENGTH="8"
-+    CONFIG_WORD_LENGTH_INC="7"
-+    CONFIG_WORD_MASK="0xfffffffffffffff8"
-+    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
-+  ;;
-   mips-*-linux-gnu)
-     AC_MSG_RESULT(final setup for a Mips/GNU-linux host)
-     CONFIG_OS="MIPS_GNU_LINUX"
+diff -urNad texmacs-1.0.4.7/configure.in /tmp/dpep.6bkPcc/texmacs-1.0.4.7/configure.in
+--- texmacs-1.0.4.7/configure.in	2005-04-05 15:42:22.424091312 +0200
++++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/configure.in	2005-04-05 15:44:01.088092104 +0200
+@@ -388,8 +388,8 @@
+     CONFIG_LSHARED="-shared"
+     CONFIG_LPATH="-Wl,-rpath,"
+     CONFIG_LX="$X_LIBS -lXext -lX11"
+-    CONFIG_BSTATIC="-Wl, -Bstatic"
+-    CONFIG_BSHARED="-Wl, -Bdynamic"
++    CONFIG_BSTATIC="-Wl,-Bstatic"
++    CONFIG_BSHARED="-Wl,-Bdynamic"
+     CONFIG_BPATH="-Wl,-rpath,"
+     CONFIG_BX="$X_LIBS -lXext -lX11"
+     CONFIG_WORD_LENGTH="8"
+diff -urNad texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp
+--- texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp	2005-03-31 16:03:05.000000000 +0200
++++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp	2005-04-05 15:42:22.745042520 +0200
+@@ -83,7 +83,7 @@
+ inline double min (double i, double j) { if (i<j) return i; else return j; }
+ inline double max (double i, double j) { if (i>j) return i; else return j; }
+ inline int hash (int i) { return i; }
+-inline int hash (pointer ptr) { return (int) ptr; }
++inline int hash (pointer ptr) { return (long) ptr; }
+ inline int copy (int x) { return x; }
+ 
+ enum display_control { INDENT, UNINDENT, HRULE, LF };
+diff -urNad texmacs-1.0.4.7/src/Window/X/x_display.cpp /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Window/X/x_display.cpp
+--- texmacs-1.0.4.7/src/Window/X/x_display.cpp	2005-03-31 16:03:08.000000000 +0200
++++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Window/X/x_display.cpp	2005-04-05 15:42:22.746042368 +0200
+@@ -44,7 +44,7 @@
+     (xc1->sf!=xc2->sf) || (xc1->fg!=xc2->fg) || (xc1->bg!=xc2->bg); }
+ 
+ int hash (x_character xc) {
+-  return xc->c ^ ((int) xc->fng.rep) ^ xc->fg ^ xc->bg ^ xc->sf; }
++  return xc->c ^ ((long) xc->fng.rep) ^ xc->fg ^ xc->bg ^ xc->sf; }
+ 
+ void
+ x_display_rep::prepare_color (int sf, color fg, color bg) {

@@ -1,3 +1,12 @@
+texmacs (1:1.0.4.7-1) experimental; urgency=low
+
+  * New upstream release
+  * Patch 12_config_amd64: Spurious blanks in configure.in, replace some
+    type casts from (int) to (long). Should fix build-failure on
+    gcc-4.0/amd64. Many thanks to Andreas Jochens (closes: Bug#302566).
+
+ -- Ralf Treinen <treinen@debian.org>  Tue,  5 Apr 2005 15:47:38 +0200
+
 texmacs (1:1.0.4.6-1) experimental; urgency=low
 
   * New upstream release
