@@ -1,47 +1,58 @@
-#! /bin/sh -e
+#! /bin/sh /usr/share/dpatch/dpatch-run
 ## 12_config_amd64.dpatch by Ralf Treinen <treinen@debian.org>
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
-## DP: Configure.in block for x86_64 architectures, and modfiy some
-## DP: type casts from (int) to (long) 
+## DP: remove spurious entry, user better WORD_MASK for x86_64
+## DP: also, change some type casts from (int) to (long) 
 ## DP: thanks to Andreas Jochens for the patch
 
-if [ $# -lt 1 ]; then
-    echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
-    exit 1
-fi
-
-[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
-patch_opts="${patch_opts:--f --no-backup-if-mismatch} ${2:+-d $2}"
-
-case "$1" in
-    -patch) patch -p1 ${patch_opts} < $0;;
-    -unpatch) patch -R -p1 ${patch_opts} < $0;;
-    *)
-        echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
-        exit 1;;
-esac
-
-exit 0
 
 @DPATCH@
-diff -urNad texmacs-1.0.4.7/configure.in /tmp/dpep.6bkPcc/texmacs-1.0.4.7/configure.in
---- texmacs-1.0.4.7/configure.in	2005-04-05 15:42:22.424091312 +0200
-+++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/configure.in	2005-04-05 15:44:01.088092104 +0200
-@@ -388,8 +388,8 @@
-     CONFIG_LSHARED="-shared"
-     CONFIG_LPATH="-Wl,-rpath,"
-     CONFIG_LX="$X_LIBS -lXext -lX11"
+--- texmacs-1.0.5/configure.in
++++ /tmp/dpep.X3Lsyn/texmacs-1.0.5/configure.in
+@@ -378,29 +378,10 @@
+     CONFIG_WORD_MASK="0xfffffffc"
+     CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+   ;;
+-  *x86_64*-*-linux-gnu*)
+-    AC_MSG_RESULT(final setup for an AMD/Intel x64 GNU-Linux host)
+-    CONFIG_OS="OPTERON_GNU_LINUX"
+-    CONFIG_OS_SUFFIX="opteron-gnu-linux"
+-    CONFIG_CX="$X_CFLAGS"
+-    CONFIG_CXXOPTIMIZE="-O2"
+-    CONFIG_LSTATIC="-static"
+-    CONFIG_LSHARED="-shared"
+-    CONFIG_LPATH="-Wl,-rpath,"
+-    CONFIG_LX="$X_LIBS -lXext -lX11"
 -    CONFIG_BSTATIC="-Wl, -Bstatic"
 -    CONFIG_BSHARED="-Wl, -Bdynamic"
-+    CONFIG_BSTATIC="-Wl,-Bstatic"
-+    CONFIG_BSHARED="-Wl,-Bdynamic"
-     CONFIG_BPATH="-Wl,-rpath,"
+-    CONFIG_BPATH="-Wl,-rpath,"
+-    CONFIG_BX="$X_LIBS -lXext -lX11"
+-    CONFIG_WORD_LENGTH="8"
+-    CONFIG_WORD_LENGTH_INC="7"
+-    CONFIG_WORD_MASK="0xfffffffffffffff8"
+-    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
+-  ;;
+   x86_64-*-linux* | x86_64-*-freebsd*)
+     AC_MSG_RESULT(final setup for an AMD64/x86_64/GNU-linux host)
+     CONFIG_OS="GNU_LINUX"
+-    CONFIG_OS_SUFFIX="gnu-linux"
++    CONFIG_OS_SUFFIX="x86_64-gnu-linux"
+     CONFIG_CX="$X_CFLAGS"
+     CONFIG_CXXOPTIMIZE="-O3 -fexpensive-optimizations"
+     CONFIG_LFLAGS=""
+@@ -415,7 +396,7 @@
      CONFIG_BX="$X_LIBS -lXext -lX11"
      CONFIG_WORD_LENGTH="8"
-diff -urNad texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp
---- texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp	2005-03-31 16:03:05.000000000 +0200
-+++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp	2005-04-05 15:42:22.745042520 +0200
+     CONFIG_WORD_LENGTH_INC="7"
+-    CONFIG_WORD_MASK="0xfffffff8"
++    CONFIG_WORD_MASK="0xfffffffffffffff8"
+     CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
+   ;;
+   mips-*-linux*)
+
+--- texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp  
++++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp 
 @@ -83,7 +83,7 @@
  inline double min (double i, double j) { if (i<j) return i; else return j; }
  inline double max (double i, double j) { if (i>j) return i; else return j; }
@@ -51,9 +62,9 @@ diff -urNad texmacs-1.0.4.7/src/Classes/Abstract/basic.hpp /tmp/dpep.6bkPcc/texm
  inline int copy (int x) { return x; }
  
  enum display_control { INDENT, UNINDENT, HRULE, LF };
-diff -urNad texmacs-1.0.4.7/src/Window/X/x_display.cpp /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Window/X/x_display.cpp
---- texmacs-1.0.4.7/src/Window/X/x_display.cpp	2005-03-31 16:03:08.000000000 +0200
-+++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Window/X/x_display.cpp	2005-04-05 15:42:22.746042368 +0200
+
+--- texmacs-1.0.4.7/src/Window/X/x_display.cpp
++++ /tmp/dpep.6bkPcc/texmacs-1.0.4.7/src/Window/X/x_display.cpp	
 @@ -44,7 +44,7 @@
      (xc1->sf!=xc2->sf) || (xc1->fg!=xc2->fg) || (xc1->bg!=xc2->bg); }
  
@@ -63,3 +74,4 @@ diff -urNad texmacs-1.0.4.7/src/Window/X/x_display.cpp /tmp/dpep.6bkPcc/texmacs-
  
  void
  x_display_rep::prepare_color (int sf, color fg, color bg) {
+

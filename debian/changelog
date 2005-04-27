@@ -1,71 +1,75 @@
-texmacs (1:1.0.4.7-1) experimental; urgency=low
+texmacs (1:1.0.5-1) unstable; urgency=low
 
   * New upstream release
-  * Patch 12_config_amd64: Spurious blanks in configure.in, replace some
-    type casts from (int) to (long). Should fix build-failure on
-    gcc-4.0/amd64. Many thanks to Andreas Jochens (closes: Bug#302566).
+  * Modified patch 09_config_hppa64: adapt to new upstream
+  * Modified patch 05_maxima_detect: avoid bashism - use "which" instead
+    of "type -p"
+  * Removed patch 10_mupad - seems no longer to be necessary
+  * Modified patch 12_config_amd64: now relative to configure block
+    provided by upstream for amd64. Use better WORD_MASK, and remove
+    spurious entry for x86_64. Also, change some type casts from (int) to
+    (long) (thanks to Andreas Jochens for the patch).
 
- -- Ralf Treinen <treinen@debian.org>  Tue,  5 Apr 2005 15:47:38 +0200
+ -- Ralf Treinen <treinen@debian.org>  Wed, 27 Apr 2005 20:50:01 +0200
 
-texmacs (1:1.0.4.6-1) experimental; urgency=low
+texmacs (1:1.0.4-R3-5) unstable; urgency=low
 
-  * New upstream release
   * Rebuild the R plugin. Thanks to Albrecht Gebhardt for the proposed
-    patch. This makes it necessary to build-depend on r-base-core
-    (>=  2.0).
+    patch (closes: Bug#295715). This makes it necessary to build-depend
+    on r-base-core (>= 2.0).
   * Enhances r-base.
 
- -- Ralf Treinen <treinen@debian.org>  Sun, 20 Feb 2005 18:23:53 +0100
+ -- Ralf Treinen <treinen@debian.org>  Sun, 20 Feb 2005 09:28:55 +0100
 
-texmacs (1:1.0.4.5-1) experimental; urgency=low
+texmacs (1:1.0.4-R3-4) unstable; urgency=high
 
-  * New upstream release (closes: Bug#286321).
-  * Use epoch 1 to be in sync with the unstable branch
-  * Build-depend on guile-1.6 since this package contains guile-1.6-config
-  * Removed spurious "src-stamp" from the "clean" target
-  * Ported Magnus' changes from the unstable branch:
-    - Added dependency on xbase-clients to texmacs-common (closes: Bug#283912)
-    - Applied  Lionel Elie Mamane's patch, making configure detect the
-      correct arch (closes: Bug#283670)
-    - Added Makefile stamp so Makefile isn't run every time (closes:
-      #283671)
+  * Re-inserted dependency of the Makefile target on patch target.
+  * Undid recompression of manpage since this is done by a dpatch
+  * Removed mention of src-stamp in clean target since this file is 
+    not used.
 
- -- Ralf Treinen <treinen@debian.org>  Wed, 22 Dec 2004 09:19:31 +0100
+ -- Ralf Treinen <treinen@debian.org>  Wed, 22 Dec 2004 05:30:36 +0100
 
-texmacs (1.0.4.4-1) experimental; urgency=low
+texmacs (1:1.0.4-R3-3) unstable; urgency=high
+  
+  * Introduced an epoch in the version number to overwrite an accidential
+    upload of experimental version 1.0.4.4 to the unstable archive.
+  * Build-depend on guile-1.6 since this package contains guile-1.6-config.
+  * Moved dependency of xbase-clients from the texmacs-common package to
+    the texmacs package.
+  * Re-compress texmacs.1 manpage with maximal compression
 
-  * New upstream release
+ -- Ralf Treinen <treinen@debian.org>  Mon, 20 Dec 2004 09:47:35 +0100
 
- -- Ralf Treinen <treinen@debian.org>  Sun, 14 Nov 2004 17:58:48 +0100
+texmacs (1.0.4.4-2) unstable; urgency=high
 
-texmacs (1.0.4.3-1) experimental; urgency=low
+  * Applied  Lionel Elie Mamane's patch, making configure detect the
+    correct arch (closes: Bug#283670)
+  * Added dependency on xbase-clients (closes: Bug#283912)
+  * Added Makefile stamp so Makefile isn't run every time (closes:
+    #283671)
 
-  * New upstream release
+ -- Magnus Ekdahl <magnus@debian.org>  Sat,  4 Dec 2004 17:43:05 +0100
+
+texmacs (1.0.4-R3-2) unstable; urgency=low
+
   * Removed the "netpbm-nonfree" package from the Suggests list since
     ppmtogif is now in the netpbm package. Updated README.graphic-formats
     accordingly (closes: #271683).
   * Patch 12_config_amd64: configure.in block for amd64 architecture
     (closes: Bug#271991).
 
- -- Ralf Treinen <treinen@debian.org>  Sun, 17 Oct 2004 17:14:56 +0200
+ -- Ralf Treinen <treinen@debian.org>  Fri, 17 Sep 2004 20:16:49 +0200
 
-texmacs (1.0.4.2-1) experimental; urgency=low
+texmacs (1.0.4-R3-1) unstable; urgency=low
 
   * New upstream release
-  * Install upstream's texmacs.deskop file instead of our own.
-  * Removed spurious debian/missfonts.log file
-  
- -- Ralf Treinen <treinen@debian.org>  Thu,  2 Sep 2004 08:18:42 +0200
-
-texmacs (1.0.4.1-1) experimental; urgency=low
-
-  * New upstream release.
   * Remove spurious blank lines in control file to help woody backporters
     (closes: #265401). 
-  * Watch file for unstable upstream releases
-  * Removed patch 10_mupad - fixed by upstream.
+  * Install upstream's texmacs.deskop file instead of our own.
+  * Removed spurious debian/missfonts.log file
 
- -- Ralf Treinen <treinen@debian.org>  Mon, 16 Aug 2004 10:38:59 +0200
+ -- Ralf Treinen <treinen@debian.org>  Tue, 31 Aug 2004 22:07:57 +0200
 
 texmacs (1.0.4-R2-1) unstable; urgency=low
 

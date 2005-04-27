@@ -1,3 +1,2 @@
-# watch file for unstable texmacs releases
 version=2
-ftp://ftp.texmacs.org/pub/TeXmacs/targz/TeXmacs-(\d*\.\d*\.\d*\.\d*)-src\.tar\.gz
+ftp://ftp.texmacs.org/pub/TeXmacs/targz/TeXmacs-(\d*(\.\d*(\.\d*(-R\d*)?)?)?)-src\.tar\.gz

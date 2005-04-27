@@ -1,40 +1,22 @@
-#! /bin/sh -e
+#! /bin/sh /usr/share/dpatch/dpatch-run
 ## 09_config_hppa64.dpatch by Ralf Treinen <treinen@debian.org>
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: Configuration for hppa (thanks to Lamont Jones).
 
-if [ $# -lt 1 ]; then
-    echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
-    exit 1
-fi
-
-[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
-patch_opts="${patch_opts:--f --no-backup-if-mismatch} ${2:+-d $2}"
-
-case "$1" in
-    -patch) patch -p1 ${patch_opts} < $0;;
-    -unpatch) patch -R -p1 ${patch_opts} < $0;;
-    *)
-        echo "`basename $0`: script expects -patch|-unpatch as argument" >&2
-        exit 1;;
-esac
-
-exit 0
-
 @DPATCH@
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3-R2/configure.in
-+++ texmacs-1.0.3-R2/configure.in
-@@ -631,7 +631,7 @@
+--- texmacs-1.0.5/configure.in
++++ /tmp/dpep.2J3WUH/texmacs-1.0.5/configure.in
+@@ -673,7 +673,7 @@
      CONFIG_WORD_MASK="0xfffffffc"
      CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
    ;;
--  hppa64-*-linux-gnu*)
-+  hppa*-*-linux-gnu*)
+-  hppa-*-linux*)
++  hppa64-*-linux*)
      AC_MSG_RESULT(final setup for an HP PA_RISC/GNU-Linux host)
      CONFIG_OS="HPPA64_GNU_LINUX"
      CONFIG_OS_SUFFIX="hppa64-gnu-linux"
-@@ -646,9 +646,9 @@
+@@ -688,9 +688,9 @@
      CONFIG_BSHARED="-shared"
      CONFIG_BPATH="-Wl,-rpath,"
      CONFIG_BX="$X_LIBS -lXext -lX11"
@@ -47,4 +29,3 @@ exit 0
      CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
    ;;
    m68k-*-linux*)
-
