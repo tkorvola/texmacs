@@ -1,38 +1,12 @@
-texmacs (1:1.0.5-4) unstable; urgency=low
+texmacs (1:1.0.5.2-1) experimental; urgency=low
 
-  * Downgraded dependency of texmacs-common on texmacs to Recomends in
-    order to avoid circular dependency (closes: Bug#339926).  
-  * Texmacs now depends on "gs-gpl|gs" instead of merely Recommending gs. 
-  * debian/texmacs-common.menu: specify that the texmacs command is
-    provided by the package texmacs. Remove the corresponding
-    lintian-override since it is obsolte now.
-  * Acknowledge NMU (closes: Bug#334039).
-  * Removed some cruft from the end of debian/changelog.
-  * Updated FSF address in debian/copyright.
-  * Activated patch 10_mupad (fix perl invocation in perl script).
+  * New upstream release.
+  * debian/watch file version 3 and with regexp for experimental versions.
+  * Removed 12_config_amd64 since now incorporated by upstream.
+  * Patch 01_american: adapt the portion applying to the lisp code to the
+    new structure of the texmacs lisp library.
 
- -- Ralf Treinen <treinen@debian.org>  Sun, 27 Nov 2005 16:17:35 +0100
-
-texmacs (1:1.0.5-3.1) unstable; urgency=low
-
-  * Non-maintainer upload.
-  * work around gcc-4.0 FTBFS on some architectures
-
- -- LaMont Jones <lamont@debian.org>  Fri, 14 Oct 2005 19:28:41 +0000
-
-texmacs (1:1.0.5-3) unstable; urgency=low
-
-  * Rebuild with gcc-4.0.
-    - Patch gpp4.0_forward_declaration: forward declaration in case of 
-      mutually dependent classes.
-  * Desactivated patch 03_maxima since issue seems to be solved by upstream.
-  * Modified patch 04_axiom: call axiom with additional options "-noht"
-    and "-nogr" to work around bug #309727, as suggested by Dylan Thurston
-    (thanks!) (closes: Bug#316916).
-  * Standards-Version 3.6.2 (no change).
-  * debian/watch: version 3, fix regular expression for version numbers.
-
- -- Ralf Treinen <treinen@debian.org>  Sat, 16 Jul 2005 16:38:17 +0200
+ -- Ralf Treinen <treinen@debian.org>  Thu,  9 Jun 2005 09:11:57 +0200
 
 texmacs (1:1.0.5-2) unstable; urgency=low
 
@@ -906,3 +880,5 @@ texmacs (0.3.0-3-1) unstable; urgency=low
 
  -- Ralf Treinen <treinen@debian.org>  Sat, 21 Oct 2000 12:07:51 +0200
 
+mode: debian-changelog
+End:

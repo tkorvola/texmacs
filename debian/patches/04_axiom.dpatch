@@ -44,7 +44,7 @@ diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom
        dup2(p2[0],0); close(p2[0]); close(p2[1]);
 -      execlp("AXIOMsys","AXIOMsys","-noclef",0);
 -      fatal("exec AXIOMsys");
-+      execlp("/usr/bin/axiom","/usr/bin/axiom","-noclef","-noht","-nogr",0);
++      execlp("/usr/bin/axiom","/usr/bin/axiom","-noclef",0);
 +      fatal("exec /usr/bin/axiom");
      default: /* parent */
        close(p1[1]); close(p2[0]);

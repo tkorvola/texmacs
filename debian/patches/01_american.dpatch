@@ -1,44 +1,12 @@
-#! /bin/sh -e
-## 01_american.dpatch for the texmacs package
-## Ralf Treinen <treinen@debian.org>
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## 01_american.dpatch by Ralf Treinen <treinen@debian.org>
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
-## DP: replace language "english" by "british" and "american", and make
-## DP: the default language.
+## DP: Change language "english" to "american" in menus.
 
-[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
-patch_opts="${patch_opts:--f --no-backup-if-mismatch}"
-
-if [ $# -ne 1 ]; then
-    echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
-    exit 1
-fi
-case "$1" in
-       -patch) patch $patch_opts -p1 < $0;;
-       -unpatch) patch $patch_opts -E -p1 -R < $0;;
-        *)
-                echo >&2 "`basename $0`: script expects -patch|-unpatch as argum
-ent"
-                exit 1;;
-esac
-
-exit 0
 @DPATCH@
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp	2004-07-29 22:30:43.000000000 +0200
-+++ texmacs-1.0.4/src/Resource/Dictionaries/dictionary.cpp	2004-07-29 22:35:51.000000000 +0200
-@@ -45,6 +45,8 @@
- 
- dictionary
- load_dictionary (string from, string to) {
-+  if (to == "british" || to == "american")
-+    to = "english";
-   string name= from * "-" * to;
-   if (dictionary::instances -> contains (name))
-     return dictionary (name);
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Languages/text_language.cpp texmacs-1.0.4/src/Resource/Languages/text_language.cpp
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Languages/text_language.cpp	2004-07-29 22:27:34.000000000 +0200
-+++ texmacs-1.0.4/src/Resource/Languages/text_language.cpp	2004-07-29 22:37:08.000000000 +0200
+--- texmacs-1.0.5.2.orig/src/Resource/Languages/text_language.cpp
++++ texmacs-1.0.5.2/src/Resource/Languages/text_language.cpp
 @@ -99,6 +99,7 @@
  string
  locale_to_language (string s) {
@@ -56,11 +24,22 @@ diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/src/Resource/Languag
  }
  
  static string
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm	2004-07-29 22:29:33.000000000 +0200
-+++ texmacs-1.0.4/TeXmacs/progs/menus/menu-document.scm	2004-07-29 22:38:24.000000000 +0200
+--- texmacs-1.0.5.2.orig/src/Resource/Dictionaries/dictionary.cpp
++++ texmacs-1.0.5.2/src/Resource/Dictionaries/dictionary.cpp
+@@ -58,6 +58,8 @@
+ 
+ dictionary
+ load_dictionary (string from, string to) {
++  if (to == "british" || to == "american")
++    to = "english";
+   string name= from * "-" * to;
+   if (dictionary::instances -> contains (name))
+     return dictionary (name);
+
+--- ./TeXmacs/progs/generic/document-menu.scm	2005-05-24 17:09:16.000000000 +0200
++++ /tmp/dpep-work.rZyRJP/texmacs-1.0.5.2/TeXmacs/progs/generic/document-menu.scm	2005-06-08 20:24:35.000000000 +0200
 @@ -30,6 +30,10 @@
-   ("Other style" ... (interactive '("Document style:") 'init-style)))
+   ("Other style" (interactive init-style)))
  
  (menu-bind global-language-menu
 +  ("American"
@@ -81,7 +60,7 @@ diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/
    ("Finnish"
     (begin
       (init-language "finnish")
-@@ -290,11 +290,11 @@
+@@ -282,11 +282,11 @@
    (-> "Language"
        ("Default" (init-default "language"))
        ---
@@ -94,28 +73,12 @@ diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/
        ("Finnish" (init-language "finnish"))
        ("French" (init-language "french"))
        ("German" (init-language "german"))
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm	2004-07-29 22:29:35.000000000 +0200
-+++ texmacs-1.0.4/TeXmacs/progs/menus/menu-format.scm	2004-07-29 22:39:10.000000000 +0200
-@@ -353,11 +353,11 @@
-   ("Other" ... (interactive '("Color:") 'make-with-color)))
- 
- (menu-bind language-menu
-+  ("American" (make-with "language" "american"))
-   ("British" (make-with "language" "british"))
-   ("Czech" (make-with "language" "czech"))
-   ("Danish" (make-with "language" "danish"))
-   ("Dutch" (make-with "language" "dutch"))
--  ("English" (make-with "language" "english"))
-   ("Finnish" (make-with "language" "finnish"))
-   ("French" (make-with "language" "french"))
-   ("German" (make-with "language" "german"))
-diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm
---- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm	2004-07-29 22:29:39.000000000 +0200
-+++ texmacs-1.0.4/TeXmacs/progs/menus/menu-preferences.scm	2004-07-29 22:39:43.000000000 +0200
-@@ -46,11 +46,11 @@
- ;	  ("Normal" "normal")
- ;	  ("Advanced" "advanced"))
+diff -urNad --exclude=CVS --exclude=.svn ./TeXmacs/progs/texmacs/menus/preferences-menu.scm /tmp/dpep-work.rZyRJP/texmacs-1.0.5.2/TeXmacs/progs/texmacs/menus/preferences-menu.scm
+--- ./TeXmacs/progs/texmacs/menus/preferences-menu.scm	2005-05-24 17:09:16.000000000 +0200
++++ /tmp/dpep-work.rZyRJP/texmacs-1.0.5.2/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2005-06-08 20:25:55.000000000 +0200
+@@ -54,11 +54,11 @@
+ 	  ("On the footer" "footer")
+ 	  ("In popup windows" "popup"))
      (enum ("Language" "language")
 +	  ("American" "american")
  	  ("British" "british")
@@ -126,3 +89,19 @@ diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.4/TeXmacs/progs/menus/
  	  ("Finnish" "finnish")
  	  ("French" "french")
  	  ("German" "german")
+diff -urNad --exclude=CVS --exclude=.svn ./TeXmacs/progs/text/format-text-menu.scm /tmp/dpep-work.rZyRJP/texmacs-1.0.5.2/TeXmacs/progs/text/format-text-menu.scm
+--- ./TeXmacs/progs/text/format-text-menu.scm	2005-05-24 17:09:16.000000000 +0200
++++ /tmp/dpep-work.rZyRJP/texmacs-1.0.5.2/TeXmacs/progs/text/format-text-menu.scm	2005-06-08 20:26:39.000000000 +0200
+@@ -235,11 +235,11 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (menu-bind text-language-menu
++  ("American" (make-with "language" "american"))
+   ("British" (make-with "language" "british"))
+   ("Czech" (make-with "language" "czech"))
+   ("Danish" (make-with "language" "danish"))
+   ("Dutch" (make-with "language" "dutch"))
+-  ("English" (make-with "language" "english"))
+   ("Finnish" (make-with "language" "finnish"))
+   ("French" (make-with "language" "french"))
+   ("German" (make-with "language" "german"))

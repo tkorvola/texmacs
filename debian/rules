@@ -3,15 +3,6 @@
 
 # export DH_VERBOSE=1
 
-GCC4_ICES_HERE := arm m68k hppa
-DEB_HOST_ARCH_CPU ?= $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
-
-ifneq (,$(filter $(DEB_HOST_ARCH_CPU),$(GCC4_ICES_HERE)))
-	export CC=gcc-3.4
-	export CPP=cpp-3.4
-	export CXX=g++-3.4
-endif
-
 include /usr/share/dpatch/dpatch.make
 
 TMPDIR = `pwd`/debian/texmacs
@@ -106,6 +97,8 @@ install: build
 	-rm $(TMPDIR)/$(TMS)/plugins/octave/doc/COPYING
 	cd $(TMPDIR)/$(TMS) && ln -sf ../../common-licenses/GPL LICENSE
 	cd $(TMPDIR)/$(TMS)/langs/encoding && chmod a+x *.awk
+	cp debian/lintian-overrides \
+                debian/texmacs/usr/share/lintian/overrides/texmacs-common
 	# split packages
 	dh_movefiles -ptexmacs-common --sourcedir=debian/texmacs
 	-rm $(TMPDIR)/usr/share/man/man1/fig2ps.1.gz\
