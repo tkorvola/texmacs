@@ -86,8 +86,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (session-get-input-string)
-  (let* ((p (search-upwards 'input))
-	 (input (tree->stree (tm-subtree (rcons p 2))))
+  (let* ((t (tree-innermost 'input))
+	 (input (tree->stree (tree-ref t 2)))
 	 (s (verbatim-serialize (get-env "prog-language") input)))
     (substring s 0 (- (string-length s) 1))))
 
@@ -132,3 +132,7 @@
 (tm-define (structured-insert-down)
   (:inside input)
   (session-insert-input-below))
+
+(tm-define (structured-remove forwards?)
+  (:inside input)
+  (session-remove-input forwards?))

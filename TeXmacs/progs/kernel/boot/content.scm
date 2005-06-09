@@ -21,12 +21,18 @@
   (and (tree? t) (tree-compound? t)))
 
 (define-public (tree->list t)
-  (cons (tree-get-label t) (tree-get-children t)))
+  (cons (tree-label t) (tree-children t)))
 
 (define-public (tree-explode t)
   (if (atomic-tree? t)
       (tree->string t)
-      (cons (tree-get-label t) (tree-get-children t))))
+      (cons (tree-label t) (tree-children t))))
+
+(define-public (tree->path t)
+  (and (tree? t)
+       (let ((ip (tree-ip t)))
+	 (if (== (cAr ip) -5) #f
+	     (reverse ip)))))
 
 (define-public (tm? x)
   (or (string? x) (list? x) (tree? x)))
@@ -51,7 +57,7 @@
 	(else (== x y))))
 
 (define-public (tm-arity x)
-  (cond ((list? x) (length x))
+  (cond ((list? x) (- (length x) 1))
 	((string? x) 0)
 	(else (tree-arity x))))
 

@@ -65,15 +65,15 @@
 ;; Multi-purpose alignment
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (position-default) (noop))
-(tm-define (position-left) (noop))
-(tm-define (position-right) (noop))
-(tm-define (position-up) (noop))
-(tm-define (position-down) (noop))
-(tm-define (position-start) (noop))
-(tm-define (position-end) (noop))
-(tm-define (position-top) (noop))
-(tm-define (position-bottom) (noop))
+(tm-define (positioning-default) (noop))
+(tm-define (positioning-left) (noop))
+(tm-define (positioning-right) (noop))
+(tm-define (positioning-up) (noop))
+(tm-define (positioning-down) (noop))
+(tm-define (positioning-start) (noop))
+(tm-define (positioning-end) (noop))
+(tm-define (positioning-top) (noop))
+(tm-define (positioning-bottom) (noop))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree editing
@@ -81,23 +81,46 @@
 
 (tm-define (structured-insert forwards?)
   (:inside tree)
-  (branch-insert forwards?))
+  (with-innermost t 'tree
+    (if (== (tree-down-index t) 0) (set! t (tree-up t)))
+    (if (== (tm-car t) 'tree)
+	(with pos (tree-down-index t)
+	  (if forwards? (set! pos (1+ pos)))
+	  (tree-insert! t pos '(tree ""))
+	  (tree-go-to t pos 0)))))
+
+(tm-define (structured-remove forwards?)
+  (:inside tree)
+  (with-innermost t 'tree
+    (if (== (tree-down-index t) 0) (set! t (tree-up t)))
+    (if (== (tm-car t) 'tree)
+	(with pos (tree-down-index t)
+	  (cond (forwards?
+		 (tree-remove! t pos 1)
+		 (if (== pos (tree-arity t))
+		     (tree-go-to t :end)
+		     (tree-go-to t pos :start)))
+		((== pos 1) (tree-go-to t 0 :end))
+		(else (tree-remove t (- pos 1) 1)))))))
 
 (tm-define (structured-insert-up)
   (:inside tree)
-  (let* ((q (search-parent-upwards 'tree))
-	 (l (cAr q))
-	 (p (if (== l 0) (cDr q) q)))
-    (tm-assign p (tree2 'tree (string->tree "") (tm-subtree p)))
-    (tm-go-to (rcons* p 0 0))))
+  (with-innermost t 'tree
+    (if (!= (tree-down-index t) 0) (set! t (tree-down t)))
+    (tree-set! t `(tree "" ,t))
+    (tree-go-to t 0 0)))
 
 (tm-define (structured-insert-down)
   (:inside tree)
-  (let* ((q (search-parent-upwards 'tree))
-	 (l (cAr q))
-	 (p (if (== l 0) (cDr q) q)))
-    (tm-ins-unary p 'tree)
-    (tm-insert (rcons p 0) '(tree ""))))
+  (with-innermost t 'tree
+    (if (== (tree-down-index t) 0)
+	(with pos (tree-arity t)
+	  (tree-insert! t pos '(tree ""))
+	  (tree-go-to t pos 0))
+	(begin
+	  (set! t (tree-down t))
+	  (tree-set! t `(tree ,t ""))
+	  (tree-go-to t 1 0)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extra editing functions
@@ -164,41 +187,31 @@
 ;; Routines for floats
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;(define (make-insertion s)
-;  (insert-go-to
-;   (list 'float s
-;	 (if (string=? s "float") "tbh" "")
-;	 (list 'document ""))
-;   (list 2 0 0)))
+(tm-define (make-insertion s)
+  (:synopsis "Make an insertion of type @s.")
+  (with pos (if (== s "float") "tbh" "")
+    (insert-go-to (list 'float s pos (list 'document ""))
+		  (list 2 0 0))))
 
-;(define (position-insertion what flag)
-;"Allow/disallow a position for the inner float the caret in is.
-;what <char>   : position to allow/disallow
-;flag <boolean>: allow if true, disallow is false."
-;
-;  (let ((p (search-upwards 'float)))
-;    (if (nnull? p)
-;	(tm-assign
-;	 (rcons p 1)
-;	 (string->tree ((if flag
-;			    string-include
-;			    string-exclude) (tree->string
-;					     (tm-subtree (rcons p 1)))
-;			    what))))))
+(tm-define (insertion-positioning what flag)
+  (:synopsis "Allow/disallow the position @what for innermost float.")
+  (with-innermost t 'float
+    (let ((op (if flag string-union string-minus))
+	  (st (tree-ref t 1)))
+      (tree-set st (op (tree->string st) what)))))
 
-(define (test-insertion-position? what)
-  (let ((p (search-upwards 'float))
-	(c (string-ref what 0)))
-    (if (nnull? p)
-	(char-in-string? c (tree->string (tm-subtree (rcons p 1)))))))
+(define (test-insertion-positioning? what)
+  (with-innermost t 'float
+    (with c (string-ref what 0)
+      (char-in-string? c (tree->string (tree-ref t 1))))))
 
-(define (not-test-insertion-position? s)
-  (not (test-insertion-position? s)))
+(define (not-test-insertion-positioning? s)
+  (not (test-insertion-positioning? s)))
 
-(tm-define (toggle-insertion-position what)
-  (:check-mark "v" test-insertion-position?)
-  (position-insertion what (not-test-insertion-position? what)))
+(tm-define (toggle-insertion-positioning what)
+  (:check-mark "v" test-insertion-positioning?)
+  (insertion-positioning what (not-test-insertion-positioning? what)))
 
-(tm-define (toggle-insertion-position-not s)
-  (:check-mark "v" not-test-insertion-position?)
-  (toggle-insertion-position s))
+(tm-define (toggle-insertion-positioning-not s)
+  (:check-mark "v" not-test-insertion-positioning?)
+  (toggle-insertion-positioning s))
