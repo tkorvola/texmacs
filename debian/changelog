@@ -1,3 +1,13 @@
+texmacs (1:1.0.5.4-1) experimental; urgency=low
+
+  * New upstream release.
+  * Standards-Version 3.6.2 (no change).
+  * Removed patch 13_configure_hppa64 since fixed by usptream. Removed call
+    to "autoconf" from debian/rules, and dependency from the autoconf
+    package, since they are no longer needed.
+
+ -- Ralf Treinen <treinen@debian.org>  Thu, 23 Jun 2005 19:56:19 +0200
+
 texmacs (1:1.0.5.3-1) experimental; urgency=low
 
   * New upstream release

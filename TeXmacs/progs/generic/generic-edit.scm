@@ -12,7 +12,10 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (generic generic-edit))
+(texmacs-module (generic generic-edit)
+  (:use (utils library tree)
+	(utils library cursor)
+	(utils edit variants)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Basic editing via the keyboard
@@ -49,17 +52,121 @@
   (if (complete-try?) (noop)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Tree traversal
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (complex-context? t)
+  (and (nleaf? t) (nin? (tree-label t) '(concat document))))
+
+(tm-define (simple-context? t)
+  (or (leaf? t)
+      (and (tree-in? t '(concat document))
+	   (simple-context? (tree-down t)))))
+
+(tm-define (similar-complex-context? t)
+  (complex-context? t))
+
+(tm-define (document-context? t)
+  (tree-is? t 'document))
+
+(tm-define (traverse-right) (go-to-next-word))
+(tm-define (traverse-left) (go-to-previous-word))
+(tm-define (traverse-up) (noop))
+(tm-define (traverse-down) (noop))
+
+(tm-define (traverse-up)
+  (:context document-context?)
+  (go-to-previous-tag 'document))
+
+(tm-define (traverse-down)
+  (:context document-context?)
+  (go-to-next-tag 'document))
+
+(define (traverse-tree . l)
+  (cond ((null? l) (traverse-tree (tree-up (cursor-tree))))
+	((tree-in? (car l) '(concat document))
+	 (traverse-tree (tree-up (car l))))
+	(else (car l))))
+
+(define (traverse-label . l)
+  (tree-label (apply traverse-tree l)))
+
+(tm-define (traverse-previous)
+  (with-innermost t similar-complex-context?
+    (go-to-previous-tag (similar-to (tree-label t)))))
+
+(tm-define (traverse-next)
+  (with-innermost t similar-complex-context?
+    (go-to-next-tag (similar-to (tree-label t)))))
+
+(tm-define (traverse-first)
+  (go-to-repeat traverse-previous)
+  (structured-start))
+
+(tm-define (traverse-last)
+  (go-to-repeat traverse-next)
+  (structured-end))
+
+(tm-define (traverse-previous-section-title)
+  (go-to-previous-tag (similar-to 'section)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Structured editing
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (structured-insert forwards?) (insert-argument forwards?))
-(tm-define (structured-remove forwards?) (remove-structure-upwards))
+(tm-define (structured-remove forwards?) (remove-argument forwards?))
 (tm-define (structured-insert-up) (noop))
 (tm-define (structured-insert-down) (noop))
 (tm-define (structured-insert-start) (noop))
 (tm-define (structured-insert-end) (noop))
 (tm-define (structured-insert-top) (noop))
 (tm-define (structured-insert-bottom) (noop))
+
+(tm-define (structured-left)
+  (with-innermost t complex-context?
+    (with p (path-previous-argument (root-tree) (tree->path (tree-down t)))
+      (if (nnull? p) (go-to p)))))
+
+(tm-define (structured-right)
+  (with-innermost t complex-context?
+    (with p (path-next-argument (root-tree) (tree->path (tree-down t)))
+      (if (nnull? p) (go-to p)))))
+
+(tm-define (structured-up) (noop))
+(tm-define (structured-down) (noop))
+
+(tm-define (structured-start)
+  (with-innermost t complex-context?
+    (tree-go-to t :down :start)))
+
+(tm-define (structured-end)
+  (with-innermost t complex-context?
+    (tree-go-to t :down :end)))
+
+(tm-define (structured-exit-left)
+  (with-innermost t complex-context?
+    (tree-go-to t :start)))
+
+(tm-define (structured-exit-right)
+  (with-innermost t complex-context?
+    (tree-go-to t :end)))
+
+(tm-define (structured-first)
+  (go-to-repeat structured-left)
+  (structured-start))
+
+(tm-define (structured-last)
+  (go-to-repeat structured-right)
+  (structured-end))
+
+(tm-define (structured-top)
+  (go-to-repeat structured-up)
+  (structured-start))
+
+(tm-define (structured-bottom)
+  (go-to-repeat structured-down)
+  (structured-end))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Multi-purpose alignment
@@ -78,6 +185,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree editing
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tree-simple-context? t)
+  (and (nleaf? t)
+       (tree-is? t 'tree)
+       (simple-context? (tree-down t))))
 
 (tm-define (structured-insert forwards?)
   (:inside tree)
@@ -122,13 +234,52 @@
 	  (tree-set! t `(tree ,t ""))
 	  (tree-go-to t 1 0)))))
 
+(define (branch-active)
+  (with-innermost t 'tree
+    (with i (tree-down-index t)
+      (if (and (= i 0) (tree-is? t :up 'tree))
+	  (tree-up t)
+	  t))))
+
+(define (branch-go-to . l)
+  (apply tree-go-to l)
+  (if (tree-is? (cursor-tree) 'tree)
+      (with last (cAr l)
+	(if (nin? last '(:start :end)) (set! last :start))
+	(tree-go-to (cursor-tree) 0 last))))
+
+(tm-define (structured-left)
+  (:context tree-simple-context?)
+  (let* ((t (branch-active))
+	 (i (tree-down-index t)))
+    (if (> i 1) (branch-go-to t (- i 1) :end))))
+
+(tm-define (structured-right)
+  (:context tree-simple-context?)
+  (let* ((t (branch-active))
+	 (i (tree-down-index t)))
+    (if (and (!= i 0) (< i (- (tree-arity t) 1)))
+	(branch-go-to t (+ i 1) :start))))
+
+(tm-define (structured-up)
+  (:context tree-simple-context?)
+  (let* ((t (branch-active))
+	 (i (tree-down-index t)))
+    (if (!= i 0) (tree-go-to t 0 :end))))
+
+(tm-define (structured-down)
+  (:context tree-simple-context?)
+  (with-innermost t 'tree
+    (if (== (tree-down-index t) 0)
+	(branch-go-to t (quotient (tree-arity t) 2) :start))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extra editing functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (kill-line)
+(tm-define (kill-paragraph)
   (selection-set-start)
-  (go-end-line)
+  (go-end-paragraph)
   (selection-set-end)
   (clipboard-cut "primary"))
 

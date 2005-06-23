@@ -13,7 +13,19 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (table table-edit)
-  (:use (utils base environment) (utils edit variants)))
+  (:use (utils library tree)
+	(utils base environment)
+	(utils edit variants)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Some drd properties, which should go into table-drd.scm later on
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-group variant-tag (table-tag))
+(define-group similar-tag (table-tag))
+
+(define-group table-tag
+  tabular tabular* block block*)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Inserting rows and columns
@@ -40,6 +52,10 @@
   (:inside table)
   (table-insert-row #t))
 
+(tm-define (structured-remove forwards?)
+  (:inside table)
+  (table-remove-column forwards?))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Posititioning
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -63,6 +79,96 @@
 (tm-define (positioning-down)
   (:inside table)
   (cell-valign-down))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Structured traversal
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (similar-complex-context? t)
+  (:case cell row table tformat)
+  #f)
+
+(define (cell-context? t)
+  (and (tree-is? t 'cell)
+       (tree-is? t :up 'row)
+       (tree-is? t :up :up 'table)))
+
+(define (cell-not-at-top-context? t)
+  (and (cell-context? t)
+       (> (tree-index (tree-up t)) 0)))
+
+(define (cell-not-at-bottom-context? t)
+  (and (cell-context? t)
+       (< (tree-index (tree-up t)) (- (tree-arity (tree-up t 2)) 1))))
+
+(define (cell-move-absolute c row col)
+  (let* ((r (tree-up c))
+	 (t (tree-up r)))
+    (if (and (>= row 0) (< row (tree-arity t))
+	     (>= col 0) (< col (tree-arity r)))
+	(begin
+	  (tree-go-to c :start)
+	  (table-go-to (+ row 1) (+ col 1))))))
+
+(define (cell-move-relative c drow dcol)
+  (let* ((r (tree-up c))
+	 (t (tree-up r))
+	 (row (+ (tree-index r) drow))
+	 (col (+ (tree-index c) dcol)))
+    (cell-move-absolute c row col)))
+
+(tm-define (traverse-up)
+  (:context cell-not-at-top-context?)
+  (with-innermost c cell-not-at-top-context?
+    (cell-move-relative c -1 0)))
+
+(tm-define (traverse-down)
+  (:context cell-not-at-bottom-context?)
+  (with-innermost c cell-not-at-bottom-context?
+    (cell-move-relative c 1 0)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Structured movements
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (cell-simple-context? t)
+  (and (nleaf? t)
+       (simple-context? (tree-down t))
+       (cell-context? t)))
+
+(tm-define (structured-left)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (cell-move-relative c 0 -1)))
+
+(tm-define (structured-right)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (cell-move-relative c 0 1)))
+
+(tm-define (structured-up)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (cell-move-relative c -1 0)))
+
+(tm-define (structured-down)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (cell-move-relative c 1 0)))
+
+(tm-define (structured-exit-left)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (with t (tree-ref c :up :up)
+      (while (tree-in? t :up '(tformat document)) (set! t (tree-up t)))
+      (tree-go-to t :up :start))))
+
+(tm-define (structured-exit-right)
+  (:context cell-simple-context?)
+  (with-innermost c cell-simple-context?
+    (with t (tree-ref c :up :up)
+      (while (tree-in? t :up '(tformat document)) (set! t (tree-up t)))
+      (tree-go-to t :up :end))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Commands for tables
@@ -267,7 +373,8 @@
 	 (st  (table-cell-tree row -1)))
     (tree-search-subtree st (stree->tree '(eq-number)))))
 
-(tm-define (table-equation-numbered?)
+(tm-define (numbered?)
+  (:inside eqnarray eqnarray*)
   (if (table-search-number-equation) #t #f))
 
 (tm-define (table-number-equation)
@@ -282,7 +389,7 @@
 
 (define (table-inside-sub? t1 t2)
   (or (== t1 t2)
-      (and (in? (tree-label t2) '(tformat document))
+      (and (tree-in? t2 '(tformat document))
 	   (table-inside-sub? t1 (tree-up t2)))))
 
 (tm-define (table-inside? which)
@@ -292,10 +399,8 @@
 	 (tree-inside? t2 t1)
 	 (table-inside-sub? t1 (tree-up t2)))))
 
-(tm-define (table-toggle-number-equation)
-  (cond ((inside? 'equation) (variant-replace 'equation 'equation*))
-	((inside? 'equation*) (variant-replace 'equation* 'equation))
-	(else (if (or (table-inside? 'eqnarray) (table-inside? 'eqnarray*))
-		  (if (table-equation-numbered?)
-		      (table-nonumber-equation)
-		      (table-number-equation))))))
+(tm-define (toggle-number)
+  (:inside eqnarray eqnarray*)
+  (if (table-search-number-equation)
+      (table-nonumber-equation)
+      (table-number-equation)))

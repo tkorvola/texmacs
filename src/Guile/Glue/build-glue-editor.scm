@@ -42,10 +42,10 @@
   (path-insert-with insert_with (void path string content))
   (path-remove-with remove_with (void path string))
 
-  (position-new position_new (int))
-  (position-delete position_delete (void int))
-  (position-set position_set (void int path))
-  (position-get position_get (path int))
+  (position-new-path position_new (observer path))
+  (position-delete position_delete (void observer))
+  (position-set position_set (void observer path))
+  (position-get position_get (path observer))
 
   ;; general modification routines
   (inside? inside (bool tree_label))
@@ -60,6 +60,7 @@
   (make-arity make_compound (void tree_label int))
   (activate activate (void))
   (insert-argument insert_argument (void bool))
+  (remove-argument remove_argument (void bool))
   (make-with make_with (void string string))
   (make-mod-active make_mod_active (void tree_label))
   (make-style-with make_style_with (void string string))
@@ -129,8 +130,8 @@
   (table-extract-format table_extract_format (void))
   (table-insert-row table_insert_row (void bool))
   (table-insert-column table_insert_column (void bool))
-  (table-delete-row table_delete_row (void bool))
-  (table-delete-column table_delete_column (void bool))
+  (table-remove-row table_remove_row (void bool))
+  (table-remove-column table_remove_column (void bool))
   (table-nr-rows table_nr_rows (int))
   (table-nr-columns table_nr_columns (int))
   (table-which-row table_which_row (int))
@@ -174,6 +175,8 @@
   (go-end-line go_end_line (void))
   (go-page-up go_page_up (void))
   (go-page-down go_page_down (void))
+  (go-start-paragraph go_start_paragraph (void))
+  (go-end-paragraph go_end_paragraph (void))
   (go-to-label go_to_label (void string))
 
   ;; selections

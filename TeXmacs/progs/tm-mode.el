@@ -29,16 +29,16 @@
          tm-define tm-define-macro tm-property
 	 define-table define-preferences define-secure-symbols
          texmacs-modes and-let* case-lambda with
-	 with-innermost with-action with-mutator with-module
+	 with-innermost with-action with-mutator with-module with-cursor
 	 call/cc with-cc values receive map-in-order
          drd-group drd-table drd-dispatcher
          define-grammar drd-rule drd-rules assume menu-bind
          menu-extend menu-dynamic kbd-map kbd-wildcards kbd-commands
-         kbd-symbols setup-append-if when link promise
+         kbd-symbols setup-append-if when link promise while
 	 plugin-configure plugin-input-converters use-modules export
 	 import-from inherit-modules lazy-menu lazy-keyboard
 	 lazy-define lazy-format lazy-input-converter
-	 define-format converter with-aux
+	 define-format converter with-aux define-group
 	 dialogue delayed on-entry on-exit) "\\|")
       "\\)\\>")
      'font-lock-keyword-face)
@@ -46,7 +46,7 @@
      (concat "(\\("
       (mapconcat 'symbol-name
        '(texmacs-module define-macro define-public-macro define-table
-	 tm-define tm-define-macro tm-property
+	 tm-define tm-define-macro tm-property define-group
 	 menu-bind menu-extend plugin-configure
 	 plugin-input-converters define-format) "\\|")
       "\\)\\>[ 	]*\\((?\\)\\(\\sw+\\)\\>")
@@ -61,12 +61,13 @@
   (dolist (s '(with with-innermost receive
 	       with-environment with-environment* converter))
     (put s 'scheme-indent-function 2))
-  (dolist (s '(texmacs-module and-let* setup-append-if
-	       define-macro define-public-macro
+  (dolist (s '(texmacs-module and-let* setup-append-if define-group
+	       define-macro define-public-macro while
 	       tm-define tm-define-macro tm-property
 	       drd-group drd-table drd-dispatcher menu-bind
 	       menu-extend plugin-configure plugin-input-converters
-	       with-cc format with-aux with-mutator with-action with-module
+	       with-cc format with-aux with-mutator
+	       with-action with-module with-cursor
 	       interactive dialogue-user))
     (put s 'scheme-indent-function 1))
   (dolist (s '(cond call/cc values define-preferences menu-dynamic

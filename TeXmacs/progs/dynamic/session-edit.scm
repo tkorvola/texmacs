@@ -13,7 +13,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (dynamic session-edit)
-  (:use (dynamic fold-edit)))
+  (:use (utils library tree)
+	(utils library cursor)
+	(dynamic fold-edit)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Switches
@@ -70,6 +72,61 @@
   (:inside input)
   (:require (plugin-supports-completions? (get-env "prog-language")))
   (if (session-complete-try?) (noop)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Structured keyboard movements
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (input-simple-context? t)
+  (and (nleaf? t)
+       (simple-context? (tree-down t))
+       (or (tree-is? t 'input)
+	   (and (tree-is? t 'math) (tree-is? t :up 'input)))))
+
+(tm-define (document-context? t)
+  (:case document)
+  (:require (tree-is? t :up 'input))
+  #f)
+
+(tm-define (traverse-left)
+  (:inside input)
+  (go-to-remain-inside go-to-previous-word 'input))
+
+(tm-define (traverse-right)
+  (:inside input)
+  (go-to-remain-inside go-to-next-word 'input))
+
+(tm-define (traverse-up)
+  (:inside input)
+  (session-go-up))
+
+(tm-define (traverse-down)
+  (:inside input)
+  (session-go-down))
+
+(tm-define (traverse-previous)
+  (:inside input)
+  (session-go-up))
+
+(tm-define (traverse-next)
+  (:inside input)
+  (session-go-down))
+
+(tm-define (structured-left)
+  (:context input-simple-context?)
+  (noop))
+
+(tm-define (structured-right)
+  (:context input-simple-context?)
+  (noop))
+
+(tm-define (structured-up)
+  (:context input-simple-context?)
+  (go-to-remain-inside session-go-up 'session))
+
+(tm-define (structured-down)
+  (:context input-simple-context?)
+  (go-to-remain-inside session-go-down 'session))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Sessions

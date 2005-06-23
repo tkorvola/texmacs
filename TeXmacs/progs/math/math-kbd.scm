@@ -15,6 +15,7 @@
 (texmacs-module (math math-kbd)
   (:use
     (utils edit auto-close)
+    (generic format-edit)
     (math math-edit))
     (table table-edit))
 
@@ -43,7 +44,6 @@
 
   ("$" (go-end-with "mode" "math"))
   ("math $" (make-with "mode" "text"))
-  ("math *" (table-toggle-number-equation))
   ("`" (make-lprime "`"))
   ("'" (make-rprime "'"))
   ("math:greek '" (make-rprime "<dag>"))

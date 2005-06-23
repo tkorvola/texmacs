@@ -32,7 +32,7 @@ configure: Makefile
 Makefile: Makefile-stamp
 Makefile-stamp: patch
 	dh_testdir
-	autoconf
+#	autoconf
 	./configure $(confflags) \
 		$(OPTFLAGS) \
 		--prefix=/usr/\
@@ -72,7 +72,7 @@ clean: unpatch
 	rm -f build-stamp Makefile-stamp
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
 	-$(MAKE) distclean
-	-rm config.log misc/admin/admin.makefile configure
+	-rm config.log misc/admin/admin.makefile
 	dh_clean
 
 install: build
