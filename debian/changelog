@@ -1,3 +1,13 @@
+texmacs (1:1.0.5.5-1) experimental; urgency=low
+
+  * New upstream release.
+  * Removed patch 03_maxima since issue seems to be solved by upstream.
+  * Modified patch 04_axiom: call axiom with additional options "-noht"
+    and "-nogr" to work around bug #309727, as suggested by Dylan Thurston
+    (thanks!).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon,  4 Jul 2005 22:44:02 +0200
+
 texmacs (1:1.0.5.4-1) experimental; urgency=low
 
   * New upstream release.
