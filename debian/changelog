@@ -1,3 +1,11 @@
+texmacs (1:1.0.5.5-2) experimental; urgency=low
+
+  * Rebuild with gcc-4.0.
+    - Patch gpp4.0_forward_declaration: forward declaration in case of 
+      mutually dependent classes.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 16 Jul 2005 19:17:23 +0200
+
 texmacs (1:1.0.5.5-1) experimental; urgency=low
 
   * New upstream release.
