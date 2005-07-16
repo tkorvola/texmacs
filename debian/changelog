@@ -1,3 +1,17 @@
+texmacs (1:1.0.5-3) unstable; urgency=low
+
+  * Rebuild with gcc-4.0.
+    - Patch gpp4.0_forward_declaration: forward declaration in case of 
+      mutually dependent classes.
+  * Desactivated patch 03_maxima since issue seems to be solved by upstream.
+  * Modified patch 04_axiom: call axiom with additional options "-noht"
+    and "-nogr" to work around bug #309727, as suggested by Dylan Thurston
+    (thanks!) (closes: Bug#316916).
+  * Standards-Version 3.6.2 (no change).
+  * debian/watch: version 3, fix regular expression for version numbers.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat, 16 Jul 2005 16:38:17 +0200
+
 texmacs (1:1.0.5-2) unstable; urgency=low
 
   * Removed patch 09_config_hppa64: Fixed by upstream.

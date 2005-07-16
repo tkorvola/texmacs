@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Ralf Treinen <treinen@debian.org>
 Uploaders: Magnus Ekdahl <magnus@debian.org>
 Build-Depends: debhelper (>= 4.0), guile-1.6-dev, guile-1.6, xlibs-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, g++ (>= 4:3.3.3), autoconf, r-base-core (>= 2.0)
-Standards-Version: 3.6.1
+Standards-Version: 3.6.2
 
 Package: texmacs
 Architecture: any

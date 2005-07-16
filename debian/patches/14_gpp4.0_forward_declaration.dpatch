@@ -1,0 +1,31 @@
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## 14_gpp4.0_forward_declaration.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: use forward declaration for mutually dependent classes
+## DP: necessary for compilation with gcc-4.0
+
+@DPATCH@
+--- ./src/Typeset/env.hpp
++++ /tmp/dpep-work.y16aVb/texmacs-1.0.5/src/Typeset/env.hpp
+@@ -96,6 +96,8 @@
+ * The edit environment
+ ******************************************************************************/
+ 
++class edit_env;    // which is defined after class edit_env_rep
++
+ class edit_env_rep: public concrete_struct {
+ public:
+   display                      dis;
+
+--- ./src/Classes/Atomic/string.hpp
++++ /tmp/dpep-work.6KZMZz/texmacs-1.0.5/src/Classes/Atomic/string.hpp
+@@ -15,6 +15,8 @@
+ #define STRING_H
+ #include "basic.hpp"
+ 
++class string;      // which is defined after class string_rep
++
+ class string_rep: concrete_struct {
+   int n;
+   char* a;
