@@ -32,7 +32,6 @@ x_drawable_rep::x_drawable_rep (x_display dis2, int w2, int h2):
   gc          = dis->gc;
   cur_fg      = dis->black;
   cur_bg      = dis->white;
-  event_status= false;
 
   black       = dis->black;
   white       = dis->white;
@@ -56,9 +55,25 @@ x_drawable_rep::~x_drawable_rep () {
   if ((w>0) && (h>0)) XFreePixmap (dis->dpy, (Pixmap) win);
 }
 
-int
-x_drawable_rep::get_type () {
-  return PS_DEVICE_SCREEN;
+bool
+x_drawable_rep::is_x_drawable () {
+  return true;
+}
+
+x_drawable_rep*
+x_drawable_rep::as_x_drawable () {
+  return this;
+}
+
+void
+x_drawable_rep::get_extents (int& w2, int& h2) {
+  w2= w;
+  h2= h;
+}
+
+bool
+x_drawable_rep::interrupted (bool check) {
+  return dis->check_event (check? INTERRUPT_EVENT: INTERRUPTED_EVENT);
 }
 
 /******************************************************************************
@@ -272,6 +287,9 @@ x_drawable_rep::xpm_initialize (url file_name) {
       def= "lightgrey";
     }
     else bmcs(name)= 1;
+ /* FIXME: to avoid code duplication, replace this code by
+      a call to xpm_colors(), plus the appropriate code to
+      fill bmcs() & set first_name. */
 
     char* _def= as_charp (def);
     XColor exact, closest;
@@ -456,50 +474,3 @@ x_display_rep::image_gc (string name) {
 /******************************************************************************
 * Miscellaneous routines
 ******************************************************************************/
-
-void
-x_drawable_rep::next_page () {
-}
-
-bool
-x_drawable_rep::check_event (int type) {
-  bool status;
-  XEvent ev;
-  switch (type) {
-  case ANY_EVENT:
-    if (event_status) return true;
-    event_status= (XPending (dpy)>0);
-    break;
-  case INPUT_EVENT:
-    if (event_status) return true;
-    event_status= XCheckMaskEvent (dpy, KeyPressMask|ButtonPressMask, &ev);
-    if (event_status) XPutBackEvent (dpy, &ev);
-    break;
-  case MOTION_EVENT:
-    event_status= XCheckMaskEvent (dpy, PointerMotionMask, &ev);
-    if (event_status) XPutBackEvent (dpy, &ev);
-    break;
-  case DRAG_EVENT:
-    event_status= XCheckMaskEvent (dpy, ButtonMotionMask, &ev);
-    if (event_status) XPutBackEvent (dpy, &ev);
-    break;
-  case MENU_EVENT:
-    status= XCheckMaskEvent (dpy, ButtonMotionMask|ButtonReleaseMask, &ev);
-    if (status) XPutBackEvent (dpy, &ev);
-    return status;
-  case EVENT_STATUS:
-    break;
-  }
-  return event_status;
-}
-
-void
-x_drawable_rep::apply_shadow (SI x1, SI y1, SI x2, SI y2) {
-  if (this != dis->shadow) return;
-  outer_round (x1, y1, x2, y2);
-  decode (x1, y1);
-  decode (x2, y2);
-  dis->shadow_src->encode (x1, y1);
-  dis->shadow_src->encode (x2, y2);
-  dis->shadow_src->shadow_to_window (x1, y1, x2, y2);
-}

@@ -845,6 +845,7 @@ Optional Features:
   --disable-fastalloc     omit fast allocator for small objects
   --enable-debug=ARG      install a debugging enable executable -ggdb
   --enable-optimize=ARG   compile with optimizations guessed
+  --enable-warnings       print warning messages during compilation
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -852,7 +853,7 @@ Optional Packages:
   --with-x                use the X Window System
   --with-iconv=DIR        where to find iconv system
   --with-freetype=ARG     with freetype support ARG=linked
-  --with-imlib2=ARG     with imlib2 support ARG=yes
+  --with-imlib2=ARG       with imlib2 support ARG=no
 
 Some influential environment variables:
   CC          C compiler command
@@ -1216,7 +1217,7 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
 
 PACKAGE="TeXmacs"
-DEVEL_VERSION="1.0.5.5"
+DEVEL_VERSION="1.0.5.6"
 DEVEL_RELEASE="1"
 STABLE_VERSION="1.0.5"
 STABLE_RELEASE="1"
@@ -2466,8 +2467,18 @@ GUILE_VERSION=`guile --version | grep 'Guile \([0-9]\)' | sed 's/Guile \([0-9]*\
 echo "$as_me:$LINENO: result: $GUILE_VERSION" >&5
 echo "${ECHO_T}$GUILE_VERSION" >&6
 
+case "$GUILE_VERSION" in
+  1.0* | 1.1* | 1.2* | 1.3* | 1.4* | 1.5*)
+    CONFIG_GUILE_SERIAL="A"
+  ;;
+  *)
+    CONFIG_GUILE_SERIAL="B"
+  ;;
+esac
+
+
 #--------------------------------------------------------------------
-# Checks for libraries
+# Checks for include files and standard types
 #--------------------------------------------------------------------
 
 ac_ext=cc
@@ -2666,6 +2677,310 @@ ac_compile='$CXX -c $CXXFLAGS $CPPFLAGS conftest.$ac_ext >&5'
 ac_link='$CXX -o conftest$ac_exeext $CXXFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_cxx_compiler_gnu
 
+
+echo "$as_me:$LINENO: checking for ANSI C header files" >&5
+echo $ECHO_N "checking for ANSI C header files... $ECHO_C" >&6
+if test "${ac_cv_header_stdc+set}" = set; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+#include <stdlib.h>
+#include <stdarg.h>
+#include <string.h>
+#include <float.h>
+
+_ACEOF
+if { (eval echo "$as_me:$LINENO: \"$ac_cpp conftest.$ac_ext\"") >&5
+  (eval $ac_cpp conftest.$ac_ext) 2>conftest.er1
+  ac_status=$?
+  egrep -v '^ *\+' conftest.er1 >conftest.err
+  rm -f conftest.er1
+  cat conftest.err >&5
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } >/dev/null; then
+  if test -s conftest.err; then
+    ac_cpp_err=$ac_cxx_preproc_warn_flag
+  else
+    ac_cpp_err=
+  fi
+else
+  ac_cpp_err=yes
+fi
+if test -z "$ac_cpp_err"; then
+  ac_cv_header_stdc=yes
+else
+  echo "$as_me: failed program was:" >&5
+  cat conftest.$ac_ext >&5
+  ac_cv_header_stdc=no
+fi
+rm -f conftest.err conftest.$ac_ext
+
+if test $ac_cv_header_stdc = yes; then
+  # SunOS 4.x string.h does not declare mem*, contrary to ANSI.
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+#include <string.h>
+
+_ACEOF
+if (eval "$ac_cpp conftest.$ac_ext") 2>&5 |
+  egrep "memchr" >/dev/null 2>&1; then
+  :
+else
+  ac_cv_header_stdc=no
+fi
+rm -f conftest*
+
+fi
+
+if test $ac_cv_header_stdc = yes; then
+  # ISC 2.0.2 stdlib.h does not declare free, contrary to ANSI.
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+#include <stdlib.h>
+
+_ACEOF
+if (eval "$ac_cpp conftest.$ac_ext") 2>&5 |
+  egrep "free" >/dev/null 2>&1; then
+  :
+else
+  ac_cv_header_stdc=no
+fi
+rm -f conftest*
+
+fi
+
+if test $ac_cv_header_stdc = yes; then
+  # /bin/cc in Irix-4.0.5 gets non-ANSI ctype macros unless using -ansi.
+  if test "$cross_compiling" = yes; then
+  :
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+#include <ctype.h>
+#if ((' ' & 0x0FF) == 0x020)
+# define ISLOWER(c) ('a' <= (c) && (c) <= 'z')
+# define TOUPPER(c) (ISLOWER(c) ? 'A' + ((c) - 'a') : (c))
+#else
+# define ISLOWER(c) (('a' <= (c) && (c) <= 'i') \
+                     || ('j' <= (c) && (c) <= 'r') \
+                     || ('s' <= (c) && (c) <= 'z'))
+# define TOUPPER(c) (ISLOWER(c) ? ((c) | 0x40) : (c))
+#endif
+
+#define XOR(e, f) (((e) && !(f)) || (!(e) && (f)))
+int
+main ()
+{
+  int i;
+  for (i = 0; i < 256; i++)
+    if (XOR (islower (i), ISLOWER (i))
+        || toupper (i) != TOUPPER (i))
+      exit(2);
+  exit (0);
+}
+_ACEOF
+rm -f conftest$ac_exeext
+if { (eval echo "$as_me:$LINENO: \"$ac_link\"") >&5
+  (eval $ac_link) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } && { ac_try='./conftest$ac_exeext'
+  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
+  (eval $ac_try) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); }; }; then
+  :
+else
+  echo "$as_me: program exited with status $ac_status" >&5
+echo "$as_me: failed program was:" >&5
+cat conftest.$ac_ext >&5
+( exit $ac_status )
+ac_cv_header_stdc=no
+fi
+rm -f core core.* *.core conftest$ac_exeext conftest.$ac_objext conftest.$ac_ext
+fi
+fi
+fi
+echo "$as_me:$LINENO: result: $ac_cv_header_stdc" >&5
+echo "${ECHO_T}$ac_cv_header_stdc" >&6
+if test $ac_cv_header_stdc = yes; then
+
+cat >>confdefs.h <<\_ACEOF
+#define STDC_HEADERS 1
+_ACEOF
+
+fi
+
+# On IRIX 5.3, sys/types and inttypes.h are conflicting.
+
+
+
+
+
+
+
+
+
+for ac_header in sys/types.h sys/stat.h stdlib.h string.h memory.h strings.h \
+                  inttypes.h stdint.h unistd.h
+do
+as_ac_Header=`echo "ac_cv_header_$ac_header" | $as_tr_sh`
+echo "$as_me:$LINENO: checking for $ac_header" >&5
+echo $ECHO_N "checking for $ac_header... $ECHO_C" >&6
+if eval "test \"\${$as_ac_Header+set}\" = set"; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+$ac_includes_default
+
+#include <$ac_header>
+_ACEOF
+rm -f conftest.$ac_objext
+if { (eval echo "$as_me:$LINENO: \"$ac_compile\"") >&5
+  (eval $ac_compile) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } &&
+         { ac_try='test -s conftest.$ac_objext'
+  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
+  (eval $ac_try) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); }; }; then
+  eval "$as_ac_Header=yes"
+else
+  echo "$as_me: failed program was:" >&5
+cat conftest.$ac_ext >&5
+eval "$as_ac_Header=no"
+fi
+rm -f conftest.$ac_objext conftest.$ac_ext
+fi
+echo "$as_me:$LINENO: result: `eval echo '${'$as_ac_Header'}'`" >&5
+echo "${ECHO_T}`eval echo '${'$as_ac_Header'}'`" >&6
+if test `eval echo '${'$as_ac_Header'}'` = yes; then
+  cat >>confdefs.h <<_ACEOF
+#define `echo "HAVE_$ac_header" | $as_tr_cpp` 1
+_ACEOF
+
+fi
+
+done
+
+
+echo "$as_me:$LINENO: checking for time_t" >&5
+echo $ECHO_N "checking for time_t... $ECHO_C" >&6
+if test "${ac_cv_type_time_t+set}" = set; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+$ac_includes_default
+#ifdef F77_DUMMY_MAIN
+#  ifdef __cplusplus
+     extern "C"
+#  endif
+   int F77_DUMMY_MAIN() { return 1; }
+#endif
+int
+main ()
+{
+if ((time_t *) 0)
+  return 0;
+if (sizeof (time_t))
+  return 0;
+  ;
+  return 0;
+}
+_ACEOF
+rm -f conftest.$ac_objext
+if { (eval echo "$as_me:$LINENO: \"$ac_compile\"") >&5
+  (eval $ac_compile) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } &&
+         { ac_try='test -s conftest.$ac_objext'
+  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
+  (eval $ac_try) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); }; }; then
+  ac_cv_type_time_t=yes
+else
+  echo "$as_me: failed program was:" >&5
+cat conftest.$ac_ext >&5
+ac_cv_type_time_t=no
+fi
+rm -f conftest.$ac_objext conftest.$ac_ext
+fi
+echo "$as_me:$LINENO: result: $ac_cv_type_time_t" >&5
+echo "${ECHO_T}$ac_cv_type_time_t" >&6
+
+
+echo "$as_me:$LINENO: checking for intptr_t in C library" >&5
+echo $ECHO_N "checking for intptr_t in C library... $ECHO_C" >&6
+if test "${gdb_cv_have_intptr_t+set}" = set; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+#include <stdint.h>
+#ifdef F77_DUMMY_MAIN
+#  ifdef __cplusplus
+     extern "C"
+#  endif
+   int F77_DUMMY_MAIN() { return 1; }
+#endif
+int
+main ()
+{
+intptr_t foo = 0;
+	         return foo;
+  ;
+  return 0;
+}
+_ACEOF
+rm -f conftest.$ac_objext
+if { (eval echo "$as_me:$LINENO: \"$ac_compile\"") >&5
+  (eval $ac_compile) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } &&
+         { ac_try='test -s conftest.$ac_objext'
+  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
+  (eval $ac_try) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); }; }; then
+  gdb_cv_have_intptr_t=yes
+else
+  echo "$as_me: failed program was:" >&5
+cat conftest.$ac_ext >&5
+gdb_cv_have_intptr_t=no
+fi
+rm -f conftest.$ac_objext conftest.$ac_ext
+fi
+
+echo "$as_me:$LINENO: result: $gdb_cv_have_intptr_t" >&5
+echo "${ECHO_T}$gdb_cv_have_intptr_t" >&6
+CONFIG_HAVE_INTPTR_T=""
+if test $gdb_cv_have_intptr_t = yes; then
+  CONFIG_HAVE_INTPTR_T="#define HAVE_INTPTR_T"
+fi
+
+
+#--------------------------------------------------------------------
+# Checks for libraries and library functionality
+#--------------------------------------------------------------------
 
 echo "$as_me:$LINENO: checking for X" >&5
 echo $ECHO_N "checking for X... $ECHO_C" >&6
@@ -3839,6 +4154,86 @@ fi
 fi
 
 
+
+for ac_func in gettimeofday
+do
+as_ac_var=`echo "ac_cv_func_$ac_func" | $as_tr_sh`
+echo "$as_me:$LINENO: checking for $ac_func" >&5
+echo $ECHO_N "checking for $ac_func... $ECHO_C" >&6
+if eval "test \"\${$as_ac_var+set}\" = set"; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  cat >conftest.$ac_ext <<_ACEOF
+#line $LINENO "configure"
+#include "confdefs.h"
+/* System header to define __stub macros and hopefully few prototypes,
+    which can conflict with char $ac_func (); below.  */
+#include <assert.h>
+/* Override any gcc2 internal prototype to avoid an error.  */
+#ifdef __cplusplus
+extern "C"
+#endif
+/* We use char because int might match the return type of a gcc2
+   builtin and then its argument prototype would still apply.  */
+char $ac_func ();
+char (*f) ();
+
+#ifdef F77_DUMMY_MAIN
+#  ifdef __cplusplus
+     extern "C"
+#  endif
+   int F77_DUMMY_MAIN() { return 1; }
+#endif
+int
+main ()
+{
+/* The GNU C library defines this for functions which it implements
+    to always fail with ENOSYS.  Some functions are actually named
+    something starting with __ and the normal name is an alias.  */
+#if defined (__stub_$ac_func) || defined (__stub___$ac_func)
+choke me
+#else
+f = $ac_func;
+#endif
+
+  ;
+  return 0;
+}
+_ACEOF
+rm -f conftest.$ac_objext conftest$ac_exeext
+if { (eval echo "$as_me:$LINENO: \"$ac_link\"") >&5
+  (eval $ac_link) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } &&
+         { ac_try='test -s conftest$ac_exeext'
+  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
+  (eval $ac_try) 2>&5
+  ac_status=$?
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); }; }; then
+  eval "$as_ac_var=yes"
+else
+  echo "$as_me: failed program was:" >&5
+cat conftest.$ac_ext >&5
+eval "$as_ac_var=no"
+fi
+rm -f conftest.$ac_objext conftest$ac_exeext conftest.$ac_ext
+fi
+echo "$as_me:$LINENO: result: `eval echo '${'$as_ac_var'}'`" >&5
+echo "${ECHO_T}`eval echo '${'$as_ac_var'}'`" >&6
+if test `eval echo '${'$as_ac_var'}'` = yes; then
+  cat >>confdefs.h <<_ACEOF
+#define `echo "HAVE_$ac_func" | $as_tr_cpp` 1
+_ACEOF
+
+  CONFIG_GET_TIME_OF_DAY="#define USE_GET_TIME_OF_DAY 1"
+
+fi
+done
+
+
+
 echo "$as_me:$LINENO: checking for dlopen" >&5
 echo $ECHO_N "checking for dlopen... $ECHO_C" >&6
 if test "${ac_cv_func_dlopen+set}" = set; then
@@ -4049,7 +4444,6 @@ _ACEOF
 fi
 done
 
-    CONFIG_LDL="-ldl"
     CONFIG_BDL="-ldl"
     CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
   else
@@ -4119,7 +4513,6 @@ _ACEOF
 fi
 
     if test "$ac_cv_lib_dld_dld_link" = "yes"; then
-      CONFIG_LDL="-ldl"
       CONFIG_BDL="-ldl"
       CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
     else
@@ -4200,7 +4593,6 @@ fi
 done
 
       if test "$ac_cv_func_shl_load" = "yes"; then
-        CONFIG_LDL="-ldl"
         CONFIG_BDL="-ldl"
         CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
       else
@@ -4287,7 +4679,6 @@ done
     fi
   fi
 fi
-
 
 
 
@@ -4525,203 +4916,6 @@ ac_cpp='$CPP $CPPFLAGS'
 ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
 ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_c_compiler_gnu
-
-
-echo "$as_me:$LINENO: checking for ANSI C header files" >&5
-echo $ECHO_N "checking for ANSI C header files... $ECHO_C" >&6
-if test "${ac_cv_header_stdc+set}" = set; then
-  echo $ECHO_N "(cached) $ECHO_C" >&6
-else
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-#include <stdlib.h>
-#include <stdarg.h>
-#include <string.h>
-#include <float.h>
-
-_ACEOF
-if { (eval echo "$as_me:$LINENO: \"$ac_cpp conftest.$ac_ext\"") >&5
-  (eval $ac_cpp conftest.$ac_ext) 2>conftest.er1
-  ac_status=$?
-  egrep -v '^ *\+' conftest.er1 >conftest.err
-  rm -f conftest.er1
-  cat conftest.err >&5
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); } >/dev/null; then
-  if test -s conftest.err; then
-    ac_cpp_err=$ac_c_preproc_warn_flag
-  else
-    ac_cpp_err=
-  fi
-else
-  ac_cpp_err=yes
-fi
-if test -z "$ac_cpp_err"; then
-  ac_cv_header_stdc=yes
-else
-  echo "$as_me: failed program was:" >&5
-  cat conftest.$ac_ext >&5
-  ac_cv_header_stdc=no
-fi
-rm -f conftest.err conftest.$ac_ext
-
-if test $ac_cv_header_stdc = yes; then
-  # SunOS 4.x string.h does not declare mem*, contrary to ANSI.
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-#include <string.h>
-
-_ACEOF
-if (eval "$ac_cpp conftest.$ac_ext") 2>&5 |
-  egrep "memchr" >/dev/null 2>&1; then
-  :
-else
-  ac_cv_header_stdc=no
-fi
-rm -f conftest*
-
-fi
-
-if test $ac_cv_header_stdc = yes; then
-  # ISC 2.0.2 stdlib.h does not declare free, contrary to ANSI.
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-#include <stdlib.h>
-
-_ACEOF
-if (eval "$ac_cpp conftest.$ac_ext") 2>&5 |
-  egrep "free" >/dev/null 2>&1; then
-  :
-else
-  ac_cv_header_stdc=no
-fi
-rm -f conftest*
-
-fi
-
-if test $ac_cv_header_stdc = yes; then
-  # /bin/cc in Irix-4.0.5 gets non-ANSI ctype macros unless using -ansi.
-  if test "$cross_compiling" = yes; then
-  :
-else
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-#include <ctype.h>
-#if ((' ' & 0x0FF) == 0x020)
-# define ISLOWER(c) ('a' <= (c) && (c) <= 'z')
-# define TOUPPER(c) (ISLOWER(c) ? 'A' + ((c) - 'a') : (c))
-#else
-# define ISLOWER(c) (('a' <= (c) && (c) <= 'i') \
-                     || ('j' <= (c) && (c) <= 'r') \
-                     || ('s' <= (c) && (c) <= 'z'))
-# define TOUPPER(c) (ISLOWER(c) ? ((c) | 0x40) : (c))
-#endif
-
-#define XOR(e, f) (((e) && !(f)) || (!(e) && (f)))
-int
-main ()
-{
-  int i;
-  for (i = 0; i < 256; i++)
-    if (XOR (islower (i), ISLOWER (i))
-        || toupper (i) != TOUPPER (i))
-      exit(2);
-  exit (0);
-}
-_ACEOF
-rm -f conftest$ac_exeext
-if { (eval echo "$as_me:$LINENO: \"$ac_link\"") >&5
-  (eval $ac_link) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); } && { ac_try='./conftest$ac_exeext'
-  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
-  (eval $ac_try) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); }; }; then
-  :
-else
-  echo "$as_me: program exited with status $ac_status" >&5
-echo "$as_me: failed program was:" >&5
-cat conftest.$ac_ext >&5
-( exit $ac_status )
-ac_cv_header_stdc=no
-fi
-rm -f core core.* *.core conftest$ac_exeext conftest.$ac_objext conftest.$ac_ext
-fi
-fi
-fi
-echo "$as_me:$LINENO: result: $ac_cv_header_stdc" >&5
-echo "${ECHO_T}$ac_cv_header_stdc" >&6
-if test $ac_cv_header_stdc = yes; then
-
-cat >>confdefs.h <<\_ACEOF
-#define STDC_HEADERS 1
-_ACEOF
-
-fi
-
-# On IRIX 5.3, sys/types and inttypes.h are conflicting.
-
-
-
-
-
-
-
-
-
-for ac_header in sys/types.h sys/stat.h stdlib.h string.h memory.h strings.h \
-                  inttypes.h stdint.h unistd.h
-do
-as_ac_Header=`echo "ac_cv_header_$ac_header" | $as_tr_sh`
-echo "$as_me:$LINENO: checking for $ac_header" >&5
-echo $ECHO_N "checking for $ac_header... $ECHO_C" >&6
-if eval "test \"\${$as_ac_Header+set}\" = set"; then
-  echo $ECHO_N "(cached) $ECHO_C" >&6
-else
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-$ac_includes_default
-
-#include <$ac_header>
-_ACEOF
-rm -f conftest.$ac_objext
-if { (eval echo "$as_me:$LINENO: \"$ac_compile\"") >&5
-  (eval $ac_compile) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); } &&
-         { ac_try='test -s conftest.$ac_objext'
-  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
-  (eval $ac_try) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); }; }; then
-  eval "$as_ac_Header=yes"
-else
-  echo "$as_me: failed program was:" >&5
-cat conftest.$ac_ext >&5
-eval "$as_ac_Header=no"
-fi
-rm -f conftest.$ac_objext conftest.$ac_ext
-fi
-echo "$as_me:$LINENO: result: `eval echo '${'$as_ac_Header'}'`" >&5
-echo "${ECHO_T}`eval echo '${'$as_ac_Header'}'`" >&6
-if test `eval echo '${'$as_ac_Header'}'` = yes; then
-  cat >>confdefs.h <<_ACEOF
-#define `echo "HAVE_$ac_header" | $as_tr_cpp` 1
-_ACEOF
-
-fi
-
-done
 
 
 if test "${ac_cv_header_iconv_h+set}" = set; then
@@ -5163,7 +5357,7 @@ SAVE_CPPFLAGS="$CPPFLAGS"
 SAVE_LDFLAGS="$LDFLAGS"
 SAVE_LIBS="$LIBS"
 CONFIG_USE_IMLIB2=""
-if test "$with_imlib2" = "no" ; then
+if test "$with_imlib2" = "no" -o "$with_imlib2" = "" ; then
     echo "$as_me:$LINENO: result: disabling imlib2 support" >&5
 echo "${ECHO_T}disabling imlib2 support" >&6
 else
@@ -5315,7 +5509,7 @@ if { (eval echo "$as_me:$LINENO: \"$ac_link\"") >&5
 echo "${ECHO_T}yes" >&6
     CONFIG_USE_IMLIB2="#define USE_IMLIB2"
     IMLIB2_CFLAGS="$CPPFLAGS"
-    if test "$with_imlib2" = "linked" -o "$with_imlib2" = "" ; then
+    if test "$with_imlib2" = "linked" ; then
       IMLIB2_LDFLAGS="$LIBS"
       CONFIG_LINKED_IMLIB2="#define LINKED_IMLIB2"
     fi
@@ -5343,102 +5537,21 @@ LIBS="$SAVE_LIBS"
 
 
 #--------------------------------------------------------------------
-# Checks for library functions
-#--------------------------------------------------------------------
-
-
-for ac_func in gettimeofday
-do
-as_ac_var=`echo "ac_cv_func_$ac_func" | $as_tr_sh`
-echo "$as_me:$LINENO: checking for $ac_func" >&5
-echo $ECHO_N "checking for $ac_func... $ECHO_C" >&6
-if eval "test \"\${$as_ac_var+set}\" = set"; then
-  echo $ECHO_N "(cached) $ECHO_C" >&6
-else
-  cat >conftest.$ac_ext <<_ACEOF
-#line $LINENO "configure"
-#include "confdefs.h"
-/* System header to define __stub macros and hopefully few prototypes,
-    which can conflict with char $ac_func (); below.  */
-#include <assert.h>
-/* Override any gcc2 internal prototype to avoid an error.  */
-#ifdef __cplusplus
-extern "C"
-#endif
-/* We use char because int might match the return type of a gcc2
-   builtin and then its argument prototype would still apply.  */
-char $ac_func ();
-char (*f) ();
-
-#ifdef F77_DUMMY_MAIN
-#  ifdef __cplusplus
-     extern "C"
-#  endif
-   int F77_DUMMY_MAIN() { return 1; }
-#endif
-int
-main ()
-{
-/* The GNU C library defines this for functions which it implements
-    to always fail with ENOSYS.  Some functions are actually named
-    something starting with __ and the normal name is an alias.  */
-#if defined (__stub_$ac_func) || defined (__stub___$ac_func)
-choke me
-#else
-f = $ac_func;
-#endif
-
-  ;
-  return 0;
-}
-_ACEOF
-rm -f conftest.$ac_objext conftest$ac_exeext
-if { (eval echo "$as_me:$LINENO: \"$ac_link\"") >&5
-  (eval $ac_link) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); } &&
-         { ac_try='test -s conftest$ac_exeext'
-  { (eval echo "$as_me:$LINENO: \"$ac_try\"") >&5
-  (eval $ac_try) 2>&5
-  ac_status=$?
-  echo "$as_me:$LINENO: \$? = $ac_status" >&5
-  (exit $ac_status); }; }; then
-  eval "$as_ac_var=yes"
-else
-  echo "$as_me: failed program was:" >&5
-cat conftest.$ac_ext >&5
-eval "$as_ac_var=no"
-fi
-rm -f conftest.$ac_objext conftest$ac_exeext conftest.$ac_ext
-fi
-echo "$as_me:$LINENO: result: `eval echo '${'$as_ac_var'}'`" >&5
-echo "${ECHO_T}`eval echo '${'$as_ac_var'}'`" >&6
-if test `eval echo '${'$as_ac_var'}'` = yes; then
-  cat >>confdefs.h <<_ACEOF
-#define `echo "HAVE_$ac_func" | $as_tr_cpp` 1
-_ACEOF
-
-  CONFIG_GET_TIME_OF_DAY="#define USE_GET_TIME_OF_DAY 1"
-
-fi
-done
-
-
-
-#--------------------------------------------------------------------
 # Fixes for erroneous behaviour of gcc/g++ and guile on some systems
 #--------------------------------------------------------------------
 
-echo "$as_me:$LINENO: checking whether ... arguments behave correctly" >&5
-echo $ECHO_N "checking whether ... arguments behave correctly... $ECHO_C" >&6
+echo "$as_me:$LINENO: checking whether ... arguments bahave correctly" >&5
+echo $ECHO_N "checking whether ... arguments bahave correctly... $ECHO_C" >&6
+CXXFLAGS="`guile-config compile`"
 cat >conftest.$ac_ext <<_ACEOF
 #line $LINENO "configure"
 #include "confdefs.h"
 
-  void gh_enter (void (*call_back) (int, char**));
-  void install_guile (void (*call_back) (int, char**)) {
-    gh_enter ((void (*)(...)) ((void*) call_back)); }
+  #include <guile/gh.h>
+  #include <libguile.h>
+  typedef SCM (*FN)(...);
+  static SCM identity (SCM x) { return x; }
+  void declare () { gh_new_procedure ("identity", (FN) identity, 1, 0, 0); }
 
 #ifdef F77_DUMMY_MAIN
 #  ifdef __cplusplus
@@ -5481,6 +5594,7 @@ echo "${ECHO_T}no" >&6
 
 fi
 rm -f conftest.$ac_objext conftest.$ac_ext
+CXXFLAGS=""
 
 
 echo "$as_me:$LINENO: checking the size_t of guile strings" >&5
@@ -5818,22 +5932,22 @@ esac
 #--------------------------------------------------------------------
 
 CONFIG_CXXFLAGS=""
-CONFIG_CXXWARNING="-Wall -Wno-return-type"
 CONFIG_CXXTEMPLATE=""
 CONFIG_STD_SETENV="#define STD_SETENV"
 CONFIG_SO="so"
 CONFIG_LIB_PATH="LD_LIBRARY_PATH"
 CONFIG_CHMOD="chmod -f"
-CONFIG_DASH_I_DASH="-I-"
-
-case "$GUILE_VERSION" in
-  1.0* | 1.1* | 1.2* | 1.3* | 1.4* | 1.5*)
-    CONFIG_GUILE_SERIAL="A"
-  ;;
-  *)
-    CONFIG_GUILE_SERIAL="B"
-  ;;
-esac
+CONFIG_CX="$X_CFLAGS"
+CONFIG_CXXOPTIMIZE="-O2"
+CONFIG_BSTATIC="-Wl,-Bstatic"
+CONFIG_BSHARED="-Wl,-Bdynamic"
+CONFIG_BFLAGS=""
+CONFIG_BPATH="-Wl,-rpath,"
+CONFIG_BX="$X_LIBS -lXext -lX11"
+CONFIG_WORD_LENGTH="4"
+CONFIG_WORD_LENGTH_INC="3"
+CONFIG_WORD_MASK="0xfffffffc"
+CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
 
 ac_aux_dir=
 for ac_dir in $srcdir $srcdir/.. $srcdir/../..; do
@@ -5920,40 +6034,14 @@ case "${host}" in
 echo "${ECHO_T}final setup for an Intel/GNU-linux host" >&6
     CONFIG_OS="GNU_LINUX"
     CONFIG_OS_SUFFIX="gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXOPTIMIZE="-O3 -fexpensive-optimizations"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   x86_64-*-linux* | x86_64-*-freebsd*)
     echo "$as_me:$LINENO: result: final setup for an AMD64/x86_64/GNU-linux host" >&5
 echo "${ECHO_T}final setup for an AMD64/x86_64/GNU-linux host" >&6
     CONFIG_OS="GNU_LINUX"
     CONFIG_OS_SUFFIX="x86_64-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXOPTIMIZE="-O3 -fexpensive-optimizations"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
     CONFIG_WORD_LENGTH="8"
     CONFIG_WORD_LENGTH_INC="7"
     CONFIG_WORD_MASK="0xfffffffffffffff8"
@@ -5964,102 +6052,31 @@ echo "${ECHO_T}final setup for an AMD64/x86_64/GNU-linux host" >&6
 echo "${ECHO_T}final setup for a Mips/GNU-linux host" >&6
     CONFIG_OS="MIPS_GNU_LINUX"
     CONFIG_OS_SUFFIX="mips-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   mipsel-*-linux*)
     echo "$as_me:$LINENO: result: final setup for a MipsEL/GNU-linux host" >&5
 echo "${ECHO_T}final setup for a MipsEL/GNU-linux host" >&6
     CONFIG_OS="MIPSEL_GNU_LINUX"
     CONFIG_OS_SUFFIX="mipsel-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   arm*-*-linux*)
     echo "$as_me:$LINENO: result: final setup for an Arm/GNU-linux host" >&5
 echo "${ECHO_T}final setup for an Arm/GNU-linux host" >&6
     CONFIG_OS="ARM_GNU_LINUX"
     CONFIG_OS_SUFFIX="arm-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   powerpc-*-linux*)
     echo "$as_me:$LINENO: result: final setup for a PowerPC/GNU-linux host" >&5
 echo "${ECHO_T}final setup for a PowerPC/GNU-linux host" >&6
     CONFIG_OS="POWERPC_GNU_LINUX"
     CONFIG_OS_SUFFIX="powerpc-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXOPTIMIZE="-O3 -fexpensive-optimizations"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   *sun*)
     echo "$as_me:$LINENO: result: final setup for a SUN/solaris host" >&5
 echo "${ECHO_T}final setup for a SUN/solaris host" >&6
     CONFIG_OS="SUN"
     CONFIG_OS_SUFFIX="sun"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC=""
-    CONFIG_LSHARED="-G"
-    CONFIG_LPATH="-Wl,-R,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
     CONFIG_BSTATIC=""
     CONFIG_BSHARED=""
     CONFIG_BPATH="-Wl,-R,"
@@ -6075,18 +6092,7 @@ echo "${ECHO_T}final setup for a SUN/solaris host" >&6
 echo "${ECHO_T}final setup for a Sparc host running GNU/Linux" >&6
     CONFIG_OS="SPARC_GNU_LINUX"
     CONFIG_OS_SUFFIX="sparc-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXOPTIMIZE="-O3 -fexpensive-optimizations"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
     CONFIG_WORD_LENGTH="8"
     CONFIG_WORD_LENGTH_INC="7"
     CONFIG_WORD_MASK="0xfffffff8"
@@ -6098,18 +6104,8 @@ echo "${ECHO_T}final setup for a Sparc host running GNU/Linux" >&6
 echo "${ECHO_T}final setup for a DEC/alpha host" >&6
     CONFIG_OS="DEC"
     CONFIG_OS_SUFFIX="dec"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC=""
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
     CONFIG_BSTATIC=""
     CONFIG_BSHARED="-shared"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
     CONFIG_WORD_LENGTH="8"
     CONFIG_WORD_LENGTH_INC="7"
     CONFIG_WORD_MASK="0xfffffffffffffff8"
@@ -6121,16 +6117,8 @@ echo "${ECHO_T}final setup for a DEC/alpha host" >&6
 echo "${ECHO_T}final setup for an Alpha/GNU-Linux host" >&6
     CONFIG_OS="ALPHA_GNU_LINUX"
     CONFIG_OS_SUFFIX="alpha-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
     CONFIG_BSTATIC=""
     CONFIG_BSHARED="-shared"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
     CONFIG_WORD_LENGTH="8"
     CONFIG_WORD_LENGTH_INC="7"
     CONFIG_WORD_MASK="0xfffffffffffffff8"
@@ -6141,22 +6129,6 @@ echo "${ECHO_T}final setup for an Alpha/GNU-Linux host" >&6
 echo "${ECHO_T}final setup for an IBM S/390 GNU-Linux host" >&6
     CONFIG_OS="S390"
     CONFIG_OS_SUFFIX="s390"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
     CONFIG_STD_SETENV=""
   ;;
   *-*-cygwin)
@@ -6164,22 +6136,7 @@ echo "${ECHO_T}final setup for an IBM S/390 GNU-Linux host" >&6
 echo "${ECHO_T}final setup for cygwin" >&6
     CONFIG_OS="CYGWIN"
     CONFIG_OS_SUFFIX="cygwin"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS="-Wl,-stack,8388608"
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
     CONFIG_BFLAGS="-Wl,-stack,8388608"
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
 #    CXX="export CYGWIN=check_case:strict; $CXX"
 #    AC_SUBST(CXX)
   ;;
@@ -6187,21 +6144,9 @@ echo "${ECHO_T}final setup for cygwin" >&6
     echo "$ac_t""final setup for a PowerPC/Darwin host" 1>&6
     CONFIG_OS="POWERPC_APPLE_DARWIN"
     CONFIG_OS_SUFFIX="powerpc-apple-darwin"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXFLAGS="-I${prefix}/include"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-dynamiclib -undefined suppress -flat_namespace"
-    CONFIG_LPATH=
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_LDL="-L${prefix}/lib -ldl"
     CONFIG_BSHARED=
     CONFIG_BPATH=
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
     CONFIG_SO="dylib"
     CONFIG_LIB_PATH="DYLD_LIBRARY_PATH"
   ;;
@@ -6210,16 +6155,8 @@ echo "${ECHO_T}final setup for cygwin" >&6
 echo "${ECHO_T}final setup for an Itanium/GNU-Linux host" >&6
     CONFIG_OS="IA64_GNU_LINUX"
     CONFIG_OS_SUFFIX="ia64-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
     CONFIG_BSTATIC=""
     CONFIG_BSHARED="-shared"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
     CONFIG_WORD_LENGTH="8"
     CONFIG_WORD_LENGTH_INC="7"
     CONFIG_WORD_MASK="0xfffffffffffffff8"
@@ -6230,79 +6167,28 @@ echo "${ECHO_T}final setup for an Itanium/GNU-Linux host" >&6
 echo "${ECHO_T}final setup for an HP PA_RISC/GNU-Linux host" >&6
     CONFIG_OS="HPPA64_GNU_LINUX"
     CONFIG_OS_SUFFIX="hppa64-gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
     CONFIG_CXXFLAGS="$CONFIG_CXXFLAGS -fPIC"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
     CONFIG_BSTATIC=""
     CONFIG_BSHARED="-shared"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
   ;;
   m68k-*-linux*)
     echo "$as_me:$LINENO: result: final setup for a Motorola 68xxx host" >&5
 echo "${ECHO_T}final setup for a Motorola 68xxx host" >&6
     CONFIG_OS="M68K"
     CONFIG_OS_SUFFIX="m68k"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   *-linux*)
     echo "$as_me:$LINENO: result: final setup for an unknown host running GNU/Linux" >&5
 echo "${ECHO_T}final setup for an unknown host running GNU/Linux" >&6
     CONFIG_OS="GNU_LINUX"
     CONFIG_OS_SUFFIX="gnu-linux"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
   *sgi-irix*)
     echo "$ac_t""final setup for a SGI/Irix host" 1>&6
     CONFIG_OS="IRIX"
     CONFIG_OS_SUFFIX="irix"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
     CONFIG_CXXFLAGS=""
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH=""
     X_LIBS=-L/usr/lib32
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
     CONFIG_BSTATIC=""
     CONFIG_BSHARED=""
     CONFIG_BPATH=""
@@ -6313,7 +6199,6 @@ echo "${ECHO_T}final setup for an unknown host running GNU/Linux" >&6
     CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
     CONFIG_STD_SETENV=""
     CONFIG_CHMOD="chmod"
-    CONFIG_DASH_I_DASH=""
     CONFIG_LIB_PATH="LD_LIBRARYN32_PATH"
   ;;
   *)
@@ -6321,22 +6206,6 @@ echo "${ECHO_T}final setup for an unknown host running GNU/Linux" >&6
 echo "${ECHO_T}final setup for an unsupported host" >&6
     CONFIG_OS="UNKNOWN"
     CONFIG_OS_SUFFIX="unknown"
-    CONFIG_CX="$X_CFLAGS"
-    CONFIG_CXXOPTIMIZE="-O2"
-    CONFIG_LFLAGS=""
-    CONFIG_LSTATIC="-static"
-    CONFIG_LSHARED="-shared"
-    CONFIG_LPATH="-Wl,-rpath,"
-    CONFIG_LX="$X_LIBS -lXext -lX11"
-    CONFIG_BFLAGS=""
-    CONFIG_BSTATIC="-Wl,-Bstatic"
-    CONFIG_BSHARED="-Wl,-Bdynamic"
-    CONFIG_BPATH="-Wl,-rpath,"
-    CONFIG_BX="$X_LIBS -lXext -lX11"
-    CONFIG_WORD_LENGTH="4"
-    CONFIG_WORD_LENGTH_INC="3"
-    CONFIG_WORD_MASK="0xfffffffc"
-    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
   ;;
 esac
 
@@ -6345,20 +6214,20 @@ esac
 #--------------------------------------------------------------------
 
 case "$GXX_VERSION" in
-     3.*)
+     3.* | 4.*)
 	 CONFIG_BSTATIC="-static"
 	 CONFIG_BSHARED="-dynamic"
      ;;
 esac
 
 #--------------------------------------------------------------------
-# Enable debug and optimizations
+# Enable debugging, optimizations and warnings
 #--------------------------------------------------------------------
 
 optimize_default="yes"
 
 case "$GXX_VERSION" in
-    3.3.3 | 3.3.4)
+    3.3.3 | 3.3.4 | 4.*)
     ;;
     2.96 | 3.0 | 3.0.* | 3.1 | 3.1.* | 3.2 | 3.2.* | 3.3 | 3.3.*)
 	case "${host}" in
@@ -6374,6 +6243,15 @@ echo "$as_me: WARNING: using g++ 3.*, optimize without inline by default" >&2;}
 	  ;;
 	esac
     ;;
+esac
+
+case "$GXX_VERSION" in
+  none)
+    CONFIG_CXXWARNING="";
+  ;;
+  *)
+    CONFIG_CXXWARNING="-Wall -Wno-return-type"
+  ;;
 esac
 
 # Check whether --enable-debug or --disable-debug was given.
@@ -6432,16 +6310,30 @@ echo "${ECHO_T}disabling optimizations" >&6 ;;
 echo "${ECHO_T}customizing optimizations, $enable_optimize" >&6 ;;
 esac
 
+# Check whether --enable-warnings or --disable-warnings was given.
+if test "${enable_warnings+set}" = set; then
+  enableval="$enable_warnings"
+
+else
+  enable_warnings="yes"
+fi;
+case "$enable_warnings" in
+    yes)
+	echo "$as_me:$LINENO: result: enabling warning flags $CONFIG_CXXWARNING" >&5
+echo "${ECHO_T}enabling warning flags $CONFIG_CXXWARNING" >&6 ;;
+    no)
+        CONFIG_CXXWARNING=""
+	echo "$as_me:$LINENO: result: disabling warning flags" >&5
+echo "${ECHO_T}disabling warning flags" >&6 ;;
+    *)
+        CONFIG_CXXWARNING="$enable_warnings"
+	echo "$as_me:$LINENO: result: enabling warning flags $CONFIG_CXXWARNING" >&5
+echo "${ECHO_T}enabling warning flags $CONFIG_CXXWARNING" >&6 ;;
+esac
+
 #--------------------------------------------------------------------
 # Substitute TeXmacs specific configuration parameters
 #--------------------------------------------------------------------
-
-
-
-
-
-
-
 
 
 
@@ -6579,7 +6471,7 @@ fi
 # Done
 #--------------------------------------------------------------------
 
-ac_config_files="$ac_config_files Makefile:Makefile.in src/common.makefile:src/common.makefile.in src/System/tm_configure.hpp:src/System/tm_configure.in misc/admin/admin.makefile:misc/admin/admin.makefile.in misc/doxygen/Doxyfile:misc/doxygen/Doxyfile.in misc/man/texmacs.1:misc/man/texmacs.1.in misc/rpm/TeXmacs.spec:misc/rpm/TeXmacs.spec.in misc/scripts/fig2ps:misc/scripts/fig2ps.in misc/scripts/texmacs:misc/scripts/texmacs.in TeXmacs/examples/plugins/dynlink/Makefile:TeXmacs/examples/plugins/dynlink/Makefile.in"
+ac_config_files="$ac_config_files Makefile:Makefile.in src/makefile:src/makefile.in src/System/tm_configure.hpp:src/System/tm_configure.in misc/admin/admin.makefile:misc/admin/admin.makefile.in misc/doxygen/Doxyfile:misc/doxygen/Doxyfile.in misc/man/texmacs.1:misc/man/texmacs.1.in misc/rpm/TeXmacs.spec:misc/rpm/TeXmacs.spec.in misc/scripts/fig2ps:misc/scripts/fig2ps.in misc/scripts/texmacs:misc/scripts/texmacs.in TeXmacs/examples/plugins/dynlink/Makefile:TeXmacs/examples/plugins/dynlink/Makefile.in"
 cat >confcache <<\_ACEOF
 # This file is a shell script that caches the results of configure
 # tests run on this system so they can be shared between configure
@@ -7077,7 +6969,7 @@ do
   case "$ac_config_target" in
   # Handling of arguments.
   "Makefile" ) CONFIG_FILES="$CONFIG_FILES Makefile:Makefile.in" ;;
-  "src/common.makefile" ) CONFIG_FILES="$CONFIG_FILES src/common.makefile:src/common.makefile.in" ;;
+  "src/makefile" ) CONFIG_FILES="$CONFIG_FILES src/makefile:src/makefile.in" ;;
   "src/System/tm_configure.hpp" ) CONFIG_FILES="$CONFIG_FILES src/System/tm_configure.hpp:src/System/tm_configure.in" ;;
   "misc/admin/admin.makefile" ) CONFIG_FILES="$CONFIG_FILES misc/admin/admin.makefile:misc/admin/admin.makefile.in" ;;
   "misc/doxygen/Doxyfile" ) CONFIG_FILES="$CONFIG_FILES misc/doxygen/Doxyfile:misc/doxygen/Doxyfile.in" ;;
@@ -7183,12 +7075,14 @@ s,@CXXFLAGS@,$CXXFLAGS,;t t
 s,@ac_ct_CXX@,$ac_ct_CXX,;t t
 s,@GUILE_CFLAGS@,$GUILE_CFLAGS,;t t
 s,@GUILE_LDFLAGS@,$GUILE_LDFLAGS,;t t
+s,@CONFIG_GUILE_SERIAL@,$CONFIG_GUILE_SERIAL,;t t
 s,@CXXCPP@,$CXXCPP,;t t
+s,@CONFIG_HAVE_INTPTR_T@,$CONFIG_HAVE_INTPTR_T,;t t
 s,@X_CFLAGS@,$X_CFLAGS,;t t
 s,@X_PRE_LIBS@,$X_PRE_LIBS,;t t
 s,@X_LIBS@,$X_LIBS,;t t
 s,@X_EXTRA_LIBS@,$X_EXTRA_LIBS,;t t
-s,@CONFIG_LDL@,$CONFIG_LDL,;t t
+s,@CONFIG_GET_TIME_OF_DAY@,$CONFIG_GET_TIME_OF_DAY,;t t
 s,@CONFIG_BDL@,$CONFIG_BDL,;t t
 s,@CONFIG_DYNAMIC_LINKING@,$CONFIG_DYNAMIC_LINKING,;t t
 s,@CPP@,$CPP,;t t
@@ -7203,7 +7097,6 @@ s,@CONFIG_USE_IMLIB2@,$CONFIG_USE_IMLIB2,;t t
 s,@CONFIG_LINKED_IMLIB2@,$CONFIG_LINKED_IMLIB2,;t t
 s,@IMLIB2_CFLAGS@,$IMLIB2_CFLAGS,;t t
 s,@IMLIB2_LDFLAGS@,$IMLIB2_LDFLAGS,;t t
-s,@CONFIG_GET_TIME_OF_DAY@,$CONFIG_GET_TIME_OF_DAY,;t t
 s,@CONFIG_DOTS@,$CONFIG_DOTS,;t t
 s,@CONFIG_GUILE_STR_SIZE_T@,$CONFIG_GUILE_STR_SIZE_T,;t t
 s,@CONFIG_CXXDIALECT@,$CONFIG_CXXDIALECT,;t t
@@ -7223,11 +7116,6 @@ s,@CONFIG_CXXWARNING@,$CONFIG_CXXWARNING,;t t
 s,@CONFIG_CXXTEMPLATE@,$CONFIG_CXXTEMPLATE,;t t
 s,@CONFIG_CXXOPTIMIZE@,$CONFIG_CXXOPTIMIZE,;t t
 s,@CONFIG_CXXDEBUG@,$CONFIG_CXXDEBUG,;t t
-s,@CONFIG_LFLAGS@,$CONFIG_LFLAGS,;t t
-s,@CONFIG_LSTATIC@,$CONFIG_LSTATIC,;t t
-s,@CONFIG_LSHARED@,$CONFIG_LSHARED,;t t
-s,@CONFIG_LPATH@,$CONFIG_LPATH,;t t
-s,@CONFIG_LX@,$CONFIG_LX,;t t
 s,@CONFIG_BFLAGS@,$CONFIG_BFLAGS,;t t
 s,@CONFIG_BSTATIC@,$CONFIG_BSTATIC,;t t
 s,@CONFIG_BSHARED@,$CONFIG_BSHARED,;t t
@@ -7243,8 +7131,6 @@ s,@CONFIG_SO@,$CONFIG_SO,;t t
 s,@CONFIG_LIB_PATH@,$CONFIG_LIB_PATH,;t t
 s,@CONFIG_STRIP@,$CONFIG_STRIP,;t t
 s,@CONFIG_CHMOD@,$CONFIG_CHMOD,;t t
-s,@CONFIG_DASH_I_DASH@,$CONFIG_DASH_I_DASH,;t t
-s,@CONFIG_GUILE_SERIAL@,$CONFIG_GUILE_SERIAL,;t t
 s,@tmorig@,$tmorig,;t t
 s,@tmdir@,$tmdir,;t t
 s,@tmsrc@,$tmsrc,;t t

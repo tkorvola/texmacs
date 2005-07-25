@@ -1,3 +1,12 @@
+texmacs (1:1.0.5.6-1) experimental; urgency=low
+
+  * New upstream release.
+  * Switch from static linkining to dynamic linking on alpha architecture
+    (closes: Bug# 318100).
+  * Removed patch 14_gpp4.0_forward_declaration since applied by upstream.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 25 Jul 2005 09:48:49 +0200
+
 texmacs (1:1.0.5.5-2) experimental; urgency=low
 
   * Rebuild with gcc-4.0.
