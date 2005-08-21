@@ -1,3 +1,12 @@
+texmacs (1:1.0.5.7-1) experimental; urgency=low
+
+  * New upstream release. This release fixes a bug with the Euler New
+    Roman math font (closes: Bug#187691).
+  * Removed some emacs annotations from debian/changelog.
+  * Removed patch 11_manpage_section since fixed by upstream.
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 21 Aug 2005 18:25:07 +0200
+
 texmacs (1:1.0.5.6-1) experimental; urgency=low
 
   * New upstream release.
@@ -923,5 +932,3 @@ texmacs (0.3.0-3-1) unstable; urgency=low
 
  -- Ralf Treinen <treinen@debian.org>  Sat, 21 Oct 2000 12:07:51 +0200
 
-mode: debian-changelog
-End:

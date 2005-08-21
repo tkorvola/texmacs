@@ -52,8 +52,10 @@ edit_interface_rep::edit_interface_rep ():
 }
 
 edit_interface_rep::~edit_interface_rep () {
-  win->delete_shadow (shadow);
-  win->delete_shadow (stored);
+  if (attached ()) {
+    win->delete_shadow (shadow);
+    win->delete_shadow (stored);
+  }
 }
 
 edit_interface_rep::operator tree () {
@@ -64,8 +66,10 @@ void
 edit_interface_rep::suspend () {
   got_focus= false;
   notify_change (THE_FOCUS);
-  win->delete_shadow (shadow);
-  win->delete_shadow (stored);
+  if (attached ()) {
+    win->delete_shadow (shadow);
+    win->delete_shadow (stored);
+  }
 }
 
 void
@@ -75,7 +79,8 @@ edit_interface_rep::resume () {
   SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
   SERVER (menu_icons (1, "(horizontal (link texmacs-context-icons))"));
   SERVER (menu_icons (2, "(horizontal (link texmacs-extra-icons))"));
-  notify_change (THE_FOCUS + THE_EXTENTS);
+  tp= make_cursor_accessible (tp, true);
+  notify_change (THE_FOCUS + THE_EXTENTS + THE_CURSOR);
 }
 
 display
@@ -138,12 +143,14 @@ edit_interface_rep::get_window_height () {
 void
 edit_interface_rep::scroll_to (SI x, SI y) {
   stored_rects= rectangles ();
+  copy_always = rectangles ();
   SERVER (scroll_to (x/sfactor, y/sfactor));
 }
 
 void
 edit_interface_rep::set_extents (SI x1, SI y1, SI x2, SI y2) {
   stored_rects= rectangles ();
+  copy_always = rectangles ();
   SERVER (set_extents ((x1-sfactor+1)/sfactor, (y1-sfactor+1)/sfactor,
 		       (x2+sfactor-1)/sfactor, (y2+sfactor-1)/sfactor));
 }
