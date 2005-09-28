@@ -15,7 +15,7 @@
 (texmacs-module (convert html htmltm)
   (:use
     (convert tools tmlength) (convert tools tmcolor)
-    (convert tools tmtable) (convert tools stm)
+    (convert tools old-tmtable) (convert tools stm)
     (convert tools sxml)  (convert tools sxhtml)
     (convert tools environment)
     (convert tools xmltm) (convert mathml mathtm)))
@@ -94,7 +94,7 @@
 
 (define (table-formats env a c)
   ;; As a convention, global properties are placed at the end of the list.
-  ;; Remember that tmtable->tm reverses the list of table formats.
+  ;; Remember that tmtable->stm reverses the list of table formats.
   (append (table-content-formats env c)
 	  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 	  ;; TODO: table cellspacing and cellpadding

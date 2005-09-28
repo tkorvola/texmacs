@@ -1,0 +1,28 @@
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## 03_mupad.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: proper invocation of perl
+
+@DPATCH@
+
+--- texmacs-1.0.5.9~/plugins/mupad/bin/tm_mupad
++++ texmacs-1.0.5.9/plugins/mupad/bin/tm_mupad
+@@ -1,5 +1,4 @@
+-:
+-#!/bin/bash -- # -*- perl -*-
++#!/usr/bin/perl
+ # $Id: tm_mupad,v 1.2 2005/02/18 18:26:54 vdhoeven Exp $
+ #
+ # MuPAD <-> TeXmacs communication link.
+@@ -11,10 +10,6 @@
+ #
+ # For comments and questions, please mail Christopher Creutzig, ccr@mupad.de.
+ #
+-# Start perl wherever it is:
+-eval 'exec perl -w -S $0 ${1+"$@"}'
+-    if 0;
+-# It's a NOP for perl, but shells parse line-oriented. Standard hack.
+ 
+ use IO::File;
+ use IPC::Open2;

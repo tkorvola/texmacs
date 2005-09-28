@@ -23,10 +23,8 @@ initialize_default_env () {
   tree tabular_m (MACRO, "x", tree (TFORMAT, tree (ARG, "x")));
   tree the_page (MACRO, compound ("page-nr"));
 
-  tree gr_frame (TUPLE, "scale", "1cm", tree (TUPLE, "0.5par", "0cm"));
-  tree gr_clip (TUPLE, "clip",
-		tuple ("0par", "-0.3par"),
-		tuple ("1par", "0.3par"));
+  tree gr_geometry (TUPLE, "geometry", "1par", "0.6par", "center");
+  tree gr_frame (TUPLE, "scale", "1cm", tree (TUPLE, "0.5gw", "0.5gh"));
 
   tree gr_grid ("");
   tree gr_edit_grid ("");
@@ -191,20 +189,21 @@ initialize_default_env () {
   env (DASH_STYLE_UNIT)  = "5ln";       // dash style unit
   env (LINE_ARROWS)      = "none";      // arrows at end of lines
   env (LINE_CAPS)        = "normal";    // junctions in multilines
-  env (FILL_MODE)        = "none";      // fill mode (none, inside, both)
-  env (FILL_COLOR)       = "white";     // fill color
+  env (FILL_COLOR)       = "none";      // fill color
   env (FILL_STYLE)       = "plain";     // fill style
 
+  env (GR_GEOMETRY)      = gr_geometry; // geometry of graphics
   env (GR_FRAME)         = gr_frame;    // coordinate frame for graphics
-  env (GR_CLIP)          = gr_clip;     // clipping of graphics
   env (GR_MODE)          = "line";      // graphical mode
   env (GR_COLOR)         = "default";   // color of new objects
+  env (GR_POINT_STYLE)   = "default";   // point style of new objects
   env (GR_LINE_WIDTH)    = "default";   // line width for new objects
   env (GR_DASH_STYLE)      = "default"; // dash style for new objects
   env (GR_DASH_STYLE_UNIT) = "default"; // dash style unit for new objects
   env (GR_LINE_ARROWS)   = "default";   // line arrows for new objects
-  env (GR_FILL_MODE)     = "default";   // fill mode for new objects
   env (GR_FILL_COLOR)    = "default";   // fill color for new objects
+  env (GR_TEXT_HALIGN)   = "default";   // horiz. align. for new text boxes
+  env (GR_TEXT_VALIGN)   = "default";   // vert. align. for new text boxes
   env (GR_GRID)             = gr_grid;        // grid for graphics
   env (GR_GRID_ASPECT)      = gr_grid_aspect; // grid aspect
   env (GR_EDIT_GRID)        = gr_edit_grid;   // edit grid

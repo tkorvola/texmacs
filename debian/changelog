@@ -1,3 +1,15 @@
+texmacs (1:1.0.5.9-1) experimental; urgency=low
+
+  * New upstream release
+  * Added dependency on bash
+  * Removed patch 05_maxima-detect since fixed by upstream
+  * Symlink /usr/share/doc/texmacs/examples ->
+    /usr/share/texmacs/TeXmacs/examples (closes: Bug#324242).
+  * /usr/share/doc/texmacs/copyright: updated FSF address
+  * patch 03_mupad: plugins/bin/tm_mupad: proper invocation of perl 
+
+ -- Ralf Treinen <treinen@debian.org>  Wed, 28 Sep 2005 22:41:33 +0200
+
 texmacs (1:1.0.5.7-1) experimental; urgency=low
 
   * New upstream release. This release fixes a bug with the Euler New

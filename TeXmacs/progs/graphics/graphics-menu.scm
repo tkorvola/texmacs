@@ -22,25 +22,35 @@
 ;; FIXME: provide automatic checkmarks for these actions
 
 (menu-bind graphics-geometry-menu
+  (-> "Extents"
+      ("Default" (graphics-remove-property "gr-geometry"))
+      ---
+      ;; FIXME: insert methods for setting width, height and centering
+      ("Width" (interactive graphics-set-width))
+      ("Height" (interactive graphics-set-height))
+      (-> "Alignment"
+	  ("Default" (graphics-set-geo-valign "default"))
+	  ---
+	  ("Top" (graphics-set-geo-valign "top"))
+	  ("Center" (graphics-set-geo-valign "center"))
+	  ("Bottom" (graphics-set-geo-valign "bottom"))))
   (-> "Frame"
       ("Default" (graphics-remove-property "gr-frame"))
       ---
       (group "Cartesian")
       (-> "Unit"
-	  ("cm" (graphics-set-unit "1cm"))
-	  ("inch" (graphics-set-unit "1in"))
+	  ("1 cm" (graphics-set-unit "1cm"))
+	  ("1 inch" (graphics-set-unit "1in"))
 	  ---
 	  ("Other" (interactive graphics-set-unit)))
       (-> "Origin"
-	  ("Base line" (graphics-set-origin "0cm" "0cm"))
-	  ("Fraction height" (graphics-set-origin "0cm" "1yfrac"))
+	  ("Centered" (graphics-set-origin "0.5gw" "0.5gh"))
+	  ("Baseline" (graphics-set-origin "0cm" "0.5gh"))
+	  ("Axis" (graphics-set-origin "0cm" (length-add "0.5gh" "1yfrac")))
 	  ---
-	  ("Other" (interactive graphics-set-origin))))
-  (-> "Extents"
-      ("Default" (graphics-remove-property "gr-clip"))
-      ---
-      ;; FIXME: insert methods for setting width, height and centering
-      ("Other" (interactive graphics-set-extents)))
+	  ("Other" (interactive graphics-set-origin)))))
+
+(menu-bind graphics-grids-menu
   (-> "Visual grid"
       ("Default" (graphics-set-visual-grid 'default))
       ---
@@ -186,18 +196,22 @@
   ("Line" (graphics-set-mode "line"))
   ("Polygon" (graphics-set-mode "cline"))
   ("Spline" (graphics-set-mode "spline"))
-  ("C-Spline" (graphics-set-mode "cspline"))
+  ("Closed spline" (graphics-set-mode "cspline"))
+  ("Arc" (graphics-set-mode "arc"))
+  ("Circle" (graphics-set-mode "carc"))
   ("Text box" (graphics-set-mode "text-at"))
   ---
   ("Move" (graphics-set-mode '(group-edit move)))
   ("Zoom/unzoom" (graphics-set-mode '(group-edit zoom)))
   ("Rotate" (graphics-set-mode '(group-edit rotate)))
+  ("Group/ungroup" (graphics-set-mode '(group-edit group-ungroup)))
   ---
-  ("Properties" (graphics-set-mode '(edit-prop))))
+  ("Properties" (graphics-set-mode '(group-edit props))))
 
 (menu-bind graphics-color-menu
   ("Default" (graphics-set-color "default"))
   ---
+  ("None" (graphics-set-color "none"))
   ("Black" (graphics-set-color "black"))
   ("White" (graphics-set-color "white"))
   ("Grey" (graphics-set-color "grey"))
@@ -263,6 +277,13 @@
   ---
   ("Other" (interactive (lambda (x) (graphics-set-grid-color 2 x)) "Color")))
 
+(menu-bind graphics-point-style-menu
+  ("Default" (graphics-set-point-style "default"))
+  ---
+  ("Disk" (graphics-set-point-style "disk"))
+  ("Round" (graphics-set-point-style "round"))
+  ("Square" (graphics-set-point-style "square")))
+
 (menu-bind graphics-line-width-menu
   ("Default" (graphics-set-line-width "default"))
   ---
@@ -272,14 +293,23 @@
   ---
   ("Other" (interactive graphics-set-line-width)))
 
-(menu-bind graphics-dash-style-menu
-  ("None" (graphics-set-dash-style "default"))
-  ---
-  ("- - - - - - - - -"    (graphics-set-dash-style "10"))
-  ("----  ----  ----  --" (graphics-set-dash-style "11100"))
-  ("---- - ---- - ---- -" (graphics-set-dash-style "1111010"))
-  ---
-  ("Other" (interactive graphics-set-dash-style)))
+(menu-bind graphics-dash-menu
+  (-> "Style"
+      ("None" (graphics-set-dash-style "default"))
+      ---
+      ("- - - - - - - - -"    (graphics-set-dash-style "10"))
+      ("----  ----  ----  --" (graphics-set-dash-style "11100"))
+      ("---- - ---- - ---- -" (graphics-set-dash-style "1111010"))
+      ---
+      ("Other" (interactive graphics-set-dash-style)))
+  (-> "Unit"
+      ("Default" (graphics-set-dash-style-unit "default"))
+      ---
+      ("2 ln" (graphics-set-dash-style-unit "2ln"))
+      ("5 ln" (graphics-set-dash-style-unit "5ln"))
+      ("10 ln" (graphics-set-dash-style-unit "10ln"))
+      ---
+      ("Other" (interactive graphics-set-dash-style-unit))))
 
 (menu-bind graphics-line-arrows-menu
   ("None" (graphics-set-line-arrows 0))
@@ -287,15 +317,10 @@
   (" ------------------>" (graphics-set-line-arrows 1))
   ("<---------------->" (graphics-set-line-arrows 2)))
 
-(menu-bind graphics-fill-mode-menu
-  ("None" (graphics-set-fill-mode "default"))
-  ---
-  ("Inside" (graphics-set-fill-mode "inside"))
-  ("Both"   (graphics-set-fill-mode "both")))
-
 (menu-bind graphics-fill-color-menu
   ("Default" (graphics-set-fill-color "default"))
   ---
+  ("None" (graphics-set-fill-color "none"))
   ("Black" (graphics-set-fill-color "black"))
   ("White" (graphics-set-fill-color "white"))
   ("Grey" (graphics-set-fill-color "grey"))
@@ -311,17 +336,28 @@
   ("Other" (interactive graphics-set-fill-color)))
 
 (menu-bind graphics-text-align-menu
-  ("Default" (begin (graphics-set-property "gr-text-halign" "left")
-		    (graphics-set-property "gr-text-valign" "bottom")))
+  ("Default" (begin (graphics-set-text-halign "left")
+		    (graphics-set-text-valign "bottom")))
   ---
   (-> "Horizontal"
-      ("Left" (graphics-set-property "gr-text-halign" "left"))
-      ("Center" (graphics-set-property "gr-text-halign" "center"))
-      ("Right" (graphics-set-property "gr-text-halign" "right")))
+      ("Left" (graphics-set-text-halign "left"))
+      ("Center" (graphics-set-text-halign "center"))
+      ("Right" (graphics-set-text-halign "right")))
   (-> "Vertical"
-      ("Bottom" (graphics-set-property "gr-text-valign" "bottom"))
-      ("Center" (graphics-set-property "gr-text-valign" "center"))
-      ("Top" (graphics-set-property "gr-text-valign" "top"))))
+      ("Bottom" (graphics-set-text-valign "bottom"))
+      ("Center" (graphics-set-text-valign "center"))
+      ("Top" (graphics-set-text-valign "top"))))
+
+(menu-bind graphics-enable-change-properties-menu
+  ("Color"  (graphics-toggle-color-enabled))
+  ("Point style" (graphics-toggle-point-style-enabled))
+  ("Line width" (graphics-toggle-line-width-enabled))
+  ("Dash style" (graphics-toggle-dash-style-enabled))
+  ("Dash unit" (graphics-toggle-dash-style-unit-enabled))
+  ("Line arrows" (graphics-toggle-line-arrows-enabled))
+  ("Fill color" (graphics-toggle-fill-color-enabled))
+  ("Text box horizontal alignment" (graphics-toggle-text-halign-enabled))
+  ("Text box vertical alignment" (graphics-toggle-text-valign-enabled)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Menus for graphics mode
@@ -329,16 +365,20 @@
 
 (menu-bind graphics-menu
   (-> "Geometry" (link graphics-geometry-menu))
+  (-> "Grids" (link graphics-grids-menu))
   (-> "Mode" (link graphics-mode-menu))
   (-> "Color" (link graphics-color-menu))
+  (-> "Point style" (link graphics-point-style-menu))
+  (-> "Fill color" (link graphics-fill-color-menu))
   (-> "Line properties"
       (-> "Width" (link graphics-line-width-menu))
-      (-> "Style" (link graphics-dash-style-menu))
+      (-> "Dashes" (link graphics-dash-menu))
       (-> "Arrows" (link graphics-line-arrows-menu)))
-  (-> "Fill"
-      (-> "Fill mode" (link graphics-fill-mode-menu))
-      (-> "Fill color" (link graphics-fill-color-menu)))
-  (-> "Text box alignment" (link graphics-text-align-menu)))
+ ;(-> "Fill"
+ ;    (-> "Fill mode" ...)
+ ;    (-> "Fill color" ...))
+  (-> "Text box alignment" (link graphics-text-align-menu))
+  (-> "Enable change" (link graphics-enable-change-properties-menu)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Icons for graphics mode
@@ -347,23 +387,11 @@
 (menu-bind graphics-icons
   (=> (balloon (icon "tm_cell_size.xpm") "Graphics geometry")
       (link graphics-geometry-menu))
+  (=> (balloon (icon "tm_table.xpm") "Graphics grids")
+      (link graphics-grids-menu))
+  |
   ;(=> (balloon (icon "tm_cell_special.xpm") "Graphical mode")
   ;    (link graphics-mode-menu))
-  (=> (balloon (icon "tm_color.xpm") "Color")
-      (link graphics-color-menu))
-  (=> (balloon (icon "tm_line_width.xpm") "Line width")
-      (link graphics-line-width-menu))
-  (=> (balloon (icon "tm_line_style.xpm") "Line style")
-      (link graphics-dash-style-menu))
-  (=> (balloon (icon "tm_line_arrows.xpm") "Line arrows")
-      (link graphics-line-arrows-menu))
-  (=> (balloon (icon "tm_fill.xpm") "Fill mode")
-      (link graphics-fill-mode-menu))
-  (=> (balloon (icon "tm_color.xpm") "Fill color")
-      (link graphics-fill-color-menu))
-  (=> (balloon (icon "tm_text_align.xpm") "Text box alignment")
-      (link graphics-text-align-menu))
-  |
   (   (balloon (icon "tm_point_mode.xpm") "Add points")
       (graphics-set-mode "point"))
   (   (balloon (icon "tm_line_mode.xpm") "Add lines")
@@ -376,26 +404,40 @@
       (graphics-set-mode "cspline"))
   (   (balloon (icon "tm_arc_mode.xpm") "Add arcs")
       (graphics-set-mode "arc"))
-  (   (balloon (icon "tm_carc_mode.xpm") "Add closed arcs")
+  (   (balloon (icon "tm_carc_mode.xpm") "Add circles")
       (graphics-set-mode "carc"))
   (   (balloon (icon "tm_textat_mode.xpm") "Add text boxes")
       (graphics-set-mode "text-at"))
   |
+  (=> (balloon (icon "tm_point_style.xpm") "Point style")
+      (link graphics-point-style-menu))
+  (=> (balloon (icon "tm_line_width.xpm") "Line width")
+      (link graphics-line-width-menu))
+  (=> (balloon (icon "tm_line_style.xpm") "Dashes")
+      (link graphics-dash-menu))
+  (=> (balloon (icon "tm_line_arrows.xpm") "Line arrows")
+      (link graphics-line-arrows-menu))
+  (=> (balloon (icon "tm_gr_color.xpm") "Line color")
+      (link graphics-color-menu))
+  (=> (balloon (icon "tm_fill.xpm") "Fill color")
+      (link graphics-fill-color-menu))
+  (=> (balloon (icon "tm_text_align.xpm") "Text box alignment")
+      (link graphics-text-align-menu))
+  (=> (balloon (icon "tm_toggle_change_props.xpm") "Enable change property")
+      (link graphics-enable-change-properties-menu))
+  |
+  (   (balloon (icon "tm_edit_props.xpm") "Change objects properties")
+      (graphics-set-mode '(group-edit props)))
   (   (balloon (icon "tm_group_move.xpm") "Move objects")
       (graphics-set-mode '(group-edit move)))
   (   (balloon (icon "tm_group_zoom.xpm") "Zoom/unzoom objects")
       (graphics-set-mode '(group-edit zoom)))
   (   (balloon (icon "tm_group_rotate.xpm") "Rotate objects")
       (graphics-set-mode '(group-edit rotate)))
-  |
-  (   (balloon (icon "tm_group_group.xpm") "Group objects")
-      (group-selected-objects))
-  (   (balloon (icon "tm_group_ungroup.xpm") "Ungroup objects")
-      (ungroup-current-object))
-  |
-  (   (balloon (icon "tm_edit_props.xpm") "Change objects properties")
-      (graphics-set-mode '(edit-prop)))
-  |
-  (   (balloon (icon "tm_graphics_redim.xpm") "Redim graphics")
-      (graphics-set-mode '(redim-graphics)))
+  (   (balloon (icon "tm_group_group.xpm") "Group/ungroup objects")
+      (graphics-set-mode '(group-edit group-ungroup)))
+ ;(   (balloon (icon "tm_group_group.xpm") "Group objects")
+ ;    (group-selected-objects))
+ ;(   (balloon (icon "tm_group_ungroup.xpm") "Ungroup objects")
+ ;    (ungroup-current-object))
 )

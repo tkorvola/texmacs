@@ -111,7 +111,7 @@ binary-indep: build install
 	dh_installdocs -i
 	dh_installchangelogs -i
 	dh_installmenu -i
-	dh_link -i
+	dh_link /usr/share/texmacs/TeXmacs/examples /usr/share/doc/texmacs/examples
 	dh_compress -i
 	dh_fixperms -i
 	dh_installdeb -i
@@ -125,7 +125,6 @@ binary-arch: build install
 	dh_installdocs -a debian/README.graphic-formats
 	dh_installmime -a
 	dh_installchangelogs -a 
-	dh_link -a
 	dh_strip -a
 	dh_compress -a
 	dh_fixperms -a

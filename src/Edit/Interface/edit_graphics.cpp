@@ -16,6 +16,7 @@
 #include "Graphics/curve.hpp"
 #include "Boxes/graphics.hpp"
 #include "Bridge/impl_typesetter.hpp"
+#include "merge_sort.hpp"
 
 /******************************************************************************
 * Constructors and destructors
@@ -45,6 +46,22 @@ edit_graphics_rep::inside_graphics () {
 bool
 edit_graphics_rep::inside_active_graphics () {
   return inside_graphics () && get_env_string (PREAMBLE) == "false";
+}
+
+bool
+edit_graphics_rep::over_graphics (SI x, SI y) {
+  frame f= find_frame ();
+  if (!nil (f)) {
+    point lim1, lim2;
+    find_limits (lim1, lim2);
+    point p = adjust (f [point (x, y)]);
+    // cout << type << " at " << p << " [" << lim1 << ", " << lim2 << "]\n";
+    if (N(lim1) == 2)
+      if ((p[0]<lim1[0]) || (p[0]>lim2[0]) || (p[1]<lim1[1]) || (p[1]>lim2[1]))
+	return false;
+    return true;
+  }
+  return false;
 }
 
 tree
@@ -120,6 +137,11 @@ edit_graphics_rep::find_point (point p) {
   return tree (_POINT, as_string (p[0]), as_string (p[1]));
 }
 
+struct less_eq_gr_selection {
+  static inline bool leq (gr_selection& a, gr_selection& b) {
+    return a->dist <= b->dist; }
+};
+
 tree
 edit_graphics_rep::graphical_select (double x, double y) { 
   frame f= find_frame ();
@@ -127,7 +149,24 @@ edit_graphics_rep::graphical_select (double x, double y) {
   gr_selections sels;
   point p = f (point (x, y));
   sels= eb->graphical_select ((SI)p[0], (SI)p[1], 10 * get_pixel_size ());
-  // TODO: Sort sels according to graphical distances
+  merge_sort_leq <gr_selection, less_eq_gr_selection> (sels);
+  int i, n= N(sels);
+  array<array<path> > gs (n);
+  for (i=0; i<n; i++)
+    gs[i]= sels[i]->cp;
+  return (tree) gs;
+}
+
+tree
+edit_graphics_rep::graphical_select (
+  double x1, double y1, double x2, double y2)
+{ 
+  frame f= find_frame ();
+  if (nil (f)) return tuple ();
+  gr_selections sels;
+  point p1 = f (point (x1, y1)), p2= f (point (x2, y2));
+  sels= eb->graphical_select ((SI)p1[0], (SI)p1[1], (SI)p2[0], (SI)p2[1]);
+  merge_sort_leq <gr_selection, less_eq_gr_selection> (sels);
   int i, n= N(sels);
   array<array<path> > gs (n);
   for (i=0; i<n; i++)
@@ -216,13 +255,8 @@ edit_graphics_rep::mouse_graphics (string type, SI x, SI y, time_t t) {
   // apply_changes (); // FIXME: remove after review of synchronization
   frame f= find_frame ();
   if (!nil (f)) {
-    point lim1, lim2;
-    find_limits (lim1, lim2);
+    if (!over_graphics (x, y)) return false;
     point p = adjust (f [point (x, y)]);
-    // cout << type << " at " << p << " [" << lim1 << ", " << lim2 << "]\n";
-    if (N(lim1) == 2)
-      if ((p[0]<lim1[0]) || (p[0]>lim2[0]) || (p[1]<lim1[1]) || (p[1]>lim2[1]))
-	return false;
     if (type == "move" || type == "dragging")
       if (dis->check_event (MOTION_EVENT))
 	return true;

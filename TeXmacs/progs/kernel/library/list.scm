@@ -120,6 +120,10 @@
   "Remove two first and last elements from @l"
   (cDr (cddr l)))
 
+(define-public (cdAr l)
+  "All but the first element of the last element of @l"
+  (cdr (cAr l)))
+
 (define-public last cAr)
 (define-public but-last cDr)
 
@@ -273,6 +277,13 @@
 	(if (pred? (car l))
 	    (car l)
 	    (next (cdr l))))))
+
+(define-public (list-find-index l pred?)
+  "Find first index in @l which matches @pred"
+  (let find ((l l) (i 0))
+    (cond ((null? l) #f)
+	  ((pred? (car l)) i)
+	  (else (find (cdr l) (+ i 1))))))
 
 (define (any1 pred? ls)
   ;; Internal helper.

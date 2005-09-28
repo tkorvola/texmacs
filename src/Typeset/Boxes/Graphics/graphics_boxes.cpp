@@ -33,6 +33,7 @@ struct graphics_box_rep: public composite_box_rep {
   void pre_display (ps_device &dev);
   void post_display (ps_device &dev);
   int reindex (int i, int item, int n);
+  gr_selections graphical_select (SI x1, SI y1, SI x2, SI y2);
 };
 
 graphics_box_rep::graphics_box_rep (
@@ -80,6 +81,24 @@ graphics_box_rep::reindex (int i, int item, int n) {
   return i;
 }
 
+gr_selections
+graphics_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
+  gr_selections res;
+  int i, n= subnr();
+  for (i=0; i<n; i++)
+    res << bs[i]->graphical_select (x1- sx(i), y1- sy(i),
+                                    x2- sx(i), y2- sy(i));
+  return res;
+}
+/*NOTE: It seems that the dimensions of the boxes that inherit from
+  composite_box are not calculated correctly (namely : one can find
+  points inside the box that are outside the rectangle (x1, y1, x2, y2)
+  that defines the border of the box). As a consequence, we use a traversal
+  routine that doesn't tests contains_rectangle(). When this problem
+  will have been corrected, the method of composite_box should work,
+  and consequently, its more specific implementation above should be
+  removed (this is the same in concat_boxes and stack_boxes). */
+
 /******************************************************************************
 * Group boxes
 ******************************************************************************/
@@ -92,6 +111,7 @@ struct graphics_group_box_rep: public composite_box_rep {
   path find_lip () { return path (-1); }
   path find_rip () { return path (-1); }
   gr_selections graphical_select (SI x, SI y, SI dist);
+  gr_selections graphical_select (SI x1, SI y1, SI x2, SI y2);
   int reindex (int i, int item, int n);
 };
 
@@ -101,6 +121,18 @@ graphics_group_box_rep::graphical_select (SI x, SI y, SI dist) {
   if (graphical_distance (x, y) <= dist) {
     gr_selection gs;
     gs->dist= graphical_distance (x, y);
+    gs->cp << reverse (path (0, ip));
+    res << gs;
+  }
+  return res;
+}
+
+gr_selections
+graphics_group_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
+  gr_selections res;
+  if (in_rectangle (x1, y1, x2, y2)) {
+    gr_selection gs;
+    gs->dist= graphical_distance (x1, y1);
     gs->cp << reverse (path (0, ip));
     res << gs;
   }
@@ -120,16 +152,22 @@ struct point_box_rep: public box_rep {
   point p;
   SI r;
   color col;
+  int fill;
+  color fill_col;
   string style;
-  point_box_rep (path ip, point p, SI radius, color col, string style);
+  point_box_rep (
+    path ip, point p, SI radius, color col,
+    int fill, color fill_col, string style);
   SI graphical_distance (SI x, SI y) { return (SI)norm (p - point (x, y)); }
   void display (ps_device dev);
   operator tree () { return "point"; }
 };
 
 point_box_rep::point_box_rep (
-  path ip2, point p2, SI r2, color col2, string style2):
-    box_rep (ip2), p (p2), r (r2), col (col2), style (style2)
+  path ip2, point p2, SI r2, color col2,
+  int fill2, color fill_col2, string style2):
+    box_rep (ip2), p (p2), r (r2), col (col2),
+    fill (fill2), fill_col (fill_col2), style (style2)
 {
   x1= x3= ((SI) p[0]) - r;
   y1= y3= ((SI) p[1]) - r;
@@ -139,28 +177,44 @@ point_box_rep::point_box_rep (
 
 void
 point_box_rep::display (ps_device dev) {
+  array<SI> x (4), y (4);
+  x[0]= ((SI) p[0]) - r;
+  y[0]= ((SI) p[1]) - r;
+  x[1]= ((SI) p[0]) - r;
+  y[1]= ((SI) p[1]) + r;
+  x[2]= ((SI) p[0]) + r;
+  y[2]= ((SI) p[1]) + r;
+  x[3]= ((SI) p[0]) + r;
+  y[3]= ((SI) p[1]) - r;
+  dev->set_line_style (PIXEL);
   if (style == "square") {
-    dev->set_color (col);
-    dev->set_line_style (PIXEL);
-    dev->line (((SI) p[0]) - r, ((SI) p[1]) - r,
-	       ((SI) p[0]) - r, ((SI) p[1]) + r); 
-    dev->line (((SI) p[0]) + r, ((SI) p[1]) + r,
-	       ((SI) p[0]) - r, ((SI) p[1]) + r); 
-    dev->line (((SI) p[0]) + r, ((SI) p[1]) + r,
-	       ((SI) p[0]) + r, ((SI) p[1]) - r); 
-    dev->line (((SI) p[0]) - r, ((SI) p[1]) - r,
-	       ((SI) p[0]) + r, ((SI) p[1]) - r); 
+    if (fill == FILL_MODE_INSIDE || fill == FILL_MODE_BOTH) {
+      dev->set_color (fill_col);
+      dev->line (x[0], y[0], x[1], y[1]);
+      dev->line (x[1], y[1], x[2], y[2]);
+      dev->line (x[2], y[2], x[3], y[3]);
+      dev->line (x[3], y[3], x[0], y[0]);
+      dev->polygon (x, y, false);
+    }
+    if (fill == FILL_MODE_NONE || fill == FILL_MODE_BOTH) {
+      dev->set_color (col);
+      dev->line (x[0], y[0], x[1], y[1]);
+      dev->line (x[1], y[1], x[2], y[2]);
+      dev->line (x[2], y[2], x[3], y[3]);
+      dev->line (x[3], y[3], x[0], y[0]);
+    }
   }
   else {
-  //TODO : Add non filled dots
-    int i, n= 4*(r/dev->pixel+1);
-    array<SI> x (n), y (n);
-    for (i=0; i<n; i++) {
-      x[i]= (SI) (p[0] + r * cos ((6.283185307*i)/n));
-      y[i]= (SI) (p[1] + r * sin ((6.283185307*i)/n));
+    if (style == "disk"
+     || fill == FILL_MODE_INSIDE || fill == FILL_MODE_BOTH) {
+      dev->set_color (style == "disk" ? col : fill_col);
+      dev->arc (x[0], y[0]+dev->pixel, x[2], y[2]+dev->pixel, 0, 64*360);
+      dev->fill_arc (x[0], y[0]+dev->pixel, x[2], y[2]+dev->pixel, 0, 64*360);
     }
-    dev->set_color (col);
-    dev->polygon (x, y);
+    if (fill == FILL_MODE_NONE || fill == FILL_MODE_BOTH) {
+      dev->set_color (col);
+      dev->arc (x[0], y[0]+dev->pixel, x[2], y[2]+dev->pixel, 0, 64*360);
+    }
   }
 }
 
@@ -186,6 +240,7 @@ struct curve_box_rep: public box_rep {
   box transform (frame fr);
   SI graphical_distance (SI x, SI y);
   gr_selections graphical_select (SI x, SI y, SI dist);
+  gr_selections graphical_select (SI x1, SI y1, SI x2, SI y2);
   void display (ps_device dev);
   operator tree () { return "curve"; }
   SI length ();
@@ -285,6 +340,7 @@ curve_box_rep::graphical_select (SI x, SI y, SI dist) {
         res << gs;
       }
     }
+    if (N(res) != 0) return res;
     int ne= np-1;
     if (np>1 && (abs[0]!=0.0 || abs[np-1]!=1.0))
       ne++;
@@ -303,6 +359,18 @@ curve_box_rep::graphical_select (SI x, SI y, SI dist) {
         }
       }
     }
+  }
+  return res;
+}
+
+gr_selections
+curve_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
+  gr_selections res;
+  if (in_rectangle (x1, y1, x2, y2)) {
+    gr_selection gs;
+    gs->dist= graphical_distance (x1, y1);
+    gs->cp << reverse (path (0, ip));
+    res << gs;
   }
   return res;
 }
@@ -478,8 +546,9 @@ graphics_group_box (path ip, array<box> bs) {
 }
 
 box
-point_box (path ip, point p, SI r, color col, string style) {
-  return new point_box_rep (ip, p, r, col, style);
+point_box (
+  path ip, point p, SI r, color col, int fill, color fill_col, string style) {
+  return new point_box_rep (ip, p, r, col, fill, fill_col, style);
 }
 
 box
