@@ -1,3 +1,11 @@
+texmacs (1:1.0.5.10-1) experimental; urgency=low
+
+  * New upstream release. This release fixes a wrong font name at startup
+    (closes: Bug#251478).
+  * Fixed lintian override for the menu file being in texmacs-common.
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 10 Oct 2005 21:34:03 +0200
+
 texmacs (1:1.0.5.9-1) experimental; urgency=low
 
   * New upstream release

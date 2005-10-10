@@ -1,1 +1,2 @@
-texmacs-common: menu-command-not-in-package /usr/lib/menu/texmacs-common:5 /usr/bin/texmacs
+texmacs-common: menu-command-not-in-package /usr/share/menu/texmacs-common:5 /usr/bin/texmacs
+y
