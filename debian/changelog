@@ -1,3 +1,10 @@
+texmacs (1:1.0.5-3.1) unstable; urgency=low
+
+  * Non-maintainer upload.
+  * work around gcc-4.0 FTBFS on some architectures
+
+ -- LaMont Jones <lamont@debian.org>  Fri, 14 Oct 2005 19:28:41 +0000
+
 texmacs (1:1.0.5-3) unstable; urgency=low
 
   * Rebuild with gcc-4.0.

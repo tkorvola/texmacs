@@ -3,6 +3,15 @@
 
 # export DH_VERBOSE=1
 
+GCC4_ICES_HERE := arm m68k hppa
+DEB_HOST_ARCH_CPU ?= $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
+
+ifneq (,$(filter $(DEB_HOST_ARCH_CPU),$(GCC4_ICES_HERE)))
+	export CC=gcc-3.4
+	export CPP=cpp-3.4
+	export CXX=g++-3.4
+endif
+
 include /usr/share/dpatch/dpatch.make
 
 TMPDIR = `pwd`/debian/texmacs
