@@ -19,6 +19,7 @@
   "initialize_glue_basic"
 
   (texmacs-version-release texmacs_version (string string))
+  (version-before? version_inf (bool string string))
   (os-win32? os_win32 (bool))
   (win32-display win32_display (void string))
   (scheme-dialect scheme_dialect (string))
@@ -170,6 +171,8 @@
   (system-remove remove (void url))
   (system-mkdir mkdir (void url))
   (system-search-score search_score (int url array_string))
+  (system-1 system (void string url))
+  (system-2 system (void string url url))
 
   ;; connections to extern systems
   (connection-declared? connection_declared (bool string))

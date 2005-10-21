@@ -1,3 +1,11 @@
+texmacs (1:1.0.5.11-1) experimental; urgency=low
+
+  * New upstream release.
+  * Apply Lamont Jones' patch for work around gcc-4.0 FTBFS on some
+    architectures (closes: Bug#334039).
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 21 Oct 2005 19:50:52 +0200
+
 texmacs (1:1.0.5.10-1) experimental; urgency=low
 
   * New upstream release. This release fixes a wrong font name at startup

@@ -8,6 +8,10 @@ include /usr/share/dpatch/dpatch.make
 TMPDIR = `pwd`/debian/texmacs
 TMS = usr/share/texmacs/TeXmacs
 
+DEB_HOST_ARCH_CPU  ?= $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
+DEB_HOST_GNU_TYPE  ?= $(shell dpkg-architecture -qDEB_HOST_GNU_TYPE)
+DEB_BUILD_GNU_TYPE ?= $(shell dpkg-architecture -qDEB_BUILD_GNU_TYPE)
+
 ifneq (,$(findstring noopt,$(DEB_BUILD_OPTIONS)))
    OPTFLAGS = --disable-optimize
 else
@@ -15,13 +19,17 @@ else
    OPTFLAGS =
 endif
 
-export DEB_HOST_GNU_TYPE  ?= $(shell dpkg-architecture -qDEB_HOST_GNU_TYPE)
-export DEB_BUILD_GNU_TYPE ?= $(shell dpkg-architecture -qDEB_BUILD_GNU_TYPE)
-
 ifeq ($(DEB_BUILD_GNU_TYPE), $(DEB_HOST_GNU_TYPE))
   confflags += --build $(DEB_HOST_GNU_TYPE)
 else
   confflags += --build $(DEB_BUILD_GNU_TYPE) --host $(DEB_HOST_GNU_TYPE)
+endif
+
+GCC4_ICES_HERE := arm m68k hppa
+ifneq (,$(filter $(DEB_HOST_ARCH_CPU),$(GCC4_ICES_HERE)))
+	export CC=gcc-3.4
+	export CPP=cpp-3.4
+	export CXX=g++-3.4
 endif
 
 # The configure option --enable-debug prevents stripping by upstream makefile.

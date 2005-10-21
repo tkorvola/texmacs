@@ -219,6 +219,8 @@ public:
   virtual tree     exec_texmacs (tree t, path p= 0) = 0;
   virtual tree     exec_html (tree t, path p) = 0;
   virtual tree     exec_html (tree t) = 0;
+  virtual tree     exec_latex (tree t, path p) = 0;
+  virtual tree     exec_latex (tree t) = 0;
   virtual tree     texmacs_exec (tree t) = 0;
   virtual void     init_style () = 0;
   virtual void     init_style (string style) = 0;
@@ -481,6 +483,7 @@ public:
   virtual void print_buffer (string first="1", string last="1000000") = 0;
   virtual void export_ps (url ps_name,
 			  string first="1", string last="1000000") = 0;
+  virtual array<int> print_snippet (url u, tree t) = 0;
   virtual void footer_eval (string s) = 0;
   virtual tree the_line () = 0;
   virtual tree the_root () = 0;

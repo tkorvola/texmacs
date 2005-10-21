@@ -42,7 +42,7 @@ struct latex_parser {
   latex_parser () {}
   void latex_error (string s, int i, string message);
 
-  tree parse           (string s, int& i, char stop= '\0', bool change= false);
+  tree parse           (string s, int& i, string stop= "", bool change= false);
   tree parse_backslash (string s, int& i);
   tree parse_symbol    (string s, int& i);
   tree parse_command   (string s, int& i, string which);
@@ -69,7 +69,7 @@ latex_parser::latex_error (string s, int i, string message) {
 ******************************************************************************/
 
 tree
-latex_parser::parse (string s, int& i, char stop, bool change) {
+latex_parser::parse (string s, int& i, string stop, bool change) {
   bool no_error= true;
   int n= N(s);
   tree t (CONCAT);
@@ -79,10 +79,14 @@ latex_parser::parse (string s, int& i, char stop, bool change) {
   command_def  ->extend ();
 
   while ((i<n) && is_space (s[i])) i++;
-  while ((i<n) && (s[i]!=stop) && no_error) {
+  while ((i<n) && no_error &&
+	 (s[i] != '\0' || N (stop) != 0) &&
+	 (N(stop) != 1 || s[i] != stop[0]) &&
+	 (s[i] != '$' || stop != "$$" || i+1>=n || s[i+1] != '$')) {
     switch (s[i]) {
     case '~':
-      t << tuple ("\\nbsp");
+      if (command_type ["!mode"] == "math") t << tuple ("\\sim");
+      else t << tuple ("\\nbsp");
       i++;
       break;
     case ' ':
@@ -207,7 +211,7 @@ latex_parser::parse (string s, int& i, char stop, bool change) {
       break;
     case '{': {
       i++;
-      t << parse (s, i, '}');
+      t << parse (s, i, "}");
       if ((i<n) && (s[i]=='}')) i++;
 
       int ln=0;
@@ -218,23 +222,25 @@ latex_parser::parse (string s, int& i, char stop, bool change) {
       break;
     }
     case '$': {
-      bool flag= false;
       i++;
       if ((i<n) & (s[i]=='$')) {
 	i++;
-	flag=true;
 	t << tree (TUPLE, "\\begin-displaymath");
-      }
-      else t << tree (TUPLE, "\\begin-math");
-      command_type ("!mode")= "math";
-      t << parse (s, i, '$');
-      command_type ("!mode")= "text";
-      if ((i<n) && (s[i]=='$')) i++;
-      if (flag) {
+	command_type ("!mode")= "math";
+	t << parse (s, i, "$$");
+	command_type ("!mode")= "text";
+	if ((i<n) && (s[i]=='$')) i++;
 	if ((i<n) && (s[i]=='$')) i++;
 	t << tree (TUPLE, "\\end-displaymath");
       }
-      else t << tree (TUPLE, "\\end-math");
+      else {
+	t << tree (TUPLE, "\\begin-math");
+	command_type ("!mode")= "math";
+	t << parse (s, i, "$");
+	command_type ("!mode")= "text";
+	if ((i<n) && (s[i]=='$')) i++;
+	t << tree (TUPLE, "\\end-math");
+      }
       break;
     }
     default:
@@ -377,7 +383,7 @@ latex_parser::parse_symbol (string s, int& i) {
 tree
 latex_parser::parse_command (string s, int& i, string cmd) {
   /*
-  cout << cmd << " [" << command_type [cmd] << ", "
+  cout << cmd << " [" << latex_type (cmd) << ", "
        << command_type ["!mode"] << "]" << LF;
   */
   if (cmd == "\\newcommand") cmd= "\\def";
@@ -387,11 +393,10 @@ latex_parser::parse_command (string s, int& i, string cmd) {
   if (cmd == "\\end-split") cmd= "\\end-eqsplit";
   if (cmd == "\\begin-split*") cmd= "\\begin-eqsplit*";
   if (cmd == "\\end-split*") cmd= "\\end-eqsplit*";
-  if ((!command_type->contains (cmd)) &&
-      (latex_type [cmd] == "undefined"))
+  if (latex_type (cmd) == "undefined")
     return parse_unknown (s, i, cmd);
 
-  if (latex_type [cmd] == "math-environment") {
+  if (latex_type (cmd) == "math-environment") {
     if (cmd (0, 6) == "\\begin") command_type ("!mode") = "math";
     else command_type ("!mode") = "text";
   }
@@ -402,22 +407,21 @@ latex_parser::parse_command (string s, int& i, string cmd) {
   if (mbox_flag) command_type ("!mode") = "text";
 
   int  n     = N(s);
-  int  arity =
-    (latex_type [cmd]=="undefined")? command_arity (cmd): latex_arity [cmd];
+  int  arity = latex_arity (cmd);
   bool option= (arity<0);
   if (option) arity= -1-arity;
 
   /************************ retrieve arguments *******************************/
   tree t (TUPLE, copy (cmd)); // parsed arguments
   tree u (TUPLE, copy (cmd)); // unparsed arguments
-  while ((i<n) && ((arity>0) || option)) {
-    int j=i;
+  while (i<n && arity>0) {
+    int j= i;
     while ((j<n) && is_space (s[j])) j++;
     if (j==n) break;
     if (option && (s[j]=='[')) {
       j++;
       i=j;
-      t << parse (s, i, ']');
+      t << parse (s, i, "]");
       u << s (j, i);
       if ((i<n) && (s[i]==']')) i++;
       t[0]->label= t[0]->label * "*";
@@ -430,7 +434,7 @@ latex_parser::parse_command (string s, int& i, string cmd) {
 	while ((i<n) && (s[i]!='}')) i++;
 	t << s (j, i);
       }
-      else t << parse (s, i, '}');
+      else t << parse (s, i, "}");
       u << s (j, i);
       if ((i<n) && (s[i]=='}')) i++;
       arity--;
@@ -493,11 +497,15 @@ latex_parser::parse_command (string s, int& i, string cmd) {
   }
 
   /***************** environment changes for user commands  ******************/
-  if (command_type[cmd] == "user") {
+  if (latex_type (cmd) == "user") {
     int pos= 0;
-    (void) parse (sharp_to_arg (command_def[cmd], u), pos, '\0', true);
-    // t= parse (sharp_to_arg (command_def[cmd], u), pos, '\0', true);
-    // variant if you want to replace macros by their definitions
+    string body= command_def[cmd];
+    if (count_occurrences ("\\begin", body) ==
+	count_occurrences ("\\end", body))
+      (void) parse (sharp_to_arg (body, u), pos, "", true);
+    else t= parse (sharp_to_arg (body, u), pos, "", true);
+    // replaces macros by their definitions in the case when
+    // the user defined shorthands for \\begin{env} and \\end{env}
   }
 
   if (mbox_flag) command_type ("!mode") = "math";
@@ -517,7 +525,7 @@ latex_parser::parse_unknown (string s, int& i, string cmd) {
     if (option && (s[j]=='[')) {
       j++;
       i=j;
-      t << parse (s, i, ']');
+      t << parse (s, i, "]");
       if ((i<n) && (s[i]==']')) i++;
       t[0]->label= t[0]->label * "*";
       option= false;
@@ -525,7 +533,7 @@ latex_parser::parse_unknown (string s, int& i, string cmd) {
     else if (s[j]=='{') {
       j++;
       i=j;
-      t << parse (s, i, '}');
+      t << parse (s, i, "}");
       if ((i<n) && (s[i]=='}')) i++;
     }
     else break;
@@ -674,7 +682,7 @@ latex_parser::parse (string s) {
       int start= j;
       command_type ("!mode") = "text";
       command_type ("!em") = "false";
-      tree u= parse (a[i], j, '\0', true);
+      tree u= parse (a[i], j, "", true);
       if ((N(t)>0) && (t[N(t)-1]!='\n') && (start==0)) t << "\n";
       if (is_concat (u)) t << A(u);
       else t << u;

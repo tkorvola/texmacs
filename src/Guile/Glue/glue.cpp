@@ -739,6 +739,12 @@ cmp_url (SCM u1, SCM u2) {
   return scm_bool2scm (scm_to_url (u1) == scm_to_url (u2));
 }
 
+static SCM
+urlP (SCM t) {
+  bool b= scm_is_url (t);
+  return bool_to_scm (b);
+}
+
 url url_concat (url u1, url u2) { return u1 * u2; }
 url url_or (url u1, url u2) { return u1 | u2; }
 void string_save (string s, url u) { (void) save_string (u, s); }
@@ -749,9 +755,37 @@ url url_ref (url u, int i) { return u[i]; }
 * Several array types
 ******************************************************************************/
 
+typedef array<int> array_int;
 typedef array<string> array_string;
 typedef array<tree> array_tree;
 typedef array<widget> array_widget;
+
+static bool
+scm_is_array_int (SCM p) {
+  if (scm_is_null (p)) return true;
+  else return SCM_INUMP (SCM_CAR (p)) && scm_is_array_int (SCM_CDR (p));
+}
+
+#define SCM_ASSERT_ARRAY_INT(p,arg,rout) \
+  SCM_ASSERT (scm_is_array_int (p), p, arg, rout)
+
+/* static */ SCM
+array_int_to_scm (array<int> a) {
+  int i, n= N(a);
+  SCM p= SCM_NULL;
+  for (i=n-1; i>=0; i--) p= scm_cons (int_to_scm (a[i]), p);
+  return p;
+}
+
+/* static */ array<int>
+scm_to_array_int (SCM p) {
+  array<int> a;
+  while (!scm_is_null (p)) {
+    a << scm_to_int (SCM_CAR (p));
+    p= SCM_CDR (p);
+  }
+  return a;
+}
 
 static bool
 scm_is_array_string (SCM p) {
@@ -878,6 +912,7 @@ initialize_glue () {
   scm_set_smob_print (url_tag, print_url);
   scm_set_smob_equalp (url_tag, cmp_url);
   gh_new_procedure ("tree?", (FN) treeP, 1, 0, 0);
+  gh_new_procedure ("url?", (FN) urlP, 1, 0, 0);
   initialize_glue_basic ();
   initialize_glue_editor ();
   initialize_glue_server ();
@@ -923,6 +958,7 @@ initialize_glue () {
   command_tag= scm_newsmob (&command_smob_funcs);
   url_tag= scm_newsmob (&url_smob_funcs);
   gh_new_procedure ("tree?", (FN) treeP, 1, 0, 0);
+  gh_new_procedure ("url?", (FN) urlP, 1, 0, 0);
   initialize_glue_basic ();
   initialize_glue_editor ();
   initialize_glue_server ();
