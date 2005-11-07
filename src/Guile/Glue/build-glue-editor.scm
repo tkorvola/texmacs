@@ -159,6 +159,7 @@
   (emulate-keyboard emulate_keyboard (void string))
   (emulate-keyboard-message emulate_keyboard (void string string))
   (complete-try? complete_try (bool))
+  (get-keyboard-modifiers get_kbd_modifiers (int))
   
   ;; moving the cursor
   (go-to go_to (void path))
@@ -246,8 +247,6 @@
   (session-math-input? session_is_using_math_input (bool))
   (session-go-up session_go_up (void))
   (session-go-down session_go_down (void))
-  (session-go-left session_go_left (void))
-  (session-go-right session_go_right (void))
   (session-go-page-up session_go_page_up (void))
   (session-go-page-down session_go_page_down (void))
   (session-remove session_remove (void bool))

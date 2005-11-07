@@ -360,30 +360,6 @@ edit_process_rep::session_var_go_down () {
 }
 
 void
-edit_process_rep::session_go_left () {
-  path p= search_upwards ("input");
-  if (nil (p)) return;
-  int i= tp[N(p)];
-  path old_tp= tp;
-  go_left ();
-  p= search_upwards ("input");
-  if (nil (p) || ((tp[N(p)] != 1) && (tp[N(p)] != i))) go_to (old_tp);
-  select_from_cursor_if_active ();
-}
-
-void
-edit_process_rep::session_go_right () {
-  path p= search_upwards ("input");
-  if (nil (p)) return;
-  int i= tp[N(p)];
-  path old_tp= tp;
-  go_right ();
-  p= search_upwards ("input");
-  if (nil (p) || ((tp[N(p)] != 1) && (tp[N(p)] != i))) go_to (old_tp);
-  select_from_cursor_if_active ();
-}
-
-void
 edit_process_rep::session_go_up () {
   path p= search_upwards ("input");
   if (nil (p)) return;

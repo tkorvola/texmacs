@@ -30,13 +30,13 @@ edit_graphics_rep::~edit_graphics_rep () {}
 ******************************************************************************/
 
 bool
-edit_graphics_rep::inside_graphics () {
+edit_graphics_rep::inside_graphics (bool b) {
   path p   = path_up (tp);
   bool flag= false;
   tree st  = et;
   while (!nil (p)) {
     if (is_func (st, GRAPHICS)) flag= true;
-    if (is_func (st, TEXT_AT )) flag= false;
+    if (b && is_func (st, TEXT_AT )) flag= false;
     st= st[p->item];
     p = p->next;
   }
@@ -44,8 +44,8 @@ edit_graphics_rep::inside_graphics () {
 }
 
 bool
-edit_graphics_rep::inside_active_graphics () {
-  return inside_graphics () && get_env_string (PREAMBLE) == "false";
+edit_graphics_rep::inside_active_graphics (bool b) {
+  return inside_graphics (b) && get_env_string (PREAMBLE) == "false";
 }
 
 bool
@@ -263,13 +263,16 @@ edit_graphics_rep::mouse_graphics (string type, SI x, SI y, time_t t) {
     string sx= as_string (p[0]);
     string sy= as_string (p[1]);
     invalidate_graphical_object ();
-    if (type == "move"          ) call ("graphics-move-point"  , sx, sy);
-    if (type == "release-left"  ) call ("graphics-insert-point", sx, sy);
-    if (type == "release-middle") call ("graphics-remove-point", sx, sy);
-    if (type == "release-right" ) call ("graphics-last-point"  , sx, sy);
-    if (type == "start-drag"    ) call ("graphics-start-drag"  , sx, sy);
-    if (type == "dragging"      ) call ("graphics-dragging"    , sx, sy);
-    if (type == "end-drag"      ) call ("graphics-end-drag"    , sx, sy);
+    if (type == "move"            ) call ("graphics-move-point"      , sx, sy);
+    if (type == "release-left"    ) call ("graphics-insert-point"    , sx, sy);
+    if (type == "release-middle"  ) call ("graphics-remove-point"    , sx, sy);
+    if (type == "release-right"   ) call ("graphics-last-point"      , sx, sy);
+    if (type == "start-drag"      ) call ("graphics-start-drag"      , sx, sy);
+    if (type == "dragging"        ) call ("graphics-dragging"        , sx, sy);
+    if (type == "end-drag"        ) call ("graphics-end-drag"        , sx, sy);
+    if (type == "start-right-drag") call ("graphics-start-right-drag", sx, sy);
+    if (type == "right-dragging"  ) call ("graphics-right-dragging"  , sx, sy);
+    if (type == "end-right-drag"  ) call ("graphics-end-right-drag"  , sx, sy);
     invalidate_graphical_object ();
     notify_change (THE_CURSOR);
     return true;

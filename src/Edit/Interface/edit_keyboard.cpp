@@ -65,6 +65,11 @@ edit_interface_rep::kbd_get_command (string which, string& help, command& c) {
   return sv->kbd_get_command (which, help, c);
 }
 
+unsigned int
+edit_interface_rep::get_kbd_modifiers () {
+  return sv->get_display()->get_kbd_modifiers ();
+}
+
 /******************************************************************************
 * Main keyboard routines
 ******************************************************************************/
@@ -145,8 +150,8 @@ edit_interface_rep::key_press (string key) {
   string rew= sv->kbd_post_rewrite (key);
   if (N(rew)==1) {
     int i ((unsigned char) rew[0]);
-    if (((i>=32) && (i<=127)) ||
-	((i>=128) && (i <=255))) insert_tree (rew);
+    if ((((i>=32) && (i<=127)) || ((i>=128) && (i <=255)))
+     && !inside_active_graphics ()) insert_tree (rew);
     sh_s  = string ("");
     sh_len= 0;
   }
