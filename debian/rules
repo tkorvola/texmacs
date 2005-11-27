@@ -106,8 +106,6 @@ install: build
 	-rm $(TMPDIR)/$(TMS)/plugins/octave/doc/COPYING
 	cd $(TMPDIR)/$(TMS) && ln -sf ../../common-licenses/GPL LICENSE
 	cd $(TMPDIR)/$(TMS)/langs/encoding && chmod a+x *.awk
-	cp debian/lintian-overrides \
-                debian/texmacs/usr/share/lintian/overrides/texmacs-common
 	# split packages
 	dh_movefiles -ptexmacs-common --sourcedir=debian/texmacs
 	-rm $(TMPDIR)/usr/share/man/man1/fig2ps.1.gz\

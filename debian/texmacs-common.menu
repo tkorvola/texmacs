@@ -1,5 +1,6 @@
-?package(texmacs-common):needs="X11"\
+?package(texmacs):\
+	needs="X11"\
 	section="Apps/Editors"\
 	title="GNU TeXmacs"\
-	command="/usr/bin/texmacs"\
+	command="texmacs"\
 	icon="/usr/share/pixmaps/TeXmacs.xpm"

@@ -1,3 +1,18 @@
+texmacs (1:1.0.5-4) unstable; urgency=low
+
+  * Downgraded dependency of texmacs-common on texmacs to Recomends in
+    order to avoid circular dependency (closes: Bug#339926).  
+  * Texmacs now depends on "gs-gpl|gs" instead of merely Recommending gs. 
+  * debian/texmacs-common.menu: specify that the texmacs command is
+    provided by the package texmacs. Remove the corresponding
+    lintian-override since it is obsolte now.
+  * Acknowledge NMU (closes: Bug#334039).
+  * Removed some cruft from the end of debian/changelog.
+  * Updated FSF address in debian/copyright.
+  * Activated patch 10_mupad (fix perl invocation in perl script).
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 27 Nov 2005 16:17:35 +0100
+
 texmacs (1:1.0.5-3.1) unstable; urgency=low
 
   * Non-maintainer upload.
@@ -891,5 +906,3 @@ texmacs (0.3.0-3-1) unstable; urgency=low
 
  -- Ralf Treinen <treinen@debian.org>  Sat, 21 Oct 2000 12:07:51 +0200
 
-mode: debian-changelog
-End:
