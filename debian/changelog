@@ -1,3 +1,14 @@
+texmacs (1:1.0.5.12-2) experimental; urgency=low
+
+  * Downgraded dependency of texmacs-common on texmacs to Recomends in
+    order to avoid circular dependency (closes: Bug#339926).  
+  * Texmacs now depends on "gs-gpl" instead of merely recommending "gs".
+  * Added dependency on groff, which provides pfbtops (closes: Bug#339581).
+  * debian/texmacs-common.menu: specify that the texmacs command is
+    provided by the package texmacs. 
+
+ -- Ralf Treinen <treinen@debian.org>  Sun, 27 Nov 2005 19:56:08 +0100
+
 texmacs (1:1.0.5.12-1) experimental; urgency=low
 
   * New upstream release
