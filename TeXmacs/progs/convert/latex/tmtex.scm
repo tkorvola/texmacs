@@ -67,11 +67,6 @@
   (det ((left|) "c" (right|) #f))
   (choice ((left\{) "l" (right.) #f)))
 
-(drd-group tex-mathops%
-  arccos arcsin arctan cos cosh cot coth csc deg det dim exp gcd
-  hom inf ker lg lim liminf limsup ln log max min Pr sec sin
-  sinh sup tan tanh)
-
 (drd-table tex-with-cmd%
   (("font-family" "rm") tmtextrm)
   (("font-family" "ss") tmtextsf)
@@ -223,7 +218,7 @@
 		       (display* "TeXmacs] non converted symbol: " s "\n")
 		       "")
 		      (group? (list '!group ss))
-		      (else ss))))))
+		      (else (list '!symbol ss)))))))
 
 (define (tmtex-token l routine group?)
   (receive (p1 p2) (list-break (cdr l) (lambda (x) (== x #\>)))
@@ -241,10 +236,17 @@
 (define (tmtex-break-char? c)
   (string-index "+ -:=,?;()[]{}<>/" c))
 
+(define (tmtex-text-list-space l)
+  (cond ((null? l) l)
+	((== (car l) #\space)
+	 (cons (list (string->symbol " ")) (tmtex-text-list-space (cdr l))))
+	(else (tmtex-text-list l))))
+
 (define (tmtex-text-list l)
   (if (null? l) l
       (let ((c (car l)))
 	(cond ((== c #\<) (tmtex-token l tmtex-text-list #t))
+	      ((== c #\space) (cons c (tmtex-text-list-space (cdr l))))
 	      ((tmtex-special-char? c)
 	       (cons (list (string->symbol (char->string c)))
 		     (tmtex-text-list (cdr l))))
@@ -263,8 +265,8 @@
   (receive (p q) (list-break l (lambda (c) (not (char-alphabetic? c))))
     (let* ((op (list->string p))
 	   (tail (tmtex-math-list q)))
-      (if (drd-in? (string->symbol op) tex-mathops%)
-	  (cons (tex-apply (string->symbol op)) tail)
+      (if (drd-in? (string->symbol op) latex-operator%)
+	  (cons (list '!symbol (tex-apply (string->symbol op))) tail)
 	  (cons (tex-apply 'tmop op) tail)))))
 
 (define (tmtex-math-list l)
@@ -286,19 +288,6 @@
 		    (char-alphabetic? (cadr l)))
 	       (tmtex-math-operator l))
 	      (else (cons c (tmtex-math-list (cdr l))))))))
-
-(define (tmtex-no-math-space c1 c2)
-  (or (== c2 #\,)
-      (and (== c1 c2) (in? c1 '(#\( #\) #\[ #\])))
-      (and (char? c1) (char? c2)
-	   (char-numeric? c1) (char-numeric? c2))))
-
-(define (tmtex-math-spaces l)
-  (if (or (null? l) (null? (cdr l))) l
-      (let ((tail (tmtex-math-spaces (cdr l))))
-	(if (tmtex-no-math-space (car l) (cadr l))
-	    (cons (car l) tail)
-	    (cons* (car l) #\space tail)))))
 
 (define (tmtex-verb-list l)
   (if (null? l) l
@@ -601,11 +590,22 @@
 (define (tmtex-lsup l)
   (tmtex (list 'concat (list 'text "") (list 'rsup (car l)))))
 
+(define (tmtex-contains-table? x)
+  (cond ((nlist? x) #f)
+	((and (>= (length x) 2) (== (car x) '!table)) #t)
+	(else (list-or (map-in-order tmtex-contains-table? (cdr x))))))
+
+(define (tmtex-script which script)
+  (with r (tmtex script)
+    (if (tmtex-contains-table? r)
+	(list which (list 'tmscript r))
+	(list which r))))
+
 (define (tmtex-rsub l)
-  (tmtex-function '!sub l))
+  (tmtex-script '!sub (car l)))
 
 (define (tmtex-rsup l)
-  (tmtex-function '!sup l))
+  (tmtex-script '!sup (car l)))
 
 (define (tmtex-frac l)
   (tmtex-function 'frac l))
@@ -629,16 +629,27 @@
 	(else (not (tmtex-token? x)))))
 
 (define (tmtex-wide-star l)
-  (let ((wide (tmtex-wide-star? (car l))) (arg (tmtex (car l))) (acc (cadr l)))
+  (let ((wide (tmtex-wide-star? (car l)))
+	(arg (tmtex (car l)))
+	(acc (cadr l)))
+    (if (and (string? acc) (string-starts? acc "<wide-"))
+	(set! acc (string-append "<" (substring acc 6 (string-length acc)))))
     (cond ((nstring? acc) arg)
-	  ((== acc "<bar>") (list 'underline arg))
-	  ((== acc "<wide-bar>") (list 'underline arg))
-	  ((== acc "<wide-underbrace>") (list 'underbrace arg))
-	  ((== acc "<wide-overbrace*>")
-	    (tmtex-below (list (car l) (list 'text (list 'downbracefill)))))
 	  ((== acc "~")
 	   (tmtex-below (list (car l) (list 'mbox (list 'textasciitilde)))))
-	  (else (list 'wide arg)))))
+	  ((== acc "<bar>") (list 'underline arg))
+	  ((in? acc '("<underbrace>" "<underbrace*>"))
+	   (list 'underbrace arg))
+	  ((in? acc '("<overbrace>" "<overbrace*>"))
+	   (tmtex-below `(,(car l) (text (downbracefill)))))
+	  ;; imperfect translations
+	  ((in? acc '("<squnderbrace>" "<squnderbrace*>"))
+	   (list 'underbrace arg))
+	  ((in? acc '("<sqoverbrace>" "<sqoverbrace*>"))
+	   (tmtex-below `(,(car l) (text (downbracefill)))))
+	  (else
+	   (display* "TeXmacs] non converted accent below: " acc "\n")
+	   arg))))
 
 (define (tmtex-wide? x)
   (cond ((func? x 'wide 1) (tmtex-wide? (cadr x)))
@@ -646,24 +657,38 @@
 	(else (not (tmtex-token? x)))))
 
 (define (tmtex-wide l)
-  (let ((wide (tmtex-wide? (car l))) (arg (tmtex (car l))) (acc (cadr l)))
+  (let ((wide (tmtex-wide? (car l)))
+	(arg (tmtex (car l)))
+	(acc (cadr l)))
+    (if (and (string? acc) (string-starts? acc "<wide-"))
+	(set! acc (string-append "<" (substring acc 6 (string-length acc)))))
     (cond ((nstring? acc) arg)
-	  ((== acc "<check>") (list 'check arg))
+	  ((in? acc '("<hat>" "^")) (list (if wide 'widehat 'hat) arg))
+	  ((in? acc '("<tilde>" "~")) (list (if wide 'widetilde 'tilde) arg))
+	  ((== (cadr l) "<wide-bar>") (list 'overline arg))
+	  ((== acc "<bar>") (list (if wide 'overline 'bar) arg))
 	  ((== acc "<vect>") (list (if wide 'overrightarrow 'vec) arg))
+	  ((== acc "<breve>") (list 'breve arg))
+	  ((== acc "<check>") (list 'check arg))
 	  ((== acc "<acute>") (list 'acute arg))
 	  ((== acc "<grave>") (list 'grave arg))
-	  ((== acc "<breve>") (list 'breve arg))
-	  ((== acc "<bar>") (list (if wide 'overline 'bar) arg))
 	  ((== acc "<dot>") (list 'dot arg))
 	  ((== acc "<ddot>") (list 'ddot arg))
 	  ((== acc "<dddot>") (list 'dddot arg))
 	  ((== acc "<ddddot>") (list 'ddddot arg))
-	  ((== acc "<wide-overbrace>") (list 'overbrace arg))
-	  ((== acc "<wide-underbrace*>")
-	    (tmtex-above (list (car l) (list 'text (list 'upbracefill)))))
-	  ((== acc "~") (list (if wide 'widetilde 'tilde) arg))
-	  ((== acc "^") (list (if wide 'widehat 'hat) arg))
-	  (else arg))))
+	  ((in? acc '("<overbrace>" "<overbrace*>"))
+	   (list 'overbrace arg))
+	  ((in? acc '("<underbrace>" "<underbrace*>"))
+	   (tmtex-above `(,(car l) (text (upbracefill)))))
+	  ;; FIXME: imperfect translations
+	  ((== acc "<abovering>") (list 'dot arg))
+	  ((in? acc '("<sqoverbrace>" "<sqoverbrace*>"))
+	   (list 'overbrace arg))
+	  ((in? acc '("<squnderbrace>" "<squnderbrace*>"))
+	   (tmtex-above `(,(car l) (text (upbracefill)))))
+	  (else
+	   (display* "TeXmacs] non converted accent: " acc "\n")
+	   arg))))
 
 (define (tmtex-neg l)
   (tmtex-function 'not l))
@@ -1006,11 +1031,11 @@
   (list (list '!begin s) (tmtex (car l))))
 
 (define (tmtex-appendix s l)
-  (if tmtex-appendices?
-      (list 'chapter (tmtex (car l)))
+  (with app (list (if (latex-book-style?) 'chapter 'section) (tmtex (car l)))
+    (if tmtex-appendices? app
       (begin
 	(set! tmtex-appendices? #t)
-	(list '!concat '(appendix) (list 'chapter (tmtex (car l)))))))
+	(list '!concat '(appendix) app)))))
 
 (define (tmtex-tt-document l)
   (cond ((null? l) "")
@@ -1030,7 +1055,8 @@
 (define (tmtex-verbatim s l)
   (if (func? (car l) 'document)
       (list '!verbatim (tmtex-tt (car l)))
-      (list '!verb (tmtex-tt (car l)))))
+      (list 'tmtexttt (tmtex (car l)))))
+;;(list '!verb (tmtex-tt (car l)))))
 
 (define (tmtex-list-env s l)
   (let* ((r (string-replace s "-" ""))
@@ -1190,7 +1216,7 @@
 (define (tmtex-apply key args)
   (let ((n (length args))
 	(r (drd-ref tmtex-methods% key)))
-    (if (== key 'quote) (set! r tmtex-quote))
+    (if (in? key '(quote quasiquote unquote)) (set! r tmtex-noop))
     (if r (r args)
 	(let ((p (drd-ref tmtex-tmstyle% key)))
 	  (if (and p (or (= (cadr p) -1) (= (cadr p) n)))
@@ -1294,8 +1320,9 @@
   ((:or quote-value drd-props arg quote-arg) tmtex-noop)
   (compound tmtex-compound)
   ((:or xmacro get-label get-arity map-args eval-args mark eval) tmtex-noop)
-  (quote tmtex-quote)
-  ((:or quasi quasiquote) tmtex-noop)
+  ;; quote missing
+  (quasi tmtex-noop)
+  ;; quasiquote missing
   ;; unquote missing
   ((:or unquote* copy
 	if if* case while for-each
@@ -1472,11 +1499,12 @@
   (if (tmfile? x)
       (let* ((body (tmfile-extract x 'body))
 	     (style (tmtex-get-style (tmfile-extract x 'style)))
+	     (main-style (or (tmtex-transform-style (car style)) "letter"))
 	     (lan (tmfile-init x "language"))
 	     (init (tmfile-extract x 'initial))
 	     (doc (list '!file body style lan init (get-texmacs-path))))
 	(latex-set-language lan)
-	(latex-set-style (car style))
+	(latex-set-style main-style)
 	(texmacs->latex doc opts))
       (let* ((x2 (tmtm-eqnumber->nonumber x))
 	     (x3 (tmtm-match-brackets x2)))

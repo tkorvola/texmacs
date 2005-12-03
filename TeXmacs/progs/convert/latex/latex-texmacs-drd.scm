@@ -61,7 +61,6 @@
 
   ;; extra literal symbols
   (Backepsilon "{\\mbox{\\rotatebox[origin=c]{180}{E}}}")
-  (mho "\\renewcommand{\\mho}{\\mbox{\\rotatebox[origin=c]{180}{$\\omega$}}}")
   (Mho "{\\mbox{\\rotatebox[origin=c]{180}{$\\Omega$}}}")
   (mathd "\\mathrm{d}")
   (mathe "\\mathrm{e}")
@@ -88,6 +87,8 @@
   (asterisk "*")
   (nonesep "")
   (nin "\\not\\in")
+  (nni "\\not\\ni")
+  (notni "\\not\\ni")
   (nequiv "\\not\\equiv")
   (dotamalg "\\mathaccent95{\\amalg}")
   (dottimes "\\mathaccent95{\\times}")
@@ -96,11 +97,17 @@
   (longequal "{=\\!\\!=}")
   (longhookrightarrow "{\\lhook\\joinrel\\relbar\\joinrel\\rightarrow}")
   (longhookleftarrow "{\\leftarrow\\joinrel\\relbar\\joinrel\\rhook}")
+  (longdownarrow "\\downarrow")
+  (longuparrow "\\uparrow")
   (triangleup "\\triangle")
   (precdot "{\\prec\\hspace{-0.6em}\\cdot}\\;\\,")
   (preceqdot "{\\preccurlyeq\\hspace{-0.6em}\\cdot}\\;\\,")
   (join "\\Join")
   (um "-")
+  (upl "+")
+  (upm "\\pm")
+  (ump "\\mp")
+  (upequal "{\\mbox{\\rotatebox[origin=c]{90}{$=$}}}")
   (assign ":=")
   (plusassign "+\\!\\!=")
   (minusassign "-\\!\\!=")
@@ -272,6 +279,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (drd-table latex-texmacs-preamble%
+  (mho
+   (!append
+    "\\renewcommand{\\mho}{\\mbox{\\rotatebox[origin=c]{180}{$\\omega$}}}"))
   (color
    (!append
     "\\definecolor{grey}{rgb}{0.75,0.75,0.75}\n"

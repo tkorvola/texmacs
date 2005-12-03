@@ -45,6 +45,9 @@
   (set! latex-style sty)
   (set! latex-style-hyp (string->symbol (string-append sty "-style%"))))
 
+(tm-define (latex-book-style?)
+  (in? latex-style '("book")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Catcode expansion
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -233,8 +236,6 @@
       (if (symbol? x) (latex-command-uses x))
       (if (and (list? x) (>= (length l) 2) (== (car x) '!begin))
 	  (latex-command-uses (string->symbol (cadr x))))
-      (if (and (in? x '(!sub !sup)) (texout-contains-table? (cadr l)))
-	  (latex-command-uses 'tmscript))
       (if (match? x '(!begin "enumerate" (!option :1)))
 	  (ahash-set! latex-uses-table "enumerate" #t))
       (for-each latex-use-which-package (cdr l)))))

@@ -1,2 +1,2 @@
 version=3
-ftp://ftp.texmacs.org/pub/TeXmacs/targz/TeXmacs-(\d*\.\d*\.\d*.\d*)-src\.tar\.gz
+ftp://ftp.texmacs.org/pub/TeXmacs/targz/TeXmacs-(\d*\.\d*\.\d*(-R\d*)?)-src\.tar\.gz

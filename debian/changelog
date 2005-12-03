@@ -1,109 +1,65 @@
-texmacs (1:1.0.5.12-2) experimental; urgency=low
+texmacs (1:1.0.6-1) unstable; urgency=low
+
+  * New upstream release. This release fixes
+    - a wrong font name at startup (closes: Bug#251478).
+    - a bug with the Euler New Roman math font (closes: Bug#187691).
+  * Dependencies:
+    - now depends on "gs-gpl" instead of "gs-gpl|gs".
+    - added dependency on groff, which provides pfbtops (closes: Bug#339581).
+    - added dependency on bash since needed by some plugins
+  * Removed patches since fixed by upstream:
+    - 05_maxima-detect
+    - 11_manpage_section
+    - 12_config_amd64
+    - 13_configure_hppa64 
+    - 14_gpp4.0_forward_declaration
+  * Removed call to "autoconf" from debian/rules, and dependency from the
+    autoconf package, since they are no longer needed. 
+  * Symlink /usr/share/doc/texmacs/examples ->
+    /usr/share/texmacs/TeXmacs/examples (closes: Bug#324242).
+  * Switch from static linkining to dynamic linking on alpha architecture
+    (closes: Bug# 318100).
+  * debian/watch file version 3 and with regexp for experimental versions.
+  * Patch 01_american: adapt the portion applying to the lisp code to the
+    new structure of the texmacs lisp library.
+
+ -- Ralf Treinen <treinen@debian.org>  Sat,  3 Dec 2005 19:14:50 +0100
+
+texmacs (1:1.0.5-4) unstable; urgency=low
 
   * Downgraded dependency of texmacs-common on texmacs to Recomends in
     order to avoid circular dependency (closes: Bug#339926).  
-  * Texmacs now depends on "gs-gpl" instead of merely recommending "gs".
-  * Added dependency on groff, which provides pfbtops (closes: Bug#339581).
+  * Texmacs now depends on "gs-gpl|gs" instead of merely Recommending gs. 
   * debian/texmacs-common.menu: specify that the texmacs command is
-    provided by the package texmacs. 
+    provided by the package texmacs. Remove the corresponding
+    lintian-override since it is obsolte now.
+  * Acknowledge NMU (closes: Bug#334039).
+  * Removed some cruft from the end of debian/changelog.
+  * Updated FSF address in debian/copyright.
+  * Activated patch 10_mupad (fix perl invocation in perl script).
 
- -- Ralf Treinen <treinen@debian.org>  Sun, 27 Nov 2005 19:56:08 +0100
+ -- Ralf Treinen <treinen@debian.org>  Sun, 27 Nov 2005 16:17:35 +0100
 
-texmacs (1:1.0.5.12-1) experimental; urgency=low
+texmacs (1:1.0.5-3.1) unstable; urgency=low
 
-  * New upstream release
+  * Non-maintainer upload.
+  * work around gcc-4.0 FTBFS on some architectures
 
- -- Ralf Treinen <treinen@debian.org>  Mon,  7 Nov 2005 21:58:50 +0100
+ -- LaMont Jones <lamont@debian.org>  Fri, 14 Oct 2005 19:28:41 +0000
 
-texmacs (1:1.0.5.11-1) experimental; urgency=low
-
-  * New upstream release.
-  * Apply Lamont Jones' patch for work around gcc-4.0 FTBFS on some
-    architectures (closes: Bug#334039).
-
- -- Ralf Treinen <treinen@debian.org>  Fri, 21 Oct 2005 19:50:52 +0200
-
-texmacs (1:1.0.5.10-1) experimental; urgency=low
-
-  * New upstream release. This release fixes a wrong font name at startup
-    (closes: Bug#251478).
-  * Fixed lintian override for the menu file being in texmacs-common.
-
- -- Ralf Treinen <treinen@debian.org>  Mon, 10 Oct 2005 21:34:03 +0200
-
-texmacs (1:1.0.5.9-1) experimental; urgency=low
-
-  * New upstream release
-  * Added dependency on bash
-  * Removed patch 05_maxima-detect since fixed by upstream
-  * Symlink /usr/share/doc/texmacs/examples ->
-    /usr/share/texmacs/TeXmacs/examples (closes: Bug#324242).
-  * /usr/share/doc/texmacs/copyright: updated FSF address
-  * patch 03_mupad: plugins/bin/tm_mupad: proper invocation of perl 
-
- -- Ralf Treinen <treinen@debian.org>  Wed, 28 Sep 2005 22:41:33 +0200
-
-texmacs (1:1.0.5.7-1) experimental; urgency=low
-
-  * New upstream release. This release fixes a bug with the Euler New
-    Roman math font (closes: Bug#187691).
-  * Removed some emacs annotations from debian/changelog.
-  * Removed patch 11_manpage_section since fixed by upstream.
-
- -- Ralf Treinen <treinen@debian.org>  Sun, 21 Aug 2005 18:25:07 +0200
-
-texmacs (1:1.0.5.6-1) experimental; urgency=low
-
-  * New upstream release.
-  * Switch from static linkining to dynamic linking on alpha architecture
-    (closes: Bug# 318100).
-  * Removed patch 14_gpp4.0_forward_declaration since applied by upstream.
-
- -- Ralf Treinen <treinen@debian.org>  Mon, 25 Jul 2005 09:48:49 +0200
-
-texmacs (1:1.0.5.5-2) experimental; urgency=low
+texmacs (1:1.0.5-3) unstable; urgency=low
 
   * Rebuild with gcc-4.0.
     - Patch gpp4.0_forward_declaration: forward declaration in case of 
       mutually dependent classes.
-
- -- Ralf Treinen <treinen@debian.org>  Sat, 16 Jul 2005 19:17:23 +0200
-
-texmacs (1:1.0.5.5-1) experimental; urgency=low
-
-  * New upstream release.
-  * Removed patch 03_maxima since issue seems to be solved by upstream.
+  * Desactivated patch 03_maxima since issue seems to be solved by upstream.
   * Modified patch 04_axiom: call axiom with additional options "-noht"
     and "-nogr" to work around bug #309727, as suggested by Dylan Thurston
-    (thanks!).
-
- -- Ralf Treinen <treinen@debian.org>  Mon,  4 Jul 2005 22:44:02 +0200
-
-texmacs (1:1.0.5.4-1) experimental; urgency=low
-
-  * New upstream release.
+    (thanks!) (closes: Bug#316916).
   * Standards-Version 3.6.2 (no change).
-  * Removed patch 13_configure_hppa64 since fixed by usptream. Removed call
-    to "autoconf" from debian/rules, and dependency from the autoconf
-    package, since they are no longer needed.
+  * debian/watch: version 3, fix regular expression for version numbers.
 
- -- Ralf Treinen <treinen@debian.org>  Thu, 23 Jun 2005 19:56:19 +0200
-
-texmacs (1:1.0.5.3-1) experimental; urgency=low
-
-  * New upstream release
-
- -- Ralf Treinen <treinen@debian.org>  Thu,  9 Jun 2005 20:03:47 +0200
-
-texmacs (1:1.0.5.2-1) experimental; urgency=low
-
-  * New upstream release.
-  * debian/watch file version 3 and with regexp for experimental versions.
-  * Removed 12_config_amd64 since now incorporated by upstream.
-  * Patch 01_american: adapt the portion applying to the lisp code to the
-    new structure of the texmacs lisp library.
-
- -- Ralf Treinen <treinen@debian.org>  Thu,  9 Jun 2005 09:11:57 +0200
+ -- Ralf Treinen <treinen@debian.org>  Sat, 16 Jul 2005 16:38:17 +0200
 
 texmacs (1:1.0.5-2) unstable; urgency=low
 
