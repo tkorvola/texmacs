@@ -25,13 +25,6 @@ else
   confflags += --build $(DEB_BUILD_GNU_TYPE) --host $(DEB_HOST_GNU_TYPE)
 endif
 
-GCC4_ICES_HERE := arm m68k hppa
-ifneq (,$(filter $(DEB_HOST_ARCH_CPU),$(GCC4_ICES_HERE)))
-	export CC=gcc-3.4
-	export CPP=cpp-3.4
-	export CXX=g++-3.4
-endif
-
 # The configure option --enable-debug prevents stripping by upstream makefile.
 # Stripping is done by dh_strip if not disabled by DEB_BUILD_OPTIONS.
 
@@ -64,12 +57,7 @@ build-stamp:
 	 R CMD build --force TeXmacs;\
 	 R CMD INSTALL -l `pwd` TeXmacs_0.1.tar.gz)
 
-	(case "$(DEB_BUILD_ARCH)" in\
-	     ia64)	  TARGET="LDBSTATIC=-lltdl STATIC_TEXMACS";;\
-	     *)		  TARGET="TEXMACS";;\
-         esac;\
-	 $(MAKE) $$TARGET) 
-
+	$(MAKE)	
 	touch build-stamp
 
 clean: unpatch

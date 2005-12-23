@@ -1,3 +1,12 @@
+texmacs (1:1.0.6-2) unstable; urgency=low
+
+  * Use again gcc-4.0 on [arm m68k hppa] (closes: Bug#343024).
+  * Compile for dynamic linking on all architectures since it now also
+    works on ia64. This should resolve the recent ia64 autobuilder failures
+    which occured with version 1.0.6-1.
+
+ -- Ralf Treinen <treinen@debian.org>  Fri, 23 Dec 2005 09:24:10 +0100
+
 texmacs (1:1.0.6-1) unstable; urgency=low
 
   * New upstream release. This release fixes
