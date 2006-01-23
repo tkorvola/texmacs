@@ -1,3 +1,10 @@
+texmacs (1:1.0.6-3) unstable; urgency=low
+
+  * Applied Magnus Ekdahl's patch to replace build-dependency on xlibs-dev
+    by "libxt-dev, libx11-dev, x-dev" (closes: Bug#347094).
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 23 Jan 2006 20:13:16 +0100
+
 texmacs (1:1.0.6-2) unstable; urgency=low
 
   * Use again gcc-4.0 on [arm m68k hppa] (closes: Bug#343024).
