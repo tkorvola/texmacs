@@ -1,3 +1,10 @@
+texmacs (1:1.0.6-4) unstable; urgency=low
+
+  * Patch 05_gcc-4.1: Patches by Martin Michlmayr and Rene van Bevern
+    to make compilation with gcc-4.1 work. Thanks, guys! (closes: Bug#356305)
+
+ -- Ralf Treinen <treinen@debian.org>  Mon, 17 Apr 2006 00:33:27 +0200
+
 texmacs (1:1.0.6-3) unstable; urgency=low
 
   * Applied Magnus Ekdahl's patch to replace build-dependency on xlibs-dev
