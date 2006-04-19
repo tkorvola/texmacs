@@ -1,3 +1,25 @@
+texmacs (1:1.0.6-5) unstable; urgency=low
+
+  * Adopted the TeXmacs package.
+    Thank you for the previous work, Ralf. (closes: #362958)
+  
+  * debian/patches/09-indent-long-description.dpatch: certain styles
+    should not wrongly indent the headlines of long descriptions like
+    paragraphs, i.e. "book", "article" and others. (closes: #357685)
+
+  * debian/patches/10-tex_files.cpp.dpatch: manage this change via dpatch
+    also, it has been included in the low-level diff.gz in previous
+    TeXmacs packages
+  
+  * debian/rules:
+    + transformed to CDBS. File list of the generated packages
+      equal the ones from the previous version, so it should be fine. ;-)
+  
+    + took rebuilding of the R plugin out, it is now done using dpatch in
+      debian/patches/06_rebuild-r.dpatch
+
+ -- René van Bevern <rvb@debian.org>  Wed, 19 Apr 2006 21:57:15 +0200
+
 texmacs (1:1.0.6-4) unstable; urgency=low
 
   * Patch 05_gcc-4.1: Patches by Martin Michlmayr and Rene van Bevern

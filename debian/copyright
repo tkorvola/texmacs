@@ -1,6 +1,9 @@
 This package was debianized by Ralf Treinen <treinen@debian.org> on
 Sat, 21 Oct 2000 12:16:56 +0200.
 
+It has been adopted by René van Bevern <rvb@debian.org> on
+Wed, 19. Apr 2006 20:34:12 +0200
+
 It was downloaded from ftp://megrez.math.u-bordeaux.fr/pub/TeXmacs/
 
 Upstream Author: Joris van der Hoeven <TeXmacs@math.u-psud.fr>

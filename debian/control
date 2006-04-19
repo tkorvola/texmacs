@@ -1,9 +1,8 @@
 Source: texmacs
 Section: editors
 Priority: optional
-Maintainer: Ralf Treinen <treinen@debian.org>
-Uploaders: Magnus Ekdahl <magnus@debian.org>
-Build-Depends: debhelper (>= 4.0), guile-1.6-dev, guile-1.6, libxt-dev, libx11-dev, x-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, g++ (>= 4:3.3.3) [!arm !m68k !hppa], g++ (>= 4:4.0.2-2) [arm m68k hppa], r-base-core (>= 2.0)
+Maintainer: René van Bevern <rvb@debian.org>
+Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), guile-1.6-dev, guile-1.6, libxt-dev, libx11-dev, x-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, g++ (>= 4:3.3.3) [!arm !m68k !hppa], g++ (>= 4:4.0.2-2) [arm m68k hppa], r-base-core (>= 2.0)
 Standards-Version: 3.6.2
 
 Package: texmacs
@@ -12,30 +11,33 @@ Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, te
 Recommends: netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
-Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
+Description: WYSIWYG mathematical text editor using TeX fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
- by TeX and GNU Emacs. The editor allows you to write structured
- documents via a WYSIWYG (what-you-see-is-what-you-get) and user
- friendly interface.  New styles may be created by the user. The
- program implements high-quality typesetting algorithms and TeX fonts,
- which help you to produce professionally looking documents.
+ by TeX and GNU Emacs.
+ .
+ The editor allows you to write structured documents via a WYSIWYG
+ (what-you-see-is-what-you-get) and a user friendly interface. New
+ styles may be created by the user. The program implements
+ high-quality typesetting algorithms and TeX fonts, which help you to
+ produce professionally looking documents.
  .
  The high typesetting quality still goes through for automatically
  generated formulas, which makes TeXmacs suitable as an interface for
  computer algebra systems. TeXmacs also supports the Guile/Scheme
- extension language, so that you may customize the interface and
- write your own extensions to the editor.
+ extension language, so that you may customize the interface and write
+ your own extensions to the editor.
  .
  This package contains the architecture dependent files.
  .
- See the TeXmacs home page http://www.texmacs.org.
+  Homepage: http://www.texmacs.org.
 
 Package: texmacs-common
 Architecture: all
 Recommends: texmacs (= ${Source-Version})
 Replaces: texmacs (<= 1.0.3-4)
-Description: WYSIWYG emacs-ish mathematical text editor, using tex fonts
+Description: WYSIWYG mathematical text editor using TeX fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
  by TeX and GNU Emacs.
  .
- This package contains the architecture-independent files.
+ This package contains the architecture-independent files, including
+ the documentation.

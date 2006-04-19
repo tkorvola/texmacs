@@ -1,134 +1,27 @@
 #!/usr/bin/make -f
-# debian/rules for texmacs
 
-# export DH_VERBOSE=1
+include /usr/share/cdbs/1/class/autotools.mk
+include /usr/share/cdbs/1/rules/debhelper.mk
+include /usr/share/cdbs/1/rules/dpatch.mk
 
-include /usr/share/dpatch/dpatch.make
+DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man --enable-debug
 
-TMPDIR = `pwd`/debian/texmacs
-TMS = usr/share/texmacs/TeXmacs
-
-DEB_HOST_ARCH_CPU  ?= $(shell dpkg-architecture -qDEB_HOST_ARCH_CPU)
-DEB_HOST_GNU_TYPE  ?= $(shell dpkg-architecture -qDEB_HOST_GNU_TYPE)
-DEB_BUILD_GNU_TYPE ?= $(shell dpkg-architecture -qDEB_BUILD_GNU_TYPE)
-
-ifneq (,$(findstring noopt,$(DEB_BUILD_OPTIONS)))
-   OPTFLAGS = --disable-optimize
-else
-#   OPTFLAGS = --enable-optimize
-   OPTFLAGS =
-endif
-
-ifeq ($(DEB_BUILD_GNU_TYPE), $(DEB_HOST_GNU_TYPE))
-  confflags += --build $(DEB_HOST_GNU_TYPE)
-else
-  confflags += --build $(DEB_BUILD_GNU_TYPE) --host $(DEB_HOST_GNU_TYPE)
-endif
-
-# The configure option --enable-debug prevents stripping by upstream makefile.
-# Stripping is done by dh_strip if not disabled by DEB_BUILD_OPTIONS.
-
-configure: Makefile
-
-Makefile: Makefile-stamp
-Makefile-stamp: patch
-	dh_testdir
-#	autoconf
-	./configure $(confflags) \
-		$(OPTFLAGS) \
-		--prefix=/usr/\
-		--libexecdir=/usr/lib/texmacs\
-		--datadir=/usr/share/texmacs\
-		--mandir=/usr/share/man\
-		--enable-debug
-	touch Makefile-stamp
-
-build: Makefile build-stamp
-build-stamp:
-	dh_testdir
-
-	# rebuild the R plugin - remove this one upstream fixes his
-	# R plugin
-	[[ -e r-plugin.save ]] || cp -r plugins/r/r r-plugin.save
-	(cd plugins/r/r/TeXmacs;\
-	 sed -e "/^Built/d" < DESCRIPTION > DESCRIPTION.cut;\
-	 mv DESCRIPTION.cut DESCRIPTION;\
-	 cd ..;\
-	 R CMD build --force TeXmacs;\
-	 R CMD INSTALL -l `pwd` TeXmacs_0.1.tar.gz)
-
-	$(MAKE)	
-	touch build-stamp
-
-clean: unpatch
-	dh_testdir
-	dh_testroot
-	-[[ -e r-plugin.save ]] && rm -r plugins/r/r && mv r-plugin.save plugins/r/r
-	rm -f build-stamp Makefile-stamp
+clean::
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
-	-$(MAKE) distclean
-	-rm config.log misc/admin/admin.makefile
-	dh_clean
+	rm -f config.log misc/admin/admin.makefile
 
-install: build
-	dh_testdir
-	dh_testroot
-	dh_clean -k
-	dh_installdirs
-	$(MAKE) install DESTDIR=$(TMPDIR)
-	# move mime stuff in place
-	cp TeXmacs/misc/mime/texmacs.desktop \
-		$(TMPDIR)/usr/share/gnome/apps/Applications
-	cp TeXmacs/misc/mime/texmacs.desktop \
-		$(TMPDIR)/usr/share/applnk/Editors
-	cp TeXmacs/misc/mime/texmacs.applications \
-		$(TMPDIR)/usr/share/application-registry
-	# move pixmaps in place
-	cp -r TeXmacs/misc/pixmaps/*.xpm $(TMPDIR)/usr/share/pixmaps/texmacs
-	-rm -r $(TMPDIR)/$(TMS)/misc/pixmaps
-	cp debian/TeXmacs.xpm $(TMPDIR)/usr/share/pixmaps
-	cd $(TMPDIR)/$(TMS)/misc && ln -sf ../../../pixmaps/texmacs pixmaps
-	# various cleanup after install
-	-rm $(TMPDIR)/$(TMS)/plugins/octave/doc/COPYING
-	cd $(TMPDIR)/$(TMS) && ln -sf ../../common-licenses/GPL LICENSE
-	cd $(TMPDIR)/$(TMS)/langs/encoding && chmod a+x *.awk
-	cp debian/lintian-overrides \
-                debian/texmacs/usr/share/lintian/overrides/texmacs-common
-	# split packages
-	dh_movefiles -ptexmacs-common --sourcedir=debian/texmacs
-	-rm $(TMPDIR)/usr/share/man/man1/fig2ps.1.gz\
-		 $(TMPDIR)/usr/bin/fig2ps
-	cp misc/scripts/fig2ps $(TMPDIR)/usr/lib/texmacs/TeXmacs/bin
-	chmod a+x $(TMPDIR)/usr/lib/texmacs/TeXmacs/bin/fig2ps
+binary-post-install/texmacs-common::
+	mv debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps debian/texmacs-common/usr/share/pixmaps/texmacs
 
-binary-indep: build install
-	dh_testdir
-	dh_testroot
-	dh_installdocs -i
-	dh_installchangelogs -i
-	dh_installmenu -i
-	dh_link /usr/share/texmacs/TeXmacs/examples /usr/share/doc/texmacs/examples
-	dh_compress -i
-	dh_fixperms -i
-	dh_installdeb -i
-	dh_gencontrol -i
-	dh_md5sums -i
-	dh_builddeb -i
+	rm debian/texmacs-common/usr/share/pixmaps/texmacs/unknown.ps \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
+	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
 
-binary-arch: build install
-	dh_testdir
-	dh_testroot
-	dh_installdocs -a debian/README.graphic-formats
-	dh_installmime -a
-	dh_installchangelogs -a 
-	dh_strip -a
-	dh_compress -a
-	dh_fixperms -a
-	dh_installdeb -a
-	dh_shlibdeps -a -X "tm_axiom"
-	dh_gencontrol -a
-	dh_md5sums -a
-	dh_builddeb -a
+	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
 
-binary: binary-indep binary-arch
-.PHONY: build clean binary-indep binary-arch binary install configure patch unpatch
+	ln -s ../../../pixmaps/texmacs debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps
+	ln -s ../../common-licenses/GPL debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE 
+
+binary-predeb/texmacs-common::
+	chmod a+x debian/texmacs-common/usr/share/texmacs/TeXmacs/langs/encoding/*.awk

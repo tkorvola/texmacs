@@ -132,7 +132,8 @@ make_tex_tfm (string name) {
   if (get_setting ("MAKETFM") == "maketfm"){
     if (name(N(name) - 4, N(name)) == ".tfm")
       name = name (0, N(name) - 4);
-    s = "maketfm "* name;
+    s = "maketfm --dest-dir \"" * get_env("$TEXMACS_HOME_PATH")
+      * "\\fonts\\tfm\" " * name;
     if (DEBUG_VERBOSE) cout << "TeXmacs] Executing " << s << "\n";
     system (s);
   }
@@ -149,10 +150,12 @@ make_tex_pk (string name, int dpi, int design_dpi) {
     system (s);
   }
   if (get_setting ("MAKEPK") == "mktexpk") {
+    url pk_dir ("$TEXMACS_HOME_PATH/fonts/pk");
     s="mktexpk " *
       string ("--dpi ") * as_string (dpi) * " " *
       string ("--bdpi ") * as_string (design_dpi) * " " *
       string ("--mag ") * as_string (dpi) *"/"* as_string (design_dpi) * " " *
+      string ("--destdir ") * as_string (pk_dir) * " " *
       name;
     if (DEBUG_VERBOSE) cout << "TeXmacs] Executing " << s << "\n";
     system (s);
@@ -164,7 +167,8 @@ make_tex_pk (string name, int dpi, int design_dpi) {
       * name * " " * as_string(dpi) * " " * as_string(design_dpi)
       * " " * as_string(dpi) * "%//" * as_string(design_dpi);
 #else
-    s = "makepk "
+    s = "makepk --dest-dir \""
+      * get_env("$TEXMACS_HOME_PATH") * "\\fonts\\pk\" "
       * name * " " * as_string(dpi) * " " * as_string(design_dpi)
       * " " * as_string(dpi) * "/" * as_string(design_dpi);
 #endif

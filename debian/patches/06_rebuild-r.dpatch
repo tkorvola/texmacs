@@ -1,0 +1,40 @@
+#! /bin/sh -e
+
+## DP: replace config.{guess,sub} by he vesion installed in
+## DP: /usr/share/misc
+
+[ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
+patch_opts="${patch_opts:--f --no-backup-if-mismatch}"
+
+if [ $# -ne 1 ]; then
+    echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
+    exit 1
+fi
+
+case "$1" in
+       -patch)
+	if ! [ -e r-plugin.save ]; then
+       	    cp -r plugins/r/r r-plugin.save
+	fi
+	
+	cd plugins/r/r/TeXmacs;
+	sed -e "/^Built/d" < DESCRIPTION > DESCRIPTION.cut;
+	mv DESCRIPTION.cut DESCRIPTION;
+	cd ..;
+	R CMD build --force TeXmacs;
+	R CMD INSTALL -l `pwd` TeXmacs_0.1.tar.gz
+
+	;;
+		
+       -unpatch)
+	if [ -e r-plugin.save ]; then
+	    rm -r plugins/r/r && mv r-plugin.save plugins/r/r
+	fi
+	;;
+
+        *)
+                echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
+                exit 1;;
+esac
+
+exit 0
