@@ -1,3 +1,27 @@
+texmacs (1:1.0.6-6) unstable; urgency=low
+
+  * debian/patches/02-check-existance.dpatch: before loading any TeX
+    files, check if they are really present in the file system
+    (closes: #364386)
+  
+  * Add bug numbers to patches to better track them
+    + 04_axiom.dpatch, 01_american.dpatch, 05_gcc4.1.dpatch,
+      06_rebuild-r.dpatch, 09-indent-long-description.dpatch
+  
+  * Deactivate 02_config.dpatch
+    + config.guess and friends are handled by CDBS
+
+  * debian/control: remove Build-Depends on
+
+    + g++ (>= 4:3.3.3) for !arm !m68k !hppa -- they are build-essential in
+      sarge, etch and sid
+
+    + g++ (>= 4:4.0.2-2) for arm m68k hppa -- they are build-essential in
+      etch and sid, while the default g++ of sarge is able to build TeXmacs
+      on these architectures
+
+ -- René van Bevern <rvb@debian.org>  Sun, 23 Apr 2006 16:55:22 +0200
+
 texmacs (1:1.0.6-5) unstable; urgency=low
 
   * Adopted the TeXmacs package.

@@ -1,6 +1,6 @@
 #! /bin/sh /usr/share/dpatch/dpatch-run
-## 09_indent-long-description.dpatch by René van Bevern <rvb@debian.org>
-##
+## DP: 09_indent-long-description.dpatch by René van Bevern <rvb@debian.org>
+## DP: #357685
 
 @DPATCH@
 --- texmacs-1.0.6.orig/TeXmacs/packages/standard/std-list.ts	2005-12-02 19:08:06.000000000 +0100

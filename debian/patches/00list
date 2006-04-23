@@ -1,5 +1,4 @@
 01_american.dpatch
-02_config.dpatch
 03_mupad.dpatch
 04_axiom.dpatch
 05_gcc4.1.dpatch
@@ -8,3 +7,4 @@
 08_gzipbest.dpatch
 09-indent-long-description.dpatch
 10-tex_files.cpp.dpatch
+02-check-existance.dpatch

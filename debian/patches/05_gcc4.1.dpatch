@@ -3,7 +3,8 @@
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: Fix for compilation with gcc-4.1. Patches submitted by
-## DP: Martin Michlmayr <tbm@debian.org> and Rene van Bevem.
+## DP: Martin Michlmayr <tbm@debian.org> and Rene van Bevern.
+## DP: #356305
 
 @DPATCH@
 --- texmacs-1.0.6.orig/src/Classes/Atomic/parse_string.hpp
