@@ -1,14 +1,14 @@
 Source: texmacs
 Section: editors
 Priority: optional
-Maintainer: Debian QA Group <packages@qa.debian.org>
-Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), guile-1.6-dev, guile-1.6, libxt-dev, libx11-dev, x-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
+Maintainer: René van Bevern <rvb@debian.org>
+Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), dpatch, guile-1.6-dev, guile-1.6, libxt-dev, libx11-dev, x-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, r-base-core (>= 2.0)
 Standards-Version: 3.7.2
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, texmacs-common (= ${source:Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients, gs-gpl
-Recommends: texmacs-extra-fonts, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
+Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients, gs-gpl
+Recommends: netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
 Description: WYSIWYG mathematical text editor using TeX fonts
@@ -33,7 +33,7 @@ Description: WYSIWYG mathematical text editor using TeX fonts
 
 Package: texmacs-common
 Architecture: all
-Recommends: texmacs (= ${source:Version})
+Recommends: texmacs (= ${Source-Version})
 Replaces: texmacs (<= 1.0.3-4)
 Description: WYSIWYG mathematical text editor using TeX fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired

@@ -32,6 +32,9 @@
 (define tmtex-appendices? #f)
 (define tmtex-replace-style? #t)
 (define tmtex-indirect-bib? #f)
+(define tmtex-oriental? #f)
+(define tmtex-japanese? #f)
+(define tmtex-korean? #f)
 
 (tm-define (tmtex-initialize opts)
   (set! tmtex-env (make-ahash-table))
@@ -213,6 +216,17 @@
 	((string-starts? s "b-cal-")
 	 (tex-apply 'tmmathbf (tmtex-modified-token 'mathcal s 6)))
 	((string-starts? s "b-") (tmtex-modified-token 'tmmathbf s 2))
+	((and (string-starts? s "#") tmtex-oriental?)
+	 (cond (tmtex-japanese?
+		(let* ((qs (string-append "<" s ">"))
+		       (cv (string-convert qs "Cork" "ISO-2022-JP"))
+		       (ex (list->string (list #\33 #\50 #\102))))
+		  (set! cv (string-append cv ex))
+		  (list '!widechar (string->symbol cv))))
+	       (tmtex-korean?
+		(let* ((qs (string-append "<" s ">"))
+		       (cv (string-convert qs "Cork" "UTF-8")))
+		  (list '!widechar (string->symbol cv))))))
 	(else (let ((ss (list (string->symbol s))))
 		(cond ((not (drd-in? (car ss) latex-symbol%))
 		       (display* "TeXmacs] non converted symbol: " s "\n")
@@ -1387,7 +1401,7 @@
   (abstract (,tmtex-std-env 1))
   (appendix (,tmtex-appendix 1))
   ((:or theorem proposition lemma corollary proof axiom definition
-	notation conjecture remark note example exercise warning
+	notation conjecture remark note example exercise problem warning
 	convention quote-env quotation verse)
    (,tmtex-std-env 1))
   ((:or verbatim code) (,tmtex-verbatim 1))
@@ -1505,7 +1519,14 @@
 	     (doc (list '!file body style lan init (get-texmacs-path))))
 	(latex-set-language lan)
 	(latex-set-style main-style)
-	(texmacs->latex doc opts))
+	(set! tmtex-japanese? (== lan "japanese"))
+	(set! tmtex-korean? (== lan "korean"))
+	(set! tmtex-oriental? (or tmtex-japanese? tmtex-korean?))
+	(with result (texmacs->latex doc opts)
+	  (set! tmtex-japanese? #f)
+	  (set! tmtex-korean? #f)
+	  (set! tmtex-oriental? #f)
+	  result))
       (let* ((x2 (tmtm-eqnumber->nonumber x))
 	     (x3 (tmtm-match-brackets x2)))
 	(tmtex-initialize opts)

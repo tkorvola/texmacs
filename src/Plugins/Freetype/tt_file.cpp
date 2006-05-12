@@ -22,6 +22,12 @@
 static hashmap<string,string> tt_fonts ("no");
 
 static url
+search_sub_dirs (url root) {
+  url dirs= complete (root * url_wildcard (), "dr");
+  return expand (dirs);
+}
+
+static url
 tt_locate (string name) {
   if (ends (name, ".pfb")) {
     /*
@@ -49,6 +55,8 @@ tt_locate (string name) {
 	  return url (s (start, i));
 	start= i+1;
       }
+    url tt_path= search_sub_dirs ("$TEXMACS_HOME_PATH/fonts/truetype");
+    return resolve (tt_path * name);
   }
   return url_none ();
 }
@@ -66,7 +74,7 @@ tt_font_find (string name) {
 
 bool
 tt_font_exists (string name) {
-  // cout << "tt_font_exists? " << name << "\n";
+  //cout << "tt_font_exists? " << name << "\n";
   if (tt_fonts->contains (name)) return tt_fonts[name] == "yes";
   bool yes= !is_none (tt_font_find (name));
   tt_fonts (name)= yes? string ("yes"): string ("no");

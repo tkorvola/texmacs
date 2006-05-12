@@ -509,6 +509,16 @@ xml_unspace (string s, bool first, bool last) {
   return r;
 }
 
+bool
+contains_unicode_char (string s) {
+  int i= 0, n= N(s);
+  while (i+1<n) {
+    if (s[i] == '<' && s[i+1] == '#') return true;
+    tm_char_forwards (s, i);
+  }
+  return false;
+}
+
 /******************************************************************************
 * Roman and alpha numbers
 ******************************************************************************/
@@ -631,6 +641,24 @@ tm_decode (string s) {
       if (s[i]!='>') return r;
     }
     else if (s[i]!='>') r << s[i];
+  }
+  return r;
+}
+
+string
+tm_var_encode (string s) {
+  register int i, n= N(s);
+  string r;
+  for (i=0; i<n; i++) {
+    if (s[i]=='<') {
+      if (i+1 < n && s[i+1] == '#') {
+	while (i<n && s[i] != '>') r << s[i++];
+	if (i<n) r << s[i];
+      }
+      else r << "<less>";
+    }
+    else if (s[i]=='>') r << "<gtr>";
+    else r << s[i];
   }
   return r;
 }

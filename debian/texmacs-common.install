@@ -1,5 +1,5 @@
 debian/tmp/usr/share/texmacs
 TeXmacs/misc/mime/texmacs.applications		usr/share/application-registry
-TeXmacs/misc/mime/texmacs.desktop		usr/share/applications
-plugins/mathematica/src/tm_mathematica.c	usr/share/texmacs/TeXmacs/plugins/mathematica/src
+TeXmacs/misc/mime/texmacs.desktop		usr/share/applnk/Editors
+TeXmacs/misc/mime/texmacs.desktop		usr/share/gnome/apps/Applications
 debian/TeXmacs.xpm	  			usr/share/pixmaps

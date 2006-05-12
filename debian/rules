@@ -4,7 +4,7 @@ include /usr/share/cdbs/1/class/autotools.mk
 include /usr/share/cdbs/1/rules/debhelper.mk
 include /usr/share/cdbs/1/rules/dpatch.mk
 
-DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man
+DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man --enable-debug
 
 clean::
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
@@ -16,7 +16,8 @@ binary-post-install/texmacs-common::
 	rm debian/texmacs-common/usr/share/pixmaps/texmacs/unknown.ps \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
 	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
-	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING \
+           debian/texmacs-common/usr/share/texmacs/TeXmacs/doc/devel/format/.log
 
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
 

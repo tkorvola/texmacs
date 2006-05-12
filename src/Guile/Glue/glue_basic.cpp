@@ -985,6 +985,23 @@ tmg_escape_verbatim (SCM arg1) {
 }
 
 SCM
+tmg_string_convert (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-convert");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "string-convert");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "string-convert");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+
+  // SCM_DEFER_INTS;
+  string out= convert (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
 tmg_utf8_2cork (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "utf8->cork");
 
@@ -1197,39 +1214,51 @@ tmg_scheme_snippet_2texmacs (SCM arg1) {
 }
 
 SCM
-tmg_texmacs_2verbatim (SCM arg1) {
-  SCM_ASSERT_TREE (arg1, SCM_ARG1, "texmacs->verbatim");
+tmg_cpp_texmacs_2verbatim (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "cpp-texmacs->verbatim");
+  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "cpp-texmacs->verbatim");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "cpp-texmacs->verbatim");
 
   tree in1= scm_to_tree (arg1);
+  bool in2= scm_to_bool (arg2);
+  string in3= scm_to_string (arg3);
 
   // SCM_DEFER_INTS;
-  string out= tree_to_verbatim (in1);
+  string out= tree_to_verbatim (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return string_to_scm (out);
 }
 
 SCM
-tmg_verbatim_snippet_2texmacs (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "verbatim-snippet->texmacs");
+tmg_cpp_verbatim_snippet_2texmacs (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "cpp-verbatim-snippet->texmacs");
+  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "cpp-verbatim-snippet->texmacs");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "cpp-verbatim-snippet->texmacs");
 
   string in1= scm_to_string (arg1);
+  bool in2= scm_to_bool (arg2);
+  string in3= scm_to_string (arg3);
 
   // SCM_DEFER_INTS;
-  tree out= verbatim_to_tree (in1);
+  tree out= verbatim_to_tree (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
 }
 
 SCM
-tmg_verbatim_2texmacs (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "verbatim->texmacs");
+tmg_cpp_verbatim_2texmacs (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "cpp-verbatim->texmacs");
+  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "cpp-verbatim->texmacs");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "cpp-verbatim->texmacs");
 
   string in1= scm_to_string (arg1);
+  bool in2= scm_to_bool (arg2);
+  string in3= scm_to_string (arg3);
 
   // SCM_DEFER_INTS;
-  tree out= verbatim_document_to_tree (in1);
+  tree out= verbatim_document_to_tree (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
@@ -1793,6 +1822,19 @@ tmg_url_newerP (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
+}
+
+SCM
+tmg_url_last_modified (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "url-last-modified");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  int out= last_modified (in1);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
 }
 
 SCM
@@ -2600,6 +2642,7 @@ initialize_glue_basic () {
   gh_new_procedure ("string-minus", (FN) tmg_string_minus, 2, 0, 0);
   gh_new_procedure ("escape-generic", (FN) tmg_escape_generic, 1, 0, 0);
   gh_new_procedure ("escape-verbatim", (FN) tmg_escape_verbatim, 1, 0, 0);
+  gh_new_procedure ("string-convert", (FN) tmg_string_convert, 3, 0, 0);
   gh_new_procedure ("utf8->cork", (FN) tmg_utf8_2cork, 1, 0, 0);
   gh_new_procedure ("cork->utf8", (FN) tmg_cork_2utf8, 1, 0, 0);
   gh_new_procedure ("utf8->html", (FN) tmg_utf8_2html, 1, 0, 0);
@@ -2616,9 +2659,9 @@ initialize_glue_basic () {
   gh_new_procedure ("texmacs->scheme", (FN) tmg_texmacs_2scheme, 1, 0, 0);
   gh_new_procedure ("scheme->texmacs", (FN) tmg_scheme_2texmacs, 1, 0, 0);
   gh_new_procedure ("scheme-snippet->texmacs", (FN) tmg_scheme_snippet_2texmacs, 1, 0, 0);
-  gh_new_procedure ("texmacs->verbatim", (FN) tmg_texmacs_2verbatim, 1, 0, 0);
-  gh_new_procedure ("verbatim-snippet->texmacs", (FN) tmg_verbatim_snippet_2texmacs, 1, 0, 0);
-  gh_new_procedure ("verbatim->texmacs", (FN) tmg_verbatim_2texmacs, 1, 0, 0);
+  gh_new_procedure ("cpp-texmacs->verbatim", (FN) tmg_cpp_texmacs_2verbatim, 3, 0, 0);
+  gh_new_procedure ("cpp-verbatim-snippet->texmacs", (FN) tmg_cpp_verbatim_snippet_2texmacs, 3, 0, 0);
+  gh_new_procedure ("cpp-verbatim->texmacs", (FN) tmg_cpp_verbatim_2texmacs, 3, 0, 0);
   gh_new_procedure ("parse-latex", (FN) tmg_parse_latex, 1, 0, 0);
   gh_new_procedure ("parse-latex-document", (FN) tmg_parse_latex_document, 1, 0, 0);
   gh_new_procedure ("latex->texmacs", (FN) tmg_latex_2texmacs, 1, 0, 0);
@@ -2661,6 +2704,7 @@ initialize_glue_basic () {
   gh_new_procedure ("url-directory?", (FN) tmg_url_directoryP, 1, 0, 0);
   gh_new_procedure ("url-link?", (FN) tmg_url_linkP, 1, 0, 0);
   gh_new_procedure ("url-newer?", (FN) tmg_url_newerP, 2, 0, 0);
+  gh_new_procedure ("url-last-modified", (FN) tmg_url_last_modified, 1, 0, 0);
   gh_new_procedure ("url-temp", (FN) tmg_url_temp, 0, 0, 0);
   gh_new_procedure ("string-save", (FN) tmg_string_save, 2, 0, 0);
   gh_new_procedure ("string-load", (FN) tmg_string_load, 1, 0, 0);

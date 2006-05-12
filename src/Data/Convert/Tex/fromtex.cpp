@@ -18,6 +18,7 @@
 
 tree upgrade_tex (tree t);
 static bool textm_appendices= false;
+static bool textm_unicode   = false;
 
 /******************************************************************************
 * Preprocess preamble
@@ -119,6 +120,8 @@ latex_symbol_to_tree (string s) {
       if (s == "\\notin") return "<nin>";
       if (s == "\\addots") return "<udots>";
       if (s == "\\dots") return "<ldots>";
+      if (s == "\\tableofcontents")
+	return compound ("table-of-contents", "toc", tree (DOCUMENT, ""));
     }
 
     if (latex_type (s) == "texmacs") {
@@ -208,6 +211,10 @@ latex_symbol_to_tree (string s) {
     if ((N(s) > 5) && (s(0,5) == "\\end-"))
       return tree (END, s(5,N(s)));
 
+    if (starts (s, "\\#") && s != "\\#") {
+      textm_unicode= true;
+      return "<" * s (1, N(s)) * ">";
+    }
     return tree (APPLY, s(1,N(s)));
   }
   if ((N(s) == 2) && (s[0] == '#') && (s[1] >= '0') && (s[1] <= '9'))
@@ -651,6 +658,8 @@ latex_command_to_tree (tree t) {
   }
   if (is_tuple (t, "\\noalign", 1))
     return ""; // FIXME: for larger space in maple matrices
+  if (is_tuple (t, "\\etalchar", 1)) return t2e (t[1]);
+  if (is_tuple (t, "\\natexlab", 1)) return t2e (t[1]);
 
   // Start TeXmacs specific markup
   if (is_tuple (t, "\\tmmathbf", 1))
@@ -1262,10 +1271,15 @@ finalize_textm (tree t) {
 
 tree
 latex_to_tree (tree t1) {
-  string style;
+  string style, lan= "";
   bool is_document= is_compound (t1, "!file", 1);
   if (is_document) t1= t1[0];
+  if (is_compound (t1, "!language", 2)) {
+    lan= t1[1]->label;
+    t1 = t1[0];
+  }
   textm_appendices= false;
+  textm_unicode   = false;
   command_type ("!em") = "false";
   // cout << "\n\nt1= " << t1 << "\n\n";
   tree t2= is_document? filter_preamble (t1): t1;
@@ -1289,9 +1303,32 @@ latex_to_tree (tree t1) {
   // cout << "\n\nt10= " << t10 << "\n\n";
   tree t11= simplify_correct (t10);
   // cout << "\n\nt11= " << t11 << "\n\n";
+
   if (!exists (url ("$TEXMACS_STYLE_PATH", style * ".ts")))
     style= "generic";
-  if (is_document)
-    return tree (DOCUMENT, compound ("body", t11), compound ("style", style));
-  else return t10;
+  tree initial (COLLECTION), mods (WITH);
+  if (textm_unicode) {
+    string name= "modern";
+    if (lan == "chinese") name= "fireflysung";
+    //if (lan == "japanese") name= "ipa";
+    //if (lan == "korean") name= "unbatang";
+    if (lan == "taiwanese") name= "fireflysung";
+    initial << tree (ASSOCIATE, FONT, name);
+    mods << tree (FONT) << tree (name);
+  }
+  if (lan != "") {
+    initial << tree (ASSOCIATE, LANGUAGE, lan);
+    mods << tree (LANGUAGE) << tree (lan);
+  }
+  if (is_document) {
+    tree the_body   = compound ("body", t11);
+    tree the_style  = compound ("style", style);
+    tree the_initial= compound ("initial", initial);
+    if (N (initial) == 0) return tree (DOCUMENT, the_style, the_body);
+    else return tree (DOCUMENT, the_style, the_body, the_initial);
+  }
+  else {
+    if (N (mods) == 0) { mods << t10; return mods; }
+    return t10;
+  }
 }

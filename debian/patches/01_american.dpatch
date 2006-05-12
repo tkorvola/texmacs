@@ -19,13 +19,15 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Dictionaries/dictionary.cpp texmacs-1.
 diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.0.5.8/src/Resource/Languages/text_language.cpp
 --- texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp	2005-09-22 09:00:45.000000000 +0200
 +++ texmacs-1.0.5.8/src/Resource/Languages/text_language.cpp	2005-09-23 05:31:17.812629565 +0200
-@@ -100,6 +100,7 @@
+@@ -100,8 +100,9 @@
  locale_to_language (string s) {
    if (N(s) > 5) s= s (0, 5);
    if (s == "en_GB") return "british";
+   if (s == "zh_TW") return "taiwanese";
 +  if (s == "en_US") return "american";
    if (N(s) > 2) s= s (0, 2);
    if (s == "bg") return "bulgarian";
+   if (s == "zh") return "chinese";
    if (s == "cs") return "czech";
 @@ -119,7 +120,7 @@
    if (s == "es") return "spanish";
@@ -45,28 +47,30 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
  }
  
  static string
-diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm
---- texmacs-1.0.5.8~/TeXmacs/progs/generic/document-menu.scm	2005-09-23 05:20:29.000000000 +0200
-+++ texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm	2005-09-23 05:36:50.631908149 +0200
-@@ -286,12 +286,12 @@
-   (-> "Language"
-       ("Default" (init-default "language"))
-       ---
-+      ("American" (init-language "american"))
-       ("British" (init-language "british"))
-       ("Bulgarian" (init-language "bulgarian"))
-       ("Czech" (init-language "czech"))
-       ("Danish" (init-language "danish"))
-       ("Dutch" (init-language "dutch"))
--      ("English" (init-language "english"))
-       ("Finnish" (init-language "finnish"))
-       ("French" (init-language "french"))
-       ("German" (init-language "german"))
+
+--- texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm	2006-05-11 17:47:27.000000000 +0200
++++ texmacs-1.0.5.8/TeXmacs/progs/generic/document-newmenu.scm	2006-05-12 22:04:38.000000000 +0200
+@@ -310,6 +310,7 @@
+       (-> "Language"
+ 	  ("Default" (init-default "language"))
+ 	  ---
++          ("American" (init-language "american"))
+ 	  ("British" (init-language "british"))
+ 	  ("Bulgarian" (init-language "bulgarian"))
+ 	  (when (supports-chinese?)
+@@ -317,7 +318,6 @@
+ 	  ("Czech" (init-language "czech"))
+ 	  ("Danish" (init-language "danish"))
+ 	  ("Dutch" (init-language "dutch"))
+-	  ("English" (init-language "english"))
+ 	  ("Finnish" (init-language "finnish"))
+ 	  ("French" (init-language "french"))
+ 	  ("German" (init-language "german"))
 
 --- texmacs-1.0.5.8.orig/TeXmacs/progs/generic/document-menu.scm
 +++ texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm
 @@ -30,6 +30,10 @@
-   ("Other style" (interactive init-style)))
+       ("Minimal" (init-env "src-close" "minimal"))))
  
  (menu-bind global-language-menu
 +  ("American"
@@ -88,13 +92,11 @@ diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0
     (begin
       (init-language "finnish")
 
-
-diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/texmacs/menus/preferences-menu.scm texmacs-1.0.5.8/TeXmacs/progs/texmacs/menus/preferences-menu.scm
---- texmacs-1.0.5.8~/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2005-09-23 05:20:29.000000000 +0200
-+++ texmacs-1.0.5.8/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2005-09-23 05:36:50.150977068 +0200
-@@ -54,12 +54,12 @@
- 	  ("On the footer" "footer")
- 	  ("In popup windows" "popup"))
+--- TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm-orig	2006-05-12 22:17:46.000000000 +0200
++++ TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2006-05-12 22:17:24.000000000 +0200
+@@ -69,12 +69,12 @@
+ 	      "1" "2" "3" "4" "5" "7" "10" *))
+     ---
      (enum ("Language" "language")
 +	  ("American" "american")
  	  ("British" "british")
@@ -106,6 +108,7 @@ diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/texmacs/menus/preferences-menu.scm te
  	  ("Finnish" "finnish")
  	  ("French" "french")
  	  ("German" "german")
+
 diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0.5.8/TeXmacs/progs/text/format-text-menu.scm
 --- texmacs-1.0.5.8~/TeXmacs/progs/text/format-text-menu.scm	2005-09-23 05:20:29.000000000 +0200
 +++ texmacs-1.0.5.8/TeXmacs/progs/text/format-text-menu.scm	2005-09-23 05:36:49.482072926 +0200

@@ -1,57 +1,20 @@
-texmacs (1:1.0.6-11) unstable; urgency=low
+texmacs (1:1.0.6.1-1) experimental; urgency=low
 
-  * QA upload.
-  * Set maintainer to QA Group; Orphaned: #404375
-  * Remove duplicate dependency on dpatch
-  * Replace (= ${Source-Version}) with (= ${source:Version})
+  * New development release, hence upload to experimental -- continuing
+    the custom of Ralf Treinen
 
- -- Michael Ablassmeier <abi@debian.org>  Tue,  9 Jan 2007 12:39:56 +0100
+  * Adapted patches:
+    + G++ 4.1 fixes for TeXmacs 1.6.0.1 added to 05_gcc4.1.dpatch
+    + 01_american.dpatch 07_fig2ps.dpatch to apply without fuzz
 
-texmacs (1:1.0.6-10) unstable; urgency=low
-
-  * Integrate Patch from Andrey G. Grozin to interace with Maxima 5.10
-    (Closes: #390022)
-
- -- René van Bevern <rvb@debian.org>  Tue,  3 Oct 2006 12:55:41 +0200
-
-texmacs (1:1.0.6-9) unstable; urgency=low
-
-  * debian/texmacs-common.install: install tm_mathematica.c, it is needed
-    at runtime to set up the Mathematica plugin
-
-  * debian/control: Support including JPEG, PNG and many more graphics
-    formats in documents
+  * debian/watch: check for latest development releases
   
-    + add imagemagick, librsvg2-bin to Recommends: for package "texmacs",
-      as it is used by TeXmacs to convert JPEG and SVG images
-
-    + add TeXmacs' Recommends also to Build-Depends: as TeXmacs wants to
-      detect the graphic conversion utilities at build time to provide
-      runtime support for them
-
- -- René van Bevern <rvb@debian.org>  Fri,  4 Aug 2006 12:44:49 +0200
-
-texmacs (1:1.0.6-8) unstable; urgency=low
-
-  * debian/patches/12-maxima-5.9.3.dpatch: backported version of Maxima
-    plugin from TeXmacs 1.0.6.4 to work with Maxima 5.9.3. (Closes:
-    #377750, #376695)
-
- -- René van Bevern <rvb@debian.org>  Tue, 11 Jul 2006 15:54:08 +0200
-
-texmacs (1:1.0.6-7) unstable; urgency=low
-
-  * debian/control
-    + add texmacs-extra-fonts to Recommends for texmacs
-    + Standards-Version: update to 3.7.2 without changes
-
-  * debian/patches/11-desktop-file.dpatch: take from Ubuntu the patch to
-    update the .desktop file
+  * debian/control: bump Standards-Version to 3.7.2 without changes
   
-  * debian/texmacs-common.install: install .desktop file to the right
-    directory
+  * debian/rules: delete the newly introduced file
+      usr/share/texmacs/TeXmacs/doc/devel/format/.log
 
- -- René van Bevern <rvb@debian.org>  Mon, 12 Jun 2006 19:07:43 +0200
+ -- René van Bevern <rvb@debian.org>  Fri, 12 May 2006 23:29:20 +0200
 
 texmacs (1:1.0.6-6) unstable; urgency=low
 
