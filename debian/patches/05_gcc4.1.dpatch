@@ -55,18 +55,6 @@ unchanged:
  #endif // defined ENV_H
 only in patch2:
 unchanged:
---- texmacs-1.0.6.orig/src/Typeset/Bridge/bridge.hpp
-+++ texmacs-1.0.6/src/Typeset/Bridge/bridge.hpp
-@@ -73,6 +73,7 @@
- };
- ABSTRACT_NULL_CODE(bridge);
- 
-+bridge make_bridge (typesetter ttt, tree st, path ip);
- ostream& operator << (ostream& out, bridge br);
- extern bridge nil_bridge;
- tree substitute (tree t, path p, tree u);
-only in patch2:
-unchanged:
 --- texmacs-1.0.6.orig/src/Typeset/Concat/concater.hpp
 +++ texmacs-1.0.6/src/Typeset/Concat/concater.hpp
 @@ -169,6 +169,9 @@
@@ -79,19 +67,6 @@ unchanged:
  typedef concater_rep* concater;
  
  #endif // defined CONCATER_H
-only in patch2:
-unchanged:
---- texmacs-1.0.6.orig/src/Window/ps_device.hpp
-+++ texmacs-1.0.6/src/Window/ps_device.hpp
-@@ -102,4 +102,8 @@
-   virtual void apply_shadow (SI x1, SI y1, SI x2, SI y2) = 0;
- };
- 
-+void abs_round (SI& l);
-+void abs_round (SI& x, SI& y);
-+void abs_outer_round (SI& x1, SI& y1, SI& x2, SI& y2);
-+
- #endif // defined PS_DEVICE_H
 only in patch2:
 unchanged:
 --- texmacs-1.0.6.orig/src/Window/Widget/Basic/basic_widget.cpp
@@ -114,15 +89,3 @@ unchanged:
    // " ---> " << widget(this) << "\n";
    if (attached ()) win->set_origin (ox, oy);
    switch (ev->type) {
-
---- texmacs-1.0.6.1.orig/src/Typeset/Boxes/Modifier/change_boxes.cpp
-+++ texmacs-1.0.6.1/src/Typeset/Boxes/Modifier/change_boxes.cpp
-@@ -326,7 +326,7 @@
- struct textat_box_rep: public move_box_rep {
-   textat_box_rep (path ip, box b, SI x, SI y):
-     move_box_rep (ip, b, x, y, false, false) {}
--  gr_selections textat_box_rep::graphical_select (SI x, SI y, SI dist);
-+  gr_selections graphical_select (SI x, SI y, SI dist);
-   operator tree () { return tree (TUPLE, "textat", (tree) bs[0]); }
- };
- 

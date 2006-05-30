@@ -94,13 +94,14 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
 
 --- TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm-orig	2006-05-12 22:17:46.000000000 +0200
 +++ TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2006-05-12 22:17:24.000000000 +0200
-@@ -69,12 +69,12 @@
+@@ -69,13 +69,13 @@
  	      "1" "2" "3" "4" "5" "7" "10" *))
      ---
      (enum ("Language" "language")
 +	  ("American" "american")
  	  ("British" "british")
  	  ("Bulgarian" "bulgarian")
+	  ("Chinese" "chinese")
  	  ("Czech" "czech")
  	  ("Dutch" "dutch")
  	  ("Danish" "danish")

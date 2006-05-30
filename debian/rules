@@ -16,8 +16,7 @@ binary-post-install/texmacs-common::
 	rm debian/texmacs-common/usr/share/pixmaps/texmacs/unknown.ps \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
 	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
-	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING \
-           debian/texmacs-common/usr/share/texmacs/TeXmacs/doc/devel/format/.log
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
 
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
 

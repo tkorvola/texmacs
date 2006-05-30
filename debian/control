@@ -7,7 +7,7 @@ Standards-Version: 3.7.2
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients, gs-gpl
+Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base | texlive-base, tetex-bin | texlive-base, tetex-extra | texlive-fonts-recommended, xbase-clients, gs-gpl
 Recommends: netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base

@@ -1,3 +1,16 @@
+texmacs (1:1.0.6.2-1) experimental; urgency=low
+
+  * New upstream release
+  
+  * debian/control: make TeXmacs installable with TeXlive fonts
+    (closes: #368205)
+  
+  * Update patches
+    + 05_gcc4.1.dpatch, 01_american.dpatch updated
+    + 09-indent-long-description.dpatch, removed, because applied upstream
+
+ -- René van Bevern <rvb@debian.org>  Tue, 30 May 2006 18:11:49 +0200
+
 texmacs (1:1.0.6.1-1) experimental; urgency=low
 
   * New development release, hence upload to experimental -- continuing
