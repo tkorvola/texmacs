@@ -10,9 +10,6 @@ clean::
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
 	rm -f config.log misc/admin/admin.makefile
 
-	-mv config.guess.cdbs-orig config.guess
-	-mv config.sub.cdbs-orig config.sub
-
 binary-post-install/texmacs-common::
 	mv debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps debian/texmacs-common/usr/share/pixmaps/texmacs
 

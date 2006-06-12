@@ -1,9 +1,3 @@
-texmacs (1:1.0.6-6bpo1) sarge-backports; urgency=low
-
-  * Rebuild for Sarge
-
- -- René van Bevern <rvb@debian.org>  Sun, 25 Jun 2006 15:39:11 +0200
-
 texmacs (1:1.0.6-7) unstable; urgency=low
 
   * debian/control
@@ -17,24 +11,6 @@ texmacs (1:1.0.6-7) unstable; urgency=low
     directory
 
  -- René van Bevern <rvb@debian.org>  Mon, 12 Jun 2006 19:07:43 +0200
-
-texmacs (1:1.0.6-5bpo2) sarge-backports; urgency=low
-
-  * Initial upload to backports.org
-  
-  * debian/rules: work around CDBS from sarge, that does not properly
-    handle config.guess and config.sub
-
-  * debian/texmacs-common.lintian: change lintian override regarding
-    /usr/share/menu to /usr/lib/menu
-
- -- René van Bevern <rvb@debian.org>  Sun, 30 Apr 2006 11:18:00 +0200
-
-texmacs (1:1.0.6-5bpo1) sarge-backports; urgency=low
-
-  * Rebuild for Sarge
-
- -- René van Bevern <rvb@debian.org>  Sun, 23 Apr 2006 18:17:47 +0200
 
 texmacs (1:1.0.6-6) unstable; urgency=low
 
@@ -59,21 +35,6 @@ texmacs (1:1.0.6-6) unstable; urgency=low
       on these architectures
 
  -- René van Bevern <rvb@debian.org>  Sun, 23 Apr 2006 16:55:22 +0200
-
-texmacs (1:1.0.6-4bpo1) sarge-backports; urgency=low
-
-  * Backport of TeXmacs 1.0.6-5 to sarge
-  
-  * debian/control: remove specific dependencies on G++ > 4.0
-  
-    - This was once added because some G++ versions between 3.4 and 4.0
-      were not able to build TeXmacs on arm and others. Due to the different
-      C++ ABI in sarge, a G++ < 3.4 needs to be used anyway.
-  
-    - So just use the default compiler of Sarge that comes with
-      build-essential
-
- -- René van Bevern <rvb@debian.org>  Sat, 22 Apr 2006 10:57:36 +0200
 
 texmacs (1:1.0.6-5) unstable; urgency=low
 
