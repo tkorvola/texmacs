@@ -13,6 +13,7 @@
 #include "edit_interface.hpp"
 #include "tm_buffer.hpp"
 #include "timer.hpp"
+#include "link.hpp"
 
 /******************************************************************************
 * dispatching
@@ -21,7 +22,8 @@
 void
 edit_interface_rep::mouse_any (string type, SI x, SI y, time_t t) {
   last_x= x; last_y= y;
-  buf->mark_undo_block ();
+  mark_undo_blocks ();
+  update_active_loci ();
 
   if (type == "leave")
     set_pointer ("XC_top_left_arrow");
@@ -110,7 +112,7 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, time_t t) {
 
 void
 edit_interface_rep::mouse_click (SI x, SI y) {
-  if (eb->action ("click" , x, y, 0) != "") return;
+  if (eb->action ("click", x, y, 0) != "") return;
   start_x   = x;
   start_y   = y;
   start_drag= dragging= true;
@@ -144,7 +146,7 @@ edit_interface_rep::mouse_extra_click (SI x, SI y) {
   }
   // end temporary hack
 
-  if (eb->action ("double-click" , x, y, 0) != "") return true;
+  if (eb->action ("double-click", x, y, 0) != "") return true;
   go_to (x, y);
   path p1, p2;
   get_selection (p1, p2);
@@ -156,7 +158,7 @@ edit_interface_rep::mouse_extra_click (SI x, SI y) {
 void
 edit_interface_rep::mouse_drag (SI x, SI y) {
   if (inside_graphics ()) return;
-  if (eb->action ("drag" , x, y, 0) != "") return;
+  if (eb->action ("drag", x, y, 0) != "") return;
   end_x  = x;
   end_y  = y;
   selection_visible ();
@@ -176,6 +178,10 @@ edit_interface_rep::mouse_drag (SI x, SI y) {
 void
 edit_interface_rep::mouse_select (SI x, SI y) {
   if (eb->action ("select" , x, y, 0) != "") return;
+  if (!nil (active_ids) && (get_kbd_modifiers () & 1) == 0) {
+    call ("link-follow-ids", object (active_ids));
+    return;
+  }
   tree g;
   bool b0= inside_graphics (false);
   bool b= inside_graphics ();
@@ -198,14 +204,14 @@ edit_interface_rep::mouse_select (SI x, SI y) {
 
 void
 edit_interface_rep::mouse_paste (SI x, SI y) { (void) x; (void) y;
-  if (eb->action ("paste" , x, y, 0) != "") return;
+  if (eb->action ("paste", x, y, 0) != "") return;
   selection_copy ();
   selection_paste ();
 }
 
 void
 edit_interface_rep::mouse_adjust (SI x, SI y) {
-  if (eb->action ("adjust" , x, y, 0) != "") return;
+  if (eb->action ("adjust", x, y, 0) != "") return;
   x /= sfactor; y /= sfactor;
   abs_round (x, y);
   if (popup_win == NULL) {
@@ -266,7 +272,45 @@ edit_interface_rep::set_pointer (
 }
 
 /******************************************************************************
-* event handlers
+* Active loci
+******************************************************************************/
+
+void
+edit_interface_rep::update_active_loci () {
+  path cp= path_up (tree_path (last_x, last_y, 0));
+  tree mt= subtree (et, cp);
+  path p = cp;
+  list<string> ids1, ids2;
+  rectangles rs1, rs2;
+  eb->loci (last_x, last_y, 0, ids1, rs1);
+  while (rp <= p) {
+    ids2 << get_ids (subtree (et, p));
+    p= path_up (p);
+  }
+
+  locus_new_rects= rectangles ();
+  active_ids= list<string> ();
+  if (!nil (ids1 * ids2) && !has_changed (THE_FOCUS)) {
+    list<tree> l= as_list_tree (call ("link-active-upwards", object (mt)));
+    while (!nil (l)) {
+      tree lt= l->item;
+      path lp= reverse (obtain_ip (lt));
+      selection sel= eb->find_check_selection (lp * start(lt), lp * end(lt));
+      rs2 << outline (sel->rs, pixel);
+      l= l->next;
+    }
+    ids1= as_list_string (call ("link-active-ids", object (ids1)));
+    ids2= as_list_string (call ("link-active-ids", object (ids2)));
+    if (nil (ids1)) rs1= rectangles ();
+    // FIXME: we should keep track which id corresponds to which rectangle
+    locus_new_rects= rs1 * rs2;
+    active_ids= ids1 * ids2;
+  }
+  if (locus_new_rects != locus_rects) notify_change (THE_LOCUS);
+}
+
+/******************************************************************************
+* Event handlers
 ******************************************************************************/
 
 void

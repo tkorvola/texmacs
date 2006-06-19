@@ -26,6 +26,9 @@ extern string MODE;
 extern string INFO_FLAG;
 extern string IDENTITY;
 extern string TABULAR;
+extern string THE_LABEL;
+extern string THE_TAGS;
+extern string THE_MODULES;
 
 extern string FONT;
 extern string FONT_FAMILY;
@@ -36,6 +39,8 @@ extern string FONT_BASE_SIZE;
 extern string MAGNIFICATION;
 extern string COLOR;
 extern string BG_COLOR;
+extern string LOCUS_COLOR;
+extern string VISITED_COLOR;
 extern string LANGUAGE;
 extern string ATOM_DECORATIONS;
 extern string LINE_DECORATIONS;
@@ -171,7 +176,6 @@ extern string CELL_ROW_NR;
 extern string CELL_COL_NR;
 
 extern string POINT_STYLE;
-
 extern string LINE_WIDTH;
 extern string DASH_STYLE;
 extern string DASH_STYLE_UNIT;

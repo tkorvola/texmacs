@@ -1,3 +1,26 @@
+texmacs (1:1.0.6.3-1) experimental; urgency=low
+
+  * New upstream release
+  
+  * debian/patches/00list: remove 05_gcc4.1.dpatch, upstream compiles
+    cleanly with G++ 4.1 without it now.
+
+ -- René van Bevern <rvb@debian.org>  Mon, 19 Jun 2006 22:48:19 +0200
+
+texmacs (1:1.0.6-7) unstable; urgency=low
+
+  * debian/control
+    + add texmacs-extra-fonts to Recommends for texmacs
+    + Standards-Version: update to 3.7.2 without changes
+
+  * debian/patches/11-desktop-file.dpatch: take from Ubuntu the patch to
+    update the .desktop file
+  
+  * debian/texmacs-common.install: install .desktop file to the right
+    directory
+
+ -- René van Bevern <rvb@debian.org>  Mon, 12 Jun 2006 19:07:43 +0200
+
 texmacs (1:1.0.6.2-1) experimental; urgency=low
 
   * New upstream release

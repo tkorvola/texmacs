@@ -66,11 +66,15 @@ public:
   /* Buffer management */
   virtual int  nr_bufs () = 0;
   virtual tm_buffer get_buf (int i) = 0;
-  virtual url  get_name_buffer () = 0;
+  virtual tm_buffer get_buf (path p) = 0;
   virtual void set_name_buffer (url name) = 0;
+  virtual url  get_name_buffer () = 0;
+  virtual url  get_name_buffer (path p) = 0;
   virtual void set_abbr_buffer (string abbr) = 0;
+  virtual string get_abbr_buffer () = 0;
   virtual void new_buffer () = 0;
   virtual void switch_to_buffer (url name) = 0;
+  virtual bool switch_to_buffer (path p) = 0;
   virtual void switch_to_active_buffer (url name) = 0;
   virtual void revert_buffer () = 0;
   virtual void kill_buffer () = 0;
@@ -85,7 +89,6 @@ public:
   virtual void revert_buffer (url name, tree doc) = 0;
   virtual void set_aux_buffer (string aux, url name, tree doc) = 0;
   virtual void set_help_buffer (url name, tree doc) = 0;
-  virtual void browse_help (int delta) = 0;
   virtual object get_buffer_menu () = 0;
 
   /* Projects */
@@ -126,6 +129,7 @@ public:
 	    tree style, hashmap<string,tree>& H, tree& drd, bool& flag) = 0;
 
   /* getting window properties */
+  virtual int  get_window_id () = 0;
   virtual void set_window_property (scheme_tree what, scheme_tree val) = 0;
   virtual void set_bool_window_property (string what, bool val) = 0;
   virtual void set_int_window_property (string what, int val) = 0;
@@ -166,6 +170,8 @@ public:
   virtual int    get_default_shrinking_factor () = 0;
   virtual void   image_gc (string which= "*") = 0;
   virtual void   inclusions_gc (string which= "*") = 0;
+  virtual void   typeset_update (path p) = 0;
+  virtual void   typeset_update_all () = 0;
   virtual string translate (string which, string from, string to) = 0;
   virtual bool   is_yes (string s) = 0;
   virtual void   quit () = 0;

@@ -21,6 +21,7 @@
 #include "boxes.hpp"
 #include "url.hpp"
 #include "Graphics/frame.hpp"
+#include "link.hpp"
 
 #define DECORATION (-1)
 
@@ -129,12 +130,14 @@ public:
   hashmap<string,int>&         var_type;
   url                          base_file_name;
   url                          cur_file_name;
+  bool                         secure;
   hashmap<string,tree>&        local_ref;
   hashmap<string,tree>&        global_ref;
   hashmap<string,tree>&        local_aux;
   hashmap<string,tree>&        global_aux;
   bool                         complete;    // typeset complete document ?
   bool                         read_only;   // write-protected ?
+  link_repository              link_env;
 
   int          dpi;
   double       inch;
@@ -223,6 +226,7 @@ private:
   bool exec_until_while (tree t, path p, string var, int level);
   tree exec_for_each (tree t);
   tree exec_use_package (tree t);
+  tree exec_use_module (tree t);
 
   tree exec_or (tree t);
   tree exec_xor (tree t);
@@ -281,6 +285,11 @@ private:
   tree exec_min_length ();
   tree exec_h_length ();
 
+  tree exec_hard_id (tree t);
+  tree exec_script (tree t);
+  tree exec_set_binding (tree t);
+  tree exec_get_binding (tree t);
+
   tree exec_point (tree t);
   tree exec_box_info (tree t);
   tree exec_frame_direct (tree t);
@@ -318,7 +327,7 @@ public:
   void   exec_until (tree t, path p);
   bool   exec_until (tree t, path p, string var, int level);
   string exec_string (tree t);        /* should be inline */
-  tree   expand (tree t);
+  tree   expand (tree t, bool search_accessible= false);
   bool   depends (tree t, string s, int level);
   tree   rewrite (tree t);
 

@@ -28,6 +28,7 @@
 #include "Freetype/free_type.hpp"
 #include "Freetype/tt_file.hpp"
 #include "Bibtex/bibtex.hpp"
+#include "link.hpp"
 #include <string.h>
 #include <libguile.h>
 
@@ -469,6 +470,12 @@ cmp_observer (SCM o1, SCM o2) {
   return scm_bool2scm (scm_to_observer (o1) == scm_to_observer (o2));
 }
 
+static SCM
+observerP (SCM t) {
+  bool b= scm_is_observer (t);
+  return bool_to_scm (b);
+}
+
 /******************************************************************************
 * Displays
 ******************************************************************************/
@@ -869,6 +876,60 @@ scm_to_array_widget (SCM p) {
 }
 
 /******************************************************************************
+* List types
+******************************************************************************/
+
+typedef list<string> list_string;
+
+bool
+scm_is_list_string (SCM p) {
+  if (scm_is_null (p)) return true;
+  else return scm_is_string (SCM_CAR (p)) && scm_is_list_string (SCM_CDR (p));
+}
+
+#define SCM_ASSERT_LIST_STRING(p,arg,rout) \
+  SCM_ASSERT (scm_is_list_string (p), p, arg, rout)
+
+SCM
+list_string_to_scm (list_string l) {
+  if (nil (l)) return SCM_NULL;
+  return scm_cons (string_to_scm (l->item),
+		   list_string_to_scm (l->next));
+}
+
+list_string
+scm_to_list_string (SCM p) {
+  if (scm_is_null (p)) return list_string ();
+  return list_string (scm_to_string (SCM_CAR (p)),
+		      scm_to_list_string (SCM_CDR (p)));
+}
+
+typedef list<tree> list_tree;
+
+bool
+scm_is_list_tree (SCM p) {
+  if (scm_is_null (p)) return true;
+  else return scm_is_tree (SCM_CAR (p)) && scm_is_list_tree (SCM_CDR (p));
+}
+
+#define SCM_ASSERT_LIST_TREE(p,arg,rout) \
+  SCM_ASSERT (scm_is_list_tree (p), p, arg, rout)
+
+SCM
+list_tree_to_scm (list_tree l) {
+  if (nil (l)) return SCM_NULL;
+  return scm_cons (tree_to_scm (l->item),
+		   list_tree_to_scm (l->next));
+}
+
+list_tree
+scm_to_list_tree (SCM p) {
+  if (scm_is_null (p)) return list_tree ();
+  return list_tree (scm_to_tree (SCM_CAR (p)),
+		    scm_to_list_tree (SCM_CDR (p)));
+}
+
+/******************************************************************************
 * Initialization
 ******************************************************************************/
 
@@ -912,6 +973,7 @@ initialize_glue () {
   scm_set_smob_print (url_tag, print_url);
   scm_set_smob_equalp (url_tag, cmp_url);
   gh_new_procedure ("tree?", (FN) treeP, 1, 0, 0);
+  gh_new_procedure ("observer?", (FN) observerP, 1, 0, 0);
   gh_new_procedure ("url?", (FN) urlP, 1, 0, 0);
   initialize_glue_basic ();
   initialize_glue_editor ();
@@ -958,6 +1020,7 @@ initialize_glue () {
   command_tag= scm_newsmob (&command_smob_funcs);
   url_tag= scm_newsmob (&url_smob_funcs);
   gh_new_procedure ("tree?", (FN) treeP, 1, 0, 0);
+  gh_new_procedure ("observer?", (FN) observerP, 1, 0, 0);
   gh_new_procedure ("url?", (FN) urlP, 1, 0, 0);
   initialize_glue_basic ();
   initialize_glue_editor ();

@@ -41,6 +41,9 @@ initialize_default_env () {
   env (INFO_FLAG)        = "short";     // information about labels, etc.
   env (IDENTITY)         = identity_m;  // identity macro
   env (TABULAR)          = tabular_m;   // tabular macro
+  env (THE_LABEL)        = "?";         // value of the next label
+  env (THE_TAGS)         = tree(TUPLE); // current tags
+  env (THE_MODULES)      = tree(TUPLE); // necessary modules and plug-ins
 
   env (FONT)             = "roman";     // the font name in text mode
   env (FONT_FAMILY)      = "rm";        // the font family in text mode
@@ -51,6 +54,8 @@ initialize_default_env () {
   env (MAGNIFICATION)    = "1";         // magnification (slides for instance)
   env (COLOR)            = "black";     // the color
   env (BG_COLOR)         = "white";     // the background color
+  env (LOCUS_COLOR)      = "global";    // the color of loci
+  env (VISITED_COLOR)    = "global";    // the color of visited loci
   env (LANGUAGE)         = "english";   // the language
   env (ATOM_DECORATIONS) = DATOMS;      // dots, underline, hyperlinks?, etc.
   env (LINE_DECORATIONS) = DLINES;      // boxed pars, nested envs, etc.
@@ -221,6 +226,34 @@ initialize_default_env () {
   env ("shown")= identity_m;
   env ("ignore")=
     tree (MACRO, "x", tree (HIDDEN, tree (ARG, "x")));
+
+  /* linking macros */
+  tree src_id (ID, tree (HARD_ID, tree (ARG, "x")));
+  tree var_src_id (ID, tree (ARG, "x"));
+  tree dest_url (URL, tree (ARG, "y"));
+  tree dest_script (SCRIPT, tree (ARG, "y"), tree (ARG, "z"));
+  tree dest_ref (URL, tree (MERGE, "#", tree (ARG, "x")));
+  tree ln1 (LINK, "hyperlink", copy (src_id), copy (dest_url));
+  tree ln2 (LINK, "action", copy (src_id), copy (dest_script));
+  tree ln3 (LINK, "hyperlink", copy (src_id), copy (dest_ref));
+  tree labflag (FLAG, tree (ARG, "x"), "blue", "x");
+  tree labtxt (SET_BINDING, tree (ARG, "x"), tree (VALUE, THE_LABEL));
+  tree merged (MERGE, tree (VALUE, THE_TAGS), tuple (tree (ARG, "x")));
+  tree tagflag (FLAG, tree (ARG, "x"), "blue", "x");
+  tree reftxt (GET_BINDING, tree (ARG, "x"));
+  tree preftxt (GET_BINDING, tree (ARG, "x"), "1");
+  env ("hlink")= tree (MACRO, "x", "y",
+		       tree (LOCUS, copy (src_id), ln1, tree (ARG, "x")));
+  env ("action")= tree (MACRO, "x", "y", "z",
+			tree (LOCUS, copy (src_id), ln2, tree (ARG, "x")));
+  env ("label")= tree (MACRO, "x", tree (CONCAT, labflag, labtxt));
+  env ("tag")= tree (MACRO, "x", "y",
+		     tree (WITH, "the-tags", merged,
+			   tree (SURROUND, tagflag, "", tree (ARG, "y"))));
+  env ("reference")= tree (MACRO, "x",
+			   tree (LOCUS, copy (src_id), ln3, reftxt));
+  env ("pageref")= tree (MACRO, "x",
+			 tree (LOCUS, copy (src_id), copy (ln3), preftxt));
 
   /* further standard macros */
   env ("error")=

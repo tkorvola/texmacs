@@ -132,6 +132,15 @@ tmg_set_font_rules (SCM arg1) {
 }
 
 SCM
+tmg_window_get_id () {
+  // SCM_DEFER_INTS;
+  int out= get_server()->get_window_id ();
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
 tmg_window_set_property (SCM arg1, SCM arg2) {
   SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "window-set-property");
   SCM_ASSERT_SCHEME_TREE (arg2, SCM_ARG2, "window-set-property");
@@ -390,15 +399,6 @@ tmg_pretend_save_buffer () {
 }
 
 SCM
-tmg_get_name_buffer () {
-  // SCM_DEFER_INTS;
-  url out= get_server()->get_name_buffer ();
-  // SCM_ALLOW_INTS;
-
-  return url_to_scm (out);
-}
-
-SCM
 tmg_set_name_buffer (SCM arg1) {
   SCM_ASSERT_URL (arg1, SCM_ARG1, "set-name-buffer");
 
@@ -409,6 +409,28 @@ tmg_set_name_buffer (SCM arg1) {
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_get_name_buffer () {
+  // SCM_DEFER_INTS;
+  url out= get_server()->get_name_buffer ();
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
+}
+
+SCM
+tmg_get_name_buffer_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "get-name-buffer-path");
+
+  path in1= scm_to_path (arg1);
+
+  // SCM_DEFER_INTS;
+  url out= get_server()->get_name_buffer (in1);
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
 }
 
 SCM
@@ -425,12 +447,34 @@ tmg_set_abbr_buffer (SCM arg1) {
 }
 
 SCM
+tmg_get_abbr_buffer () {
+  // SCM_DEFER_INTS;
+  string out= get_server()->get_abbr_buffer ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
 tmg_new_buffer () {
   // SCM_DEFER_INTS;
   get_server()->new_buffer ();
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_switch_to_buffer_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "switch-to-buffer-path");
+
+  path in1= scm_to_path (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= get_server()->switch_to_buffer (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
 }
 
 SCM
@@ -586,19 +630,6 @@ tmg_set_help_buffer (SCM arg1, SCM arg2) {
 
   // SCM_DEFER_INTS;
   get_server()->set_help_buffer (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_browse_help (SCM arg1) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "browse-help");
-
-  int in1= scm_to_int (arg1);
-
-  // SCM_DEFER_INTS;
-  get_server()->browse_help (in1);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -871,6 +902,28 @@ tmg_inclusions_gc () {
 }
 
 SCM
+tmg_update_all_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "update-all-path");
+
+  path in1= scm_to_path (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->typeset_update (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_update_all_buffers () {
+  // SCM_DEFER_INTS;
+  get_server()->typeset_update_all ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_set_message (SCM arg1, SCM arg2) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-message");
   SCM_ASSERT_STRING (arg2, SCM_ARG2, "set-message");
@@ -978,6 +1031,7 @@ initialize_glue_server () {
   gh_new_procedure ("kbd-pre-rewrite", (FN) tmg_kbd_pre_rewrite, 1, 0, 0);
   gh_new_procedure ("kbd-post-rewrite", (FN) tmg_kbd_post_rewrite, 1, 0, 0);
   gh_new_procedure ("set-font-rules", (FN) tmg_set_font_rules, 1, 0, 0);
+  gh_new_procedure ("window-get-id", (FN) tmg_window_get_id, 0, 0, 0);
   gh_new_procedure ("window-set-property", (FN) tmg_window_set_property, 2, 0, 0);
   gh_new_procedure ("window-get-property", (FN) tmg_window_get_property, 1, 0, 0);
   gh_new_procedure ("show-header", (FN) tmg_show_header, 1, 0, 0);
@@ -1000,10 +1054,13 @@ initialize_glue_server () {
   gh_new_procedure ("buffer-unsaved?", (FN) tmg_buffer_unsavedP, 0, 0, 0);
   gh_new_procedure ("exists-unsaved-buffer?", (FN) tmg_exists_unsaved_bufferP, 0, 0, 0);
   gh_new_procedure ("pretend-save-buffer", (FN) tmg_pretend_save_buffer, 0, 0, 0);
-  gh_new_procedure ("get-name-buffer", (FN) tmg_get_name_buffer, 0, 0, 0);
   gh_new_procedure ("set-name-buffer", (FN) tmg_set_name_buffer, 1, 0, 0);
+  gh_new_procedure ("get-name-buffer", (FN) tmg_get_name_buffer, 0, 0, 0);
+  gh_new_procedure ("get-name-buffer-path", (FN) tmg_get_name_buffer_path, 1, 0, 0);
   gh_new_procedure ("set-abbr-buffer", (FN) tmg_set_abbr_buffer, 1, 0, 0);
+  gh_new_procedure ("get-abbr-buffer", (FN) tmg_get_abbr_buffer, 0, 0, 0);
   gh_new_procedure ("new-buffer", (FN) tmg_new_buffer, 0, 0, 0);
+  gh_new_procedure ("switch-to-buffer-path", (FN) tmg_switch_to_buffer_path, 1, 0, 0);
   gh_new_procedure ("switch-to-buffer", (FN) tmg_switch_to_buffer, 1, 0, 0);
   gh_new_procedure ("switch-to-active-buffer", (FN) tmg_switch_to_active_buffer, 1, 0, 0);
   gh_new_procedure ("revert-buffer", (FN) tmg_revert_buffer, 0, 0, 0);
@@ -1018,7 +1075,6 @@ initialize_glue_server () {
   gh_new_procedure ("set-buffer", (FN) tmg_set_buffer, 2, 0, 0);
   gh_new_procedure ("set-aux-buffer", (FN) tmg_set_aux_buffer, 3, 0, 0);
   gh_new_procedure ("set-help-buffer", (FN) tmg_set_help_buffer, 2, 0, 0);
-  gh_new_procedure ("browse-help", (FN) tmg_browse_help, 1, 0, 0);
   gh_new_procedure ("get-buffer-menu", (FN) tmg_get_buffer_menu, 0, 0, 0);
   gh_new_procedure ("project-attach", (FN) tmg_project_attach, 1, 0, 0);
   gh_new_procedure ("project-detach", (FN) tmg_project_detach, 0, 0, 0);
@@ -1043,6 +1099,8 @@ initialize_glue_server () {
   gh_new_procedure ("get-nr-windows", (FN) tmg_get_nr_windows, 0, 0, 0);
   gh_new_procedure ("image-gc", (FN) tmg_image_gc, 0, 0, 0);
   gh_new_procedure ("inclusions-gc", (FN) tmg_inclusions_gc, 0, 0, 0);
+  gh_new_procedure ("update-all-path", (FN) tmg_update_all_path, 1, 0, 0);
+  gh_new_procedure ("update-all-buffers", (FN) tmg_update_all_buffers, 0, 0, 0);
   gh_new_procedure ("set-message", (FN) tmg_set_message, 2, 0, 0);
   gh_new_procedure ("set-message-temp", (FN) tmg_set_message_temp, 3, 0, 0);
   gh_new_procedure ("recall-message", (FN) tmg_recall_message, 0, 0, 0);

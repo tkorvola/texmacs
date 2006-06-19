@@ -30,7 +30,11 @@ tm_data_rep::load_tree (url u, string fm) {
     return "error";
   }
   if ((fm == "generic") || (fm == "help")) fm= get_format (s, suf);
-  return generic_to_tree (s, fm * "-document");
+  tree t= generic_to_tree (s, fm * "-document");
+  tree links= extract (t, "links");
+  if (N (links) != 0)
+    (void) call ("register-link-locations", object (u), object (links));
+  return t;
 }
 
 void
@@ -62,9 +66,11 @@ tm_data_rep::load_buffer (url u, string fm, int where, bool autosave_flag) {
   }
 
   if (fm == "help") {
+    extern string get_help_title (url name, tree t);
     tree doc= load_tree (u, fm);
     if (doc == "error") return;
-    if (where == 1) new_buffer_in_new_window ("* Help *", doc);
+    if (where == 1)
+      new_buffer_in_new_window (get_help_title (u, doc), doc);
     set_help_buffer (u, doc);
     return;
   }
@@ -160,6 +166,10 @@ tm_data_rep::make_document (tm_view vw, string fm) {
 
   tree doc (DOCUMENT);
   doc << compound ("TeXmacs", TEXMACS_VERSION);
+  object arg1 (vw->buf->name);
+  object arg2 (body);
+  tree links= as_tree (call ("get-link-locations", arg1, arg2));
+
   if (vw->buf->project != "")
     doc << compound ("project", vw->buf->project);
   if (vw->ed->get_style() != tree (TUPLE))
@@ -170,6 +180,8 @@ tm_data_rep::make_document (tm_view vw, string fm) {
     doc << compound ("initial", make_collection (vw->ed->get_init()));
   if (N (vw->ed->get_fin()) != 0)
     doc << compound ("final", make_collection (vw->ed->get_fin()));
+  if (N (links) != 0)
+    doc << compound ("links", links);
   if (vw->ed->get_save_aux()) {
     if (N (vw->buf->ref) != 0)
       doc << compound ("references", make_collection (vw->buf->ref));
@@ -263,7 +275,7 @@ tm_data_rep::no_name () {
 bool
 tm_data_rep::help_buffer () {
   tm_buffer buf= get_buffer ();
-  return buf->name == "* Help *";
+  return buf->fm == "help";
 }
 
 bool

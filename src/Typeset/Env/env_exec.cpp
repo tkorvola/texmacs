@@ -54,7 +54,7 @@ edit_env_rep::rewrite (tree t) {
       string fun= as_string (exec (t[0]));
       expr= cons (string_to_object (fun), expr);
       (void) eval ("(lazy-markup-modules-force)");
-      if (script_status < 2) {
+      if (!secure && script_status < 2) {
 	if (!as_bool (call ("secure?", expr)))
 	  return tree (ERROR, "insecure script");
       }
@@ -205,6 +205,8 @@ edit_env_rep::exec (tree t) {
     return exec_eval_args (t);
   case MARK:
     return tree (MARK, copy (t[0]), exec (t[1]));
+  case EXPAND_AS:
+    return exec (t[1]);
   case EVAL:
     return exec (exec (t[0]));
   case QUOTE:
@@ -233,6 +235,8 @@ edit_env_rep::exec (tree t) {
     return exec_rewrite (t);
   case USE_PACKAGE:
     return exec_use_package (t);
+  case USE_MODULE:
+    return exec_use_module (t);
 
   case OR:
     return exec_or (t);
@@ -358,6 +362,18 @@ edit_env_rep::exec (tree t) {
     return exec_compound (t);
   case REWRITE_INACTIVE:
     return exec_rewrite (t);
+
+  case HARD_ID:
+    return exec_hard_id (t[0]);
+  case SCRIPT:
+    return exec_script (t);
+  case HLINK:
+  case ACTION:
+    return exec_compound (t);
+  case SET_BINDING:
+    return exec_set_binding (t);
+  case GET_BINDING:
+    return exec_get_binding (t);
 
   case _POINT:
     return exec_point (t);
@@ -774,6 +790,18 @@ edit_env_rep::exec_use_package (tree t) {
       if (is_compound (doc))
 	exec (filter_style (extract (doc, "body")));
     }
+  }
+  return "";
+}
+
+tree
+edit_env_rep::exec_use_module (tree t) {
+  int i, n= N(t);
+  for (i=0; i<n; i++) {
+    string s= exec_string (t[i]);
+    if (starts (s, "(")) eval ("(use-modules " * s * ")");
+    else if (s != "") eval ("(plugin-initialize '" * s * ")");
+    assign (THE_MODULES, read (THE_MODULES) * tuple (s));
   }
   return "";
 }
@@ -1212,6 +1240,70 @@ edit_env_rep::exec_greatereq (tree t) {
 }
 
 tree
+edit_env_rep::exec_hard_id (tree t) {
+  t= expand (t, true);
+  pointer ptr1= (pointer) this;
+  pointer ptr2= (pointer) t.operator -> ();
+  return "%" * as_hexadecimal (ptr1) * "-" * as_hexadecimal (ptr2);
+}
+
+tree
+edit_env_rep::exec_script (tree t) {
+  if (N(t) != 1 && N(t) != 2) return tree (ERROR, "bad script");
+  if (N(t) == 1) return tree (SCRIPT, exec (t[0]));
+  else return tree (SCRIPT, exec (t[0]), expand (t[1], true));
+}
+
+tree
+edit_env_rep::exec_set_binding (tree t) {
+  tree keys, value;
+  if (N(t) == 1) {
+    keys= read ("the-tags");
+    if (!is_tuple (keys))
+      return tree (ERROR, "bad set binding");
+    for (int i=0; i<N(keys); i++)
+      if (!is_atomic (keys[i]))
+	return tree (ERROR, "bad set binding");
+    value= exec (t[0]);
+    assign (string ("the-tags"), tree (TUPLE));
+    assign (string ("the-label"), copy (value));
+  }
+  else if (N(t) == 2) {
+    tree key= exec (t[0]);
+    if (!is_atomic (key)) 
+      return tree (ERROR, "bad set binding");
+    keys= tuple (key);
+    value= exec (t[1]);
+  }
+  else return tree (ERROR, "bad set binding");
+
+  for (int i=0; i<N(keys); i++) {
+    string key= keys[i]->label;
+    tree old_value= local_ref[key];
+    if (is_func (old_value, TUPLE) && (N(old_value) >= 2))
+      local_ref (key)= tuple (copy (value), old_value[1]);
+    else local_ref (key)= tuple (copy (value), "?");
+    if (cur_file_name != base_file_name) {
+      url d= delta (base_file_name, cur_file_name);
+      local_ref (key) << as_string (d);
+    }
+  }
+  return keys;
+}
+
+tree
+edit_env_rep::exec_get_binding (tree t) {
+  if (N(t) != 1 && N(t) != 2) return tree (ERROR, "bad get binding");
+  string key= exec_string (t[0]);
+  tree value= local_ref->contains (key)? local_ref [key]: global_ref [key];
+  int type= (N(t) == 1? 0: as_int (exec_string (t[1])));
+  if (type != 0 && type != 1) type= 0;
+  if (is_func (value, TUPLE) && (N(value) >= 2)) value= value[type];
+  else if (type == 1) value= "?";
+  return value;
+}
+
+tree
 edit_env_rep::exec_point (tree t) {
   int i, n= N(t);
   tree u (TUPLE, n);
@@ -1291,6 +1383,10 @@ edit_env_rep::exec_until (tree t, path p) {
   case VAR_ACTIVE:
   case INACTIVE:
   case VAR_INACTIVE:
+    exec_until_compound (t, p);
+    return;
+  case HLINK:
+  case ACTION:
     exec_until_compound (t, p);
     return;
   default:
@@ -1492,6 +1588,7 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
   case INCLUDE:
     return exec_until_rewrite (t, p, var, level);
   case USE_PACKAGE:
+  case USE_MODULE:
   case OR:
   case XOR:
   case AND:
@@ -1531,6 +1628,9 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
     return exec_until_compound (t, p, var, level);
   case REWRITE_INACTIVE:
     return exec_until_rewrite (t, p, var, level);
+  case HLINK:
+  case ACTION:
+    return exec_until_compound (t, p, var, level);
   default:
     if (L(t) < START_EXTENSIONS) {
       int i, n= N(t);
@@ -1777,14 +1877,14 @@ edit_env_rep::exec_until_while (tree t, path p, string var, int level) {
 ******************************************************************************/
 
 tree
-edit_env_rep::expand (tree t) {
+edit_env_rep::expand (tree t, bool search_accessible) {
   if (is_atomic (t) || nil (macro_arg)) return t;
   else if (is_func (t, ARG) || is_func (t, QUOTE_ARG)) {
     if (is_compound (t[0]))
       return tree (ERROR, "bad argument application");
     if (!macro_arg->item->contains (t[0]->label))
       return tree (ERROR, "argument " * t[0]->label);
-    tree r= macro_arg->item [r->label];
+    tree r= macro_arg->item [t[0]->label];
     list<hashmap<string,tree> > old_var= macro_arg;
     list<hashmap<string,path> > old_src= macro_src;
     if (!nil (macro_arg)) macro_arg= macro_arg->next;
@@ -1799,16 +1899,24 @@ edit_env_rep::expand (tree t) {
 	r= r[nr];
       }
     }
-    if (is_func (t, ARG)) r= expand (r);
+    if (is_func (t, ARG)) r= expand (r, search_accessible);
     macro_arg= old_var;
     macro_src= old_src;
     return r;
   }
+  else if (is_func (t, EXPAND_AS, 2))
+    return expand (t[0], search_accessible);
   else {
     int i, n= N(t);
     tree r (t, n);
-    for (i=0; i<n; i++)
-      r[i]= expand (t[i]);
+    for (i=0; i<n; i++) {
+      r[i]= expand (t[i], search_accessible);
+      if (search_accessible &&
+	  is_accessible (obtain_ip (r[i])) &&
+	  drd->is_accessible_child (t, i))
+	return r[i];
+    }
+    if (search_accessible) return t;
     return r;
   }
 }

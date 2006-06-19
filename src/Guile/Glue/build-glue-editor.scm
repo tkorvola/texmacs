@@ -81,6 +81,7 @@
   (init-style init_style (void string))
   (init-add-package init_add_package (void string))
   (init-remove-package init_remove_package (void string))
+  (get-style-tree get_style (tree))
   (get-env get_env_string (string string))
   (get-env-tree get_env_value (tree string))
   (get-init-tree get_init_value (tree string))
@@ -161,7 +162,7 @@
   (get-keyboard-modifiers get_kbd_modifiers (int))
   
   ;; moving the cursor
-  (go-to go_to (void path))
+  (go-to-path go_to (void path))
   (go-left go_left (void))
   (go-right go_right (void))
   (go-up go_up (void))
@@ -269,6 +270,7 @@
   (clear-buffer clear_buffer (void))
   (tex-buffer tex_buffer (void))
   (clear-local-info clear_local_info (void))
+  (update-path typeset_invalidate (void path))
   (update-buffer typeset_invalidate_all (void))
   (generate-all-aux generate_aux (void))
   (generate-aux generate_aux (void string))

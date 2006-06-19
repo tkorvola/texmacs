@@ -675,6 +675,15 @@ tmg_init_remove_package (SCM arg1) {
 }
 
 SCM
+tmg_get_style_tree () {
+  // SCM_DEFER_INTS;
+  tree out= get_server()->get_editor()->get_style ();
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
 tmg_get_env (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "get-env");
 
@@ -1518,8 +1527,8 @@ tmg_get_keyboard_modifiers () {
 }
 
 SCM
-tmg_go_to (SCM arg1) {
-  SCM_ASSERT_PATH (arg1, SCM_ARG1, "go-to");
+tmg_go_to_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "go-to-path");
 
   path in1= scm_to_path (arg1);
 
@@ -2522,6 +2531,19 @@ tmg_clear_local_info () {
 }
 
 SCM
+tmg_update_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "update-path");
+
+  path in1= scm_to_path (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->typeset_invalidate (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_update_buffer () {
   // SCM_DEFER_INTS;
   get_server()->get_editor()->typeset_invalidate_all ();
@@ -2878,6 +2900,7 @@ initialize_glue_editor () {
   gh_new_procedure ("init-style", (FN) tmg_init_style, 1, 0, 0);
   gh_new_procedure ("init-add-package", (FN) tmg_init_add_package, 1, 0, 0);
   gh_new_procedure ("init-remove-package", (FN) tmg_init_remove_package, 1, 0, 0);
+  gh_new_procedure ("get-style-tree", (FN) tmg_get_style_tree, 0, 0, 0);
   gh_new_procedure ("get-env", (FN) tmg_get_env, 1, 0, 0);
   gh_new_procedure ("get-env-tree", (FN) tmg_get_env_tree, 1, 0, 0);
   gh_new_procedure ("get-init-tree", (FN) tmg_get_init_tree, 1, 0, 0);
@@ -2945,7 +2968,7 @@ initialize_glue_editor () {
   gh_new_procedure ("emulate-keyboard-message", (FN) tmg_emulate_keyboard_message, 2, 0, 0);
   gh_new_procedure ("complete-try?", (FN) tmg_complete_tryP, 0, 0, 0);
   gh_new_procedure ("get-keyboard-modifiers", (FN) tmg_get_keyboard_modifiers, 0, 0, 0);
-  gh_new_procedure ("go-to", (FN) tmg_go_to, 1, 0, 0);
+  gh_new_procedure ("go-to-path", (FN) tmg_go_to_path, 1, 0, 0);
   gh_new_procedure ("go-left", (FN) tmg_go_left, 0, 0, 0);
   gh_new_procedure ("go-right", (FN) tmg_go_right, 0, 0, 0);
   gh_new_procedure ("go-up", (FN) tmg_go_up, 0, 0, 0);
@@ -3041,6 +3064,7 @@ initialize_glue_editor () {
   gh_new_procedure ("clear-buffer", (FN) tmg_clear_buffer, 0, 0, 0);
   gh_new_procedure ("tex-buffer", (FN) tmg_tex_buffer, 0, 0, 0);
   gh_new_procedure ("clear-local-info", (FN) tmg_clear_local_info, 0, 0, 0);
+  gh_new_procedure ("update-path", (FN) tmg_update_path, 1, 0, 0);
   gh_new_procedure ("update-buffer", (FN) tmg_update_buffer, 0, 0, 0);
   gh_new_procedure ("generate-all-aux", (FN) tmg_generate_all_aux, 0, 0, 0);
   gh_new_procedure ("generate-aux", (FN) tmg_generate_aux, 1, 0, 0);

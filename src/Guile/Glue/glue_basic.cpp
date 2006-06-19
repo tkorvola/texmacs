@@ -446,6 +446,21 @@ tmg_tree_ip (SCM arg1) {
 }
 
 SCM
+tmg_tree_eqP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-eq?");
+  SCM_ASSERT_TREE (arg2, SCM_ARG2, "tree-eq?");
+
+  tree in1= scm_to_tree (arg1);
+  tree in2= scm_to_tree (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= strong_equal (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
 tmg_subtree (SCM arg1, SCM arg2) {
   SCM_ASSERT_TREE (arg1, SCM_ARG1, "subtree");
   SCM_ASSERT_PATH (arg2, SCM_ARG2, "subtree");
@@ -503,6 +518,19 @@ tmg_tree_append (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_right_index (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-right-index");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  int out= right_index (in1);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
 }
 
 SCM
@@ -797,6 +825,147 @@ tmg_path_previous_argument (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return path_to_scm (out);
+}
+
+SCM
+tmg_tree_2ids (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree->ids");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  list_string out= get_ids (in1);
+  // SCM_ALLOW_INTS;
+
+  return list_string_to_scm (out);
+}
+
+SCM
+tmg_id_2trees (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "id->trees");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  list_tree out= get_trees (in1);
+  // SCM_ALLOW_INTS;
+
+  return list_tree_to_scm (out);
+}
+
+SCM
+tmg_vertex_2links (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "vertex->links");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  list_tree out= get_links (in1);
+  // SCM_ALLOW_INTS;
+
+  return list_tree_to_scm (out);
+}
+
+SCM
+tmg_tree_2tree_pointer (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree->tree-pointer");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  observer out= tree_pointer_new (in1);
+  // SCM_ALLOW_INTS;
+
+  return observer_to_scm (out);
+}
+
+SCM
+tmg_tree_pointer_detach (SCM arg1) {
+  SCM_ASSERT_OBSERVER (arg1, SCM_ARG1, "tree-pointer-detach");
+
+  observer in1= scm_to_observer (arg1);
+
+  // SCM_DEFER_INTS;
+  tree_pointer_delete (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tree_pointer_2tree (SCM arg1) {
+  SCM_ASSERT_OBSERVER (arg1, SCM_ARG1, "tree-pointer->tree");
+
+  observer in1= scm_to_observer (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= obtain_tree (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_current_link_types () {
+  // SCM_DEFER_INTS;
+  list_string out= all_link_types ();
+  // SCM_ALLOW_INTS;
+
+  return list_string_to_scm (out);
+}
+
+SCM
+tmg_get_locus_rendering (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "get-locus-rendering");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= get_locus_rendering (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_set_locus_rendering (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-locus-rendering");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "set-locus-rendering");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  set_locus_rendering (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_declare_visited (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "declare-visited");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  declare_visited (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_has_been_visitedP (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "has-been-visited?");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= has_been_visited (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
 }
 
 SCM
@@ -1643,6 +1812,34 @@ tmg_url_delta (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return url_to_scm (out);
+}
+
+SCM
+tmg_url_secureP (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "url-secure?");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= is_secure (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_url_descendsP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "url-descends?");
+  SCM_ASSERT_URL (arg2, SCM_ARG2, "url-descends?");
+
+  url in1= scm_to_url (arg1);
+  url in2= scm_to_url (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= descends (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
 }
 
 SCM
@@ -2605,10 +2802,12 @@ initialize_glue_basic () {
   gh_new_procedure ("tree-child", (FN) tmg_tree_child, 2, 0, 0);
   gh_new_procedure ("tree-set-child!", (FN) tmg_tree_set_childS, 3, 0, 0);
   gh_new_procedure ("tree-ip", (FN) tmg_tree_ip, 1, 0, 0);
+  gh_new_procedure ("tree-eq?", (FN) tmg_tree_eqP, 2, 0, 0);
   gh_new_procedure ("subtree", (FN) tmg_subtree, 2, 0, 0);
   gh_new_procedure ("tree-range", (FN) tmg_tree_range, 3, 0, 0);
   gh_new_procedure ("tree-copy", (FN) tmg_tree_copy, 1, 0, 0);
   gh_new_procedure ("tree-append", (FN) tmg_tree_append, 2, 0, 0);
+  gh_new_procedure ("tree-right-index", (FN) tmg_tree_right_index, 1, 0, 0);
   gh_new_procedure ("tree-label-extension?", (FN) tmg_tree_label_extensionP, 1, 0, 0);
   gh_new_procedure ("tree-multi-paragraph?", (FN) tmg_tree_multi_paragraphP, 1, 0, 0);
   gh_new_procedure ("tree-simplify", (FN) tmg_tree_simplify, 1, 0, 0);
@@ -2629,6 +2828,17 @@ initialize_glue_basic () {
   gh_new_procedure ("path-previous-tag", (FN) tmg_path_previous_tag, 3, 0, 0);
   gh_new_procedure ("path-next-argument", (FN) tmg_path_next_argument, 2, 0, 0);
   gh_new_procedure ("path-previous-argument", (FN) tmg_path_previous_argument, 2, 0, 0);
+  gh_new_procedure ("tree->ids", (FN) tmg_tree_2ids, 1, 0, 0);
+  gh_new_procedure ("id->trees", (FN) tmg_id_2trees, 1, 0, 0);
+  gh_new_procedure ("vertex->links", (FN) tmg_vertex_2links, 1, 0, 0);
+  gh_new_procedure ("tree->tree-pointer", (FN) tmg_tree_2tree_pointer, 1, 0, 0);
+  gh_new_procedure ("tree-pointer-detach", (FN) tmg_tree_pointer_detach, 1, 0, 0);
+  gh_new_procedure ("tree-pointer->tree", (FN) tmg_tree_pointer_2tree, 1, 0, 0);
+  gh_new_procedure ("current-link-types", (FN) tmg_current_link_types, 0, 0, 0);
+  gh_new_procedure ("get-locus-rendering", (FN) tmg_get_locus_rendering, 1, 0, 0);
+  gh_new_procedure ("set-locus-rendering", (FN) tmg_set_locus_rendering, 2, 0, 0);
+  gh_new_procedure ("declare-visited", (FN) tmg_declare_visited, 1, 0, 0);
+  gh_new_procedure ("has-been-visited?", (FN) tmg_has_been_visitedP, 1, 0, 0);
   gh_new_procedure ("string-number?", (FN) tmg_string_numberP, 1, 0, 0);
   gh_new_procedure ("string-search-forwards", (FN) tmg_string_search_forwards, 3, 0, 0);
   gh_new_procedure ("string-search-backwards", (FN) tmg_string_search_backwards, 3, 0, 0);
@@ -2691,6 +2901,8 @@ initialize_glue_basic () {
   gh_new_procedure ("url-expand", (FN) tmg_url_expand, 1, 0, 0);
   gh_new_procedure ("url-factor", (FN) tmg_url_factor, 1, 0, 0);
   gh_new_procedure ("url-delta", (FN) tmg_url_delta, 2, 0, 0);
+  gh_new_procedure ("url-secure?", (FN) tmg_url_secureP, 1, 0, 0);
+  gh_new_procedure ("url-descends?", (FN) tmg_url_descendsP, 2, 0, 0);
   gh_new_procedure ("url-complete", (FN) tmg_url_complete, 2, 0, 0);
   gh_new_procedure ("url-resolve", (FN) tmg_url_resolve, 2, 0, 0);
   gh_new_procedure ("url-resolve-in-path", (FN) tmg_url_resolve_in_path, 1, 0, 0);

@@ -55,10 +55,12 @@
   (tree-child tree_ref (tree tree int))
   (tree-set-child! tree_set (void tree int tree))
   (tree-ip obtain_ip (path tree))
+  (tree-eq? strong_equal (bool tree tree))
   (subtree subtree (tree tree path))
   (tree-range tree_range (tree tree int int))
   (tree-copy copy (tree tree))
   (tree-append tree_append (tree tree tree))
+  (tree-right-index right_index (int tree))
   (tree-label-extension? is_extension (bool tree_label))
   (tree-multi-paragraph? is_multi_paragraph (bool tree))
   (tree-simplify simplify_correct (tree tree))
@@ -81,6 +83,19 @@
   (path-previous-tag previous_tag (path content path scheme_tree))
   (path-next-argument next_argument (path content path))
   (path-previous-argument previous_argument (path content path))
+
+  ;; links
+  (tree->ids get_ids (list_string tree))
+  (id->trees get_trees (list_tree string))
+  (vertex->links get_links (list_tree content))
+  (tree->tree-pointer tree_pointer_new (observer tree))
+  (tree-pointer-detach tree_pointer_delete (void observer))
+  (tree-pointer->tree obtain_tree (tree observer))
+  (current-link-types all_link_types (list_string))
+  (get-locus-rendering get_locus_rendering (string string))
+  (set-locus-rendering set_locus_rendering (void string string))
+  (declare-visited declare_visited (void string))
+  (has-been-visited? has_been_visited (bool string))
 
   ;; routines for strings
   (string-number? is_double (bool string))
@@ -149,6 +164,8 @@
   (url-expand expand (url url))
   (url-factor factor (url url))
   (url-delta delta (url url url))
+  (url-secure? is_secure (bool url))
+  (url-descends? descends (bool url url))
 
   (url-complete complete (url url string))
   (url-resolve resolve (url url string))

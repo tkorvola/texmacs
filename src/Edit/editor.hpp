@@ -28,6 +28,7 @@
 #define THE_EXTENTS 64
 #define THE_AUTOMATIC_SIZE 128
 #define THE_MUTATORS 256
+#define THE_LOCUS 512
 
 class tm_buffer_rep;
 typedef tm_buffer_rep* tm_buffer;
@@ -54,8 +55,6 @@ protected:
 
   /* exchanging information with the typesetter */
   virtual typesetter           get_typesetter () = 0;
-  virtual tree                 get_style () = 0;
-  virtual void                 set_style (tree t) = 0;
   virtual hashmap<string,tree> get_init () = 0;
   virtual hashmap<string,tree> get_fin () = 0;
   virtual void                 set_init (hashmap<string,tree> H= tree ("?"))=0;
@@ -225,12 +224,15 @@ public:
   virtual tree     exec_latex (tree t, path p) = 0;
   virtual tree     exec_latex (tree t) = 0;
   virtual tree     texmacs_exec (tree t) = 0;
+  virtual tree     get_style () = 0;
+  virtual void     set_style (tree t) = 0;
   virtual void     init_style () = 0;
   virtual void     init_style (string style) = 0;
   virtual void     init_add_package (string package) = 0;
   virtual void     init_remove_package (string package) = 0;
   virtual void     init_env (string var, tree by) = 0;
   virtual void     init_default (string var) = 0;
+  virtual void     typeset_invalidate (path p) = 0;
   virtual void     typeset_invalidate_all () = 0;
 
   /* public routines from edit_modify */
@@ -252,6 +254,7 @@ public:
   virtual void notify_remove_node (path p) = 0;
   virtual void notify_assign_node (path p, tree_label op) = 0;
   virtual void post_notify (path p) = 0;
+  virtual void mark_undo_blocks () = 0;
   virtual void remove_undo_mark () = 0;
   virtual void add_undo_mark () = 0;
   virtual void unredoable_undo () = 0;
