@@ -3,12 +3,12 @@ Section: editors
 Priority: optional
 Maintainer: René van Bevern <rvb@debian.org>
 Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), dpatch, guile-1.6-dev, guile-1.6, libxt-dev, libx11-dev, x-dev, libltdl3-dev, libfreetype6-dev, dpatch, autotools-dev, r-base-core (>= 2.0)
-Standards-Version: 3.6.2
+Standards-Version: 3.7.2
 
 Package: texmacs
 Architecture: any
 Depends: ${shlibs:Depends}, texmacs-common (= ${Source-Version}), tetex-base, tetex-bin, tetex-extra, xbase-clients, gs-gpl
-Recommends: netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
+Recommends: texmacs-extra-fonts, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, xfig 
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
 Description: WYSIWYG mathematical text editor using TeX fonts
