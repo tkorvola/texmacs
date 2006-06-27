@@ -57,6 +57,15 @@ set_cache (url name, url tmp) {
   return tmp;
 }
 
+void
+web_cache_invalidate (url name) {
+  for (int i=0; i<MAX_CACHED; i++)
+    if (web_cache[i] == name->t) {
+      web_cache[i]= tree ("");
+      web_cache_resolve->reset (name->t);
+    }
+}
+
 /******************************************************************************
 * Web files
 ******************************************************************************/
@@ -124,8 +133,7 @@ get_from_server (url u) {
 
   string name= as_string (u);
   if (ends (name, "~")) return url_none ();
-  if (starts (name, "tmfs://")) name= name (7, N(name));
-  string r= as_string (call ("remote-get", object (as_int (name))));
+  string r= as_string (call ("tmfs-load", object (name)));
   if (r == "") return url_none ();
   url tmp= url_temp ();
   (void) save_string (tmp, r, true);
@@ -137,8 +145,7 @@ bool
 save_to_server (url u, string s) {
   if (!is_rooted_tmfs (u)) return true;
   string name= as_string (u);
-  if (starts (name, "tmfs://")) name= name (7, N(name));
-  (void) call ("remote-put", object (as_int (name)), object (s));
+  (void) call ("tmfs-save", object (name), object (s));
   return false;
 }
 

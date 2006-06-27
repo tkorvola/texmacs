@@ -1,3 +1,13 @@
+texmacs (1:1.0.6.4-1) experimental; urgency=low
+
+  * New upstream release
+  
+  * Upstream has new file system accessing code and I could not reproduce
+    #364386 in absence 02-check-existance.dpatch anymore, so the
+    patch is removed
+
+ -- René van Bevern <rvb@debian.org>  Tue, 27 Jun 2006 16:54:35 +0200
+
 texmacs (1:1.0.6.3-1) experimental; urgency=low
 
   * New upstream release
