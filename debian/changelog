@@ -1,3 +1,11 @@
+texmacs (1:1.0.6-8) unstable; urgency=low
+
+  * debian/patches/12-maxima-5.9.3.dpatch: backported version of Maxima
+    plugin from TeXmacs 1.0.6.4 to work with Maxima 5.9.3. (Closes:
+    #377750, #376695)
+
+ -- René van Bevern <rvb@debian.org>  Tue, 11 Jul 2006 15:54:08 +0200
+
 texmacs (1:1.0.6-7) unstable; urgency=low
 
   * debian/control
