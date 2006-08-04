@@ -1,3 +1,20 @@
+texmacs (1:1.0.6-9) unstable; urgency=low
+
+  * debian/texmacs-common.install: install tm_mathematica.c, it is needed
+    at runtime to set up the Mathematica plugin
+
+  * debian/control: Support including JPEG, PNG and many more graphics
+    formats in documents
+  
+    + add imagemagick, librsvg2-bin to Recommends: for package "texmacs",
+      as it is used by TeXmacs to convert JPEG and SVG images
+
+    + add TeXmacs' Recommends also to Build-Depends: as TeXmacs wants to
+      detect the graphic conversion utilities at build time to provide
+      runtime support for them
+
+ -- René van Bevern <rvb@debian.org>  Fri,  4 Aug 2006 12:44:49 +0200
+
 texmacs (1:1.0.6-8) unstable; urgency=low
 
   * debian/patches/12-maxima-5.9.3.dpatch: backported version of Maxima
