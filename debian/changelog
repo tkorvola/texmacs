@@ -1,3 +1,19 @@
+texmacs (1:1.0.6.6-1) experimental; urgency=low
+
+  * New upstream release
+  
+  * (from texmacs 1:1.0.6-9) debian/control: Support including JPEG, PNG
+    and many more graphics formats in documents
+  
+    + add imagemagick, librsvg2-bin to Recommends: for package "texmacs",
+      as it is used by TeXmacs to convert JPEG and SVG images
+
+    + add TeXmacs' Recommends also to Build-Depends: as TeXmacs wants to
+      detect the graphic conversion utilities at build time to provide
+      runtime support for them
+
+ -- René van Bevern <rvb@debian.org>  Mon, 21 Aug 2006 18:58:05 +0200
+
 texmacs (1:1.0.6.4-1) experimental; urgency=low
 
   * New upstream release

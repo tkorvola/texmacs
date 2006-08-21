@@ -197,6 +197,13 @@ init_std_drd () {
   init (OVER, "over", repeat (1, 1));
   init (DIV, "div", fixed (2) -> name ("divide"));
   init (MOD, "mod", fixed (2) -> name ("modulo"));
+  init (MATH_SQRT, "math-sqrt", fixed (1));
+  init (EXP, "exp", fixed (1));
+  init (LOG, "log", fixed (1));
+  init (POW, "pow", fixed (2));
+  init (COS, "cos", fixed (1));
+  init (SIN, "sin", fixed (1));
+  init (TAN, "tan", fixed (1));
   init (MERGE, "merge", repeat (2, 1));
   init (LENGTH, "length", fixed (1));
   init (RANGE, "range", fixed (3));
@@ -273,7 +280,7 @@ init_std_drd () {
   init (HLINK, "hlink",
 	fixed (1, 1, BIFORM) -> accessible (0) -> name ("hyperlink"));
   init (ACTION, "action", options (2, 1, DETAILED) -> accessible (0));
-  init (SET_BINDING, "set-binding", options (1, 1));
+  init (SET_BINDING, "set-binding", options (1, 2));
   init (GET_BINDING, "get-binding", options (1, 1));
   init (LABEL, "label", fixed (1));
   init (REFERENCE, "reference", fixed (1));

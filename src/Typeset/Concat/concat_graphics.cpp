@@ -70,7 +70,7 @@ concater_rep::typeset_gr_linear_transform (tree t, path ip) {
   if (!is_tuple (t[1]))
     typeset_dynamic (tree (ERROR, "bad linear transform"), ip);
 
-  frame f= affine_2D (as_matrix (t[1]));
+  frame f= affine_2D (as_matrix<double> (t[1]));
   box   b= typeset_as_concat (env, t[0], descend (ip, 0));
         /* The call should be performed with 'typeset_as_atomic()',
 	   but we should re-test transform() under these circumstances.
@@ -156,8 +156,8 @@ concater_rep::typeset_arc (tree t, path ip, bool close) {
     typeset_dynamic (tree (ERROR, "bad arc"), ip);
   else
   if (n != 3 || linearly_dependent (a[0], a[1], a[2]) ||
-     (N (intersect (midperp (a[0], a[1], a[2]),
-		    midperp (a[1], a[2], a[0]))) == 0))
+     (N (intersection (midperp (a[0], a[1], a[2]),
+		       midperp (a[1], a[2], a[0]))) == 0))
     typeset_line (t, ip, close);
   else {
     curve c= env->fr (arc (a, cip, close));
