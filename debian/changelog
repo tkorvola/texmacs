@@ -1,3 +1,10 @@
+texmacs (1:1.0.6-10) unstable; urgency=low
+
+  * Integrate Patch from Andrey G. Grozin to interace with Maxima 5.10
+    (Closes: #390022)
+
+ -- René van Bevern <rvb@debian.org>  Tue,  3 Oct 2006 12:55:41 +0200
+
 texmacs (1:1.0.6-9) unstable; urgency=low
 
   * debian/texmacs-common.install: install tm_mathematica.c, it is needed
