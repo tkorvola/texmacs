@@ -1,3 +1,12 @@
+texmacs (1:1.0.6-11) unstable; urgency=low
+
+  * QA upload.
+  * Set maintainer to QA Group; Orphaned: #404375
+  * Remove duplicate dependency on dpatch
+  * Replace (= ${Source-Version}) with (= ${source:Version})
+
+ -- Michael Ablassmeier <abi@debian.org>  Tue,  9 Jan 2007 12:39:56 +0100
+
 texmacs (1:1.0.6-10) unstable; urgency=low
 
   * Integrate Patch from Andrey G. Grozin to interace with Maxima 5.10
