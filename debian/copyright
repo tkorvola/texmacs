@@ -2,16 +2,18 @@ This package was debianized by Ralf Treinen <treinen@debian.org> on
 Sat, 21 Oct 2000 12:16:56 +0200.
 
 It has been adopted by René van Bevern <rvb@debian.org> on
-Wed, 19. Apr 2006 20:34:12 +0200
+Wed, 19. Apr 2006 20:34:12 +0200, but is now orphaned. Nobody is
+taking care of it anymore. If you would like to maintain it, please
+do!
 
-It was downloaded from ftp://megrez.math.u-bordeaux.fr/pub/TeXmacs/
+It was downloaded from ftp://ftp.texmacs.org/pub/TeXmacs/targz/
 
 Upstream Author: Joris van der Hoeven <TeXmacs@math.u-psud.fr>
 
 Copyright: (C) 1999  Joris van der Hoeven
 
 You are free to distribute this software under the terms of
-the GNU General Public License, version 2.
+the GNU General Public License.
 On Debian systems, the complete text of the GNU General Public
 License can be found in /usr/share/common-licenses/GPL file.
 

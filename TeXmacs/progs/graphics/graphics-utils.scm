@@ -43,28 +43,12 @@
   ;; TODO: Solve this problem.
 
 ;; Conversions
-(tm-define (int->string s)
-  (number->string s))
-
-(tm-define (string->int s)
-  (exact->inexact (string->number s)))
-  
-(tm-define (object->string o) ;; 1st defined in Scheme/evaluate.cpp
-  (with-output-to-string (lambda () (write o))))
-
-(tm-define (string->object s) ;; defined in library/base.scm
-  (with-input-from-string s (lambda () (read))))
-
 (tm-define (tree->object t)
-  (if (tree? t)
-      (tree->stree t)
-      t))
+  (if (or (symbol? t) (number? t))
+      t
+      (tm->stree t)))
 
-(tm-define (object->tree o)
-  (if (tree? o)
-      o
-      (stree->tree o)))
-;;TODO: Put these functions in library/base.scm
+(tm-define (object->tree o) (tm->tree o))
 
 ;;These abbreviations are very convenient
 ;;to use. A nice naming scheme is :
@@ -79,124 +63,50 @@
 ;;  -> t=tree.
 ;;
 ;;  One can add the missing ones on demand.
-(tm-define i2s int->string)
-(tm-define s2i string->int)
+(tm-define f2s float->string)
+(tm-define s2f string->float)
 (tm-define sy2s symbol->string)
 (tm-define s2sy string->symbol)
 (tm-define o2s object->string)
 (tm-define s2o string->object)
 (tm-define t2o tree->object)
 (tm-define o2t object->tree)
-;;TODO: Put these abbreviations in library/base.scm
 
-(tm-define (string-number== s1 s2)
-  (if (and (string? s1) (string? s2))
-      (let* ((i1 (s2i s1))
-             (i2 (s2i s2)))
-            (if (and i1 i2) (== i1 i2) #f)
-      )     
-      #f))
-;;TODO: Put this in library/base.scm
+;; Lists as bags
+(tm-define seek-eq? memq)
+(tm-define remove-eq? delq1!)
+(use-modules (srfi srfi-1))
+(tm-define delete-duplicates delete-duplicates)
 
-(tm-define (tm-eq? o1 o2)
-  (or (and (tree? o1) (tree? o2)
-           (equal? (tree-ip o1) (tree-ip o2))
-      )
-      (eq? o1 o2)))
-;;TODO: Put this in library/content.scm
+;; Iterators
+(define-public foreach for)
 
-(define (tm-tag tree)
-  (if (pair? tree) 
-      (car tree)
-      (if (compound-tree? tree)
-          (tree-label tree)
-	  (if (tree? tree)
-	      'string
-	      #f))))
+(define-export-macro (foreach-number what . body)
+  (let ((n (length what)))
+    (cond ((== n 3)
+         ;;(foreach-number (i i0 iN) body[i])
+          `(for (,(car what) ,(cadr what) ,(caddr what)) ,@body))
+          ((== n 4)
+         ;;(foreach-number (i i0 [< <= > >=] iN) body[i])
+           (if (in? (caddr what) '(< <=))
+              `(for (,(car what)
+		   ,(cadr what) ,(cadddr what) 1 ,(caddr what)) ,@body)
+              `(for (,(car what)
+		   ,(cadr what) ,(cadddr what) -1 ,(caddr what)) ,@body)))
+          ((== n 5)
+         ;;(foreach-number (i i0 [< <= > >=] iN step) body[i])
+           (if (in? (caddr what) '(< <=))
+              `(for (,(car what)
+		     ,(cadr what) ,(cadddr what)
+		     ,(car (cddddr what)) ,(caddr what)) ,@body)
+              `(for (,(car what)
+		     ,(cadr what) ,(cadddr what)
+		     ,(- 0 (car (cddddr what))) ,(caddr what)) ,@body)))
+          (else '(noop)))))
 
-(define (has-tag? tree tag)
-  (eq? (tm-tag tree) tag))
-;;TODO: Put these two in library/content.scm
-;;FIXME: Improve the inefficient implementation of (tm-car)
-      
-(tm-define (list-find-cons l pred? . opt)
-; Similar to (list-find) ; the parameter opt works like in (seek-eq?)
-  (define res #f)
-  (define prec #f)
-  (for@ (e l)
-     (if (not res)
-	 (if (pred? (car e))
-	     (set! res e)
-	     (set! prec e)))
-  )
-  (if (and (nnull? opt) (pair? (car opt)))
-      (set-car! (car opt) (if res prec #f)))
-  res)
-
-(define-export-macro (list-find&remove l pred)
- `(with prec '(#f)
-     (if (list-find-cons ,l ,pred prec)
-	 (if (car prec)
-	     (begin
-		(set! prec (car prec))
-		(set-cdr! prec (cddr prec)))
-	     (set! ,l (cdr ,l))))))
-;;TODO: Put these two in library/list.scm
-
-(tm-define (seek-eq? obj l . opt)
-; (with prec '(#f) (seek-eq? 2 '(1 2 3) prec)) -> (2 3); prec=((1 2 3))"
-; (with prec '(#f) (seek-eq? 1 '(1 2 3) prec)) -> (1 2 3); prec=(#f)"
-; (with prec '(#f) (seek-eq? "1" '("1" 2 3) prec)) -> #f ; prec=(#f)"
-; This routine works if obj is a tree, as well.
-  (define prec '(#f))
-  (if (and (nnull? opt) (pair? (car opt)))
-      (set! prec (car opt)))
-  (list-find-cons l (lambda (x) (tm-eq? x obj)) prec))
-
-(define-export-macro (seek-eq?-remove obj l)
- `(list-find&remove ,l (lambda (x) (tm-eq? x ,obj))))
-;;TODO: Put these two in library/list.scm
-
-(tm-define (list-filter-multiple-elements l)
-  (define already '())
-  (foreach (e l)
-     (if (not (in? e already))
-	 (set! already (cons e already)))
-  )
-  (reverse already))
-;;TODO: Put this in library/list.scm
-
-(define-export-macro (For what . body)
-  (cond ((list-2? what)
-        ;;(for (elt list) body[elt])
-         `(for-each (lambda (,(car what)) ,@body)
-                    ,(cadr what)))
-        ((list-3? what)
-        ;;(for (i i0 iN) body[i])
-         `(for-each (lambda (,(car what)) ,@body)
-                    (.. ,(cadr what) ,(caddr what))))
-        ((list-4? what)
-        ;;(for (i i0 [< <= > >=] iN) body[i])
-	 `(do ((,(car what) ,(cadr what)
-	       (,(if (memq (caddr what) '(> >=)) '- '+) ,(car what) 1)))
-	      ((,(if (eq? (caddr what) '>)
-		    '<=
-		     (if (eq? (caddr what) '<)
-			'>=
-			 (if (eq? (caddr what) '>=) '< '>)))
-		,(car what) ,(cadddr what))
-	      ,(car what))
-	     ,(cons 'begin body)))
-        (else '(noop))))
-;;TODO: Put this in boot/abbrevs.scm
-
-(define-public foreach For)
-(define-public foreach-number For)
-;;TODO: Put these two in boot/abbrevs.scm
-
-(define-export-macro (for@ i . b)
-;;(for@ (e l) i   body[elt]) -> for each cons e of the list l
-;;(for@ (e l1 l2) body[elt]) -> for each cons e in the cons interval [l1...l2]
+(define-export-macro (foreach-cons i . b)
+;;(foreach-cons (e l) i   body[elt]) -> for each cons e of the list l
+;;(foreach-cons (e l1 l2) body[elt]) -> for each cons e in [l1...l2]
   (if (null? (cddr i))
     `(do ((,(car i) ,(cadr i) (cdr ,(car i)))
          )
@@ -210,13 +120,11 @@
           )
           ,(cadr i)
          )
-        ,(cons 'begin b)
-     )))
-;;TODO: Extend (for@) for recursively traversing tree nodes.
-;;TODO: Put this in boot/abbrevs.scm
+        ,(cons 'begin b))))
+;;TODO: Extend (foreach-cons) for recursively traversing tree nodes.
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Subroutines for accessing trees
+;; Subroutines for accessing trees & managing listprops
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;FIXME: Should use (tm-adjust-path), otherwise, crashes in some cases
@@ -232,19 +140,31 @@
 
 ;;NOTE: This section is OK.
 (tm-define nothing (gensym))
+(define list-find-prop-cons #f)
 (tm-define (list-find-prop l var)
   (define (find l)
      (if (or (null? l) (null? (cdr l)))
 	 nothing
 	 (if (== (car l) var)
-	     (cadr l)
+	     (begin
+		(set! list-find-prop-cons (cdr l))
+		(cadr l))
 	     (if (null? (cdr l))
 		 nothing
 		 (find (cddr l)))))
   )
+  (set! list-find-prop-cons #f)
   (if (null? l)
       nothing
       (find (cdr l))))
+
+(tm-define (list-find&set-prop l var val)
+  (list-find-prop l var)
+  (if list-find-prop-cons
+      (begin
+	 (set-car! list-find-prop-cons val)
+         l)
+     `(with ,var ,val . ,l)))
 
 (tm-define (tm-find-prop p var)
 ;;(tm-find-prop '<tree <with|a|1|...>> "a")              -> <tree 1>
@@ -288,7 +208,15 @@
 
 (tm-define (get-upwards-property p var)
   (t2o (get-upwards-tree-property p var)))
-;; TODO : Put these two in utils/library/tree.scm
+
+(tm-define (get-upwards-property-1 p var)
+  (if (null? p)
+      nothing
+      (with q (tm-upwards-path p '(with) '())
+	 (if (equal? q (cDr p))
+	     (get-upwards-property p var)
+	     nothing))))
+;; TODO : Put this in utils/library/tree.scm
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for accessing the graphics
@@ -300,8 +228,9 @@
 			 arc carc
 			 text-at
 			 gr-group))
-(tm-define gr-tags-curves  '(line cline spline cspline arc carc))
-(tm-define gr-tags-oneshot '(point arc carc text-at gr-group))
+(tm-define gr-tags-curves    '(line cline spline cspline arc carc))
+(tm-define gr-tags-noncurves '(point text-at gr-group))
+(tm-define gr-tags-oneshot   '(point arc carc text-at gr-group))
 
 (tm-define (stree-at p)
   (tree->stree (path->tree p)))
@@ -320,10 +249,12 @@
       #f
       (with p (cDr path)
 	 (with o (path->tree p)
-	    (if (and (tree? o) (in? (tree-label o) gr-tags-all))
+	    (if (and (tree? o) ;; (in? (tree-label o) gr-tags-all)
+		     (not (eq? (tree-label o) 'string))
+		     (tm-upwards-path (cDr p) '(graphics) '(text-at)))
 		(begin
-		  ;(display* "gp=" (path->tree (cDr path)) "\n")
-		   p)
+		  ;;(display* "gp=" (path->tree (cDr path)) "\n")
+		  (if (eq? (tree-label o) 'graphics) #f p))
 		(graphics-path (cDr path)))))))
 
 (tm-define (graphics-active-path)
@@ -352,7 +283,7 @@
   (with val (get-upwards-tree-property (graphics-graphics-path) var)
      (if (eq? val nothing)
 	 (get-default-tree-val var)
-	 (if (has-tag? val 'quote)
+	 (if (eq? (tm-car val) 'quote)
 	     (tree-ref val 0)
 	     val))))
          
@@ -390,6 +321,41 @@
   (with p (graphics-graphics-path)
     (if p (path-remove-with p var))))
 
+;; Magnification
+(tm-define (graphics-eval-magnification)
+  (tree->stree (get-env-tree-at
+		  "magnification" (rcons (graphics-graphics-path) 0))))
+
+(tm-define (graphics-eval-magnification-at path)
+  (tree->stree (get-env-tree-at "magnification" path)))
+
+(tm-define (multiply-magnification magn h)
+  (if (string? h)
+      (set! h (s2f h)))
+  (cond ((equal? h 1.0)
+         #t
+        )
+        ((and (pair? magn) (eq? (car magn) 'times))
+         (set! h (* h (s2f (cadr magn))))
+        )
+        ((or (string? magn) (number? magn))
+         (if (string? magn)
+             (set! magn (s2f magn)))
+         (set! h (* h magn))
+        )
+        (else
+           (set! h 1.0))
+  )
+  (if (equal? h 1.0)
+      #f
+     `(times ,(f2s h) (value "magnification"))))
+
+(tm-define (local-magnification amagn)
+  (if (string? amagn)
+      (set! amagn (s2f amagn)))
+ `(times ,(f2s (/ amagn (s2f (graphics-eval-magnification))))
+	  (value "magnification")))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enriching graphics with properties like color, line width, etc.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -398,16 +364,16 @@
 (tm-define (graphics-valid-attribute? attr tag)
   (cond ((== tag 'point)
 	 (in? attr '("color" "fill-color" "point-style")))
-	((in? tag gr-tags-curves)
+	((not (in? tag gr-tags-noncurves))
 	 (in? attr '("color" "fill-color" "line-width"
-		     "dash-style" "dash-style-unit"
+		     "magnification" "dash-style" "dash-style-unit"
 		     "line-arrows")))
 	((== tag 'text-at)
-	 (in? attr '("text-at-halign" "text-at-valign")))
+	 (in? attr '("magnification" "text-at-halign" "text-at-valign")))
 	((== tag 'gr-group)
 	 (in? attr '("color" "fill-color"
 		     "point-style" "line-width"
-		     "dash-style" "dash-style-unit"
+		     "magnification" "dash-style" "dash-style-unit"
 		     "line-arrows"
 		     "text-at-halign" "text-at-valign")))
 	(else #f)))
@@ -418,6 +384,9 @@
 	     (tail (graphics-enrich-filter t (cdr l))))
 	(if (or (== (cadr head) "default")
 		(== (cadr head) (get-default-val (car head)))
+		(and (== (car head) "magnification")
+		     (or (== (cadr head) "1.0")
+			 (== (cadr head) '(times "1.0" (value "magnification")))))
 		(not (graphics-valid-attribute? (car head) t)))
 	    tail
 	    (cons* (car head) (cadr head) tail)))))
@@ -428,29 +397,32 @@
 	t
 	`(with ,@f ,t))))
 
-(tm-define (graphics-enrich-bis t color ps lw st stu lp fc ha va)
+(tm-define (graphics-enrich-bis t color ps lw mag st stu lp fc ha va)
   (let* ((mode (car t)))
     (cond ((== mode 'point)
 	   (graphics-enrich-sub t
 	    `(("color" ,color)
 	      ("fill-color" ,fc)
 	      ("point-style" ,ps))))
-	  ((in? mode gr-tags-curves)
+	  ((not (in? mode gr-tags-noncurves))
 	   (graphics-enrich-sub t
 	    `(("color" ,color)
 	      ("line-width" ,lw)
+	      ("magnification" ,mag)
 	      ("dash-style" ,st) ("dash-style-unit" ,stu)
 	      ("line-arrows" ,lp)
 	      ("fill-color" ,fc))))
 	  ((== mode 'text-at)
 	   (graphics-enrich-sub t
-	    `(("text-at-halign" ,ha)
+	    `(("magnification" ,mag)
+	      ("text-at-halign" ,ha)
 	      ("text-at-valign" ,va))))
 	  ((== mode 'gr-group)
 	   (graphics-enrich-sub t
 	    `(("color" ,color)
 	      ("point-style" ,ps)
 	      ("line-width" ,lw)
+	      ("magnification" ,mag)
 	      ("dash-style" ,st) ("dash-style-unit" ,stu)
 	      ("line-arrows" ,lp)
 	      ("fill-color" ,fc)
@@ -463,13 +435,14 @@
   (let* ((color (graphics-get-property "gr-color"))
 	 (ps (graphics-get-property "gr-point-style"))
 	 (lw (graphics-get-property "gr-line-width"))
+	 (mag "1.0")
 	 (st (graphics-get-property "gr-dash-style"))
 	 (stu (graphics-get-property "gr-dash-style-unit"))
 	 (lp (graphics-get-property "gr-line-arrows"))
 	 (fc (graphics-get-property "gr-fill-color"))
 	 (ha (graphics-get-property "gr-text-at-halign"))
 	 (va (graphics-get-property "gr-text-at-valign")))
-    (graphics-enrich-bis t color ps lw st stu lp fc ha va)))
+    (graphics-enrich-bis t color ps lw mag st stu lp fc ha va)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for modifying the innermost group of graphics
@@ -479,6 +452,7 @@
 ;;TODO: Look at this when the appropriate stuff for environments
 ;;  will have been implemented.
 (tm-define (graphics-group-insert-bis t go-into)
+ ;(display* "t=" t "\n")
   (let* ((p (graphics-group-path))
 	 (p2 #f)
     )
@@ -513,9 +487,9 @@
   (graphics-group-insert (graphics-enrich t)))
 
 (tm-define (graphics-group-enrich-insert-bis
-	    t color ps lw st stu lp fc ha va go-into)
+	    t color ps lw mag st stu lp fc ha va go-into)
   (graphics-group-insert-bis
-    (graphics-enrich-bis t color ps lw st stu lp fc ha va) go-into))
+    (graphics-enrich-bis t color ps lw mag st stu lp fc ha va) go-into))
 
 (tm-define (graphics-group-start)
   (graphics-finish)
@@ -545,7 +519,7 @@
 
 (tm-define (graphics-active-type)
   (with t (graphics-active-tree)
-    (if t (tm-tag t) #f)))
+    (if t (tm-car t) #f)))
   ;;NOTE: Currently unused.
   ;;TODO: Test it.
 
@@ -576,6 +550,13 @@
 
 (tm-define (graphics-path-property p var)
   (graphics-path-property-bis p var "default"))
+
+(tm-define (graphics-path-property-bis-1 p var default-val)
+  (with c (get-upwards-property-1 p var)
+    (if (== c nothing) default-val c)))
+
+(tm-define (graphics-path-property-1 p var)
+  (graphics-path-property-bis-1 p var "default"))
 
 (tm-define (graphics-active-property var default-val)
   (graphics-path-property-bis (graphics-active-path) var default-val))
@@ -628,3 +609,34 @@
 
 (tm-define (frame-inverse p)
   (tree->stree (texmacs-exec `(frame-inverse ,p))))
+
+(tm-define (interval-intersects i1 i2)
+  (let* ((i1a (car i1))
+	 (i1b (cadr i1))
+	 (i2a (car i2))
+	 (i2b (cadr i2))
+     )
+     (or (and (<= i1a i2a) (>= i1b i2b))
+	 (and (<= i2a i1a) (>= i2b i1b))
+	 (and (>= i1a i2a) (<= i1a i2b))
+	 (and (>= i2a i1a) (<= i2a i1b)))))
+
+(tm-define (box-intersects t1 t2)
+  (define (max-box t)
+     (let* ((bx1 (box-info t "lbrt"))
+	    (bx2 (box-info t "LBRT"))
+	)
+	(set! bx1 (map s2f (cdr bx1)))
+	(set! bx2 (map s2f (cdr bx2)))
+       `(,(min (car bx1) (car bx2))
+	 ,(min (cadr bx1) (cadr bx2))
+	 ,(max (caddr bx1) (caddr bx2))
+	 ,(max (cadddr bx1) (cadddr bx2))))
+  )
+  (let* ((box1 (max-box t1))
+	 (box2 (max-box t2))
+    )
+    (and (interval-intersects `(,(car box1) ,(caddr box1))
+			      `(,(car box2) ,(caddr box2)))
+	 (interval-intersects `(,(cadr box1) ,(cadddr box1))
+			      `(,(cadr box2) ,(cadddr box2))))))

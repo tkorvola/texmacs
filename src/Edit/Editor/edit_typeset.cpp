@@ -17,6 +17,9 @@
 #include "analyze.hpp"
 #include "timer.hpp"
 #include "Bridge/impl_typesetter.hpp"
+#ifdef EXPERIMENTAL
+#include "../../Style/Environment/std_environment.hpp"
+#endif EXPERIMENTAL
 
 //box empty_box (path ip, int x1=0, int y1=0, int x2=0, int y2=0);
 
@@ -157,6 +160,19 @@ edit_typeset_rep::drd_update () {
   typeset_exec_until (tp);
   drd->heuristic_init (cur[tp]);
 }
+
+#ifdef EXPERIMENTAL
+void
+edit_typeset_rep::environment_update () {
+  hashmap<string,tree> h;
+  typeset_prepare ();
+  env->assign ("base-file-name", as_string (env->base_file_name));
+  env->assign ("cur-file-name", as_string (env->cur_file_name));
+  env->assign ("secure", bool_as_tree (env->secure));
+  env->read_env (h);
+  ::primitive (ste, h);
+}
+#endif
 
 /******************************************************************************
 * Routines for getting information
@@ -339,6 +355,22 @@ edit_typeset_rep::exec_html (tree t) {
   return exec_html (t, rp * 0);
 }
 
+static tree
+value_to_compound (tree t, hashmap<string,tree> h) {
+  if (is_atomic (t)) return t;
+  else if (is_func (t, VALUE, 1) &&
+	   is_atomic (t[0]) &&
+	   h->contains (t[0]->label))
+    return compound (t[0]->label);
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= value_to_compound (t[i], h);
+    return r;
+  }
+}
+
 tree
 edit_typeset_rep::exec_latex (tree t, path p) {
   string pref= "texmacs->latex:expand-macros";
@@ -352,11 +384,11 @@ edit_typeset_rep::exec_latex (tree t, path p) {
   if (is_document (t) && is_compound (t[0], "hide-preamble")) {
     tree r= copy (t);
     r[0]= "";
-    r= exec (r, H, false);
+    r= exec (value_to_compound (r, P), H, false);
     r[0]= exec (t[0], H, false);
     return r;
   }
-  else return exec (t, H, false);
+  else return exec (value_to_compound (t, P), H, false);
 }
 
 tree

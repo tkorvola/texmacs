@@ -35,7 +35,7 @@
 ;; On en discutera davantage apres un premier passage en revue.
 
 ;; TODO : Remove all the (stree-at), (tree->stree), etc.
-;; TODO : Replace the remaining (tree->stree) by (tree->object) or (t2o)
+;; TODO : Replace the remaining (tree->stree) by (tm->stree) or (t2o)
 ;; TODO : Except in simple cases, remove all the (tree->stree) which
 ;;   slow the code, and operate everywhere and all the time on trees.
 
@@ -166,6 +166,7 @@
 	(graphics-group-enrich-insert-bis
 	 obj graphical-color graphical-pstyle
 	 graphical-lwidth
+	 (local-magnification graphical-magnification)
 	 graphical-lstyle
 	 graphical-lstyle-unit
 	 graphical-larrows
@@ -202,7 +203,10 @@
 	  (begin
 	     (set-texmacs-pointer 'graphics-cross)
 	     (point_left-button x y p obj 1 edge))
-	  (go-to (car (select-first (s2i x) (s2i y)))))))
+	  (go-to (car (select-first (s2f x) (s2f y)))))))
+
+(define (other_left-button x y p obj no edge)
+  (point_left-button x y p obj no edge))
 
 ;; Move
 (define (point_move x y p obj no edge)
@@ -233,6 +237,9 @@
       (begin
 	(create-graphical-object obj p 'points #f))))
 
+(define (other_move x y p obj no edge)
+  (point_move x y p obj no edge))
+
 ;; Middle button
 (define (point_middle-button x y p obj no)
   (if sticky-point
@@ -243,6 +250,7 @@
       ;;Remove
       (begin
 	(if (or (in? (car obj) gr-tags-oneshot) (null? (cdddr obj))
+		(not (in? (car obj) gr-tags-all))
 		(!= (logand (get-keyboard-modifiers) ShiftMask) 0))
 	    (begin
 	      (graphics-remove p)
@@ -253,6 +261,9 @@
 	      (create-graphical-object obj p 'points #f)
 	      (graphics-active-assign obj)))
 	(set! sticky-point #f))))
+
+(define (other_middle-button x y p obj no)
+  (point_middle-button x y p obj no))
 
 ;; Right button (add point)
 (define (point_sticky-right-button x y p obj no edge)
@@ -295,7 +306,7 @@
    "insert" x y p obj no edge
    (dispatch (car obj) ((point line cline spline cspline arc carc)
 			(text-at))
-	     left-button (x y p obj no edge) do-tick)))
+	     left-button (x y p obj no edge) do-tick handle-other)))
 
 (define (edit_move x y)
   (with-graphics-context
@@ -304,7 +315,7 @@
        (dispatch (car obj) ((point line cline spline cspline arc carc)
 			    (text-at)
 			    (gr-group))
-		 move (x y p obj no edge) do-tick
+		 move (x y p obj no edge) do-tick handle-other
        )
        (begin
 	  (set-texmacs-pointer 'graphics-cross)
@@ -315,7 +326,7 @@
    "remove" x y p obj no edge
    (dispatch (car obj) ((point line cline spline cspline arc carc
 			 text-at gr-group))
-	     middle-button (x y p obj no) do-tick)))
+	     middle-button (x y p obj no) do-tick handle-other)))
 
 (define (edit_right-button x y)
   (if sticky-point
@@ -324,6 +335,7 @@
        (dispatch (car obj) ((point line cline spline cspline arc carc text-at))
 		 sticky-right-button (x y p obj no edge) do-tick))
       (with mode (cadr (graphics-mode))
+	(set! layer-of-last-removed-object #f)
 	(dispatch mode ((point)
 			(line cline spline cspline arc carc)
 			(text-at))
@@ -423,6 +435,7 @@
   (let* ((color (graphics-path-property p "color"))
 	 (ps (graphics-path-property p "point-style"))
 	 (lw (graphics-path-property p "line-width"))
+	 (mag (graphics-path-property-1 p "magnification"))
 	 (st (graphics-path-property p "dash-style"))
 	 (stu (graphics-path-property p "dash-style-unit"))
 	 (lp (graphics-path-property p "line-arrows"))
@@ -439,6 +452,7 @@
 		  (graphics-get-property "gr-point-style") ps)
 	      (if (graphics-line-width-enabled?)
 		  (graphics-get-property "gr-line-width") lw)
+	      mag
 	      (if (graphics-dash-style-enabled?)
 		  (graphics-get-property "gr-dash-style") st)
 	      (if (graphics-dash-style-unit-enabled?)
@@ -500,6 +514,7 @@
 
 (define (text-at-change-halign p dirn)
   (let* ((obj (stree-at p))
+	 (mag (get-graphical-prop p "magnification"))
 	 (halign (get-graphical-prop p "text-at-halign"))
 	 (valign (get-graphical-prop p "text-at-valign"))
 	 (halign2 (if dirn
@@ -515,12 +530,13 @@
      (graphics-remove p 'memoize-layer)
      (set! current-path-under-mouse
 	(graphics-group-enrich-insert-bis
-	   obj #f #f #f #f #f #f #f halign2 valign #f))
+	   obj #f #f #f mag #f #f #f #f halign2 valign #f))
      (create-graphical-object obj '() 'points 'no-group)
      (graphics-group-start)))
 
 (define (text-at-change-valign p dirn)
   (let* ((obj (stree-at p))
+	 (mag (get-graphical-prop p "magnification"))
 	 (halign (get-graphical-prop p "text-at-halign"))
 	 (valign (get-graphical-prop p "text-at-valign"))
 	 (valign2 (if dirn
@@ -538,7 +554,7 @@
      (graphics-remove p 'memoize-layer)
      (set! current-path-under-mouse
 	(graphics-group-enrich-insert-bis
-	   obj #f #f #f #f #f #f #f halign valign2 #f))
+	   obj #f #f #f mag #f #f #f #f halign valign2 #f))
      (create-graphical-object obj '() 'points 'no-group)
      (graphics-group-start)))
 
@@ -555,7 +571,10 @@
 	       (!= tag 'point)
 	       (== (car l) "point-style"))
 	  (group-list (cddr l) tag)
-	  (cons `(,(car l) ,(cadr l)) (group-list (cddr l) tag)))
+	  (with val (if (== (car l) "magnification")
+	                (local-magnification (cadr l))
+			(cadr l))
+	     (cons `(,(car l) ,val) (group-list (cddr l) tag))))
      '()))
 
 (define (restore-selected-objects so)
@@ -578,7 +597,7 @@
   (define so-points '())
   (define (store-points)
     (lambda (o)
-       (if (match? o '(point :2))
+       (if (match? o '(point :%2))
 	   (set! so-points (cons o so-points))
        )
        o)
@@ -593,15 +612,15 @@
 	(set! group-bary-x 0)
 	(set! group-bary-y 0)
 	(foreach (p so-points)
-	   (set! group-bary-x (+ group-bary-x (s2i (cadr p))))
-	   (set! group-bary-y (+ group-bary-y (s2i (caddr p))))
+	   (set! group-bary-x (+ group-bary-x (s2f (cadr p))))
+	   (set! group-bary-y (+ group-bary-y (s2f (caddr p))))
 	   (set! n (+ n 1))
 	)
 	(set! group-bary-x (/ group-bary-x n))
 	(set! group-bary-y (/ group-bary-y n))))
   ))
-  (set! group-first-x (s2i current-x))
-  (set! group-first-y (s2i current-y))
+  (set! group-first-x (s2f current-x))
+  (set! group-first-y (s2f current-y))
   (> (point-norm (sub-point `(,group-first-x ,group-first-y)
 			    `(,group-bary-x ,group-bary-y))) 1e-3))
 
@@ -622,8 +641,8 @@
 
 (define (translate-point x y)
   (lambda (o)
-     (if (match? o '(point :2))
-	`(point ,(i2s (+ x (s2i (cadr o)))) ,(i2s (+ y (s2i (caddr o)))))
+     (if (match? o '(point :%2))
+	`(point ,(f2s (+ x (s2f (cadr o)))) ,(f2s (+ y (s2f (caddr o)))))
 	 o)))
 
 (define (group-translate x y)
@@ -632,12 +651,12 @@
 
 (define (zoom-point x0 y0 h)
   (lambda (o)
-     (if (match? o '(point :2))
-	 (let* ((x (s2i (cadr o)))
-		(y (s2i (caddr o)))
+     (if (match? o '(point :%2))
+	 (let* ((x (s2f (cadr o)))
+		(y (s2f (caddr o)))
 	    )
-	   `(point ,(i2s (+ x0 (* (- x group-bary-x) h)))
-		   ,(i2s (+ y0 (* (- y group-bary-y) h))))
+	   `(point ,(f2s (+ x0 (* (- x group-bary-x) h)))
+		   ,(f2s (+ y0 (* (- y group-bary-y) h))))
 	 )
 	 o)))
 
@@ -647,16 +666,28 @@
 	     (point-norm (sub-point `(,group-first-x ,group-first-y)
 				    `(,group-bary-x ,group-bary-y))))
   (lambda (o)
-     (traverse-transform o (zoom-point group-bary-x group-bary-y h)))))
+     (let* ((res (traverse-transform o (zoom-point group-bary-x group-bary-y h)))
+	    (curmag #f)
+	    (gmag (s2f (graphics-eval-magnification)))
+	)
+	(foreach-cons (c (cdr res))
+	   (set-car! c (if (eq? (caar c) 'with)
+			   (with curmag
+				 (s2f (find-prop
+					 (car c) "magnification" "1.0"))
+			      (list-find&set-prop
+				 (car c) "magnification" (f2s (* curmag gmag h))))
+			  `(with "magnification" ,(f2s (* gmag h)) ,(car c)))))
+	res))))
 
 (define (rotate-point x0 y0 alpha)
   (lambda (o)
-     (if (match? o '(point :2))
-	 (let* ((x (- (s2i (cadr o)) group-bary-x))
-		(y (- (s2i (caddr o)) group-bary-y))
+     (if (match? o '(point :%2))
+	 (let* ((x (- (s2f (cadr o)) group-bary-x))
+		(y (- (s2f (caddr o)) group-bary-y))
 	    )
-	   `(point ,(i2s (+ x0 (* x (cos alpha)) (* (- y) (sin alpha))))
-		   ,(i2s (+ y0 (* x (sin alpha)) (* y (cos alpha)))))
+	   `(point ,(f2s (+ x0 (* x (cos alpha)) (* (- y) (sin alpha))))
+		   ,(f2s (+ y0 (* x (sin alpha)) (* y (cos alpha)))))
 	 )
 	 o)))
 
@@ -839,16 +870,16 @@
 	     (set! sticky-point #t)
 	     (set! graphics-undo-enabled #f)
 	     (graphics-store-state #f)
-	     (set! group-old-x (s2i current-x))
-	     (set! group-old-y (s2i current-y))))))))
+	     (set! group-old-x (s2f current-x))
+	     (set! group-old-y (s2f current-y))))))))
 
 (define (point_toggle-select x y p obj)
   (if (not sticky-point)
   (if multiselecting
-      (let* ((x1 (s2i selecting-x0))
-	     (y1 (s2i selecting-y0))
-	     (x2 (s2i x))
-	     (y2 (s2i y))
+      (let* ((x1 (s2f selecting-x0))
+	     (y1 (s2f selecting-y0))
+	     (x2 (s2f x))
+	     (y2 (s2f y))
 	     (tmp 0)
 	     (sel #f)
 	 )
@@ -880,7 +911,7 @@
 	;   obj is := to '(point). Find why it is so, and remove this.
 	  (with t (path->tree p)
 	     (if (seek-eq? t selected-objects)
-		 (seek-eq?-remove t selected-objects)
+		 (remove-eq? t selected-objects)
 		 (set! selected-objects (rcons selected-objects t))
 	     )
 	     (create-graphical-object obj p 'points #f))
@@ -903,8 +934,8 @@
   (with-graphics-context ";move" x y p obj no edge
      (if sticky-point
 	 (begin
-	    (set! x (s2i x))
-	    (set! y (s2i y))
+	    (set! x (s2f x))
+	    (set! y (s2f y))
 	    (with mode (graphics-mode)
 	       (cond ((== (cadr mode) 'move)
 			(transform-graphical-object
@@ -1038,14 +1069,17 @@
 	 (newfr `(tuple "scale" ,newu ,(cAr fr)))
      )
      (if (and (> newud 100) (< newud 10000000))
-     (begin
+     (with magn (multiply-magnification
+		   (graphics-get-property "magnification") e)
 	(create-graphical-object #f #f #f #f)
-	(graphics-set-property "gr-frame" newfr)))))
+	(graphics-set-property "gr-frame" newfr)
+	(if magn
+	    (graphics-set-property "magnification" magn))))))
 
 (define (graphics-move-origin dx dy)
   (define (add l1 l2)
      (if (pair? l1)
-	`(tmlen ,(i2s (+ (s2i (cadr l1)) (length-decode l2))))
+	`(tmlen ,(f2s (+ (s2f (cadr l1)) (length-decode l2))))
 	 (length-add l1 l2))
   )
   (let* ((fr (graphics-cartesian-frame))
@@ -1113,6 +1147,31 @@
 ;; Dealing with superpositions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (graphics-zprevious p)
+  (let* ((p0 (cDr p))
+	 (ofs (cAr p))
+	 (res #f)
+     )
+     (foreach-number (i (- ofs 1) >= 0)
+	(with t (path->tree (rcons p0 i))
+	   (if (and (not res) (box-intersects t (path->tree p)))
+	       (set! res i)))
+     )
+     res))
+
+(define (graphics-znext p)
+  (let* ((p0 (cDr p))
+	 (t0 (path->tree p0))
+	 (ofs (cAr p))
+	 (res #f)
+     )
+     (foreach-number (i (+ 1 ofs) < (tree-arity t0))
+	(with t (path->tree (rcons p0 i))
+	   (if (and (not res) (box-intersects t (path->tree p)))
+	       (set! res i)))
+     )
+     res))
+
 (define (graphics-zmove dirn)
  ;(display* "dirn(graphics-zmove)=" dirn "\n")
  ;(display* "current-path-under-mouse=" current-path-under-mouse "\n")
@@ -1145,22 +1204,28 @@
 	   )
 	   ((eq? dirn 'farther)
 	    (if (> (cAr p) 0)
-	    (let* ((p-1 (rcons (cDr p) (- (cAr p) 1)))
-		   (t-1 (path->tree p-1))
+	    (let* ((no (graphics-zprevious p))
+		   (p-1 (if no (rcons (cDr p) no) #f))
+		   (t-1 (if p-1 (path->tree p-1) #f))
 	       )
-	       (path-assign p-1 (tree->stree t))
-	       (path-assign p (tree->stree t-1))
-	       (set! current-path-under-mouse p-1)
+	       (if no
+	       (begin
+		  (path-remove p 1)
+		  (path-insert p-1 `(tuple ,(tree->stree t)))
+		  (set! current-path-under-mouse p-1)))
 	    ))
 	   )
 	   ((eq? dirn 'closer)
 	    (if (< (+ (cAr p) 1) (tree-arity t0))
-	    (let* ((p+1 (rcons (cDr p) (+ (cAr p) 1)))
-		   (t+1 (path->tree p+1))
+	    (let* ((no (graphics-znext p))
+		   (p+1 (if no (rcons (cDr p) no) #f))
+		   (t+1 (if p+1 (path->tree p+1) #f))
 	       )
-	       (path-assign p+1 (tree->stree t))
-	       (path-assign p (tree->stree t+1))
-	       (set! current-path-under-mouse p+1)
+	       (if no
+	       (begin
+		  (path-remove p 1)
+		  (path-insert p+1 `(tuple ,(tree->stree t)))
+		  (set! current-path-under-mouse p+1)))
 	    ))
 	   )
 	   (else #t)

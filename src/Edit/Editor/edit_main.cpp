@@ -43,7 +43,11 @@ edit_main_rep::edit_main_rep (server_rep* sv, display dis, tm_buffer buf):
   tp= correct_cursor (et, rp * 0);
 }
 
-edit_main_rep::~edit_main_rep () {}
+edit_main_rep::~edit_main_rep () {
+#ifdef EXPERIMENTAL
+  mem= memorizer ();
+#endif
+}
 
 editor
 new_editor (server_rep* sv, tm_buffer buf) {
@@ -128,8 +132,6 @@ edit_main_rep::focus_on_this_editor () {
 void
 edit_main_rep::notify_page_change () {
   if (attached ()) this << emit_invalidate_all ();
-  if (get_init_string (PAGE_MEDIUM) == "automatic")
-    notify_change (THE_AUTOMATIC_SIZE);
 }
 
 /******************************************************************************

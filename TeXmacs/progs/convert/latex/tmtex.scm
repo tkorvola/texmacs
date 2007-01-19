@@ -22,9 +22,11 @@
 	(convert latex latex-tools)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Initialization
+;; Global variables
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define tmtex-style "generic")
+(define tmtex-packages '())
 (define tmtex-env (make-ahash-table))
 (define tmtex-serial 0)
 (define tmtex-image-root-url (string->url "image"))
@@ -38,7 +40,36 @@
 (define tmtex-korean? #f)
 (define tmtex-taiwanese? #f)
 
-(tm-define (tmtex-initialize opts)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Style
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(texmacs-modes
+  (elsevier-style% (in? tmtex-style '("elsart")))
+  (natbib-package% (in? "cite-author-year" tmtex-packages)))
+
+(define (tmtex-set-style style body)
+  (set! tmtex-style (car style))
+  (set! tmtex-packages (cdr style))
+  (if (elsevier-style?) (init-elsevier body)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Language
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tmtex-set-language lan)
+  (set! tmtex-chinese? (== lan "chinese"))
+  (set! tmtex-japanese? (== lan "japanese"))
+  (set! tmtex-korean? (== lan "korean"))
+  (set! tmtex-taiwanese? (== lan "taiwanese"))
+  (set! tmtex-oriental? (or tmtex-chinese? tmtex-japanese?
+			    tmtex-korean? tmtex-taiwanese?)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Initialization from options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tmtex-initialize opts)
   (set! tmtex-env (make-ahash-table))
   (set! tmtex-serial 0)
   (if (== (url-suffix current-save-target) "tex")
@@ -139,15 +170,15 @@
 (define (tmtex-math-mode?)
   (== (tmtex-env-get "mode") "math"))
 
-(define (tmtex-env-set var val)
+(tm-define (tmtex-env-set var val)
   (ahash-set! tmtex-env var (cons val (tmtex-env-list var))))
 
-(define (tmtex-env-reset var)
+(tm-define (tmtex-env-reset var)
   (let ((val (tmtex-env-list var)))
     (if (nnull? val)
 	(ahash-set! tmtex-env var (cdr val)))))
 
-(define (tmtex-env-assign var val)
+(tm-define (tmtex-env-assign var val)
   (tmtex-env-reset var)
   (tmtex-env-set var val))
 
@@ -172,7 +203,8 @@
 	((func? (car l) '!concat) (append (cdar l) (tex-concat-list (cdr l))))
 	(else (cons (car l) (tex-concat-list (cdr l))))))
 
-(define (tex-concat l)
+(tm-define (tex-concat l)
+  (:synopsis "Horizontal concatenation of list of LaTeX expressions")
   (let ((r (tex-concat-similar (tex-concat-list l))))
     (if (null? r) ""
 	(if (null? (cdr r)) (car r)
@@ -184,8 +216,8 @@
 	 (tex-concat-strings (cons (string-append (car l) (cadr l)) (cddr l))))
 	(else (cons (car l) (tex-concat-strings (cdr l))))))
 
-(define (tex-concat* l)
-  "Variant of tex-concat for which adjecent strings are concatenated"
+(tm-define (tex-concat* l)
+  (:synopsis "Variant of tex-concat which concatenates adjacent strings")
   (tex-concat (tex-concat-strings l)))
 
 (define tex-apply
@@ -362,8 +394,8 @@
 	((== x "seminar") "slides")
 	((in? x '("tmarticle" "tmdoc" "mmxdoc")) "article")
 	((in? x '("tmbook" "tmmanual")) "book")
-	;;((in? x '("acmconf" "amsart" "svjour" "elsart")) x)
-	;;((in? x '("jsc")) "elsart")
+	;;((in? x '("acmconf" "amsart" "svjour")) x)
+	((in? x '("elsart" "jsc")) "elsart")
 	((in? x '("acmconf" "amsart")) x)
 	((in? x '("svjour" "elsart" "jsc")) "article")
 	((not tmtex-replace-style?) x)
@@ -821,6 +853,10 @@
       arg
       (list (list '!begin "tmparmod" x y z) arg)))
 
+(define (tmtex-make-parsep x arg)
+  (set! x (tmlength->texlength x))
+  (list (list '!begin "tmparsep" x) arg))
+
 (define (tmtex-with-one var val arg)
   (if (== var "mode")
       (let ((old (tmtex-env-get-previous "mode")))
@@ -839,6 +875,7 @@
 	      ((== "par-left" var) (tmtex-make-parmod val "0pt" "0pt" arg))
 	      ((== "par-right" var) (tmtex-make-parmod "0pt" val "0pt" arg))
 	      ((== "par-first" var) (tmtex-make-parmod "0pt" "0pt" val arg))
+	      ((== "par-par-sep" var) (tmtex-make-parsep val arg))
 	      ((== var "color")
 	      	(list '!group (tex-concat (list (list 'color val) " " arg))))
 	      (else arg)))))
@@ -994,7 +1031,8 @@
 		      ((null? r) (car l))
 		      (else (append (car l) (list sep) r)))))))
 
-(define (tmtex-select-data expr tag)
+(tm-define (tmtex-select-data expr tag)
+  (:synopsis "Get data matching @tag in @expr with nice separators")
   (let* ((data (select expr (list tag)))
 	 (sep (if (== tag 'author-address) '(!nextline) "; "))
 	 (fun (lambda (x)
@@ -1022,7 +1060,7 @@
     (tex-concat* (tmtex-data-assemble '(!nextline)
 				      (list name* address)))))
 
-(define (tmtex-doc-data s l)
+(tm-define (tmtex-doc-data s l)
   (let* ((tag (cons s l))
 	 (title (tmtex-select-data tag 'doc-title))
 	 (authors (map tmtex-make-author (select tag '(doc-author-data))))
@@ -1038,6 +1076,15 @@
     (tex-concat `((title ,(tex-concat title*))
 		  (author ,(tex-concat author*))
 		  (maketitle)))))
+
+(define (tmtex-doc-data-wrapper s l)
+  (tmtex-doc-data s l))
+
+(tm-define (tmtex-abstract s l)
+  (tmtex-std-env s l))
+
+(define (tmtex-abstract-wrapper s l)
+  (tmtex-abstract s l))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; TeXmacs style primitives
@@ -1075,6 +1122,9 @@
       (list 'tmtexttt (tmtex (car l)))))
 ;;(list '!verb (tmtex-tt (car l)))))
 
+(define (tmtex-indent s l)
+  (list (list '!begin "tmindent") (tmtex (car l))))
+
 (define (tmtex-list-env s l)
   (let* ((r (string-replace s "-" ""))
 	 (t (cond ((== r "enumerateRoman") "enumerateromancap")
@@ -1106,13 +1156,16 @@
 (define (tmtex-Huge s l)
   (list 'Huge (tmtex (car l))))
 
-(define (tmtex-equation s l)
+(tm-define (tmtex-equation s l)
   (tmtex-env-set "mode" "math")
   (let ((r (tmtex (car l))))
     (tmtex-env-reset "mode")
     (if (== s "equation")
 	(list (list '!begin s) r)
 	(list '!eqn r))))
+
+(define (tmtex-equation-wrapper s l)
+  (tmtex-equation s l))
 
 (define (tmtex-eqnarray s l)
   (tmtex-env-set "mode" "math")
@@ -1131,7 +1184,7 @@
 
 (define (tmtex-bib-sub doc)
   (cond ((nlist? doc) doc)
-	((match? doc '(concat (bibitem* :1) (label :string?) :*))
+	((match? doc '(concat (bibitem* :%1) (label :string?) :*))
 	 (let* ((l (cadr (caddr doc)))
 		(s (if (string-starts? l "bib-") (string-drop l 4) l)))
 	   (cons* 'concat (list 'bibitem* (cadadr doc) s) (cdddr doc))))
@@ -1140,7 +1193,7 @@
 
 (define (tmtex-bib-max l)
   (cond ((npair? l) "")
-	((match? l '(bibitem* :string? :1)) (cadr l))
+	((match? l '(bibitem* :string? :%1)) (cadr l))
 	(else (let* ((s1 (tmtex-bib-max (car l)))
 		     (s2 (tmtex-bib-max (cdr l))))
 		(if (< (string-length s1) (string-length s2)) s2 s1)))))
@@ -1196,15 +1249,6 @@
 (define (tmtex-output s l)
   (list '!group (list 'ttfamily (tmtex (car l)))))
 
-(define (tmtex-cite-list l)
-  (cond ((null? l) "")
-	((nstring? (car l)) (tmtex-cite-list (cdr l)))
-	((null? (cdr l)) (car l))
-	(else (string-append (car l) "," (tmtex-cite-list (cdr l))))))
-
-(define (tmtex-cite s l)
-  (tex-apply (string->symbol s) (tmtex-cite-list l)))
-
 (define (tmtex-hlink s l)
   (list 'href (tmtex (cadr l)) (tmtex (car l))))
 
@@ -1236,6 +1280,64 @@
   (tmtex-apply into (tmtex-list l)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Citations
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tmtex-cite-list l)
+  (cond ((null? l) "")
+	((nstring? (car l)) (tmtex-cite-list (cdr l)))
+	((null? (cdr l)) (car l))
+	(else (string-append (car l) "," (tmtex-cite-list (cdr l))))))
+
+(tm-define (tmtex-cite s l)
+  (tex-apply 'cite (tmtex-cite-list l)))
+
+(tm-define (tmtex-cite s l)
+  (:mode natbib-package?)
+  (tex-apply 'citep (tmtex-cite-list l)))
+
+(define (tmtex-nocite s l)
+  (tex-apply 'nocite (tmtex-cite-list l)))
+
+(tm-define (tmtex-cite-detail s l)
+  (tex-apply 'cite `(!option ,(tmtex (cadr l))) (tmtex (car l))))
+
+(tm-define (tmtex-cite-detail s l)
+  (:mode natbib-package?)
+  (tex-apply 'citetext `(!concat (citealp ,(tmtex (car l))) ", "
+				 ,(tmtex (cadr l)))))
+
+(define (tmtex-cite-raw s l)
+  (tex-apply 'citealp (tmtex-cite-list l)))
+
+(define (tmtex-cite-raw* s l)
+  (tex-apply 'citealp* (tmtex-cite-list l)))
+
+(define (tmtex-cite-textual s l)
+  (tex-apply 'citet (tmtex-cite-list l)))
+
+(define (tmtex-cite-textual* s l)
+  (tex-apply 'citet* (tmtex-cite-list l)))
+
+(define (tmtex-cite-parenthesized s l)
+  (tex-apply 'citep (tmtex-cite-list l)))
+
+(define (tmtex-cite-parenthesized* s l)
+  (tex-apply 'citep* (tmtex-cite-list l)))
+
+(define (tmtex-render-cite s l)
+  (tex-apply 'citetext (tmtex (car l))))
+
+(define (tmtex-cite-author s l)
+  (tex-apply 'citeauthor (tmtex (car l))))
+
+(define (tmtex-cite-author* s l)
+  (tex-apply 'citeauthor* (tmtex (car l))))
+
+(define (tmtex-cite-year s l)
+  (tex-apply 'citeyear (tmtex (car l))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The main conversion routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1263,7 +1365,9 @@
 			 (map-in-order tmtex l)))))))
 
 (define (tmtex-compound l)
-  (tmtex-apply (string->symbol (car l)) (cdr l)))
+  (if (string? (car l))
+      (tmtex-apply (string->symbol (car l)) (cdr l))
+      ""))
 
 (define (tmtex-list l)
   (map-in-order tmtex l))
@@ -1403,20 +1507,23 @@
   ((:or hide-preamble show-preamble) (,tmtex-default -1))
   (hide-part (,tmtex-hide-part -1))
   (show-part (,tmtex-show-part -1))
-  (doc-data (,tmtex-doc-data -1))
+  (doc-data (,tmtex-doc-data-wrapper -1))
   ((:or doc-title doc-author-data doc-date doc-note
 	doc-keywords doc-AMS-class) (,tmtex-default -1))
   ((:or author-name author-address author-note
 	author-email author-homepage) (,tmtex-default -1))
-  (abstract (,tmtex-std-env 1))
+  (abstract (,tmtex-abstract-wrapper 1))
   (appendix (,tmtex-appendix 1))
   ((:or theorem proposition lemma corollary proof axiom definition
 	notation conjecture remark note example exercise problem warning
 	convention quote-env quotation verse)
    (,tmtex-std-env 1))
   ((:or verbatim code) (,tmtex-verbatim 1))
-  ((:or center indent) (,tmtex-std-env 1))
-  ((:or description itemize itemize-minus itemize-dot itemize-arrow
+  (center (,tmtex-std-env 1))
+  (indent (,tmtex-indent 1))
+  ((:or description description-compact description-aligned
+	description-dash description-long
+	itemize itemize-minus itemize-dot itemize-arrow
 	enumerate enumerate-numeric enumerate-roman enumerate-Roman
 	enumerate-alpha enumerate-Alpha)
    (,tmtex-list-env 1))
@@ -1434,7 +1541,7 @@
   (really-huge (,tmtex-Huge 1))
 
   (math (,tmtex-math 1))
-  ((:or equation equation*) (,tmtex-equation 1))
+  ((:or equation equation*) (,tmtex-equation-wrapper 1))
   ((:or eqnarray eqnarray* leqnarray*) (,tmtex-eqnarray 1))
   (eq-number (,tmtex-default -1))
   ((:or the-index the-glossary) (,tmtex-dummy -1))
@@ -1451,7 +1558,6 @@
   (session (,tmtex-session 1))
   (input (,tmtex-input 2))
   (output (,tmtex-output 1))
-  ((:or cite nocite) (,tmtex-cite -1))
   (hlink (,tmtex-hlink 2))
   (action (,tmtex-action 2))
   (slink (,tmtex-slink 1))
@@ -1460,7 +1566,20 @@
    (,tmtex-modifier 1))
   (menu (,tmtex-menu -1))
   (with-TeXmacs-text (,(tmtex-rename 'withTeXmacstext) 0))
-  (made-by-TeXmacs (,(tmtex-rename 'madebyTeXmacs) 0)))
+  (made-by-TeXmacs (,(tmtex-rename 'madebyTeXmacs) 0))
+  (cite (,tmtex-cite -1))
+  (nocite (,tmtex-nocite -1))
+  (cite-detail (,tmtex-cite-detail 2))
+  (cite-raw (,tmtex-cite-raw -1))
+  (cite-raw* (,tmtex-cite-raw* -1))
+  (cite-textual (,tmtex-cite-textual -1))
+  (cite-textual* (,tmtex-cite-textual* -1))
+  (cite-parenthesized (,tmtex-cite-parenthesized -1))
+  (cite-parenthesized* (,tmtex-cite-parenthesized* -1))
+  (render-cite (,tmtex-render-cite 1))
+  ((:or cite-author cite-author-link) (,tmtex-cite-author 1))
+  ((:or cite-author* cite-author*-link) (,tmtex-cite-author* 1))
+  ((:or cite-year cite-year-link) (,tmtex-cite-year 1)))
 
 (drd-group tmtex-protected%
   a b c d i j k l o r t u v H L O P S
@@ -1474,9 +1593,13 @@
 
 (define tmtex-user-defs-table (make-ahash-table))
 
+(define (user-definition? x)
+  (and (func? x 'assign 2)
+       (string? (cadr x))))
+
 (define (collect-user-defs-sub t)
   (cond ((npair? t) (noop))
-	((macro-definition? t)
+	((user-definition? t)
 	 (ahash-set! tmtex-user-defs-table (string->symbol (cadr t)) #t))
 	(else (for-each collect-user-defs-sub (cdr t)))))
 
@@ -1484,7 +1607,7 @@
   (if (== (get-preference "texmacs->latex:expand-user-macros") "on") '()
       (begin
 	(set! tmtex-user-defs-table (make-ahash-table))
-	(collect-user-defs-sub t)
+	(collect-user-defs-sub (cons 'document (tmtex-filter-preamble t)))
 	(ahash-set->list tmtex-user-defs-table))))
 
 (define (as-string sym)
@@ -1522,6 +1645,11 @@
   (if (== (car sty) "generic") (set! sty (cons "letter" (cdr sty))))
   sty)
 
+(define (find? x what)
+  (cond ((== x what) #t)
+	((nlist? x) #f)
+	(else (list-or (map (cut find? <> what) x)))))
+
 (tm-define (texmacs->latex x opts)
   (if (tmfile? x)
       (let* ((body (tmfile-extract x 'body))
@@ -1530,20 +1658,13 @@
 	     (lan (tmfile-init x "language"))
 	     (init (tmfile-extract x 'initial))
 	     (doc (list '!file body style lan init (get-texmacs-path))))
-	(latex-set-language lan)
 	(latex-set-style main-style)
-	(set! tmtex-chinese? (== lan "chinese"))
-	(set! tmtex-japanese? (== lan "japanese"))
-	(set! tmtex-korean? (== lan "korean"))
-	(set! tmtex-taiwanese? (== lan "taiwanese"))
-	(set! tmtex-oriental? (or tmtex-chinese? tmtex-japanese?
-				  tmtex-korean? tmtex-taiwanese?))
+	(latex-set-language lan)
+	(tmtex-set-style style body)
+	(tmtex-set-language lan)
 	(with result (texmacs->latex doc opts)
-	  (set! tmtex-chinese? #f)
-	  (set! tmtex-japanese? #f)
-	  (set! tmtex-korean? #f)
-	  (set! tmtex-taiwanese? #f)
-	  (set! tmtex-oriental? #f)
+	  (tmtex-set-style '("generic") "")
+	  (tmtex-set-language "english")
 	  result))
       (let* ((x2 (tmtm-eqnumber->nonumber x))
 	     (x3 (tmtm-match-brackets x2)))

@@ -25,7 +25,7 @@
     (cons
      (concat "\\<\\("
       (mapconcat 'symbol-name
-       '(texmacs-module define-macro define-public-macro
+       '(texmacs-module provide-public define-macro define-public-macro
          tm-define tm-define-macro tm-property request-handler
 	 define-table define-preferences define-secure-symbols
          texmacs-modes and-let\\* case-lambda with with-global
@@ -41,13 +41,15 @@
 	 import-from inherit-modules lazy-menu lazy-keyboard
 	 lazy-define lazy-format lazy-input-converter
 	 define-format converter with-aux define-group
-	 dialogue delayed on-entry on-exit) "\\|")
+	 dialogue delayed on-entry on-exit
+	 define-widget action button toggle field table bar) "\\|")
       "\\)\\>")
      'font-lock-keyword-face)
     (cons
      (concat "(\\("
       (mapconcat 'symbol-name
-       '(texmacs-module define-macro define-public-macro define-table
+       '(texmacs-module provide-public
+	 define-macro define-public-macro define-table
 	 tm-define tm-define-macro tm-property request-handler define-group
 	 menu-bind menu-extend plugin-configure
 	 plugin-input-converters define-format) "\\|")
@@ -65,18 +67,19 @@
   (dolist (s '(with with-global and-with with-innermost receive
 	       with-environment with-environment* converter))
     (put s 'scheme-indent-function 2))
-  (dolist (s '(texmacs-module and-let* setup-append-if define-group
+  (dolist (s '(texmacs-module provide-public
+	       and-let* setup-append-if define-group
 	       define-macro define-public-macro while for repeat when
 	       tm-define tm-define-macro tm-property request-handler
 	       drd-group drd-table drd-dispatcher menu-bind
 	       menu-extend plugin-configure plugin-input-converters
 	       with-cc format with-aux with-mutator
 	       with-action with-module with-cursor with-server
-	       interactive dialogue-user))
+	       interactive dialogue-user button))
     (put s 'scheme-indent-function 1))
   (dolist (s '(cond call/cc values define-preferences menu-dynamic
 	       case-lambda kbd-map kbd-wildcards kbd-commands kbd-symbols
 	       define-grammar drd-rule drd-rules assume texmacs-modes
-	       delayed dialogue on-entry on-exit
+	       delayed dialogue on-entry on-exit table bar
 	       :use :inherit))
     (put s 'scheme-indent-function 0)))

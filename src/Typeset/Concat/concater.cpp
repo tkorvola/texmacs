@@ -188,7 +188,8 @@ concater_rep::typeset (tree t, path ip) {
     typeset_group (t, ip);
     break;
   case HIDDEN:
-    (void) env->exec (t);
+    //(void) env->exec (t);
+    (void) typeset_as_concat (env, t[0], descend (ip, 0));
     break;
   case FROZEN:
     typeset (attach_middle (t[0], ip));
@@ -212,6 +213,7 @@ concater_rep::typeset (tree t, path ip) {
     typeset_space (attach_here (t, ip));
     break;
   case HTAB:
+    if (N(a)==0) print (STD_ITEM, empty_box (ip, 0, 0, 0, env->fn->yx));
     print (space (env->as_length (t[0])));
     control (t, ip);
     break;

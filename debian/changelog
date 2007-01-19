@@ -1,3 +1,14 @@
+texmacs (1:1.0.6.8-1) experimental; urgency=low
+
+  * QA upload
+  * New upstream release
+  * Set maintainer to QA group; orphaned: #404375
+  * TeXmacs is now theoretically compatible with Guile 1.8; let's test that.
+  * Update B-D on x-dev to x11proto-core-dev
+  * Make package binNMU-able
+
+ -- Lionel Elie Mamane <lmamane@debian.org>  Fri, 19 Jan 2007 11:52:54 +0100
+
 texmacs (1:1.0.6.6-1) experimental; urgency=low
 
   * New upstream release
