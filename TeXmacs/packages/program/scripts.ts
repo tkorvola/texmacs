@@ -1,4 +1,4 @@
-<TeXmacs|1.0.6.7>
+<TeXmacs|1.0.6.8>
 
 <style|source>
 
@@ -23,15 +23,38 @@
 
   <\active*>
     <\src-comment>
-      Macros for the option "keep evaluated expressions".
+      Macros for the option "keep evaluated expressions"
     </src-comment>
   </active*>
 
-  <assign|script-equal|<macro|<with|color|dark brown|=>>>
+  <assign|script-assign|<macro|<with|color|dark blue|\<assign\>>>>
 
-  <assign|script-approx|<macro|<with|color|dark brown|\<approx\>>>>
+  <assign|script-result|<macro|in|out|<arg|in><with|color|dark
+  blue|=><arg|out>>>
 
-  <assign|script-assign|<macro|<with|color|dark brown|\<assign\>>>>
+  <assign|script-approx|<macro|in|out|<arg|in><with|color|dark
+  blue|\<approx\>><arg|out>>>
+
+  <drd-props|script-result|arity|2|border|no>
+
+  <drd-props|script-approx|arity|2|border|no>
+
+  <\active*>
+    <\src-comment>
+      Macros for status information
+    </src-comment>
+  </active*>
+
+  <assign|script-status|<macro|x|<with|color|red|<block|<tformat|<cwith|1|1|1|1|cell-background|pastel
+  yellow>|<table|<row|<cell|<arg|x>>>>>>>>>
+
+  <assign|script-busy|<macro|<script-status|<localize|Busy>...>>>
+
+  <assign|script-interrupted|<macro|<script-status|<math|\<lightning\>>
+  <localize|Interrupted>>>>
+
+  <assign|script-dead|<macro|<script-status|<math|\<lightning\>>
+  <localize|Dead>>>>
 
   <\active*>
     <\src-comment>

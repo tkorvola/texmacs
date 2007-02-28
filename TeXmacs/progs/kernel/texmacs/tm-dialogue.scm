@@ -112,10 +112,11 @@
   (cond ((or (npair? body) (nlist? (car body)) (not (keyword? (caar body))))
 	 `(lambda () ,@body #t))
 	((== (caar body) :pause)
-	 `(let* ((time (+ (texmacs-time) ,(cadar body)))
+	 `(let* ((start (texmacs-time))
 		 (proc ,(delayed-sub (cdr body))))
 	    (lambda ()
-	      (and (> (texmacs-time) time) (proc)))))
+	      (and (> (- (texmacs-time) start) ,(cadar body))
+		   (begin (set! start (texmacs-time)) (proc))))))
 	((== (caar body) :every)
 	 `(let* ((time (+ (texmacs-time) ,(cadar body)))
 		 (proc ,(delayed-sub (cdr body))))
@@ -152,6 +153,11 @@
 	 `(with proc ,(delayed-sub (cdr body))
 	    (lambda ()
 	      (and (proc) (not ,(cadar body))))))
+	((== (caar body) :do)
+	 `(with proc ,(delayed-sub (cdr body))
+	    (lambda ()
+	      ,(cadar body)
+	      (proc))))
 	(else (delayed-sub (cdr body)))))
 
 (define-public-macro (delayed . body)
@@ -205,18 +211,41 @@
 	((in? (car l1) l2) (list-but (cdr l1) l2))
 	(else (cons (car l1) (list-but (cdr l1) l2)))))
 
-(define-public (learn-interactive-arg fun nr value)
-  "Learn interactive @value for @nr-th argument of @fun"
-  (if (procedure-name fun) (set! fun (procedure-name fun)))
-  (let* ((l1 (ahash-ref interactive-arg-table (list fun nr)))
-	 (l2 (if l1 l1 '()))
-	 (l3 (cons value (list-but l2 (list value)))))
-    (ahash-set! interactive-arg-table (list fun nr) l3)))
+(define (as-stree x)
+  (cond ((tree? x) (tree->stree x))
+	((== x #f) "false")
+	((== x #t) "true")
+	(else x)))
+
+(define-public (procedure-symbol-name fun)
+  (cond ((symbol? fun) fun)
+	((string? fun) (string->symbol fun))
+	((and (procedure? fun) (procedure-name fun)) => identity)
+	(else #f)))
+
+(define-public (procedure-string-name fun)
+  (and-with name (procedure-symbol-name fun)
+    (symbol->string name)))
+
+(define-public (learn-interactive fun assoc-t)
+  "Learn interactive values for @fun"
+  (set! assoc-t (map (lambda (x) (cons (car x) (as-stree (cdr x)))) assoc-t))
+  (set! fun (procedure-symbol-name fun))
+  (when (symbol? fun)
+    (let* ((l1 (or (ahash-ref interactive-arg-table fun) '()))
+	   (l2 (cons assoc-t (list-but l1 (list assoc-t)))))
+      (ahash-set! interactive-arg-table fun l2))))
+
+(define-public (learned-interactive fun)
+  "Return learned list of interactive values for @fun"
+  (set! fun (procedure-symbol-name fun))
+  (or (ahash-ref interactive-arg-table fun) '()))
 
 (define (learned-interactive-arg fun nr)
-  (if (procedure-name fun) (set! fun (procedure-name fun)))
-  (with l (ahash-ref interactive-arg-table (list fun nr))
-    (if l l '())))
+  (let* ((l (learned-interactive fun))
+	 (arg (number->string nr))
+	 (extract (lambda (assoc-l) (assoc-ref assoc-l arg))))
+    (map extract l)))
 
 (define (compute-interactive-arg-text fun which)
   (with arg (property fun (list :argument which))
@@ -252,7 +281,7 @@
 	(map upcase-first (map symbol->string (cadr src)))
 	'())))
 
-(define (compute-interactive-args fun)
+(tm-define (compute-interactive-args fun)
   (with args (property fun :arguments)
     (if (not args)
 	(compute-interactive-args-try-hard fun)
@@ -263,29 +292,29 @@
 	((string-ends? s "?") s)
 	(else (string-append s ":"))))
 
-(define (build-interactive-args fun l nr)
+(tm-define (build-interactive-args fun l nr learned?)
   (cond ((null? l) l)
 	((string? (car l))
 	 (build-interactive-args
-	  fun (cons (list (car l) "string") (cdr l)) nr))
+	  fun (cons (list (car l) "string") (cdr l)) nr learned?))
 	(else
 	 (let* ((name (build-interactive-arg (caar l)))
 		(type (cadar l))
 		(pl (cddar l))
 		(ql pl)
 		;;(ql (if (null? pl) '("") pl))
-		(ll (learned-interactive-arg fun nr))
+		(ll (if learned? (learned-interactive-arg fun nr) '()))
 		(rl (append ql (list-but ll ql)))
 		(props (if (<= (length ql) 1) rl ql)))
 	   (cons (cons name (cons type props))
-		 (build-interactive-args fun (cdr l) (+ nr 1)))))))
+		 (build-interactive-args fun (cdr l) (+ nr 1) learned?))))))
 
 (tm-define (interactive fun . args)
   (:synopsis "Call @fun with interactively specified arguments @args")
   (:interactive #t)
   (lazy-define-force fun)
   (if (null? args) (set! args (compute-interactive-args fun)))
-  (with fun-args (build-interactive-args fun args 0)
+  (with fun-args (build-interactive-args fun args 0 #t)
     (if dialogue-break
 	(dialogue-user local-continue
 	  (tm-interactive
@@ -301,15 +330,40 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (save-learned)
-  (let* ((l1 (ahash-table->list interactive-arg-table))
-	 (pred? (lambda (l) (symbol? (caar l))))
-	 (l2 (list-filter l1 pred?)))
-    (save-object "$TEXMACS_HOME_PATH/system/interactive.scm" l2)))
+  (with l (ahash-table->list interactive-arg-table)
+    (save-object "$TEXMACS_HOME_PATH/system/interactive.scm" l)))
+
+(define (ahash-set-2! t x)
+  (with (key . l) x
+    (with (form arg) key
+      (with a (or (ahash-ref t form) '())
+	(set! a (assoc-set! a arg l))
+	(ahash-set! t form a)))))      
+
+(define (rearrange-old x)
+  (with (form . l) x
+    (let* ((len (apply min (map length l)))
+	   (truncl (map (cut sublist <> 0 len) l))
+	   (sl (sort truncl (lambda (l1 l2) (< (car l1) (car l2)))))
+	   (nl (map (lambda (x) (cons (number->string (car x)) (cdr x))) sl))
+	   (build (lambda args (map cons (map car nl) args)))
+	   (r (apply map (cons build (map cdr nl)))))
+      (cons form r))))
+
+(define (decode-old l)
+  (let* ((t (make-ahash-table))
+	 (setter (cut ahash-set-2! t <>)))
+    (for-each setter l)
+    (let* ((r (ahash-table->list t))
+	   (m (map rearrange-old r)))
+      (list->ahash-table m))))
 
 (define (retrieve-learned)
   (if (url-exists? "$TEXMACS_HOME_PATH/system/interactive.scm")
-      (with l (load-object "$TEXMACS_HOME_PATH/system/interactive.scm")
-	(set! interactive-arg-table (list->ahash-table l)))))
+      (let* ((l (load-object "$TEXMACS_HOME_PATH/system/interactive.scm"))
+	     (old? (and (pair? l) (pair? (car l)) (list-2? (caar l))))
+	     (decode (if old? decode-old list->ahash-table)))
+	(set! interactive-arg-table (decode l)))))
 
 (on-entry (retrieve-learned))
 (on-exit (save-learned))
