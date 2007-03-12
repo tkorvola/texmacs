@@ -1,7 +1,7 @@
 Source: texmacs
 Section: editors
 Priority: optional
-Maintainer: Debian QA Group <packages@qa.debian.org>
+Maintainer: Atsuhito KOHDA <kohda@debian.org>
 Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), dpatch, guile-1.8-dev, libxt-dev, libx11-dev, x11proto-core-dev, libltdl3-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
 Standards-Version: 3.7.2
 

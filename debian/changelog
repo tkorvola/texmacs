@@ -1,3 +1,10 @@
+texmacs (1:1.0.6.9-2) experimental; urgency=low
+
+  * New Maintainer.  Thanks for all who have taken care of the package so far.
+    (Closes: #404375)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 12 Mar 2007 12:49:19 +0900
+
 texmacs (1:1.0.6.9-1) experimental; urgency=low
 
   * QA upload

@@ -1,10 +1,10 @@
 This package was debianized by Ralf Treinen <treinen@debian.org> on
 Sat, 21 Oct 2000 12:16:56 +0200.
 
-It has been adopted by René van Bevern <rvb@debian.org> on
-Wed, 19. Apr 2006 20:34:12 +0200, but is now orphaned. Nobody is
-taking care of it anymore. If you would like to maintain it, please
-do!
+It had been adopted by René van Bevern <rvb@debian.org> on
+Wed, 19. Apr 2006 20:34:12 +0200, but was orphaned.  So I, Atsuhito KOHDA 
+<kohda@debian.org>, adopted it on Tue, 27 Feb 2007 17:57:40 +0900 (JST).
+If you would like to co-maintain it, please contact me!
 
 It was downloaded from ftp://ftp.texmacs.org/pub/TeXmacs/targz/
 
