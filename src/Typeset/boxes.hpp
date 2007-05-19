@@ -30,6 +30,7 @@
 #define STACK_BOX     1
 #define CONTROL_BOX   2
 #define MOVE_BOX      3
+#define SCROLL_BOX    4
 
 /******************************************************************************
 * The cursor class
@@ -70,7 +71,8 @@ struct selection_rep: concrete_struct {
 struct selection {
   CONCRETE(selection);
   selection (rectangles rs= rectangles(),
-	     path start= path(), path end= path ());
+	     path start= path(), path end= path (),
+	     bool valid= true);
 };
 CONCRETE_CODE(selection);
 
@@ -104,6 +106,7 @@ typedef array<double> point;
 class box {
   ABSTRACT_NULL(box);
   inline box operator [] (int i);
+  box operator [] (path p);
   operator tree ();
   bool operator == (box b2);
   bool operator != (box b2);
@@ -218,7 +221,7 @@ public:
   /************************** retrieving information *************************/
 
   virtual int       get_type ();
-  virtual tree      get_info ();
+  virtual tree      get_info (tree in);
   virtual int       get_leaf_left_pos ();
   virtual int       get_leaf_right_pos ();
   virtual string    get_leaf_string ();
@@ -245,6 +248,7 @@ public:
   friend struct page_box_rep; // temporary friends for accessing x0 and y0
   friend struct lazy_paragraph_rep;
   friend class  phrase_box_rep;
+  friend class  remember_box_rep;
   friend void make_eps (url dest, ::display dis, box b, int dpi= 600);
 };
 ABSTRACT_NULL_CODE(box);
@@ -275,6 +279,10 @@ ostream& operator << (ostream& out, box b);
 SI   get_delta (SI x, SI x1, SI x2);
 bool outside (SI x, SI delta, SI x1, SI x2);
 void make_eps (url dest, display dis, box b, int dpi);
+path find_innermost_scroll (box b, path p);
+path find_scrolled_tree_path (box b, path sp, SI x, SI y, SI delta);
+void find_canvas_info (box b, path sp, SI& x, SI& y, SI& sx, SI& sy,
+		       rectangle& outer, rectangle& inner);
 
 extern bool   refresh_needed;
 extern time_t refresh_next;

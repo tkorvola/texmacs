@@ -25,7 +25,7 @@ enum tree_label {
   DOCUMENT, PARA, SURROUND, CONCAT,
   GROUP, HIDDEN, FREEZE, UNFREEZE,
   HSPACE, VAR_VSPACE, VSPACE, SPACE,
-  HTAB, MOVE, RESIZE, REPEAT, _FLOAT,
+  HTAB, MOVE, RESIZE, CLIPPED, REPEAT, _FLOAT,
   DATOMS, DLINES, DPAGES, DBOX,
 
   // zero-ary formatting directives
@@ -69,6 +69,7 @@ enum tree_label {
   FS_LENGTH, FBS_LENGTH, EM_LENGTH,
   LN_LENGTH, SEP_LENGTH, YFRAC_LENGTH, EX_LENGTH, // font specific
   FN_LENGTH, FNS_LENGTH, BLS_LENGTH,
+  FNBOT_LENGTH, FNTOP_LENGTH,
   SPC_LENGTH, XSPC_LENGTH,                        // font specific & stretchy
   PAR_LENGTH, PAG_LENGTH,                         // other
   GW_LENGTH, GH_LENGTH,                           // width & height of graphics
@@ -87,7 +88,7 @@ enum tree_label {
   SET_BINDING, GET_BINDING, LABEL, REFERENCE, PAGEREF, WRITE,
 
   // various other tags
-  TUPLE, ATTR, TMLEN, COLLECTION, ASSOCIATE, BACKUP,
+  TUPLE, ATTR, TMLEN, COLLECTION, ASSOCIATE, BACKUP, PATTERN, GRADIENT,
   SPECIFIC, FLAG,
 
   // animations
@@ -102,6 +103,9 @@ enum tree_label {
   LINE, CLINE, ARC, CARC, SPLINE, VAR_SPLINE, CSPLINE,
   FILL, POSTSCRIPT,
   BOX_INFO, FRAME_DIRECT, FRAME_INVERSE,
+
+  // graphical interface markup
+  CANVAS, ORNAMENT,
 
   // obsolete tags
   FORMAT, LINE_SEP, SPLIT, DELAY, HOLD, RELEASE,

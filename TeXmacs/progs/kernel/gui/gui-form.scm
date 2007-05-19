@@ -119,26 +119,28 @@
      '()))
 
 (tm-build-macro (form-previous)
-  `(aspect :circle :blue
-     (button "<less>"
-       (set! form-position (form-equalize form-position))
-       (let* ((start (- (if (null? form-suggest) 1 0) (length form-memo)))
-	      (lengths (map length (map cdr form-suggest)))
-	      (end (if (null? lengths) 0 (max 0 (- (apply max lengths) 1)))))
-	 (set! form-position (form-increment form-position -1 start end)))
-       (for-each (cut form-fill-out <> <> <> form-memo form-suggest)
-		 form-vars (map cdr form-type) (map cdr form-position)))))
+  `(button "<less>"
+     ;;(:button-shape "circular")
+     ;;(:button-color "pastel blue")
+     (set! form-position (form-equalize form-position))
+     (let* ((start (- (if (null? form-suggest) 1 0) (length form-memo)))
+	    (lengths (map length (map cdr form-suggest)))
+	    (end (if (null? lengths) 0 (max 0 (- (apply max lengths) 1)))))
+       (set! form-position (form-increment form-position -1 start end)))
+     (for-each (cut form-fill-out <> <> <> form-memo form-suggest)
+	       form-vars (map cdr form-type) (map cdr form-position))))
 
 (tm-build-macro (form-next)
-  `(aspect :circle :blue
-     (button "<gtr>"
-       (set! form-position (form-equalize form-position))
-       (let* ((start (- (if (null? form-suggest) 1 0) (length form-memo)))
-	      (lengths (map length (map cdr form-suggest)))
-	      (end (if (null? lengths) 0 (max 0 (- (apply max lengths) 1)))))
-	 (set! form-position (form-increment form-position 1 start end)))
-       (for-each (cut form-fill-out <> <> <> form-memo form-suggest)
-		 form-vars (map cdr form-type) (map cdr form-position)))))
+  `(button "<gtr>"
+     ;;(:button-shape "circular")
+     ;;(:button-color "pastel blue")
+     (set! form-position (form-equalize form-position))
+     (let* ((start (- (if (null? form-suggest) 1 0) (length form-memo)))
+	    (lengths (map length (map cdr form-suggest)))
+	    (end (if (null? lengths) 0 (max 0 (- (apply max lengths) 1)))))
+       (set! form-position (form-increment form-position 1 start end)))
+     (for-each (cut form-fill-out <> <> <> form-memo form-suggest)
+	       form-vars (map cdr form-type) (map cdr form-position))))
 
 (tm-build-macro (form-cancel)
   `(button "Cancel" (dismiss)))		 
@@ -177,7 +179,7 @@
 
 (define (interactive-fields prompts vars types)
   (with rows (map interactive-field prompts vars types)
-    (cons 'raster rows)))
+    `(association-tile ,@rows)))
 
 (tm-define (interactive-form fun prompts vars types defaults)
   (:synopsis "Standard form for a simple function application")
@@ -185,7 +187,7 @@
     `(form (,name ,@(map list vars types))
        ,@(list-filter (map interactive-proposals vars defaults) identity)
        ,(interactive-fields prompts vars types)
-       -
+       ===
        (bar
 	 (form-previous)
 	 (form-next)

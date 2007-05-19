@@ -15,97 +15,84 @@
 
 (texmacs-module (graphics graphics-env)
   (:use (utils library cursor) (utils library tree)
+	(kernel texmacs tm-states)
 	(graphics graphics-utils)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; State variables & history for the current graphics context
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;;NOTE: This section is OK till we find a better system for handling the GC
-
-;; Past events
-(define past-events #('() '()))
-(tm-define (event-exists! o e)
-  (vector-set!
-     past-events 0
-     (cons (list o e) (vector-ref past-events 0))))
-
-(tm-define (event-exists? o e t)
-  (define (seek-event l)
-     (if (or (null? l) (npair? (car l)))
-	 #f
-	 (with x (car l)
-	    (if (and (== (car x) o) (== (cadr x) e))
-		#t
-		(seek-event (cdr l)))))
-  )
-  (if (in? t '(0 1))
-      (seek-event (vector-ref past-events t))
-      #f))
-
-(tm-define (events-clocktick)
-  (vector-set! past-events 1 (vector-ref past-events 0))
-  (vector-set! past-events 0 '()))
-
-(define (events-forget)
-  (set! past-events (make-vector 2))
-  (vector-set! past-events 0 '())
-  (vector-set! past-events 1 '()))
-
+;;NOTE: This section is OK
 ;; State variables
-(tm-define sticky-point #f)
-(tm-define current-point-no #f)
-(tm-define current-edge-sel? #f)
-(tm-define current-selection #f)
-(tm-define previous-selection #f)
-(tm-define subsel-no #f)
-(tm-define current-x #f)
-(tm-define current-y #f)
-(tm-define graphics-undo-enabled #t)
-(tm-define selected-objects '())
-(tm-define selecting-x0 #f)
-(tm-define selecting-y0 #f)
-(tm-define multiselecting #f)
-(tm-define current-path-under-mouse #f) ; volatile
-(tm-define layer-of-last-removed-object #f)
+(define-state graphics-state
+  (slots ((graphics-action #f)
+	  (current-graphical-object #f)
+	  (choosing #f)
+	  (sticky-point #f)
+	  (leftclick-waiting #f)
+	  (current-point-no #f)
+	  (current-edge-sel? #f)
+	  (current-selection #f)
+	  (previous-selection #f)
+	  (subsel-no #f)
+	  (graphics-undo-enabled #t)
+	  (selected-objects '())
+	  (selecting-x0 #f)
+	  (selecting-y0 #f)
+	  (multiselecting #f)
+	  (layer-of-last-removed-object #f)))
+  (props ((current-x (f2s (get-graphical-x)))
+	  (current-y (f2s (get-graphical-y)))
+	  (sel (if sticky-point
+		   #f
+		   (select-choose (s2f current-x) (s2f current-y))))
+	  (pxy (if sel (car sel) '()))
+	  (current-path (if sticky-point
+			    (cDr (cursor-path))
+			    (graphics-path pxy)))
+	  (current-obj
+	    (with gm (graphics-group-mode? (graphics-mode))
+	      (if gm
+		  '(point)
+		  (if sticky-point
+		      (with o (graphical-object #t)
+			(if (and (pair? o) (nnull? (cdr o)))
+			    (cadr o)
+			    #f))
+		      (graphics-object pxy)))))
+	  (other-inits
+	    (if (not sticky-point)
+		(begin
+		   (set! current-point-no (if sel (cAr (car sel)) #f))
+		   (set! current-edge-sel? (and sel (== (length sel) 2)))))))))
 
+;; State stack (1)
 (tm-define state-slots
-  ''(graphics-action
-     graphical-object
-     sticky-point
-     current-point-no
-     current-edge-sel?
-     current-selection
-     previous-selection
-     subsel-no
-     current-x
-     current-y
-     graphics-undo-enabled
-     selected-objects
-     selecting-x0
-     selecting-y0
-     multiselecting))
+  `(quote ,(state-names graphics-state)))
 
-(define-export-macro (state-len)
+(define-public-macro (state-len)
   `(length ,state-slots))
 
 (tm-define (new-state)
   (make-vector (state-len)))
 
-(define-export-macro (state-slot-ref i)
+(define-public-macro (state-slot-ref i)
   `(- (length (memq ,i ,state-slots)) 1))
 
-(define-export-macro (state-ref st var)
+(define-public-macro (state-ref st var)
   `(vector-ref ,st (state-slot-ref ,var)))
 
-(define-export-macro (state-set! st var val)
+(define-public-macro (state-set! st var val)
   `(vector-set! ,st (state-slot-ref ,var) ,val))
 
 (tm-define (graphics-state-get)
   (with st (new-state)
     (state-set! st 'graphics-action #f)
-    (state-set! st 'graphical-object (get-graphical-object))
+    (state-set! st 'current-graphical-object (get-graphical-object))
+    (state-set! st 'choosing choosing)
     (state-set! st 'sticky-point sticky-point)
+    (state-set! st 'leftclick-waiting leftclick-waiting)
+    (state-set! st 'current-obj current-obj)
     (state-set! st 'current-point-no current-point-no)
     (state-set! st 'current-edge-sel? current-edge-sel?)
     (state-set! st 'current-selection current-selection)
@@ -118,14 +105,18 @@
     (state-set! st 'selecting-x0 selecting-x0)
     (state-set! st 'selecting-y0 selecting-y0)
     (state-set! st 'multiselecting multiselecting)
+    (state-set! st 'current-path current-path)
     st))
 
 (tm-define (graphics-state-set st)
-  (with o (state-ref st 'graphical-object)
+  (with o (state-ref st 'current-graphical-object)
     (if (pair? (tree->stree o))
 	(set-graphical-object o)
 	(create-graphical-object #f #f #f #f)))
+  (set! choosing (state-ref st 'choosing))
   (set! sticky-point (state-ref st 'sticky-point))
+  (set! leftclick-waiting (state-ref st 'leftclick-waiting))
+  (set! current-obj (state-ref st 'current-obj))
   (set! current-point-no (state-ref st 'current-point-no))
   (set! current-edge-sel? (state-ref st 'current-edge-sel?))
   (set! current-selection (state-ref st 'current-selection))
@@ -137,9 +128,10 @@
   (set! selected-objects (state-ref st 'selected-objects))
   (set! selecting-x0 (state-ref st 'selecting-x0))
   (set! selecting-y0 (state-ref st 'selecting-y0))
-  (set! multiselecting (state-ref st 'multiselecting)))
+  (set! multiselecting (state-ref st 'multiselecting))
+  (set! current-path (state-ref st 'current-path)))
 
-;; State stack
+;; State stack (2)
 (tm-define graphics-states '())
 
 (tm-define (graphics-states-void?)
@@ -188,7 +180,10 @@
 
 (tm-define (graphics-reset-state)
   (create-graphical-object #f #f #f #f)
+  (set! choosing #f)
   (set! sticky-point #f)
+  (set! leftclick-waiting #f)
+  (set! current-obj #f)
   (set! current-point-no #f)
   (set! current-edge-sel? #f)
   (set! current-selection #f)
@@ -201,13 +196,12 @@
   (set! selecting-x0 #f)
   (set! selecting-y0 #f)
   (set! multiselecting #f)
-  (set! current-path-under-mouse #f)
+  (set! current-path #f)
   (set! layer-of-last-removed-object #f))
 
 (tm-define (graphics-forget-states)
   (set! graphics-first-state #f)
-  (set! graphics-states '())
-  (events-forget))
+  (set! graphics-states '()))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for using and maintaining the current graphics context
@@ -321,17 +315,22 @@
 
 ;; Graphics X cursor
 ;;NOTE: This subsection is OK
-(tm-define graphics-texmacs-pointer 'none)
-(tm-define (set-texmacs-pointer curs)
+(tm-define graphics-texmacs-pointer #f)
+(tm-define (set-texmacs-pointer curs . cache)
   (define (set-pointer name)
      (if (symbol? name)
 	 (set! name (symbol->string name)))
      (set! graphics-texmacs-pointer name)
   )
-  (if (!= graphics-texmacs-pointer curs)
+  (if (null? cache)
+      (set! graphics-texmacs-pointer #f))
+  (if (not (string-symbol=? graphics-texmacs-pointer curs))
   (cond ((== curs 'none)
 	 (set-pointer 'none)
 	 (set-mouse-pointer
+      ;; FIXME: This function is horribly slow, due to the
+      ;;   non-correct (?) caching of the xmp files, or to
+      ;;   the building of too much X11 datastructures.
 	    (tm_xpm "tm_cursor_none.xpm")
 	    (tm_xpm "tm_mask_none.xpm")))
 	((== curs 'text-arrow)
@@ -347,59 +346,52 @@
 	   #t))))
 
 ;; Graphics context
-;;NOTE: This subsection is OK till we find a better system for handling the GC
-(define-export-macro (with-graphics-context msg x y path obj no edge . body)
-  `(with res #t
-     (set! current-x x)
-     (set! current-y y)
-     (set! current-path-under-mouse #f)
-     (with gm (graphics-group-mode? (graphics-mode))
-	(if sticky-point
-	    (with o (graphical-object #t)
-	      (if (or gm (and (pair? o) (nnull? (cdr o)))
-		  )
-		  (let* ((,obj (if gm '(point) (cadr o)))
-			 (,no current-point-no)
-			 (,edge current-edge-sel?)
-			 (,path (cDr (cursor-path))))
-		       ,(cons 'begin body))
-		  (begin
-		     (set! res #f)
-		     (if (not (and (string? ,msg)
-				   (== (substring ,msg 0 1) ";")))
-			 (display* "Uncaptured gc(sticky) "
-			    ,msg " " o ", " ,x ", " ,y "\n")))))
-	    (let* (( sel (select-choose (s2f ,x) (s2f ,y)))
-		   ( pxy (if sel (car sel) '()))
-		   (,path (graphics-path pxy))
-		   (,obj (if gm '(point) (graphics-object pxy)))
-		   (,edge (and sel (== (length sel) 2)))
-		   (,no (if sel (cAr (car sel)) #f)))
-	      (set! current-path-under-mouse ,path)
-	      (if ,obj
-		  ,(cons 'begin body)
-		  (if (and (string? ,msg)
-			   (== (substring ,msg 0 1) ";"))
-		      (if (== (substring ,msg 0 2) ";:")
-			 ,(cons 'begin body)
-			  (set! res #f))
-		      (begin
-			 (set! res #f)
-			 (display* "Uncaptured gc(!sticky) "
-				   ,msg " " ,obj ", " ,x ", " ,y "\n"))))))
-     )
-     res))
+;;NOTE: This subsection is not yet OK. We still need to :
+;;  (1) remove (tmdefine) ;
+;;  (2) review & simplify (graphics-reset-context) ;
+(define-public-macro (with-graphics-state x y path obj no edge . body)
+ `(with-state-by-name graphics-state
+    (let* ((,path current-path)
+	   (,obj current-obj)
+	   (,no current-point-no)
+	   (,edge current-edge-sel?)
+       )
+       . ,body))) ;; Deprecated
 
+(define (define-option-state opt decl)
+  (with (fun head . body) decl
+    `(,fun ,head (with-state-by-name ,(car opt) ,@body))))
+
+(hash-set! define-option-table :state define-option-state)
+
+;(define-public-macro (tmdefine head . body)
+;  (with st #f
+;    (foreach-cons (c body)
+;      (with i (car c)
+;        (if (and (pair? i) (eq? (car i) ':state))
+;            (set! st c)))
+;    )
+;    (if st
+;    (begin
+;      (set-car! st `(with-state-by-name ,(cadar st) . ,(cdr st)))
+;      (set-cdr! st '()))))
+;  `(tm-define ,head . ,body))
+
+;; Graphics context [reset]
 (define current-cursor #f)
 (define TM_PATH (var-eval-system "echo $TEXMACS_PATH"))
 (define (tm_xpm name)
   (string-append TM_PATH "/misc/pixmaps/" name))
 
 (tm-define (graphics-reset-context cmd)
+;;FIXME: Should be called only once, when we move out of a <graphics>.
+;;  Should not be called all the time because of the case 'text-cursor.
+;;  Find a way to test this more precisely inside the C++.
+  (:state graphics-state)
   ;; cmd in { begin, exit, undo }
   ;; (display* "Graphics] Reset-context " cmd "\n")
   (if (in? cmd '(begin exit))
-      (set! current-path-under-mouse #f))
+      (set! current-path #f))
   (cond
    ((== cmd 'text-cursor)
     (if (not (== current-cursor 'text-cursor))
@@ -457,37 +449,3 @@
 	  (graphics-forget-states)
 	  (invalidate-graphical-object))))
    (else (display* "Uncaptured reset-context " cmd "\n"))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Dispatching
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;;NOTE: This section is OK till we find a better system for dispatching
-
-(define-export-macro (dispatch obj vals func vars . parms)
-  (define (cond-case elt)
-    `(,(if (null? (cdr elt))
-	   `(== ,obj ',(car elt))
-	   `(in? ,obj ',elt))
-      (,(string->symbol
-	 (string-append
-	  (symbol->string (car elt))
-	  "_"
-	  (symbol->string func)))
-       . ,vars)))
-  `(begin
-    ,(if (and (pair? parms) (in? 'do-tick parms))
-	`(begin
-	    (events-clocktick)
-	    (event-exists! ,obj ',func)))
-     (if (and (not sticky-point)
-	      (tm-upwards-path (cDr (cursor-path)) '(text-at) '(graphics)))
-	 (when-inside-text-at ',func . ,vars)
-	,(append (cons
-	    'cond
-	    (map cond-case vals))
-	   `(,(if (and (pair? parms) (in? 'handle-other parms))
-		 `(else (,(string->symbol
-			   (string-append
-			    "other_" (symbol->string func))) . ,vars))
-		 `(else (display* "Uncaptured " ',func " " ,obj "\n"))))))))

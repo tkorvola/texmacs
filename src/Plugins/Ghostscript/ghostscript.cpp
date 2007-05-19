@@ -73,6 +73,14 @@ ghostscript_run (Display* dpy, Window gs_win, Pixmap pm,
   int y1= by1 + as_int (cy1 * (by2 - by1));
   int x2= bx1 + as_int (cx2 * (bx2 - bx1));
   int y2= by1 + as_int (cy2 * (by2 - by1));
+  // FIXME: this dirty hack is needed as a correction for the rendering
+  // of patterns with a non-entire width or height. Without the hack,
+  // white lines may appear at the borders of the patterns.
+  // However the hack also causes normal images to be rendered
+  // slightly incorrectly
+  if (x1+1 < x2) x1++;
+  if (y1+1 < y2) y1++;
+  // End dirty hack
 
   if (ghostscript_bugged ()) {
     int scr  = DefaultScreen (dpy);

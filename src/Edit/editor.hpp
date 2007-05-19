@@ -94,7 +94,7 @@ protected:
   virtual void back_in_general (tree t, path p, bool forward) = 0;
 
   /* other protected subroutines */
-  virtual path tree_path (SI x, SI y, SI delta) = 0;
+  virtual path tree_path (path sp, SI x, SI y, SI delta) = 0;
   virtual void apply_changes () = 0;
   virtual void animate () = 0;
   virtual void correct_concat (path p, int done=0) = 0;
@@ -154,7 +154,7 @@ public:
   /* public routines from edit_cursor */
   virtual path make_cursor_accessible (path p, bool forwards) = 0;
   virtual void show_cursor_if_hidden () = 0;
-  virtual void go_to (SI x, SI y) = 0;
+  virtual void go_to (SI x, SI y, bool absolute= true) = 0;
   virtual void go_left_physical () = 0;
   virtual void go_right_physical () = 0;
   virtual void go_left () = 0;
@@ -187,6 +187,8 @@ public:
   virtual bool   inside_active_graphics (bool b=true) = 0;
   virtual bool   over_graphics (SI x, SI y) = 0;
   virtual tree   get_graphics () = 0;
+  virtual double get_x () = 0;
+  virtual double get_y () = 0;
   virtual frame  find_frame (bool last= false) = 0;
   virtual grid   find_grid () = 0;
   virtual void   find_limits (point& lim1, point& lim2) = 0;

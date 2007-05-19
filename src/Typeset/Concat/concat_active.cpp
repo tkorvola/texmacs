@@ -118,7 +118,7 @@ build_locus (edit_env env, tree t, list<string>& ids, string& col) {
     }
   }
 
-  bool on_paper= (env->get_string (PAGE_MEDIUM) == "paper");
+  bool on_paper= (env->get_string (PAGE_PRINTED) == "true");
   bool preserve= (get_locus_rendering ("locus-on-paper") == "preserve");
   string var= (visited? VISITED_COLOR: LOCUS_COLOR);
   string current_col= env->get_string (COLOR);
@@ -227,9 +227,10 @@ concater_rep::typeset_flag (tree t, path ip) {
 * Typesetting postscript images
 ******************************************************************************/
 
-static bool
+bool
 is_magnification (string s) {
   double result;
+  if (N(s) == 0) return false;
   for (int i=0; i<N(s); /*nop*/) {
     if (s[i]=='*') { i++; read_double (s, i, result); }
     else if (s[i]=='/') { i++; read_double (s, i, result); }
@@ -238,7 +239,7 @@ is_magnification (string s) {
   return true;
 }
 
-static double
+double
 get_magnification (string s) {
   int i=0;
   double magn= 1.0, result;

@@ -1,4 +1,4 @@
-<TeXmacs|1.0.6.8>
+<TeXmacs|1.0.6.9>
 
 <style|source>
 
@@ -23,37 +23,45 @@
 
   <\active*>
     <\src-comment>
-      Environment variables for buttons
-    </src-comment>
-  </active*>
-
-  <assign|button-shape|square>
-
-  <assign|box-shape|circular>
-
-  <assign|box-color|pastel blue>
-
-  <assign|marker-shape|checked>
-
-  <\active*>
-    <\src-comment>
       Input fields
     </src-comment>
   </active*>
 
   <assign|short-input|<macro|name|val|<short-bright|<locus|<widget-id|<arg|name>>|<arg|val>>>>>
 
-  <assign|wide-input|<macro|name|val|<wide-bright|<locus|<widget-id|<arg|name>>|<arg|val>>>>>
+  <assign|wide-input|<\macro|name|scx|val>
+    <\block-bright>
+      <canvas|0px|1fnbot|1par|1fntop|<arg|scx>||<locus|<widget-id|<arg|name>>|<group|<arg|val>>>>
+    </block-bright>
+  </macro>>
 
   <assign|block-input|<\macro|name|val>
-    <\block-bright>
+    <\block-highlight|<value|bright-color>|<value|shadow-color>|<value|sunny-color>|<value|gui-med-sep>>
       <\locus|<widget-id|<arg|name>>>
         <arg|val>
       </locus>
+    </block-highlight>
+  </macro>>
+
+  <assign|canvas-input|<\macro|name|y1|y2|scx|scy|val>
+    <\block-bright>
+      <\canvas||<arg|y1>|1par|<arg|y2>|<arg|scx>|<arg|scy>>
+        <\locus|<widget-id|<arg|name>>>
+          <arg|val>
+        </locus>
+      </canvas>
     </block-bright>
   </macro>>
 
   <assign|hidden-input|<macro|name|val|body|<surround|<hidden|<locus|<widget-id|<arg|name>>|<arg|val>>>||<with|<merge|widget-value-|<arg|name>>|<arg|val>|<arg|body>>>>>
+
+  <drd-props|short-input|arity|2|enable-writability|all>
+
+  <drd-props|wide-input|arity|3|enable-writability|all>
+
+  <drd-props|block-input|arity|2|enable-writability|all>
+
+  <drd-props|canvas-input|arity|6|enable-writability|all>
 
   <\active*>
     <\src-comment>
@@ -65,9 +73,13 @@
 
   <assign|square-button|<macro|on|body|<style-with|src-compact|none|<if|<equal|<arg|on>|true>|<short-lower|<arg|body>>|<short-raise|<arg|body>>>>>>
 
+  <assign|circular-button|<macro|on|body|<with|box-color|<value|button-color>|<arg|body><circular-box|<arg|body>>>>>
+
   <assign|render-button|<macro|on|body|<compound|<merge|<value|button-shape>|-button>|<arg|on>|<arg|body>>>>
 
   <assign|button|<macro|body|cmd|<render-button|false|<action|<arg|body>|<widget-cmd|<arg|cmd>>|<arg|body>>>>>
+
+  <drd-props|button|arity|2|accessible|none|enable-writability|all>
 
   <\active*>
     <\src-comment>
@@ -112,6 +124,10 @@
 
   <assign|toggle-button|<macro|name|val|text|<style-with|src-compact|none|<action|<render-button|<if|<equal|<arg|name>|>|<arg|val>|<arg|val>>|<arg|text>>|<toggle-cmd|<arg|name>|<arg|val>>|<arg|val>><hidden|<locus|<widget-id|<arg|name>>|<arg|val>>>>>>
 
+  <drd-props|toggle-box|arity|2|enable-writability|all>
+
+  <drd-props|toggle-button|arity|3|accessible|none|enable-writability|all>
+
   <\active*>
     <\src-comment>
       Radio boxes
@@ -123,6 +139,10 @@
 
   <assign|radio-button|<macro|name|val|text|<style-with|src-compact|none|<action|<render-button|<equal|<arg|val>|<widget-value|<arg|name>>>|<arg|text>>|<widget-cmd|<merge|(widget-set!
   "|<arg|name>|" "|<arg|val>|")>>|<arg|val>>>>>
+
+  <drd-props|radio-box|arity|2|enable-writability|all>
+
+  <drd-props|radio-button|arity|3|accessible|none|enable-writability|all>
 
   <\active*>
     <\src-comment>

@@ -81,6 +81,7 @@ init_std_drd () {
   init (HTAB, "htab", options (1, 1) -> name ("tab"));
   init (MOVE, "move", fixed (1, 2, BIFORM) -> accessible (0));
   init (RESIZE, "resize", fixed (1, 4, BIFORM) -> accessible (0));
+  init (CLIPPED, "clipped", fixed (4, 1, BIFORM) -> accessible (1));
   init (REPEAT, "repeat", fixed (1, 1, BIFORM) -> accessible (0));
   init (_FLOAT, "float", fixed (2, 1, BIFORM) -> accessible (1));
   init (DATOMS, "datoms",
@@ -240,6 +241,8 @@ init_std_drd () {
   init (FN_LENGTH, "fn-length", fixed (0));
   init (FNS_LENGTH, "fns-length", fixed (0));
   init (BLS_LENGTH, "bls-length", fixed (0));
+  init (FNBOT_LENGTH, "fnbot-length", fixed (0));
+  init (FNTOP_LENGTH, "fntop-length", fixed (0));
   init (SPC_LENGTH, "spc-length", fixed (0));
   init (XSPC_LENGTH, "xspc-length", fixed (0));
   init (PAR_LENGTH, "par-length", fixed (0));
@@ -294,6 +297,8 @@ init_std_drd () {
   init (COLLECTION, "collection", repeat (1, 1));
   init (ASSOCIATE, "associate", fixed (2));
   init (BACKUP, "backup", fixed (2));
+  init (PATTERN, "pattern", options (3, 1));
+  init (GRADIENT, "gradient", fixed (3));
   init (SPECIFIC, "specific", fixed (2));
   init (FLAG, "flag", options (2, 1));
 
@@ -326,6 +331,9 @@ init_std_drd () {
   init (BOX_INFO, "box-info", fixed (2));
   init (FRAME_DIRECT, "frame-direct", fixed (1));
   init (FRAME_INVERSE, "frame-inverse", fixed (1));
+
+  init (CANVAS, "canvas", fixed (6, 1, BIFORM) -> accessible (1));
+  init (ORNAMENT, "ornament", fixed (1) -> accessible (0));
 
   init (FORMAT, "format", repeat (1, 1));
   init (LINE_SEP, "line-sep", fixed (0) -> name ("line separator"));

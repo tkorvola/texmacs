@@ -1,3 +1,12 @@
+texmacs (1:1.0.6.10-1) unstable; urgency=low
+
+  * New upstream release. [raju]
+   - we decided to upload four digits version 1.0.6.x into unstable 
+     but will be prudent for future version (>= 1.0.7).
+  * Build the package with pbuilder now.  [kohda]
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Sat, 19 May 2007 18:20:24 +0900
+
 texmacs (1:1.0.6.9-4) unstable; urgency=low
 
   * Merged changelog of experimental and unstable so I hope package
