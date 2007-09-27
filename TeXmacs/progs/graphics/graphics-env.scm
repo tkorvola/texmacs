@@ -36,7 +36,8 @@
 	  (previous-selection #f)
 	  (subsel-no #f)
 	  (graphics-undo-enabled #t)
-	  (selected-objects '())
+	  (remove-undo-mark? #f)
+	  (the-sketch '())
 	  (selecting-x0 #f)
 	  (selecting-y0 #f)
 	  (multiselecting #f)
@@ -101,7 +102,8 @@
     (state-set! st 'current-x current-x)
     (state-set! st 'current-y current-y)
     (state-set! st 'graphics-undo-enabled graphics-undo-enabled)
-    (state-set! st 'selected-objects selected-objects)
+    (state-set! st 'remove-undo-mark? remove-undo-mark?)
+    (state-set! st 'the-sketch the-sketch)
     (state-set! st 'selecting-x0 selecting-x0)
     (state-set! st 'selecting-y0 selecting-y0)
     (state-set! st 'multiselecting multiselecting)
@@ -112,7 +114,7 @@
   (with o (state-ref st 'current-graphical-object)
     (if (pair? (tree->stree o))
 	(set-graphical-object o)
-	(create-graphical-object #f #f #f #f)))
+	(graphics-decorations-reset)))
   (set! choosing (state-ref st 'choosing))
   (set! sticky-point (state-ref st 'sticky-point))
   (set! leftclick-waiting (state-ref st 'leftclick-waiting))
@@ -125,7 +127,8 @@
   (set! current-x (state-ref st 'current-x))
   (set! current-y (state-ref st 'current-y))
   (set! graphics-undo-enabled (state-ref st 'graphics-undo-enabled))
-  (set! selected-objects (state-ref st 'selected-objects))
+  (set! remove-undo-mark? (state-ref st 'remove-undo-mark?))
+  (set! the-sketch (state-ref st 'the-sketch))
   (set! selecting-x0 (state-ref st 'selecting-x0))
   (set! selecting-y0 (state-ref st 'selecting-y0))
   (set! multiselecting (state-ref st 'multiselecting))
@@ -179,7 +182,7 @@
 		(graphics-push-state st))))))
 
 (tm-define (graphics-reset-state)
-  (create-graphical-object #f #f #f #f)
+  (graphics-decorations-reset)
   (set! choosing #f)
   (set! sticky-point #f)
   (set! leftclick-waiting #f)
@@ -192,7 +195,8 @@
   (set! current-x #f)
   (set! current-y #f)
   (set! graphics-undo-enabled #t)
-  (set! selected-objects '())
+  (set! remove-undo-mark? #f)
+  (set! the-sketch '())
   (set! selecting-x0 #f)
   (set! selecting-y0 #f)
   (set! multiselecting #f)
@@ -364,6 +368,12 @@
 
 (hash-set! define-option-table :state define-option-state)
 
+(define (define-option-state-slots opt decl)
+  (with (fun head . body) decl
+    `(,fun ,head (with-state-slots-by-name ,(car opt) ,@body))))
+
+(hash-set! define-option-table :state-slots define-option-state-slots)
+
 ;(define-public-macro (tmdefine head . body)
 ;  (with st #f
 ;    (foreach-cons (c body)
@@ -387,7 +397,7 @@
 ;;FIXME: Should be called only once, when we move out of a <graphics>.
 ;;  Should not be called all the time because of the case 'text-cursor.
 ;;  Find a way to test this more precisely inside the C++.
-  (:state graphics-state)
+  (:state-slots graphics-state)
   ;; cmd in { begin, exit, undo }
   ;; (display* "Graphics] Reset-context " cmd "\n")
   (if (in? cmd '(begin exit))
@@ -409,15 +419,21 @@
     (graphics-reset-state)
     (graphics-forget-states)
     (with p (graphics-active-path)
-       (if p (create-graphical-object (graphics-active-object) p 'points #f))))
+       (if p
+	   (begin
+	      (set! current-path p)
+	      (set! current-obj (graphics-active-object))
+	      (set! current-point-no #f)
+	      (graphics-decorations-update)))))
    ((and (== cmd 'exit) sticky-point)
     (set! graphics-undo-enabled #t)
+    (set! remove-undo-mark? #f)
     (if graphics-first-state
 	(begin
 	  (if (== (state-ref graphics-first-state 'graphics-action)
 		   'start-move)
 	      (with p (cursor-path)
-		(unredoable-undo)
+		(unredoable-undo) ;; FIXME: Should rely on remove-undo-mark?
 		(go-to p)))))
     (graphics-reset-state)
     (graphics-forget-states))
@@ -428,24 +444,31 @@
 	(begin
 	; FIXME : In this begin, the state variables should be raz-ed as well !
 	  (set! graphics-undo-enabled #t)
+	  (set! remove-undo-mark? #f)
 	  (unredoable-undo))
 	(begin
-	  (set! selected-objects '())
+	  (set! the-sketch '())
 	  (invalidate-graphical-object)
 	  (if (and graphics-undo-enabled (not sticky-point))
 	      (with p (graphics-active-path)
 		(if p
-		    (create-graphical-object
-		       (graphics-active-object) p 'points #f)
-		    (create-graphical-object #f #f #f #f))))
+		    (begin
+		       (set! current-path p)
+		       (set! current-obj (graphics-active-object))
+		       (set! current-point-no #f)
+		       (graphics-decorations-update))
+		    (graphics-decorations-reset))))
 	  (if (and (not graphics-undo-enabled) sticky-point)
-	      (create-graphical-object #f #f #f #f))
+	      (graphics-decorations-reset))
+	  (set! choosing #f)
 	  (set! sticky-point #f)
 	  (set! current-point-no #f)
 	  (set! graphics-undo-enabled #t)
+	  (set! remove-undo-mark? #f)
 	  (set! multiselecting #f)
 	  (if graphics-first-state
 	      (graphics-back-first))
 	  (graphics-forget-states)
-	  (invalidate-graphical-object))))
+	  (invalidate-graphical-object)))
+    (graphics-group-start))
    (else (display* "Uncaptured reset-context " cmd "\n"))))

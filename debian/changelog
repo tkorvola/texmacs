@@ -1,3 +1,13 @@
+texmacs (1:1.0.6.11-1) unstable; urgency=low
+
+  * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
+  * New upstream release
+  * texmacs does not build on ia64 since guile-1.8 FTBFS on ia64
+    (bug #401400). So reduced the build dependency to guile-1.6-dev on
+    ia64. All other architectures still depend upon guile-1.8-dev.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Thu, 27 Sep 2007 15:24:19 +0900
+
 texmacs (1:1.0.6.10-1) unstable; urgency=low
 
   * New upstream release. [raju]

@@ -210,7 +210,7 @@
     (if (== (tm-car t) 'tree)
 	(with pos (tree-down-index t)
 	  (if forwards? (set! pos (1+ pos)))
-	  (tree-insert! t pos '(tree ""))
+	  (tree-insert! t pos '(""))
 	  (tree-go-to t pos 0)))))
 
 (tm-define (structured-remove forwards?)
@@ -225,7 +225,7 @@
 		     (tree-go-to t :end)
 		     (tree-go-to t pos :start)))
 		((== pos 1) (tree-go-to t 0 :end))
-		(else (tree-remove t (- pos 1) 1)))))))
+		(else (tree-remove! t (- pos 1) 1)))))))
 
 (tm-define (structured-insert-up)
   (:inside tree)
@@ -239,7 +239,7 @@
   (with-innermost t 'tree
     (if (== (tree-down-index t) 0)
 	(with pos (tree-arity t)
-	  (tree-insert! t pos '(tree ""))
+	  (tree-insert! t pos '(""))
 	  (tree-go-to t pos 0))
 	(begin
 	  (set! t (tree-down t))
@@ -323,20 +323,9 @@
 ;; Thumbnails facility
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (url-or-list l)
-  (cond ((null? l) (url-none))
-	((null? (cdr l)) (car l))
-	(else (url-or (car l) (url-or-list (cdr l))))))
-
 (define (thumbnail-suffixes)
-  (url-or-list (map url-wildcard
-		    '("*.gif" "*.jpg" "*.jpeg" "*.JPG" "*.JPEG"))))
-
-(define (url->list u)
-  (cond ((url-none? u) '())
-	((url-or? u) (append (url->list (url-ref u 1))
-			     (url->list (url-ref u 2))))
-	(else (list u))))
+  (list->url (map url-wildcard
+		  '("*.gif" "*.jpg" "*.jpeg" "*.JPG" "*.JPEG"))))
 
 (define (fill-row l nr)
   (cond ((= nr 0) '())
@@ -383,7 +372,7 @@
   (with-innermost t 'float
     (let ((op (if flag string-union string-minus))
 	  (st (tree-ref t 1)))
-      (tree-set st (op (tree->string st) what)))))
+      (tree-set! st (op (tree->string st) what)))))
 
 (define (test-insertion-positioning? what)
   (with-innermost t 'float

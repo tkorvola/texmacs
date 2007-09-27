@@ -21,7 +21,7 @@
 (define (guile-b?) (equal? (scheme-dialect) "guile-b"))
 (define (guile-c?) (equal? (scheme-dialect) "guile-c"))
 (define (guile-b-c?) (or (guile-b?) (guile-c?)))
-(if (guile-c?) (use-modules (ice-9 rdelim)))
+(if (guile-c?) (use-modules (ice-9 rdelim) (ice-9 pretty-print)))
 
 ;; Should be defined 
 (define dialogue-break #f)
@@ -38,12 +38,21 @@
       `(define-public ,head ,@body)
       '(noop)))
 
-(define-macro (define-public-macro head . body)
-  `(define-public ,(car head)
-     ;; FIXME: why can't we use procedure->macro for a non-memoizing variant?
-     (procedure->memoizing-macro
-      (lambda (cmd env)
-	(apply (lambda ,(cdr head) ,@body) (cdr cmd))))))
+(if (guile-a?)
+    (define-macro (define-public-macro head . body)
+      `(define-public ,(car head)
+	 ;; FIXME: why can't we use procedure->macro
+	 ;; for a non-memoizing variant?
+	 (procedure->memoizing-macro
+	  (lambda (cmd env)
+	    (apply (lambda ,(cdr head) ,@body) (cdr cmd)))))))
+
+(if (not (guile-a?))
+    (define-macro (define-public-macro head . body)
+      `(begin
+	 (define-macro ,(car head)
+	   (lambda ,(cdr head) ,@body))
+	 (export ,(car head)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; On-entry and on-exit macros

@@ -16,7 +16,7 @@
 #include "sys_utils.hpp"
 #include "analyze.hpp"
 
-bool load_string (url file_name, string& s, bool fatal=false);
+bool load_string (url file_name, string& s, bool fatal);
 bool save_string (url file_name, string s, bool fatal=false);
 
 bool is_of_type (url name, string filter);
@@ -26,6 +26,8 @@ bool is_symbolic_link (url name);
 bool is_newer (url which, url than);
 int  last_modified (url u, bool cache_flag= true);
 url  url_temp (string suffix= "");
+url  url_scratch (string prefix= "no_name_", string postfix= ".tm", int i=1);
+bool is_scratch (url u);
 
 array<string> read_directory (url name, bool& error_flag);
 

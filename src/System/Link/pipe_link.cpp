@@ -135,7 +135,7 @@ pipe_link_rep::start () {
       recursive_kill (pid);
 #endif
       wait (NULL);
-      if (r == ERROR) return "Error: the application does not reply";
+      if (r == -1) return "Error: the application does not reply";
       else
 	return "Error: the application did not send its usual startup banner";
     }
@@ -183,7 +183,7 @@ pipe_link_rep::feed (int channel) {
   if (channel == LINK_OUT) r = ::read (out, tempout, 1024);
   else r = ::read (err, tempout, 1024);
 #endif
-  if (r == ERROR) {
+  if (r == -1) {
     cerr << "TeXmacs] read failed for#'" << cmd << "'\n";
     wait (NULL);
   }
@@ -200,6 +200,14 @@ pipe_link_rep::feed (int channel) {
     if (channel == LINK_OUT) outbuf << string (tempout, r);
     else errbuf << string (tempout, r);
   }
+}
+
+string&
+pipe_link_rep::watch (int channel) {
+  static string empty_string= "";
+  if (channel == LINK_OUT) return outbuf;
+  else if (channel == LINK_ERR) return errbuf;
+  else return empty_string;
 }
 
 string
@@ -219,6 +227,7 @@ pipe_link_rep::read (int channel) {
 
 void
 pipe_link_rep::listen (int msecs) {
+  if (!alive) return;
   int wait_until= texmacs_time () + msecs;
   while ((outbuf == "") && (errbuf == "")) {
     listen_to_pipes (); // FIXME: should listen more specifically

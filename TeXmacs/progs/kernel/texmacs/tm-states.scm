@@ -31,7 +31,7 @@
 (define (slotlist-load l)
  ;(display* "load=" l "\n")
   (for (e l)
-     (primitive-eval
+     (eval
         `(begin
 	   (if (not (defined? ',(car e)))
 	       (define-public ,(car e) #f))
@@ -39,22 +39,23 @@
 		 ,(with val (cadr e)
 		     (if (and (pair? val) (eq? (car val) 'quote))
 			 val
-			`(quote ,(primitive-eval val)))))))))
+			`(quote ,(eval val)))))))))
 
-(define (proplist-load l funcs)
+(define (proplist-load l funcs b)
  ;(display* "load[props]=" l "\n")
   (for (e l)
      (if (not (defined? `,(car e)))
-	 (primitive-eval `(define-public ,(car e) #f))))
-  (for (f funcs)
-     (f)))
+	 (eval `(define-public ,(car e) #f))))
+  (if b
+      (for (f funcs)
+	 (f))))
 
 (define (slotlist-save l)
   (for (e l)
-     (set-car! (cdr e) `(quote ,(primitive-eval (car e)))))
+     (set-car! (cdr e) `(quote ,(eval (car e)))))
  ;(display* "save=" l "\n")
  ;(for (e l)
- ;   (primitive-eval `(undefine ,(car e))))
+ ;   (eval `(undefine ,(car e))))
 )
 
 ;; User-level API
@@ -65,7 +66,7 @@
     (set! current-state #f)
     (state-save old-current)))
   
-(define-public (state-load sr)
+(define-public (state-load sr . opt)
  ;(display* "sl=" sr "\n")
   (if sr
       (begin
@@ -73,7 +74,7 @@
             (begin
               (state-synchronize)
               (slotlist-load (state-slots sr))))
-        (proplist-load (state-props sr) (state-cprops sr))
+	(proplist-load (state-props sr) (state-cprops sr) (null? opt))
         (set! current-state sr))))
 
 (define-public (state-save sr)
@@ -135,7 +136,7 @@
 	    (define-public ,name #f))
 	(with cprops #f
 	  (set! cprops (map (lambda (x)
-			       (primitive-eval
+			       (eval
 				  `(lambda () (set! ,(car x) ,(cadr x)))))
 			   ',props))
 	  (set! ,name (state-create (append '(,slots ,props) `(,cprops))))))))
@@ -150,3 +151,14 @@
 (define-public-macro (with-state-by-name name . body)
  `(with sr ,name
      (with-state sr . ,body)))
+
+(define-public-macro (with-state-slots sr . body)
+ `(begin
+     (state-load ,sr #f)
+     (with res (begin . ,body)
+       (state-save ,sr)
+       res)))
+
+(define-public-macro (with-state-slots-by-name name . body)
+ `(with sr ,name
+     (with-state-slots sr . ,body)))
