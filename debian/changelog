@@ -1,3 +1,12 @@
+texmacs (1:1.0.6.11-2) unstable; urgency=low
+
+  * Added dependency on texlive-font-utils which contains pfb2pfa that is
+    necessary to print the texmacs documents.  (Closes: #446092, #447790)
+  * Refined dependency a bit: removed texlive-base-bin on which texlive-base
+    depended and changed gs-gpl to ghostscript.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Fri, 02 Nov 2007 23:14:07 +0900
+
 texmacs (1:1.0.6.11-1) unstable; urgency=low
 
   * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
