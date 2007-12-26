@@ -1,3 +1,12 @@
+texmacs (1:1.0.6.11-3) unstable; urgency=low
+
+  * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
+  * Added a Homepage field.
+  * change dependency from ghostscript to ghostscript-x. (Closes: #454234)
+  * Added dependency on locate (cf. #400713).
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Wed, 26 Dec 2007 23:16:45 +0900
+
 texmacs (1:1.0.6.11-2) unstable; urgency=low
 
   * Added dependency on texlive-font-utils which contains pfb2pfa that is
