@@ -1,0 +1,19 @@
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## 12_no-rtti.dpatch by Ana Guerrero <ana@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: Do not build with -fno-rtti
+
+@DPATCH@
+diff -Nrua texmacs-1.0.6.11.orig/configure texmacs-1.0.6.11/configure
+--- texmacs-1.0.6.11.orig/configure	2008-01-13 00:24:09.000000000 +0100
++++ texmacs-1.0.6.11/configure	2007-09-03 16:47:53.000000000 +0200
+@@ -6367,7 +6367,7 @@
+   echo "$as_me:$LINENO: \$? = $ac_status" >&5
+   (exit $ac_status); }; }; then
+ 
+-  CONFIG_CXXDIALECT="-fno-rtti -fno-exceptions"
++  CONFIG_CXXDIALECT="-fno-exceptions"
+   echo "$as_me:$LINENO: result: yes" >&5
+ echo "${ECHO_T}yes" >&6
+ 

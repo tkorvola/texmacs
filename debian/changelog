@@ -1,3 +1,10 @@
+texmacs (1:1.0.6.11-3.1) unstable; urgency=low
+
+  * Non-maintainer upload to fix FTFBS bug.
+  * Build without -fno-rtti. (Closes: #459028)
+
+ -- Ana Beatriz Guerrero Lopez <ana@debian.org>  Sun, 13 Jan 2008 10:06:38 +0100
+
 texmacs (1:1.0.6.11-3) unstable; urgency=low
 
   * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
