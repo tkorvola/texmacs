@@ -1,3 +1,14 @@
+texmacs (1:1.0.6.11-4) unstable; urgency=low
+
+  * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
+  * The nmu performed for #459028 is not actually a bug in texmacs. It
+    probably is a bug in g++. So reverting the changes done during that.
+  * Currently there are no versions of ghostscript, ghostscript-x in testing.
+    This prevents texmacs to enter into testing. So, changing the
+    ghostscript-x dependency to gs-gpl | ghostscript-x.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Sat,  1 Mar 2008 23:21:34 -0500
+
 texmacs (1:1.0.6.11-3.1) unstable; urgency=low
 
   * Non-maintainer upload to fix FTFBS bug.

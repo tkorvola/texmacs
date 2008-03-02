@@ -9,7 +9,7 @@ Standards-Version: 3.7.2
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, texmacs-common (= ${source:Version}), texlive-base, texlive-extra-utils, texlive-font-utils, xbase-clients, ghostscript-x, groff, locate | findutils (<< 4.2.31-2)
+Depends: ${shlibs:Depends}, texmacs-common (= ${source:Version}), texlive-base, texlive-extra-utils, texlive-font-utils, xbase-clients, gs-gpl | ghostscript-x, groff, locate | findutils (<< 4.2.31-2)
 Recommends: texmacs-extra-fonts, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
