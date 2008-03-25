@@ -1,3 +1,11 @@
+texmacs (1:1.0.6.11-5) unstable; urgency=low
+
+  * In order to generate the correct characters corresponding to llbracket,
+    rrbracket texmacs needs fonts from texlive-math-extra package. Thanks to
+    Julien Puydt for pointing this. [raju] (Closes: #447888)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Tue, 25 Mar 2008 22:59:43 +0900
+
 texmacs (1:1.0.6.11-4) unstable; urgency=low
 
   * Whole work was done by Kamaraju Kusumanchi <kamaraju@gmail.com> or [raju].
@@ -7,7 +15,7 @@ texmacs (1:1.0.6.11-4) unstable; urgency=low
     This prevents texmacs to enter into testing. So, changing the
     ghostscript-x dependency to gs-gpl | ghostscript-x.
 
- -- Atsuhito KOHDA <kohda@debian.org>  Sat,  1 Mar 2008 23:21:34 -0500
+ -- Atsuhito KOHDA <kohda@debian.org>  Sat,  1 Mar 2008 23:21:34 +0900
 
 texmacs (1:1.0.6.11-3.1) unstable; urgency=low
 
