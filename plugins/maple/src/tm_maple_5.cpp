@@ -58,7 +58,7 @@ public:
   int   n; // length
   string (int reserve= 7):
     l (reserve+1), s (new char[l]), n (0) { s[0]='\0'; }
-  string (char *s2):
+  string (const char* s2):
     l (strlen(s2)+1), s (new char[l]), n (l-1) { strcpy (s, s2); }
   string (const string& s2):
     l (s2.n+1), s (new char[l]), n (l-1) { strcpy (s, s2.s); }
@@ -76,12 +76,12 @@ public:
 };
 
 inline bool
-operator == (const string& s1, char* s2) {
+operator == (const string& s1, const char* s2) {
   return strcmp (s1.s, s2) == 0;
 }
 
 inline bool
-ends (const string& s1, char* s2) {
+ends (const string& s1, const char* s2) {
   int n= strlen (s2);
   return s1.n >= n && strcmp (s1.s + s1.n - n, s2) == 0;
 }
@@ -193,7 +193,7 @@ maple_output () {
 	return;
       }
       else if (r == 0) {
-	kill (pid, SIGKILL);
+	killpg (pid, SIGKILL);
 	cout << DATA_END;
 	cout.flush ();
 	exit (0);
@@ -269,7 +269,7 @@ maple_input () {
 
 void
 maple_interrupt (int sig) {
-  kill (pid, sig);
+  killpg (pid, sig);
   cout << DATA_END; // << DATA_END << DATA_END;
   signal (sig, maple_interrupt);
   siginterrupt (sig, 1);
@@ -282,8 +282,8 @@ maple_interrupt (int sig) {
 volatile void
 invoke_maple () {
   charp argv[3];
-  argv[0] = "maple";
-  argv[1] = "-q";
+  argv[0] = const_cast<char*> ("maple");
+  argv[1] = const_cast<char*> ("-q");
   argv[2] = 0;
   char* maple_bin= getenv ("TEXMACS_MAPLE_BIN");
   execve (maple_bin, argv, environ);
@@ -310,6 +310,7 @@ main () {
   pipe (fromchild);
   pid= fork ();
   if (pid==0) { // the child
+    setsid();
     dup2 (tochild [IN], STDIN);
     close (tochild [IN]);
     close (fromchild [IN]);

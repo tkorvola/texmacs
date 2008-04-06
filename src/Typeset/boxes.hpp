@@ -16,7 +16,7 @@
 #include "basic.hpp"
 #include "rectangles.hpp"
 #include "path.hpp"
-#include "ps_device.hpp"
+#include "renderer.hpp"
 #include "font.hpp"
 #include "language.hpp"
 #include "hashmap.hpp"
@@ -132,9 +132,9 @@ public:
   void              relocate (path p, bool force= false);
   virtual box	    transform (frame fr);
   virtual operator  tree () = 0;
-  virtual void      pre_display (ps_device& dev);
-  virtual void      post_display (ps_device& dev);
-  virtual void      display (ps_device dev) = 0;
+  virtual void      pre_display (renderer& ren);
+  virtual void      post_display (renderer& ren);
+  virtual void      display (renderer ren) = 0;
   virtual void      clear_incomplete (rectangles& rs, SI pixel,
 				      int i, int i1, int i2);
   virtual int       subnr ();
@@ -146,8 +146,8 @@ public:
   virtual path      find_tag (string name);
 
   virtual int  reindex (int i, int item, int n);
-  void redraw (ps_device dev, path p, rectangles& l);
-  void redraw (ps_device dev, path p, rectangles& l, SI x, SI y);
+  void redraw (renderer ren, path p, rectangles& l);
+  void redraw (renderer ren, path p, rectangles& l, SI x, SI y);
 
   /*************************** positioning routines **************************/
 
@@ -249,7 +249,7 @@ public:
   friend struct lazy_paragraph_rep;
   friend class  phrase_box_rep;
   friend class  remember_box_rep;
-  friend void make_eps (url dest, ::display dis, box b, int dpi= 600);
+  friend void make_eps (url dest, box b, int dpi= 600);
 };
 ABSTRACT_NULL_CODE(box);
 
@@ -278,7 +278,7 @@ inline int N (box b) { return b.rep->subnr(); }
 ostream& operator << (ostream& out, box b);
 SI   get_delta (SI x, SI x1, SI x2);
 bool outside (SI x, SI delta, SI x1, SI x2);
-void make_eps (url dest, display dis, box b, int dpi);
+void make_eps (url dest, box b, int dpi);
 path find_innermost_scroll (box b, path p);
 path find_scrolled_tree_path (box b, path sp, SI x, SI y, SI delta);
 void find_canvas_info (box b, path sp, SI& x, SI& y, SI& sx, SI& sy,
@@ -293,20 +293,20 @@ void          refresh_at (time_t t);
 #define DECORATION_MIDDLE (-3)
 #define DECORATION_RIGHT  (-4)
 #define DETACHED          (-5)
-#define is_accessible(p) ((nil (p)) || ((p)->item >= 0))
-#define is_decoration(p) ((!nil (p)) && ((p)->item < 0))
+#define is_accessible(p) ((is_nil (p)) || ((p)->item >= 0))
+#define is_decoration(p) ((!is_nil (p)) && ((p)->item < 0))
 inline path descend (path ip, int i) {
-  return (nil (ip) || (ip->item >= 0))? path (i, ip): ip; }
+  return (is_nil (ip) || (ip->item >= 0))? path (i, ip): ip; }
 inline path decorate () {
   return path (DECORATION); }
 inline path decorate (path ip) {
-  return (nil (ip) || (ip->item >= 0))? path (DECORATION, ip): ip; }
+  return (is_nil (ip) || (ip->item >= 0))? path (DECORATION, ip): ip; }
 inline path decorate_left (path ip) {
-  return (nil (ip) || (ip->item >= 0))? path (DECORATION_LEFT, ip): ip; }
+  return (is_nil (ip) || (ip->item >= 0))? path (DECORATION_LEFT, ip): ip; }
 inline path decorate_middle (path ip) {
-  return (nil (ip) || (ip->item >= 0))? path (DECORATION_MIDDLE, ip): ip; }
+  return (is_nil (ip) || (ip->item >= 0))? path (DECORATION_MIDDLE, ip): ip; }
 inline path decorate_right (path ip) {
-  return (nil (ip) || (ip->item >= 0))? path (DECORATION_RIGHT, ip): ip; }
+  return (is_nil (ip) || (ip->item >= 0))? path (DECORATION_RIGHT, ip): ip; }
 path descend_decode (path ip, int side);
 
 inline bool box_rep::accessible () { return is_accessible (find_lip ()); }

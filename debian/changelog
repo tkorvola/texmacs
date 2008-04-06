@@ -1,3 +1,16 @@
+texmacs (1:1.0.6.14-1) unstable; urgency=low
+
+  [Kamaraju Kusumanchi <kamaraju@gmail.com>]
+  * New upstream release
+  * 01_american.dpatch is updated
+  * Since thread support in guile-1.8 is now disabled, the segmentation faults
+    should not arise anymore. More info at #439923. (Closes: #450499, #458685)
+  [kohda]
+  * This version fixed menu problem.  (Closes: #447083)
+  * Reverted orig.tar.gz to the upstream tarball.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Sun,  6 Apr 2008 15:11:41 +0900
+
 texmacs (1:1.0.6.11-5) unstable; urgency=low
 
   * In order to generate the correct characters corresponding to llbracket,

@@ -23,13 +23,12 @@
 
 (define (make-menu-error . args)
   (apply tm-display-error args)
-  (widget-text "Error" #f ""))
+  (widget-text "Error" (color "black") #t "english"))
+
 (define (make-menu-bad-format p e?)
   (make-menu-error "menu has bad format in " (object->string p)))
 
-(define (pixel) 256) ; TODO: length arithmetic
-(define (widget-empty) (widget-glue #f #f 0 0))
-(define (make-menu-empty) (widget-harray '() -1))
+(define (make-menu-empty) (widget-hmenu '()))
 
 (define (delay-command cmd)
   (object->command (lambda () (exec-delayed cmd))))
@@ -75,13 +74,13 @@
   (let ((tt? (and (nnull? opt) (car opt)))
 	(col (color (if e? "black" "dark grey"))))
     (cond ((string? p)			; "text"
-	   (widget-menu-text p col (get-input-language) tt?))
+	   (widget-text p col #t "english"))
   	  ((tuple? p 'balloon 2)        ; (balloon <label> "balloon text")
   	   (make-menu-label (cadr p) e? tt?))
   	  ((tuple? p 'text 2)		; (text <font desc> "text")
 	   (widget-box (cadr p) (caddr p) col #t #t))
   	  ((tuple? p 'icon 1)		; (icon "name.xpm")
-  	   (widget-xpm (cadr p) #t)))))
+  	   (widget-xpm (cadr p))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Elementary menu items
@@ -89,18 +88,15 @@
 
 (define (make-menu-hsep)
   "Make @--- menu item."
-  (widget-separator (* 2 (pixel)) (* 2 (pixel)) #f))
+  (widget-separator #f))
 
 (define (make-menu-vsep)
   "Make @| menu item."
-  (widget-separator (* 2 (pixel)) (* 2 (pixel)) #t))
+  (widget-separator #t))
 
 (define (make-menu-group s)
   "Make @(group :string?) menu item."
-  (widget-command-button-3
-   (widget-empty) (make-menu-label s #f) (widget-empty)
-   (object->command noop)
-   #f #t))
+  (widget-menu-group s "english"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Menu entries
@@ -108,23 +104,8 @@
 
 (define (make-menu-entry-button e? bar? check label short command)
   (if bar?
-      (widget-command-button-1 (make-menu-label label e?)
-			       command #f)
-      (widget-command-button-3
-       (if (== check "")
-	   (widget-empty)
-	   (widget-box '()
-		       (cadr (assoc check '(("v" "<checked>")
-					    ("o" "<circ>")
-					    ("*" "<bullet>"))))
-		       (color (if e? "black" "dark grey"))
-		       #t #f))
-       (make-menu-label label e?)
-       (if (== short "")
-	   (widget-empty)
-	   (make-menu-label short e? #t))
-       command
-       e? #f)))
+      (widget-menu-button (make-menu-label label e?) command "" "" e?)
+      (widget-menu-button (make-menu-label label e?) command check short e?)))
 
 (define (make-menu-entry-shortcut label action opt-key)
   (cond (opt-key opt-key)
@@ -173,26 +154,23 @@
 
 (define (make-menu-entry p e? bar?)
   "Make @:menu-wide-item menu item."
-  (let ((button (make-menu-entry-sub p e? bar?))
+  (let ((but (make-menu-entry-sub p e? bar?))
 	(label (car p)))
     (if (tuple? label 'balloon 2)
-	(widget-balloon button
-			(widget-text (caddr label) #t (get-input-language)))
-	button)))
+	(widget-balloon but
+			(widget-text (caddr label) (color "black")
+				     #t "english"))
+	but)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Symbol fields
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (make-menu-symbol-button e? symstring opt-symobj)
-  (widget-command-button-1
-   (widget-box '() symstring
-	       (color (if e? "black" "dark grey"))
-	       #t #f)
-   (if opt-symobj
-       (make-menu-command (insert opt-symobj))
-       (make-menu-command (insert symstring)))
-   #f))
+  (let* ((col (color (if e? "black" "dark grey")))
+	 (sym (if opt-symobj opt-symobj symstring)))
+    (widget-menu-button (widget-box '() symstring col #t #f)
+			(make-menu-command (insert sym)) "" "" e?)))
 
 (define (make-menu-symbol p e?)
   "Make @(symbol :string? :*) menu item."
@@ -225,7 +203,7 @@
 
 (define (make-menu-horizontal p e?)
   "Make @(horizontal :menu-item-list) menu item."
-  (widget-harray (make-menu-items (cadr p) e? #t) -1))
+  (widget-hmenu (make-menu-items (cadr p) e? #t)))
 
 (define (make-menu-vertical p e?)
   "Make @(vertical :menu-item-list) menu item."
@@ -235,20 +213,21 @@
   "Make @((:or -> =>) :menu-label :menu-item-list) menu item."
   (with (tag label . items) p
     (let ((button
-	   ((cond ((== tag '=>) widget-pulldown-button-lazy)
-		  ((== tag '->) widget-pullright-button-lazy))
+	   ((cond ((== tag '=>) widget-pulldown-button)
+		  ((== tag '->) widget-pullright-button))
 	    (make-menu-label label e?)
-	    (object->make-widget
+	    (object->promise-widget
 	     (lambda () (make-menu-widget (list 'vertical items) e?))))))
       (if (tuple? label 'balloon 2)
 	  (widget-balloon button
-			  (widget-text (caddr label) #t (get-input-language)))
+			  (widget-text (caddr label) (color "black")
+				       #t "english"))
 	  button))))
 
 (define (make-menu-tile p e?)
   "Make @(tile :integer? :menu-item-list) menu item."
   (with (tag width . items) p
-    (widget-tile (make-menu-items items e? #f) width)))
+    (widget-tmenu (make-menu-items items e? #f) width)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dynamic menus

@@ -271,6 +271,93 @@ tmg_object_2command (SCM arg1) {
 }
 
 SCM
+tmg_exec_delayed (SCM arg1) {
+  SCM_ASSERT_OBJECT (arg1, SCM_ARG1, "exec-delayed");
+
+  object in1= scm_to_object (arg1);
+
+  // SCM_DEFER_INTS;
+  exec_delayed (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_set_input_language (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-input-language");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  set_input_language (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_get_input_language () {
+  // SCM_DEFER_INTS;
+  string out= get_input_language ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_set_output_language (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-output-language");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  gui_set_output_language (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_get_output_language () {
+  // SCM_DEFER_INTS;
+  string out= get_output_language ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_translate (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "translate");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "translate");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "translate");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+
+  // SCM_DEFER_INTS;
+  string out= translate (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_color (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "color");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  int out= named_color (in1);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
 tmg_tree_2stree (SCM arg1) {
   SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree->stree");
 
@@ -3149,56 +3236,13 @@ tmg_connection_read (SCM arg1, SCM arg2, SCM arg3) {
 }
 
 SCM
-tmg_widget_hlist (SCM arg1) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-hlist");
+tmg_widget_hmenu (SCM arg1) {
+  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-hmenu");
 
   array_widget in1= scm_to_array_widget (arg1);
 
   // SCM_DEFER_INTS;
-  widget out= horizontal_list (in1);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_named_hlist (SCM arg1, SCM arg2) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-named-hlist");
-  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "widget-named-hlist");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  array_string in2= scm_to_array_string (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= horizontal_list (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_vlist (SCM arg1) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-vlist");
-
-  array_widget in1= scm_to_array_widget (arg1);
-
-  // SCM_DEFER_INTS;
-  widget out= vertical_list (in1);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_named_vlist (SCM arg1, SCM arg2) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-named-vlist");
-  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "widget-named-vlist");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  array_string in2= scm_to_array_string (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= vertical_list (in1, in2);
+  widget out= horizontal_menu (in1);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3218,268 +3262,43 @@ tmg_widget_vmenu (SCM arg1) {
 }
 
 SCM
-tmg_widget_tile (SCM arg1, SCM arg2) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-tile");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-tile");
+tmg_widget_tmenu (SCM arg1, SCM arg2) {
+  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-tmenu");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-tmenu");
 
   array_widget in1= scm_to_array_widget (arg1);
   int in2= scm_to_int (arg2);
 
   // SCM_DEFER_INTS;
-  widget out= tile (in1, in2);
+  widget out= tile_menu (in1, in2);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
 }
 
 SCM
-tmg_widget_named_tile (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-named-tile");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-named-tile");
-  SCM_ASSERT_ARRAY_STRING (arg3, SCM_ARG3, "widget-named-tile");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  int in2= scm_to_int (arg2);
-  array_string in3= scm_to_array_string (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= tile (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_harray (SCM arg1, SCM arg2) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-harray");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-harray");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  int in2= scm_to_int (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= horizontal_array (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_named_harray (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-named-harray");
-  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "widget-named-harray");
-  SCM_ASSERT_INT (arg3, SCM_ARG3, "widget-named-harray");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  array_string in2= scm_to_array_string (arg2);
-  int in3= scm_to_int (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= horizontal_array (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_switch (SCM arg1, SCM arg2) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-switch");
-  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "widget-switch");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  array_string in2= scm_to_array_string (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= switch_widget (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_switch_init (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_ARRAY_WIDGET (arg1, SCM_ARG1, "widget-switch-init");
-  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "widget-switch-init");
-  SCM_ASSERT_INT (arg3, SCM_ARG3, "widget-switch-init");
-
-  array_widget in1= scm_to_array_widget (arg1);
-  array_string in2= scm_to_array_string (arg2);
-  int in3= scm_to_int (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= switch_widget (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_optional (SCM arg1) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-optional");
-
-  widget in1= scm_to_widget (arg1);
-
-  // SCM_DEFER_INTS;
-  widget out= optional_widget (in1);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_optional_init (SCM arg1, SCM arg2) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-optional-init");
-  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "widget-optional-init");
-
-  widget in1= scm_to_widget (arg1);
-  bool in2= scm_to_bool (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= optional_widget (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_glue (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "widget-glue");
-  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "widget-glue");
-  SCM_ASSERT_INT (arg3, SCM_ARG3, "widget-glue");
-  SCM_ASSERT_INT (arg4, SCM_ARG4, "widget-glue");
+tmg_widget_separator (SCM arg1) {
+  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "widget-separator");
 
   bool in1= scm_to_bool (arg1);
-  bool in2= scm_to_bool (arg2);
-  int in3= scm_to_int (arg3);
-  int in4= scm_to_int (arg4);
 
   // SCM_DEFER_INTS;
-  widget out= glue_widget (in1, in2, in3, in4);
+  widget out= menu_separator (in1);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
 }
 
 SCM
-tmg_widget_separator (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "widget-separator");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-separator");
-  SCM_ASSERT_BOOL (arg3, SCM_ARG3, "widget-separator");
-
-  int in1= scm_to_int (arg1);
-  int in2= scm_to_int (arg2);
-  bool in3= scm_to_bool (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= separator_widget (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_text (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-text");
-  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "widget-text");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "widget-text");
+tmg_widget_menu_group (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-menu-group");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "widget-menu-group");
 
   string in1= scm_to_string (arg1);
-  bool in2= scm_to_bool (arg2);
-  string in3= scm_to_string (arg3);
+  string in2= scm_to_string (arg2);
 
   // SCM_DEFER_INTS;
-  widget out= text_widget (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_xpm (SCM arg1, SCM arg2) {
-  SCM_ASSERT_URL (arg1, SCM_ARG1, "widget-xpm");
-  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "widget-xpm");
-
-  url in1= scm_to_url (arg1);
-  bool in2= scm_to_bool (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= xpm_widget (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_menu_text (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-menu-text");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-menu-text");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "widget-menu-text");
-  SCM_ASSERT_BOOL (arg4, SCM_ARG4, "widget-menu-text");
-
-  string in1= scm_to_string (arg1);
-  int in2= scm_to_int (arg2);
-  string in3= scm_to_string (arg3);
-  bool in4= scm_to_bool (arg4);
-
-  // SCM_DEFER_INTS;
-  widget out= menu_text_widget (in1, in2, in3, in4);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_command_button_1 (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-command-button-1");
-  SCM_ASSERT_COMMAND (arg2, SCM_ARG2, "widget-command-button-1");
-  SCM_ASSERT_BOOL (arg3, SCM_ARG3, "widget-command-button-1");
-
-  widget in1= scm_to_widget (arg1);
-  command in2= scm_to_command (arg2);
-  bool in3= scm_to_bool (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= command_button (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_command_button_2 (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-command-button-2");
-  SCM_ASSERT_WIDGET (arg2, SCM_ARG2, "widget-command-button-2");
-  SCM_ASSERT_COMMAND (arg3, SCM_ARG3, "widget-command-button-2");
-
-  widget in1= scm_to_widget (arg1);
-  widget in2= scm_to_widget (arg2);
-  command in3= scm_to_command (arg3);
-
-  // SCM_DEFER_INTS;
-  widget out= command_button (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_command_button_3 (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5, SCM arg6) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-command-button-3");
-  SCM_ASSERT_WIDGET (arg2, SCM_ARG2, "widget-command-button-3");
-  SCM_ASSERT_WIDGET (arg3, SCM_ARG3, "widget-command-button-3");
-  SCM_ASSERT_COMMAND (arg4, SCM_ARG4, "widget-command-button-3");
-  SCM_ASSERT_BOOL (arg5, SCM_ARG5, "widget-command-button-3");
-  SCM_ASSERT_BOOL (arg6, SCM_ARG6, "widget-command-button-3");
-
-  widget in1= scm_to_widget (arg1);
-  widget in2= scm_to_widget (arg2);
-  widget in3= scm_to_widget (arg3);
-  command in4= scm_to_command (arg4);
-  bool in5= scm_to_bool (arg5);
-  bool in6= scm_to_bool (arg6);
-
-  // SCM_DEFER_INTS;
-  widget out= command_button (in1, in2, in3, in4, in5, in6);
+  widget out= menu_group (in1, in2);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3488,10 +3307,10 @@ tmg_widget_command_button_3 (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5, S
 SCM
 tmg_widget_pulldown_button (SCM arg1, SCM arg2) {
   SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-pulldown-button");
-  SCM_ASSERT_WIDGET (arg2, SCM_ARG2, "widget-pulldown-button");
+  SCM_ASSERT_PROMISE_WIDGET (arg2, SCM_ARG2, "widget-pulldown-button");
 
   widget in1= scm_to_widget (arg1);
-  widget in2= scm_to_widget (arg2);
+  promise_widget in2= scm_to_promise_widget (arg2);
 
   // SCM_DEFER_INTS;
   widget out= pulldown_button (in1, in2);
@@ -3503,13 +3322,34 @@ tmg_widget_pulldown_button (SCM arg1, SCM arg2) {
 SCM
 tmg_widget_pullright_button (SCM arg1, SCM arg2) {
   SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-pullright-button");
-  SCM_ASSERT_WIDGET (arg2, SCM_ARG2, "widget-pullright-button");
+  SCM_ASSERT_PROMISE_WIDGET (arg2, SCM_ARG2, "widget-pullright-button");
 
   widget in1= scm_to_widget (arg1);
-  widget in2= scm_to_widget (arg2);
+  promise_widget in2= scm_to_promise_widget (arg2);
 
   // SCM_DEFER_INTS;
   widget out= pullright_button (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return widget_to_scm (out);
+}
+
+SCM
+tmg_widget_menu_button (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5) {
+  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-menu-button");
+  SCM_ASSERT_COMMAND (arg2, SCM_ARG2, "widget-menu-button");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "widget-menu-button");
+  SCM_ASSERT_STRING (arg4, SCM_ARG4, "widget-menu-button");
+  SCM_ASSERT_BOOL (arg5, SCM_ARG5, "widget-menu-button");
+
+  widget in1= scm_to_widget (arg1);
+  command in2= scm_to_command (arg2);
+  string in3= scm_to_string (arg3);
+  string in4= scm_to_string (arg4);
+  bool in5= scm_to_bool (arg5);
+
+  // SCM_DEFER_INTS;
+  widget out= menu_button (in1, in2, in3, in4, in5);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3531,47 +3371,41 @@ tmg_widget_balloon (SCM arg1, SCM arg2) {
 }
 
 SCM
-tmg_widget_pulldown_button_lazy (SCM arg1, SCM arg2) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-pulldown-button-lazy");
-  SCM_ASSERT_MAKE_WIDGET (arg2, SCM_ARG2, "widget-pulldown-button-lazy");
-
-  widget in1= scm_to_widget (arg1);
-  make_widget in2= scm_to_make_widget (arg2);
-
+tmg_widget_empty () {
   // SCM_DEFER_INTS;
-  widget out= pulldown_button (in1, in2);
+  widget out= empty_widget ();
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
 }
 
 SCM
-tmg_widget_pullright_button_lazy (SCM arg1, SCM arg2) {
-  SCM_ASSERT_WIDGET (arg1, SCM_ARG1, "widget-pullright-button-lazy");
-  SCM_ASSERT_MAKE_WIDGET (arg2, SCM_ARG2, "widget-pullright-button-lazy");
+tmg_widget_text (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-text");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-text");
+  SCM_ASSERT_BOOL (arg3, SCM_ARG3, "widget-text");
+  SCM_ASSERT_STRING (arg4, SCM_ARG4, "widget-text");
 
-  widget in1= scm_to_widget (arg1);
-  make_widget in2= scm_to_make_widget (arg2);
-
-  // SCM_DEFER_INTS;
-  widget out= pullright_button (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return widget_to_scm (out);
-}
-
-SCM
-tmg_widget_wait (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "widget-wait");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-wait");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "widget-wait");
-
-  int in1= scm_to_int (arg1);
+  string in1= scm_to_string (arg1);
   int in2= scm_to_int (arg2);
-  string in3= scm_to_string (arg3);
+  bool in3= scm_to_bool (arg3);
+  string in4= scm_to_string (arg4);
 
   // SCM_DEFER_INTS;
-  widget out= wait_widget (in1, in2, in3);
+  widget out= text_widget (in1, in2, in3, in4);
+  // SCM_ALLOW_INTS;
+
+  return widget_to_scm (out);
+}
+
+SCM
+tmg_widget_xpm (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "widget-xpm");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  widget out= xpm_widget (in1);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3599,16 +3433,16 @@ tmg_widget_box (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5) {
 }
 
 SCM
-tmg_object_2make_widget (SCM arg1) {
-  SCM_ASSERT_OBJECT (arg1, SCM_ARG1, "object->make-widget");
+tmg_object_2promise_widget (SCM arg1) {
+  SCM_ASSERT_OBJECT (arg1, SCM_ARG1, "object->promise-widget");
 
   object in1= scm_to_object (arg1);
 
   // SCM_DEFER_INTS;
-  make_widget out= as_make_widget (in1);
+  promise_widget out= as_promise_widget (in1);
   // SCM_ALLOW_INTS;
 
-  return make_widget_to_scm (out);
+  return promise_widget_to_scm (out);
 }
 
 void
@@ -3635,6 +3469,13 @@ initialize_glue_basic () {
   scm_new_procedure ("math-group-members", (FN) tmg_math_group_members, 1, 0, 0);
   scm_new_procedure ("math-symbol-type", (FN) tmg_math_symbol_type, 1, 0, 0);
   scm_new_procedure ("object->command", (FN) tmg_object_2command, 1, 0, 0);
+  scm_new_procedure ("exec-delayed", (FN) tmg_exec_delayed, 1, 0, 0);
+  scm_new_procedure ("set-input-language", (FN) tmg_set_input_language, 1, 0, 0);
+  scm_new_procedure ("get-input-language", (FN) tmg_get_input_language, 0, 0, 0);
+  scm_new_procedure ("set-output-language", (FN) tmg_set_output_language, 1, 0, 0);
+  scm_new_procedure ("get-output-language", (FN) tmg_get_output_language, 0, 0, 0);
+  scm_new_procedure ("translate", (FN) tmg_translate, 3, 0, 0);
+  scm_new_procedure ("color", (FN) tmg_color, 1, 0, 0);
   scm_new_procedure ("tree->stree", (FN) tmg_tree_2stree, 1, 0, 0);
   scm_new_procedure ("stree->tree", (FN) tmg_stree_2tree, 1, 0, 0);
   scm_new_procedure ("tree->string", (FN) tmg_tree_2string, 1, 0, 0);
@@ -3843,33 +3684,18 @@ initialize_glue_basic () {
   scm_new_procedure ("connection-cmd", (FN) tmg_connection_cmd, 3, 0, 0);
   scm_new_procedure ("connection-write", (FN) tmg_connection_write, 3, 0, 0);
   scm_new_procedure ("connection-read", (FN) tmg_connection_read, 3, 0, 0);
-  scm_new_procedure ("widget-hlist", (FN) tmg_widget_hlist, 1, 0, 0);
-  scm_new_procedure ("widget-named-hlist", (FN) tmg_widget_named_hlist, 2, 0, 0);
-  scm_new_procedure ("widget-vlist", (FN) tmg_widget_vlist, 1, 0, 0);
-  scm_new_procedure ("widget-named-vlist", (FN) tmg_widget_named_vlist, 2, 0, 0);
+  scm_new_procedure ("widget-hmenu", (FN) tmg_widget_hmenu, 1, 0, 0);
   scm_new_procedure ("widget-vmenu", (FN) tmg_widget_vmenu, 1, 0, 0);
-  scm_new_procedure ("widget-tile", (FN) tmg_widget_tile, 2, 0, 0);
-  scm_new_procedure ("widget-named-tile", (FN) tmg_widget_named_tile, 3, 0, 0);
-  scm_new_procedure ("widget-harray", (FN) tmg_widget_harray, 2, 0, 0);
-  scm_new_procedure ("widget-named-harray", (FN) tmg_widget_named_harray, 3, 0, 0);
-  scm_new_procedure ("widget-switch", (FN) tmg_widget_switch, 2, 0, 0);
-  scm_new_procedure ("widget-switch-init", (FN) tmg_widget_switch_init, 3, 0, 0);
-  scm_new_procedure ("widget-optional", (FN) tmg_widget_optional, 1, 0, 0);
-  scm_new_procedure ("widget-optional-init", (FN) tmg_widget_optional_init, 2, 0, 0);
-  scm_new_procedure ("widget-glue", (FN) tmg_widget_glue, 4, 0, 0);
-  scm_new_procedure ("widget-separator", (FN) tmg_widget_separator, 3, 0, 0);
-  scm_new_procedure ("widget-text", (FN) tmg_widget_text, 3, 0, 0);
-  scm_new_procedure ("widget-xpm", (FN) tmg_widget_xpm, 2, 0, 0);
-  scm_new_procedure ("widget-menu-text", (FN) tmg_widget_menu_text, 4, 0, 0);
-  scm_new_procedure ("widget-command-button-1", (FN) tmg_widget_command_button_1, 3, 0, 0);
-  scm_new_procedure ("widget-command-button-2", (FN) tmg_widget_command_button_2, 3, 0, 0);
-  scm_new_procedure ("widget-command-button-3", (FN) tmg_widget_command_button_3, 6, 0, 0);
+  scm_new_procedure ("widget-tmenu", (FN) tmg_widget_tmenu, 2, 0, 0);
+  scm_new_procedure ("widget-separator", (FN) tmg_widget_separator, 1, 0, 0);
+  scm_new_procedure ("widget-menu-group", (FN) tmg_widget_menu_group, 2, 0, 0);
   scm_new_procedure ("widget-pulldown-button", (FN) tmg_widget_pulldown_button, 2, 0, 0);
   scm_new_procedure ("widget-pullright-button", (FN) tmg_widget_pullright_button, 2, 0, 0);
+  scm_new_procedure ("widget-menu-button", (FN) tmg_widget_menu_button, 5, 0, 0);
   scm_new_procedure ("widget-balloon", (FN) tmg_widget_balloon, 2, 0, 0);
-  scm_new_procedure ("widget-pulldown-button-lazy", (FN) tmg_widget_pulldown_button_lazy, 2, 0, 0);
-  scm_new_procedure ("widget-pullright-button-lazy", (FN) tmg_widget_pullright_button_lazy, 2, 0, 0);
-  scm_new_procedure ("widget-wait", (FN) tmg_widget_wait, 3, 0, 0);
+  scm_new_procedure ("widget-empty", (FN) tmg_widget_empty, 0, 0, 0);
+  scm_new_procedure ("widget-text", (FN) tmg_widget_text, 4, 0, 0);
+  scm_new_procedure ("widget-xpm", (FN) tmg_widget_xpm, 1, 0, 0);
   scm_new_procedure ("widget-box", (FN) tmg_widget_box, 5, 0, 0);
-  scm_new_procedure ("object->make-widget", (FN) tmg_object_2make_widget, 1, 0, 0);
+  scm_new_procedure ("object->promise-widget", (FN) tmg_object_2promise_widget, 1, 0, 0);
 }

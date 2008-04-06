@@ -11,15 +11,15 @@
 ******************************************************************************/
 
 #include "edit_main.hpp"
-#include "tm_widget.hpp"
 #include "tm_buffer.hpp"
 #include "file.hpp"
 #include "sys_utils.hpp"
-#include "PsDevice/printer.hpp"
+#include "printer.hpp"
 #include "convert.hpp"
 #include "connect.hpp"
 #include "typesetter.hpp"
 #include "drd_std.hpp"
+#include "message.hpp"
 #include <dlfcn.h>
 #include <setjmp.h>
 
@@ -28,16 +28,16 @@
 ******************************************************************************/
 
 editor_rep::editor_rep ():
-  attribute_widget_rep (dis),
+  simple_widget_rep (),
   drd (buf->abbr, std_drd), et (the_et), rp (buf->rp) {}
 
-editor_rep::editor_rep (server_rep* sv2, display dis, tm_buffer buf2):
-  attribute_widget_rep (dis),
+editor_rep::editor_rep (server_rep* sv2, tm_buffer buf2):
+  simple_widget_rep (),
   sv (sv2), buf (buf2), drd (buf->abbr, std_drd),
   et (the_et), rp (buf2->rp) {}
 
-edit_main_rep::edit_main_rep (server_rep* sv, display dis, tm_buffer buf):
-  editor_rep (sv, dis, buf), props (UNKNOWN)
+edit_main_rep::edit_main_rep (server_rep* sv, tm_buffer buf):
+  editor_rep (sv, buf), props (UNKNOWN)
 {
   notify_change (THE_TREE);
   tp= correct_cursor (et, rp * 0);
@@ -51,7 +51,7 @@ edit_main_rep::~edit_main_rep () {
 
 editor
 new_editor (server_rep* sv, tm_buffer buf) {
-  return new edit_main_rep (sv, current_display (), buf);
+  return new edit_main_rep (sv, buf);
 }
 
 /******************************************************************************
@@ -131,7 +131,7 @@ edit_main_rep::focus_on_this_editor () {
 
 void
 edit_main_rep::notify_page_change () {
-  if (attached ()) this << emit_invalidate_all ();
+  if (is_attached (this)) send_invalidate_all (this);
 }
 
 /******************************************************************************
@@ -167,7 +167,7 @@ edit_main_rep::print (url name, bool conform, int first, int last) {
 
   box the_box= typeset_as_document (env, subtree (et, rp), reverse (rp));
 
-  // Determine parameters for printer device
+  // Determine parameters for printer
 
   string page_type = env->get_string (PAGE_TYPE);
   double w         = env->page_width;
@@ -191,21 +191,21 @@ edit_main_rep::print (url name, bool conform, int first, int last) {
   // Print pages
 
   int i;
-  ps_device dev=
-    printer (dis, name, dpi, pages, page_type, landsc, w/cm, h/cm);
+  renderer ren=
+    printer (name, dpi, pages, page_type, landsc, w/cm, h/cm);
   for (i=start; i<end; i++) {
     tree bg= env->read (BG_COLOR);
-    dev->set_background_pattern (bg);
+    ren->set_background_pattern (bg);
     if (bg != "white")
-      dev->clear_pattern (0, (SI) -h, (SI) w, 0);
+      ren->clear_pattern (0, (SI) -h, (SI) w, 0);
 
     rectangles rs;
     the_box[0]->sx(i)= 0;
     the_box[0]->sy(i)= 0;
-    the_box[0][i]->redraw (dev, path (0), rs);
-    if (i<end-1) dev->next_page ();
+    the_box[0][i]->redraw (ren, path (0), rs);
+    if (i<end-1) ren->next_page ();
   }
-  delete dev;
+  delete ren;
 
   if (pdf) {
     ps2pdf (name, orig);
@@ -239,10 +239,10 @@ edit_main_rep::print_snippet (url name, tree t) {
   if (!ps) t= tree (WITH, MAGNIFICATION, "2", PAGE_WIDTH, "40cm", t);
   box b= typeset_as_box (env, t, path ());
   if (b->x4 - b->x3 >= 5*PIXEL && b->y4 - b->y3 >= 5*PIXEL) {
-    if (ps) make_eps (name, dis, b, dpi);
+    if (ps) make_eps (name, b, dpi);
     else {
       url temp= url_temp ("eps");
-      make_eps (temp, dis, b, dpi);
+      make_eps (temp, b, dpi);
       system ("convert", temp, name);
       ::remove (temp);
     }

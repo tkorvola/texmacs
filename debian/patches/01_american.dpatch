@@ -2,12 +2,15 @@
 ## 01_american.dpatch by Ralf Treinen <treinen@debian.org>
 ##
 ## DP: replace "english" by "american" in menus. #161588
+## DP:
+## DP: Kamaraju Kusumanchi updated this patch to merge with texmacs 1.0.6.14's
+## DP: source.
 
 @DPATCH@
-diff -urNad texmacs-1.0.5.8~/src/Resource/Dictionaries/dictionary.cpp texmacs-1.0.5.8/src/Resource/Dictionaries/dictionary.cpp
---- texmacs-1.0.5.8~/src/Resource/Dictionaries/dictionary.cpp	2005-09-22 09:00:45.000000000 +0200
-+++ texmacs-1.0.5.8/src/Resource/Dictionaries/dictionary.cpp	2005-09-23 05:29:38.138932923 +0200
-@@ -58,6 +58,8 @@
+diff -ru texmacs-1.0.6.14~/src/System/Language/dictionary.cpp texmacs-1.0.6.14/src/System/Language/dictionary.cpp
+--- texmacs-1.0.6.14~/src/System/Language/dictionary.cpp	2008-03-19 13:16:37.000000000 -0400
++++ texmacs-1.0.6.14/src/System/Language/dictionary.cpp	2008-04-03 19:37:51.000000000 -0400
+@@ -62,6 +62,8 @@
  
  dictionary
  load_dictionary (string from, string to) {
@@ -16,11 +19,10 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Dictionaries/dictionary.cpp texmacs-1.
    string name= from * "-" * to;
    if (dictionary::instances -> contains (name))
      return dictionary (name);
-diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.0.5.8/src/Resource/Languages/text_language.cpp
---- texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp	2005-09-22 09:00:45.000000000 +0200
-+++ texmacs-1.0.5.8/src/Resource/Languages/text_language.cpp	2005-09-23 05:31:17.812629565 +0200
-@@ -100,8 +100,9 @@
- locale_to_language (string s) {
+diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.14/src/System/Language/text_language.cpp
+--- texmacs-1.0.6.14~/src/System/Language/text_language.cpp	2008-03-19 13:16:37.000000000 -0400
++++ texmacs-1.0.6.14/src/System/Language/text_language.cpp	2008-04-03 19:42:41.000000000 -0400
+@@ -162,6 +162,7 @@
    if (N(s) > 5) s= s (0, 5);
    if (s == "en_GB") return "british";
    if (s == "zh_TW") return "taiwanese";
@@ -28,8 +30,7 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
    if (N(s) > 2) s= s (0, 2);
    if (s == "bg") return "bulgarian";
    if (s == "zh") return "chinese";
-   if (s == "cs") return "czech";
-@@ -119,7 +120,7 @@
+@@ -184,7 +185,7 @@
    if (s == "es") return "spanish";
    if (s == "sv") return "swedish";
    if (s == "uk") return "ukrainian";
@@ -38,7 +39,7 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
  }
  
  string
-@@ -157,7 +158,7 @@
+@@ -226,7 +227,7 @@
    if (env_lan != "") return locale_to_language (env_lan);
    env_lan= get_env ("GDM_LANG");
    if (env_lan != "") return locale_to_language (env_lan);
@@ -47,9 +48,31 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
  }
  
  static string
-
---- texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm	2006-05-11 17:47:27.000000000 +0200
-+++ texmacs-1.0.5.8/TeXmacs/progs/generic/document-newmenu.scm	2006-05-12 22:04:38.000000000 +0200
+diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm
+--- texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm	2008-03-19 13:16:36.000000000 -0400
++++ texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm	2008-04-03 19:43:49.000000000 -0400
+@@ -84,6 +84,10 @@
+       ("Minimal" (init-env "src-close" "minimal"))))
+ 
+ (menu-bind global-language-menu
++  ("American"
++   (begin
++     (init-language "american")
++     (set-output-language "american")))
+   ("British"
+    (begin
+      (init-language "british")
+@@ -109,10 +113,6 @@
+    (begin
+      (init-language "dutch")
+      (set-output-language "dutch")))
+-  ("English"
+-   (begin
+-     (init-language "english")
+-     (set-output-language "english")))
+   ("Finnish"
+    (begin
+      (init-language "finnish")
 @@ -310,6 +310,7 @@
        (-> "Language"
  	  ("Default" (init-default "language"))
@@ -66,34 +89,9 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
  	  ("Finnish" (init-language "finnish"))
  	  ("French" (init-language "french"))
  	  ("German" (init-language "german"))
-
---- texmacs-1.0.5.8.orig/TeXmacs/progs/generic/document-menu.scm
-+++ texmacs-1.0.5.8/TeXmacs/progs/generic/document-menu.scm
-@@ -30,6 +30,10 @@
-       ("Minimal" (init-env "src-close" "minimal"))))
- 
- (menu-bind global-language-menu
-+  ("American"
-+   (begin
-+     (init-language "american")
-+     (set-output-language "american")))
-   ("British"
-    (begin
-      (init-language "british")
-@@ -50,10 +54,6 @@
-    (begin
-      (init-language "dutch")
-      (set-output-language "dutch")))
--  ("English"
--   (begin
--     (init-language "english")
--     (set-output-language "english")))
-   ("Finnish"
-    (begin
-      (init-language "finnish")
-
---- TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm-orig	2006-05-12 22:17:46.000000000 +0200
-+++ TeXmacs-1.0.6.1-src/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2006-05-12 22:17:24.000000000 +0200
+diff -ru texmacs-1.0.6.14~/TeXmacs/progs/texmacs/menus/preferences-menu.scm texmacs-1.0.6.14/TeXmacs/progs/texmacs/menus/preferences-menu.scm
+--- texmacs-1.0.6.14~/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2008-03-19 13:16:36.000000000 -0400
++++ texmacs-1.0.6.14/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2008-04-03 19:43:49.000000000 -0400
 @@ -69,13 +69,13 @@
  	      "1" "2" "3" "4" "5" "7" "10" *))
      ---
@@ -109,11 +107,10 @@ diff -urNad texmacs-1.0.5.8~/src/Resource/Languages/text_language.cpp texmacs-1.
  	  ("Finnish" "finnish")
  	  ("French" "french")
  	  ("German" "german")
-
-diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0.5.8/TeXmacs/progs/text/format-text-menu.scm
---- texmacs-1.0.5.8~/TeXmacs/progs/text/format-text-menu.scm	2005-09-23 05:20:29.000000000 +0200
-+++ texmacs-1.0.5.8/TeXmacs/progs/text/format-text-menu.scm	2005-09-23 05:36:49.482072926 +0200
-@@ -235,6 +235,7 @@
+diff -ru texmacs-1.0.6.14~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0.6.14/TeXmacs/progs/text/format-text-menu.scm
+--- texmacs-1.0.6.14~/TeXmacs/progs/text/format-text-menu.scm	2008-03-19 13:16:36.000000000 -0400
++++ texmacs-1.0.6.14/TeXmacs/progs/text/format-text-menu.scm	2008-04-03 19:43:49.000000000 -0400
+@@ -244,6 +244,7 @@
  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
  
  (menu-bind text-language-menu
@@ -121,7 +118,7 @@ diff -urNad texmacs-1.0.5.8~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0
    ("British" (make-with "language" "british"))
    ("Bulgarian"
     (begin
-@@ -243,7 +244,6 @@
+@@ -257,7 +258,6 @@
    ("Czech" (make-with "language" "czech"))
    ("Danish" (make-with "language" "danish"))
    ("Dutch" (make-with "language" "dutch"))

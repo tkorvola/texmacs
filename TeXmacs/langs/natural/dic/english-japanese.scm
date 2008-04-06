@@ -1269,7 +1269,7 @@
 ("ternary" "")
 ("test" "")
 ("tex" "")
-("text" "テキスト")
+("text" "文書")
 ("text font" "")
 ("text height correction" "")
 ("text width" "")
