@@ -1,3 +1,12 @@
+texmacs (1:1.0.6.15-1) unstable; urgency=low
+
+  [Kamaraju Kusumanchi <kamaraju@gmail.com>]
+  * New upstream release
+  [kohda]
+  * Fixed dependency on locate. (Closes: #461118, #489508)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 08 Sep 2008 13:03:24 +0900
+
 texmacs (1:1.0.6.14-1) unstable; urgency=low
 
   [Kamaraju Kusumanchi <kamaraju@gmail.com>]
