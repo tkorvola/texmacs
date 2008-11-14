@@ -41,10 +41,10 @@
    
   ;; asymptotic relations by Joris
   (nasymp "\\not\\asymp")
-  (asympasymp "\\asymp\\!\\!\\!-")
-  (nasympasymp "\\not\\asymp\\!\\!\\!-")
-  (simsim "\\approx\\!\\!\\!-")
-  (nsimsim "\\not\\approx\\!\\!\\!-")
+  (asympasymp "{\\asymp\\!\\!\\!\\!\\!\\!-}")
+  (nasympasymp "{\\not\\asymp\\!\\!\\!\\!\\!\\!-}")
+  (simsim "{\\approx\\!\\!\\!\\!\\!\\!-}")
+  (nsimsim "{\\not\\approx\\!\\!\\!\\!\\!\\!-}")
   (npreccurlyeq "\\not\\preccurlyeq")
   (precprec "\\prec\\!\\!\\!\\prec")
   (precpreceq "\\preceq\\!\\!\\!\\preceq")
@@ -249,7 +249,7 @@
   ("elsequation*" ((!begin "eqnarray*") (!append --- "&&")))
   ("theglossary"
    ((!begin "list" "" (!append "\\setlength{\\labelwidth}{6.5em}"
-			       "\\setlength{\\leftindent}{7em}"
+			       "\\setlength{\\leftmargin}{7em}"
 			       "\\small")) ---)))
 
 (drd-table latex-texmacs-env-arity%

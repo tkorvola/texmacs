@@ -1,3 +1,16 @@
+texmacs (1:1.0.7-1) experimental; urgency=low
+
+  [Kamaraju Kusumanchi <kamaraju@gmail.com>]
+  * New upstream release
+  [kohda]
+  * Fixed texmacs-common.menu (Appls->Applications) and removed dependency 
+    on gs-gpl.
+  * Changed dependency on obsolete xbase-clients to "x11-apps, 
+    x11-session-utils, x11-utils".  It is not clear for me if "x11-xfs-utils,
+    x11-xkb-utils, x11-xserver-utils, xauth, xinit" are necessary or not.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Sat, 14 Nov 2008 17:27:31 +0900
+
 texmacs (1:1.0.6.15-1) unstable; urgency=low
 
   [Kamaraju Kusumanchi <kamaraju@gmail.com>]

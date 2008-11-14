@@ -557,7 +557,7 @@ x_gui_rep::check_event (int type) {
   switch (type) {
   case INTERRUPT_EVENT:
     if (interrupted) return true;
-    else  {
+    else {
       time_t now= texmacs_time ();
       if (now - interrupt_time < 0) return false;
       else interrupt_time= now + (100 / (XPending (dpy) + 1));
@@ -602,6 +602,10 @@ show_help_balloon (widget wid, SI x, SI y) {
 void
 show_wait_indicator (widget w, string message, string arg) {
   the_gui->show_wait_indicator (w, message, arg);
+}
+
+void
+needs_update () {
 }
 
 bool
