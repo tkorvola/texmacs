@@ -1,3 +1,9 @@
+texmacs (1:1.0.7-2) unstable; urgency=low
+
+  * Re-packaged for migrating to unstable.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Thu, 12 Mar 2009 09:54:21 +0900
+
 texmacs (1:1.0.7-1) experimental; urgency=low
 
   [Kamaraju Kusumanchi <kamaraju@gmail.com>]
