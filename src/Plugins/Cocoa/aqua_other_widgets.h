@@ -4,10 +4,9 @@
 * DESCRIPTION: some aqua widgets class declarations
 * COPYRIGHT  : (C) 2007  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef AQUA_OTHER_WIDGETS_H
@@ -32,8 +31,10 @@ public:
   aqua_widget int_prompt;
   aqua_widget int_input;
 
+  bool visibility[5]; 
+
 public:
-  aqua_tm_widget_rep ();
+  aqua_tm_widget_rep (int mask = 0);
   ~aqua_tm_widget_rep ();
 	
 	virtual void send (slot s, blackbox val);
@@ -47,6 +48,7 @@ public:
 	virtual widget plain_window_widget (string s);
 	
 	void layout();
+  void updateVisibility();
   void do_interactive_prompt();
 };
 

@@ -4,10 +4,9 @@
 * DESCRIPTION: animations
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Boxes/composite.hpp"
@@ -149,9 +148,7 @@ public:
 anim_compose_box_rep::anim_compose_box_rep (path ip, array<box> bs2):
   box_rep (ip), bs (bs2), cum_len (N(bs))
 {
-  if (N(bs) == 0)
-    fatal_error ("Empty animation",
-		 "anim_compose_box_rep::anim_compose_box_rep");
+  ASSERT (N(bs) != 0, "empty animation");
 
   started = false;
   finished= false;
@@ -560,32 +557,32 @@ add_frames (array<box>& a, path ip, url u, int w, int h, int msecs) {
 
 box
 anim_constant_box (path ip, box b, int len) {
-  return new anim_constant_box_rep (ip, b, len);
+  return tm_new<anim_constant_box_rep> (ip, b, len);
 }
 
 box
 anim_compose_box (path ip, array<box> bs) {
-  return new anim_compose_box_rep (ip, bs);
+  return tm_new<anim_compose_box_rep> (ip, bs);
 }
 
 box
 anim_repeat_box (path ip, box b) {
-  return new anim_repeat_box_rep (ip, b);
+  return tm_new<anim_repeat_box_rep> (ip, b);
 }
 
 box
 anim_translate_box (path ip, box b, int len, SI sx, SI sy, SI ex, SI ey) {
-  return new anim_translate_box_rep (ip, b, len, sx, sy, ex, ey);
+  return tm_new<anim_translate_box_rep> (ip, b, len, sx, sy, ex, ey);
 }
 
 box
 anim_progressive_box (path ip, box b, int len, rectangle r1, rectangle r2) {
-  return new anim_progressive_box_rep (ip, b, len, r1, r2);
+  return tm_new<anim_progressive_box_rep> (ip, b, len, r1, r2);
 }
 
 box
 sound_box (path ip, url u, SI h) {
-  return new sound_box_rep (ip, u, h);
+  return tm_new<sound_box_rep> (ip, u, h);
 }
 
 box

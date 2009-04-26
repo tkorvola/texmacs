@@ -4,10 +4,9 @@
 * DESCRIPTION: Lazy typesetting of various primitives
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef LAZY_TYPESET_H
@@ -27,7 +26,7 @@ struct lazy_document_rep: public lazy_rep {
 struct lazy_document {
   EXTEND_NULL(lazy,lazy_document);
   inline lazy_document (edit_env env, tree t, path ip):
-    rep (new lazy_document_rep (env, t, ip)) { rep->ref_count= 1; }
+    rep (tm_new<lazy_document_rep> (env, t, ip)) { rep->ref_count= 1; }
 };
 EXTEND_NULL_CODE(lazy,lazy_document);
 
@@ -46,10 +45,10 @@ struct lazy_surround_rep: public lazy_rep {
 struct lazy_surround {
   EXTEND_NULL(lazy,lazy_surround);
   inline lazy_surround (edit_env env, tree t, path ip):
-    rep (new lazy_surround_rep (env, t, ip)) { rep->ref_count= 1; }
+    rep (tm_new<lazy_surround_rep> (env, t, ip)) { rep->ref_count= 1; }
   inline lazy_surround (array<line_item> a, array<line_item> b,
 			lazy par, path ip):
-    rep (new lazy_surround_rep (a, b, par, ip)) { rep->ref_count= 1; }
+    rep (tm_new<lazy_surround_rep> (a, b, par, ip)) { rep->ref_count= 1; }
 };
 EXTEND_NULL_CODE(lazy,lazy_surround);
 

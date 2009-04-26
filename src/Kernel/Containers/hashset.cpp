@@ -4,10 +4,9 @@
 * DESCRIPTION: fixed size hashsets with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef HASHSET_CC
@@ -20,7 +19,7 @@ hashset_rep<T>::resize (int n2) {
   int oldn= n;
   list<T>* olda= a;
   n= n2;
-  a= new list<T>[n];
+  a= tm_new_array<list<T> > (n);
   for (i=0; i<oldn; i++) {
     list<T> l(olda[i]);
     while (!is_nil(l)) {
@@ -29,7 +28,7 @@ hashset_rep<T>::resize (int n2) {
       l=l->next;
     }
   }
-  delete[] olda;
+  tm_delete_array (olda);
 }
 
 template<class T> static T*

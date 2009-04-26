@@ -4,10 +4,9 @@
 * DESCRIPTION: Vertical formatting of paragraphs
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Stack/stacker.hpp"
@@ -345,7 +344,7 @@ box
 typeset_as_stack (edit_env env, tree t, path ip) {
   // cout << "Typeset as stack " << t << "\n";
   int i, n= N(t);
-  stacker sss= new stacker_rep ();
+  stacker sss= tm_new<stacker_rep> ();
   SI sep       = env->get_length (PAR_SEP);
   SI hor_sep   = env->get_length (PAR_HOR_SEP);
   SI ver_sep   = env->get_length (PAR_VER_SEP);
@@ -365,7 +364,7 @@ typeset_as_stack (edit_env env, tree t, path ip) {
     lines_ht[i]= item->spc->def;
   }
 
-  delete sss;
+  tm_delete (sss);
   box b= stack_box (ip, lines_bx, lines_ht);
   SI dy= n==0? 0: b[0]->y2;
   return move_box (ip, stack_box (ip, lines_bx, lines_ht), 0, dy);

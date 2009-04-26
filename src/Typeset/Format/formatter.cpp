@@ -6,10 +6,9 @@
 *              with new formatting information as a parameter
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "formatter.hpp"
@@ -24,34 +23,34 @@ int lazy_count= 0;
 
 format
 make_format_none () {
-  return new format_none_rep ();
+  return tm_new<format_none_rep> ();
 }
 
 format
 make_format_width (SI width) {
-  return new format_width_rep (width);
+  return tm_new<format_width_rep> (width);
 }
 
 format
 make_format_cell (SI width, int vpos, SI depth, SI height) {
-  return new format_cell_rep (width, vpos, depth, height);
+  return tm_new<format_cell_rep> (width, vpos, depth, height);
 }
 
 format
 make_format_vstream (SI w, array<line_item> bef, array<line_item> aft) {
-  return new format_vstream_rep (w, bef, aft);
+  return tm_new<format_vstream_rep> (w, bef, aft);
 }
 
 /*
 format
 make_query_width () {
-  return new format_none_rep (QUERY_WIDTH);
+  return tm_new<format_none_rep> (QUERY_WIDTH);
 }
 */
 
 format
 make_query_vstream_width (array<line_item> bef, array<line_item> aft) {
-  return new query_vstream_width_rep (bef, aft);
+  return tm_new<query_vstream_width_rep> (bef, aft);
 }
 
 /******************************************************************************
@@ -76,23 +75,23 @@ lazy_rep::produce (lazy_type request, format fm) {
 
   cout << "\nThe lazy structure was " << ((tree) (*this)) << "\n";
   cout << "The format was " << ((tree) fm) << "\n";
-  fatal_error ("invalid production", "lazy_rep::produce");
-  return lazy (); // avoids error message when C++ compiler behaves badly
+  FAILED ("invalid production");
+  return lazy ();
 }
 
 format
 lazy_rep::query (lazy_type request, format fm) {
   cout << "\nThe lazy structure was " << ((tree) (*this)) << "\n";
   cout << "The format was " << ((tree) fm) << "\n";
-  fatal_error ("invalid query", "lazy_rep::query");
-  return format (); // avoids error message when C++ compiler behaves badly
+  FAILED ("invalid query");
+  return format ();
 }
 
 void
 lazy_rep::append (lazy lz) {
   (void) lz;
   cout << "\nThe lazy structure was " << ((tree) (*this)) << "\n";
-  fatal_error ("lazy structure is not a stream", "lazy_rep::append");
+  FAILED ("lazy structure is not a stream");
 }
 
 struct lazy_box_rep: public lazy_rep {
@@ -114,5 +113,5 @@ lazy::operator box () {
 
 lazy
 make_lazy_box (box b) {
-  return new lazy_box_rep (b);
+  return tm_new<lazy_box_rep> (b);
 }

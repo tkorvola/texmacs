@@ -4,10 +4,9 @@
 * DESCRIPTION: Initialization of TeXmacs
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "boot.hpp"
@@ -87,8 +86,7 @@ init_main_paths () {
     cerr << "TeXmacs] 'TEXMACS_HOME_PATH' could not be set to '~/.TeXmacs'.\n";
     cerr << "TeXmacs] You may try to set this environment variable manually\n";
     cerr << "TeXmacs]\n";
-    fatal_error ("Installation problem",
-	         "init_main_paths", "init_texmacs.cpp");
+    FAILED ("installation problem");
     exit (1);
   }
 }
@@ -137,7 +135,7 @@ init_user_dirs () {
   make_dir ("$TEXMACS_HOME_PATH/system/cache");
   make_dir ("$TEXMACS_HOME_PATH/system/tmp");
   make_dir ("$TEXMACS_HOME_PATH/texts");
-  system ("chmod -f 700", "$TEXMACS_HOME_PATH/system");
+  change_mode ("$TEXMACS_HOME_PATH/system", 7 << 6);
   remove (url ("$TEXMACS_HOME_PATH/system/tmp") * url_wildcard ("*"));
 }
 
@@ -160,8 +158,7 @@ init_guile () {
     cerr << "TeXmacs] be readable and in the directory $TEXMACS_PATH/progs\n";
     cerr << "TeXmacs] or in the directory $GUILE_LOAD_PATH\n";
     cerr << "TeXmacs]\n";
-    fatal_error ("Guile could not be found",
-	         "init_guile", "init_texmacs.cpp");
+    FAILED ("guile could not be found");
   }
 
   /*
@@ -191,8 +188,7 @@ init_guile () {
     set_env_path ("GUILE_LOAD_PATH", guile_path);
     if (!exists ("$GUILE_LOAD_PATH/ice-9/boot-9.scm")) {
       cerr << "\nGUILE_LOAD_PATH=" << guile_path << "\n";
-      fatal_error ("guile seems not to be installed on your system",
-		   "install_texmacs");
+      FAILED ("guile seems not to be installed on your system");
     }
   }
   */
@@ -272,7 +268,7 @@ init_env_vars () {
 static void
 init_misc () {
   // Test whether 'which' works
-#ifdef OS_WIN32
+#if defined(__MINGW__) || defined(__MINGW32__) || defined (OS_WIN32)
   use_which = false;
 #else
   use_which= (var_eval_system ("which texmacs 2> /dev/null") != "");
@@ -359,8 +355,7 @@ setup_texmacs () {
     cerr << "Please give me full access control over this file and\n";
     cerr << "rerun 'TeXmacs'.\n";
     cerr << HRULE;
-    fatal_error ("Unable to write settings",
-		 "setup_texmacs", "init_texmacs.cpp");
+    FAILED ("unable to write settings");
   }
   
   cerr << HRULE;

@@ -5,10 +5,9 @@
 ;; DESCRIPTION : Building basic glue
 ;; COPYRIGHT   : (C) 1999  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public licence and comes WITHOUT
-;; ANY WARRENTY WHATSOEVER. See the file $TEXMACS_PATH/LICENCE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -21,6 +20,7 @@
   (texmacs-version-release texmacs_version (string string))
   (version-before? version_inf (bool string string))
   (os-win32? os_win32 (bool))
+  (os-mingw? os_mingw (bool))
   (x-gui? gui_is_x (bool))
   (qt-gui? gui_is_qt (bool))
   (win32-display win32_display (void string))
@@ -34,6 +34,7 @@
   (var-eval-system var_eval_system (string string))
   (get-locale-language get_locale_language (string))
   (texmacs-time texmacs_time (int))
+  (texmacs-memory mem_used (int))
   (bench-print bench_print (void string))
   (bench-print-all bench_print (void))
   (system-wait system_wait (void string string))
@@ -80,6 +81,7 @@
   (tree-load-inclusion load_inclusion (tree url))
   (tree-as-string var_as_string (string tree))
   (tree-extents tree_extents (tree content))
+  (tree-empty? is_empty (bool content))
 
   (tree-assign tree_assign (tree tree content))
   (tree-var-insert tree_insert (tree tree int content))
@@ -101,8 +103,14 @@
   (path-previous previous_valid (path content path))
   (path-next-word next_word (path content path))
   (path-previous-word previous_word (path content path))
+  (path-next-node next_node (path content path))
+  (path-previous-node previous_node (path content path))
   (path-next-tag next_tag (path content path scheme_tree))
   (path-previous-tag previous_tag (path content path scheme_tree))
+  (path-next-tag-same-argument next_tag_same_argument
+			       (path content path scheme_tree))
+  (path-previous-tag-same-argument previous_tag_same_argument
+				   (path content path scheme_tree))
   (path-next-argument next_argument (path content path))
   (path-previous-argument previous_argument (path content path))
 
@@ -213,7 +221,6 @@
   (string-load string_load (string url))
   (system-move move (void url url))
   (system-copy copy (void url url))
-  (system-append append (void url url))
   (system-remove remove (void url))
   (system-mkdir mkdir (void url))
   (system-search-score search_score (int url array_string))
@@ -277,13 +284,13 @@
   (enter-secure-mode enter_secure_mode (void))
 
   ;; connections to extern systems
-  (connection-declared? connection_declared (bool string))
+  (connection-start connection_start (string string string))
   (connection-status connection_status (int string string))
-  (connection-start connection_start (string string string bool))
-  (connection-eval connection_eval (tree string string content))
-  (connection-cmd connection_cmd (tree string string string))
   (connection-write connection_write (void string string content))
-  (connection-read connection_read (tree string string string))
+  (connection-cmd connection_cmd (tree string string string))
+  (connection-eval connection_eval (tree string string content))
+  (connection-interrupt connection_interrupt (void string string))
+  (connection-stop connection_stop (void string string))
 
   ;; widgets
   (widget-hmenu horizontal_menu (widget array_widget))

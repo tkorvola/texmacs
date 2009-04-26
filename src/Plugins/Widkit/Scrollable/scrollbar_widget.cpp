@@ -4,10 +4,9 @@
 * DESCRIPTION: Horizontal and vertical scrollbars
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Widkit/attribute_widget.hpp"
@@ -123,17 +122,18 @@ hor_scrollbar_widget_rep::encode_position (SI x) {
 
 void
 hor_scrollbar_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
+  renderer ren= win->get_renderer ();
   SI X1, X2;
   decode_position (X1, X2);
-  layout_dark (win, 0, 0, w, h);
-  layout_lower (win, 0, 0, w, h); 
-  layout_default (win, X1, PIXEL, X2, h-PIXEL);
-  layout_higher  (win, X1, PIXEL, X2, h-PIXEL);
+  layout_dark (ren, 0, 0, w, h);
+  layout_lower (ren, 0, 0, w, h); 
+  layout_default (ren, X1, PIXEL, X2, h-PIXEL);
+  layout_higher  (ren, X1, PIXEL, X2, h-PIXEL);
 
   SI aw= (((h/PIXEL)*3)/4)*PIXEL;
   SI ah= h-4*PIXEL;
-  layout_left_arrow (win, 2*PIXEL, 2*PIXEL, aw, ah);
-  layout_right_arrow (win, w- 2*PIXEL- aw, 2*PIXEL, aw, ah);
+  layout_left_arrow (ren, 2*PIXEL, 2*PIXEL, aw, ah);
+  layout_right_arrow (ren, w- 2*PIXEL- aw, 2*PIXEL, aw, ah);
 }
 
 void
@@ -206,8 +206,7 @@ hor_scrollbar_widget_rep::handle_alarm (alarm_event ev) {
 
 void
 hor_scrollbar_widget_rep::handle_scroll (scroll_event ev) {
-  if (ev->which != "this")
-    fatal_error ("Invalid scroll", "hor_scrollbar_widget_rep::handle_scroll");
+  if (ev->which != "this") WK_FAILED ("invalid scroll");
   ref << emit_hor_scroll (ev->c1, ev->c2, ev->c3);
 }
 
@@ -270,17 +269,18 @@ ver_scrollbar_widget_rep::encode_position (SI y) {
 
 void
 ver_scrollbar_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
+  renderer ren= win->get_renderer ();
   SI Y1, Y2;
   decode_position (Y1, Y2);
-  layout_dark (win, 0, 0, w, h);
-  layout_lower (win, 0, 0, w, h); 
-  layout_default (win, PIXEL, Y1, w- PIXEL, Y2);
-  layout_higher (win, PIXEL, Y1, w- PIXEL, Y2);
+  layout_dark (ren, 0, 0, w, h);
+  layout_lower (ren, 0, 0, w, h); 
+  layout_default (ren, PIXEL, Y1, w- PIXEL, Y2);
+  layout_higher (ren, PIXEL, Y1, w- PIXEL, Y2);
 
   SI aw= w-4*PIXEL;
   SI ah= (((w/PIXEL)*3)/4)*PIXEL;
-  layout_up_arrow (win, 2*PIXEL, h- 2*PIXEL- ah, aw, ah);
-  layout_down_arrow (win, 2*PIXEL, 2*PIXEL, aw, ah);
+  layout_up_arrow (ren, 2*PIXEL, h- 2*PIXEL- ah, aw, ah);
+  layout_down_arrow (ren, 2*PIXEL, 2*PIXEL, aw, ah);
 }
 
 void
@@ -353,7 +353,6 @@ ver_scrollbar_widget_rep::handle_alarm (alarm_event ev) {
 
 void
 ver_scrollbar_widget_rep::handle_scroll (scroll_event ev) {
-  if (ev->which != "this")
-    fatal_error ("Invalid scroll", "ver_scrollbar_widget_rep::handle_scroll");
+  if (ev->which != "this") WK_FAILED ("invalid scroll");
   ref << emit_ver_scroll (ev->c1, ev->c2, ev->c3);
 }

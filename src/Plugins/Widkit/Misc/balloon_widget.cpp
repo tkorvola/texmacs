@@ -4,10 +4,9 @@
 * DESCRIPTION: Balloon widgets for showing help
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "window.hpp"
@@ -121,13 +120,14 @@ balloon_decoration_widget_rep::handle_position (position_event ev) {
 void
 balloon_decoration_widget_rep::handle_repaint (repaint_event ev) {
   (void) ev;
-  win->set_background (rgb_color (255, 255, 160));
-  win->clear (0, 0, w, h);
-  win->set_color (black);
-  win->line (0, 0, w-PIXEL, 0);
-  win->line (0, h-PIXEL, w-PIXEL, h-PIXEL);
-  win->line (0, 0, 0, h);
-  win->line (w-PIXEL, 0, w-PIXEL, h-PIXEL);
+  renderer ren= win->get_renderer ();
+  ren->set_background (rgb_color (255, 255, 160));
+  ren->clear (0, 0, w, h);
+  ren->set_color (black);
+  ren->line (0, 0, w-PIXEL, 0);
+  ren->line (0, h-PIXEL, w-PIXEL, h-PIXEL);
+  ren->line (0, 0, 0, h);
+  ren->line (w-PIXEL, 0, w-PIXEL, h-PIXEL);
 }
 
 /******************************************************************************
@@ -136,5 +136,5 @@ balloon_decoration_widget_rep::handle_repaint (repaint_event ev) {
 
 wk_widget
 balloon_widget (wk_widget w, wk_widget help) {
-  return new balloon_widget_rep (w, new balloon_decoration_widget_rep (help));
+  return tm_new<balloon_widget_rep> (w, tm_new<balloon_decoration_widget_rep> (help));
 }

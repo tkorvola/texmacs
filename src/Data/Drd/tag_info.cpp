@@ -4,10 +4,9 @@
 * DESCRIPTION: DRD information about tags
 * COPYRIGHT  : (C) 2003  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tag_info.hpp"
@@ -164,24 +163,24 @@ tag_info_rep::tag_info_rep (int a, int x, int am, int cm, bool frozen):
 }
 
 tag_info::tag_info (parent_info pi, array<child_info> ci, tree extra) {
-  rep= new tag_info_rep (pi, ci, extra);
+  rep= tm_new<tag_info_rep> (pi, ci, extra);
 }
 
 tag_info::tag_info (int a, int x, int am, int cm, bool frozen) {
-  rep= new tag_info_rep (a, x, am, cm, frozen);
+  rep= tm_new<tag_info_rep> (a, x, am, cm, frozen);
 }
 
 tag_info::tag_info (tree t) {
   if ((!is_func (t, TUPLE)) || (N(t)<2) || (L(t[1]) != TUPLE)) {
     cerr << "\nt= " << t << "\n";
-    fatal_error ("Bad tag_info", "tag_info::tag_info (tree)");
+    FAILED ("bad tag_info");
   }
   parent_info pi (as_string (t[0]));
   int i, n= N(t[1]);
   array<child_info> ci (n);
   for (i=0; i<n; i++)
     ci[i]= as_string (t[1][i]);
-  rep= new tag_info_rep (pi, ci, N(t)==3? t[2]: tree (""));
+  rep= tm_new<tag_info_rep> (pi, ci, N(t)==3? t[2]: tree (""));
 }
 
 tag_info::operator tree () {

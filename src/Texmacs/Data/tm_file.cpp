@@ -4,10 +4,9 @@
 * DESCRIPTION: Loading and saving TeXmacs files
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tm_data.hpp"
@@ -57,7 +56,7 @@ tm_data_rep::load_buffer (url u, string fm, int where, bool autosave_flag) {
 	case 0: new_buffer_in_this_window (v, doc); break;
 	case 1: new_buffer_in_new_window (v, doc); break;
 	case 2: new_buffer (v, doc); break;
-	default: fatal_error ("Bad value for 'where'", "load_buffer");
+	default: FAILED ("bad value for 'where'");
 	}
       }
     if (!no_bufs ())
@@ -84,7 +83,7 @@ tm_data_rep::load_buffer (url u, string fm, int where, bool autosave_flag) {
   case 0: new_buffer_in_this_window (v, doc); break;
   case 1: new_buffer_in_new_window (v, doc); break;
   case 2: new_buffer (v, doc); break;
-  default: fatal_error ("Bad value for 'where'", "load_buffer");
+  default: FAILED ("bad value for 'where'");
   }
   nr= find_buffer (v);
   if (nr != -1) {

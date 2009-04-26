@@ -4,10 +4,9 @@
 * DESCRIPTION: grids for the graphics
 * COPYRIGHT  : (C) 2003  Henri Lesourd
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "grid.hpp"
@@ -106,7 +105,7 @@ empty_grid_rep::find_closest_point (point p, point pmin, point pmax) {
 
 grid
 empty_grid () {
-  return new empty_grid_rep ();
+  return tm_new<empty_grid_rep> ();
 }
 
 /******************************************************************************
@@ -207,7 +206,7 @@ cartesian_rep::find_closest_point (point p, point pmin, point pmax) {
 
 grid
 cartesian (array<SI> subd, array<string> col, point o, double step) {
-  return new cartesian_rep (subd, col, o, step);
+  return tm_new<cartesian_rep> (subd, col, o, step);
 }
 
 /******************************************************************************
@@ -330,7 +329,7 @@ polar_rep::find_closest_point (point p, point pmin, point pmax) {
 
 grid
 polar (array<SI> subd, array<string> col, point o, double step, SI astep) {
-  return new polar_rep (subd, col, o, step, astep);
+  return tm_new<polar_rep> (subd, col, o, step, astep);
 }
 
 /******************************************************************************
@@ -445,7 +444,7 @@ logarithmic_rep::find_closest_point (point p, point pmin, point pmax) {
 
 grid
 logarithmic (array<SI> subd, array<string> col, point o, double step, SI base) {
-  return new logarithmic_rep (subd, col, o, step, base);
+  return tm_new<logarithmic_rep> (subd, col, o, step, base);
 }
 
 /******************************************************************************

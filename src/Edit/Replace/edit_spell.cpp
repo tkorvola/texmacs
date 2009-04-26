@@ -4,16 +4,26 @@
 * DESCRIPTION: spell checker based on ispell
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
-#include "Ispell/ispell.hpp"
 #include "Replace/edit_replace.hpp"
 #include "Interface/edit_interface.hpp"
+
+#ifdef OS_MACOS
+#include "MacOS/mac_spellservice.h"
+#define ispell_start mac_spell_start
+#define ispell_check mac_spell_check
+#define ispell_accept mac_spell_accept
+#define ispell_insert mac_spell_insert
+#define ispell_done mac_spell_done
+#else
+#include "Ispell/ispell.hpp"
+#endif
+
 
 /******************************************************************************
 * Start and end spell checking

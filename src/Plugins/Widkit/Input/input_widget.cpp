@@ -4,15 +4,15 @@
 * DESCRIPTION: Input of data by the user in textual form
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
 #include "font.hpp"
 #include "file.hpp"
+#include "window.hpp"
 #include "Widkit/attribute_widget.hpp"
 #include "Widkit/layout.hpp"
 
@@ -140,6 +140,7 @@ input_widget_rep::handle_get_size (get_size_event ev) {
 
 void
 input_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
+  renderer ren= win->get_renderer ();
   update_draw_s (); 
 
   metric ex;
@@ -160,24 +161,24 @@ input_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
   current -= scroll;
 
   if (got_focus && hilit) {
-    layout_dark (win, 0, 0, w, h);
-    layout_lower (win, 0, 0, w, h);
+    layout_dark (ren, 0, 0, w, h);
+    layout_lower (ren, 0, 0, w, h);
   }
-  else layout_default (win, 0, 0, w, h);
-  win->set_color (black);
-  win->set_shrinking_factor (SHRINK);
-  fn->var_draw (win, draw_s, dw- left, dh- bottom);
+  else layout_default (ren, 0, 0, w, h);
+  ren->set_color (black);
+  ren->set_shrinking_factor (SHRINK);
+  fn->var_draw (ren, draw_s, dw- left, dh- bottom);
   if (got_focus) {
     SI pixel= SHRINK*PIXEL;
-    win->set_color (red);
-    win->line (current+ dw, dh,
+    ren->set_color (red);
+    ren->line (current+ dw, dh,
 	       current+ dw, height- pixel- dh);
-    win->line (current+ dw- pixel, dh,
+    ren->line (current+ dw- pixel, dh,
 	       current+ dw+ pixel, dh);
-    win->line (current+ dw- pixel, height- pixel- dh,
+    ren->line (current+ dw- pixel, height- pixel- dh,
 	       current+ dw+ pixel, height- pixel- dh);
   }
-  win->set_shrinking_factor (1);
+  ren->set_shrinking_factor (1);
 }
 
 void
@@ -371,7 +372,7 @@ get_input_string (string& s) {
 
 wk_widget
 input_text_wk_widget (command call_back) {
-  return new input_widget_rep (call_back);
+  return tm_new<input_widget_rep> (call_back);
 }
 
 wk_widget

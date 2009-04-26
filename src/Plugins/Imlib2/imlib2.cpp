@@ -4,10 +4,9 @@
 * DESCRIPTION: interface with Imlib2
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Imlib2/imlib2.hpp"
@@ -106,7 +105,7 @@ imlib2_load_image (url u) {
   char *_name= as_charp (as_string (name));
   Imlib_Image image;
   image = IMLIB2_load_image (_name);
-  delete[] _name;
+  tm_delete_array (_name);
   return image;
 }
 
@@ -168,7 +167,7 @@ bool imlib2_supports (url u) { (void) u; return false; }
 void
 imlib2_image_size (url u, int& w, int& h) {
   (void) u; (void) w; (void) h;
-  fatal_error ("Imlib2 is not present", "imlib2_image_size");
+  FAILED ("imlib2 is not present");
 }
 
 #ifndef QTTEXMACS
@@ -179,7 +178,7 @@ imlib2_display (Display* dpy, Pixmap pm, url u, SI w, SI h,
   (void) dpy; (void) pm;
   (void) u; (void) w; (void) h;
   (void) cx1; (void) cy1; (void) cx2; (void) cy2;
-  fatal_error ("Imlib2 is not present", "imlib2_display");
+  FAILED ("imlib2 is not present");
 }
 #endif
 

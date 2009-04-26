@@ -5,10 +5,9 @@
 ;; DESCRIPTION : the tools menu
 ;; COPYRIGHT   : (C) 1999  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -31,20 +30,6 @@
 ;; The Tools menu
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(menu-extend test-menu
-  (-> "Test"
-      ("Tree" (show-tree))
-      ("Path" (show-path))
-      ("Cursors" (show-cursor))
-      ("Selection" (show-selection))
-      ("Environment" (show-env))
-      ---
-      ("Error" (oops))
-      ("Test" (edit-test))
-      ("Timings" (bench-print-all))
-      ("Backtrace errors" (debug-enable 'backtrace 'debug))
-      ("Memory information" (show-meminfo))))
-
 (menu-bind tools-menu
   (-> "Execute"
       ("Execute system command" (interactive system))
@@ -65,3 +50,28 @@
   (if (nnull? (test-menu))
       ---
       (link test-menu)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Developer features
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (show-memory-information s)
+  (string-append s "#[" (number->string (texmacs-memory)) "#bytes]"))
+
+(menu-extend test-menu
+  (-> "Status"
+      ("Tree" (show-tree))
+      ("Path" (show-path))
+      ("Cursors" (show-cursor))
+      ("Selection" (show-selection))
+      ("Environment" (show-env))
+      ("Memory usage" (show-meminfo)))
+  (-> "Debugging"
+      ("Timings" (bench-print-all))
+      ("Backtrace errors" (debug-enable 'backtrace 'debug))
+      ("Memory information" (set! footer-hook show-memory-information))
+      ("Collect garbage" (gc))
+      ("Continuous gc" (delayed (:idle 1000) (gc))))
+  (-> "Test"
+      ("Provoke error" (oops))
+      ("Test routine" (edit-test))))

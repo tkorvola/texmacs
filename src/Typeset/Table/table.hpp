@@ -4,10 +4,9 @@
 * DESCRIPTION: Tables and cells of tables
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef TABLE_H
@@ -92,7 +91,7 @@ public:
 class table {
   CONCRETE_NULL(table);
   inline table (edit_env env, int status= 0, int i0= 0, int j0= 0):
-    rep (new table_rep (env, status, i0, j0)) {}
+    rep (tm_new<table_rep> (env, status, i0, j0)) {}
 };
 CONCRETE_NULL_CODE(table);
 
@@ -154,7 +153,7 @@ public:
 
 class cell {
   CONCRETE_NULL(cell);
-  inline cell (edit_env env): rep (new cell_rep (env)) {}
+  inline cell (edit_env env): rep (tm_new<cell_rep> (env)) {}
 };
 CONCRETE_NULL_CODE(cell);
 

@@ -4,10 +4,9 @@
 * DESCRIPTION: Xpm widgets for output only
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "renderer.hpp"
@@ -56,8 +55,9 @@ xpm_widget_rep::handle_get_size (get_size_event ev) {
 
 void
 xpm_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
-  if (!transparent) layout_default (win, -(w>>1), -(h>>1), w>>1, h>>1);
-  win->xpm (name, -(ww>>1)*PIXEL, (hh>>1)*PIXEL);
+  renderer ren= win->get_renderer ();
+  if (!transparent) layout_default (ren, -(w>>1), -(h>>1), w>>1, h>>1);
+  ren->xpm (name, -(ww>>1)*PIXEL, (hh>>1)*PIXEL);
 }
 
 /******************************************************************************
@@ -66,5 +66,5 @@ xpm_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
 
 wk_widget
 xpm_wk_widget (url name, bool transp) {
-  return new xpm_widget_rep (name, transp, PIXEL, PIXEL);
+  return tm_new<xpm_widget_rep> (name, transp, PIXEL, PIXEL);
 }

@@ -5,10 +5,9 @@
 *              as to cursor movements etc. , but displays in the same way
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Boxes/modifier.hpp"
@@ -378,20 +377,20 @@ SI macro_box_rep::get_leaf_offset (string search) {
 
 box
 symbol_box (path ip, box b, int n) {
-  return new symbol_box_rep (ip, b, n);
+  return tm_new<symbol_box_rep> (ip, b, n);
 }
 
 box
 shorter_box (path ip, box b, int len) {
-  return new shorter_box_rep (ip, b, len);
+  return tm_new<shorter_box_rep> (ip, b, len);
 }
 
 box
 frozen_box (path ip, box b) {
-  return new frozen_box_rep (ip, b);
+  return tm_new<frozen_box_rep> (ip, b);
 }
 
 box
 macro_box (path ip, box b, font big_fn) {
-  return new macro_box_rep (ip, b, big_fn);
+  return tm_new<macro_box_rep> (ip, b, big_fn);
 }

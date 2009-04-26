@@ -4,10 +4,9 @@
 * DESCRIPTION: Buttons
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "renderer.hpp"
@@ -106,13 +105,14 @@ button_widget_rep::handle_position (position_event ev) {
 
 void
 button_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
-  layout_default (win, 0, 0, w, h);
-  if (button_flag) layout_higher (win, 0, 0, w, h);
+  renderer ren= win->get_renderer ();
+  layout_default (ren, 0, 0, w, h);
+  if (button_flag) layout_higher (ren, 0, 0, w, h);
   if (status) {
-    layout_dark (win, 0, 0, w, h);
-    layout_lower (win, 0, 0, w, h);
+    layout_dark (ren, 0, 0, w, h);
+    layout_lower (ren, 0, 0, w, h);
   }
-  if (rflag) layout_submenu_triangle (win, w-10*PIXEL, h>>1);
+  if (rflag) layout_submenu_triangle (ren, w-10*PIXEL, h>>1);
 }
 
 void
@@ -189,17 +189,17 @@ command_button_rep::handle_mouse (mouse_event ev) {
 
 wk_widget
 command_button (wk_widget w, command cmd, bool button_flag) {
-  return new command_button_rep (w, cmd, button_flag);
+  return tm_new<command_button_rep> (w, cmd, button_flag);
 }
 
 wk_widget
 command_button (wk_widget lw, wk_widget rw, command cmd) {
-  return new command_button_rep (lw, rw, cmd);
+  return tm_new<command_button_rep> (lw, rw, cmd);
 }
 
 wk_widget
 command_button (wk_widget lw, wk_widget cw, wk_widget rw,
 		command cmd, bool e, bool c)
 {
-  return new command_button_rep (lw, cw, rw, cmd, e, c);
+  return tm_new<command_button_rep> (lw, cw, rw, cmd, e, c);
 }

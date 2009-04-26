@@ -4,10 +4,9 @@
 * DESCRIPTION: Bridge between logical and physical local enviroment changes
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes LOCUSOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bridge.hpp"
@@ -47,7 +46,7 @@ bridge_locus_rep::initialize () {
 
 bridge
 bridge_locus (typesetter ttt, tree st, path ip) {
-  return new bridge_locus_rep (ttt, st, ip);
+  return tm_new<bridge_locus_rep> (ttt, st, ip);
 }
 
 /******************************************************************************
@@ -57,10 +56,9 @@ bridge_locus (typesetter ttt, tree st, path ip) {
 void
 bridge_locus_rep::notify_assign (path p, tree u) {
   // cout << "Assign " << p << ", " << u << " in " << st << "\n";
-  if (is_nil (p) && (!is_func (u, LOCUS)))
-    fatal_error ("Nil path", "bridge_locus_rep::notify_assign");
+  ASSERT (!is_nil (p) || is_func (u, LOCUS), "nil path");
   if (is_nil (p)) {
-    st=u;
+    st= u;
     initialize ();
   }
   else {
@@ -82,7 +80,7 @@ bridge_locus_rep::notify_assign (path p, tree u) {
 void
 bridge_locus_rep::notify_insert (path p, tree u) {
   // cout << "Insert " << p << ", " << u << " in " << st << "\n";
-  if (is_nil (p)) fatal_error ("Nil path", "bridge_locus_rep::notify_insert");
+  ASSERT (!is_nil (p), "nil path");
   if (is_atom (p) || (p->item != last)) bridge_rep::notify_insert (p, u);
   else {
     bool mp_flag= is_multi_paragraph (st);
@@ -96,7 +94,7 @@ bridge_locus_rep::notify_insert (path p, tree u) {
 void
 bridge_locus_rep::notify_remove (path p, int nr) {
   // cout << "Remove " << p << ", " << nr << " in " << st << "\n";
-  if (is_nil (p)) fatal_error ("Nil path", "bridge_locus_rep::notify_remove");
+  ASSERT (!is_nil (p), "nil path");
   if (is_atom (p) || (p->item != last)) bridge_rep::notify_remove (p, nr);
   else {
     bool mp_flag= is_multi_paragraph (st);

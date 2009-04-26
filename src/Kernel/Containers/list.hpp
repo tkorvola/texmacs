@@ -4,10 +4,9 @@
 * DESCRIPTION: linked lists with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef LIST_H
@@ -50,13 +49,13 @@ public:
 
 CONCRETE_NULL_TEMPLATE_CODE(list,class,T);
 #define TMPL template<class T>
-TMPL inline list<T>::list (T item): rep (new list_rep<T>(item, list<T> ())) {}
+TMPL inline list<T>::list (T item): rep (tm_new<list_rep<T> > (item, list<T> ())) {}
 TMPL inline list<T>::list (T item, list<T> next):
-  rep (new list_rep<T>(item, next)) {}
+  rep (tm_new<list_rep<T> > (item, next)) {}
 TMPL inline list<T>::list (T item1, T item2, list<T> next):
-  rep (new list_rep<T>(item1, list<T> (item2, next))) {}
+  rep (tm_new<list_rep<T> > (item1, list<T> (item2, next))) {}
 TMPL inline list<T>::list (T item1, T item2, T item3, list<T> next):
-  rep (new list_rep<T>(item1, list<T> (item2, item3, next))) {}
+  rep (tm_new<list_rep<T> > (item1, list<T> (item2, item3, next))) {}
 TMPL inline bool is_atom (list<T> l) { return (!is_nil (l)) && is_nil (l->next); }
 TMPL list<T> list<T>::init= list<T> ();
 
@@ -71,6 +70,7 @@ TMPL T&       access_last (list<T>& l);
 TMPL list<T>& suppress_last (list<T>& l);
 TMPL list<T>  reverse (list<T> l);
 TMPL list<T>  remove (list<T> l, T what);
+TMPL bool     contains (list<T> l, T what);
 
 TMPL ostream& operator << (ostream& out, list<T> l);
 TMPL list<T>& operator << (list<T>& l, T item);

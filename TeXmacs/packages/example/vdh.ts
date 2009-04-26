@@ -1,4 +1,4 @@
-<TeXmacs|1.0.6.11>
+<TeXmacs|1.0.7.2>
 
 <style|source>
 
@@ -13,11 +13,10 @@
     <src-copyright|1998--2004|Joris van der Hoeven>
 
     <\src-license>
-      This <TeXmacs> style package falls under the <hlink|GNU general public
-      license|$TEXMACS_PATH/LICENSE> and comes WITHOUT ANY WARRANTY
-      WHATSOEVER. If you do not have a copy of the license, then write to the
-      Free Software Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-      02111-1307, USA.
+      This software falls under the <hlink|GNU general public license,
+      version 3 or later|$TEXMACS_PATH/LICENSE>. It comes WITHOUT ANY
+      WARRANTY WHATSOEVER. You should have received a copy of the license
+      which the software. If not, see <hlink|http://www.gnu.org/licenses/gpl-3.0.html|http://www.gnu.org/licenses/gpl-3.0.html>.
     </src-license>
   </src-title>>
 
@@ -62,15 +61,25 @@
 
     <assign|rsD|<with|math-font|cal*|D>>
 
+    <assign|rsE|<with|math-font|cal*|E>>
+
     <assign|rsF|<with|math-font|cal*|F>>
 
     <assign|rsG|<with|math-font|cal*|G>>
 
+    <assign|rsH|<with|math-font|cal*|H>>
+
     <assign|rsI|<with|math-font|cal*|I>>
+
+    <assign|rsJ|<with|math-font|cal*|J>>
+
+    <assign|rsK|<with|math-font|cal*|K>>
 
     <assign|rsL|<with|math-font|cal*|L>>
 
     <assign|rsM|<with|math-font|cal*|M>>
+
+    <assign|rsN|<with|math-font|cal*|N>>
 
     <assign|rsO|<with|math-font|cal*|O>>
 
@@ -78,9 +87,23 @@
 
     <assign|rsQ|<with|math-font|cal*|Q>>
 
+    <assign|rsR|<with|math-font|cal*|R>>
+
     <assign|rsS|<with|math-font|cal*|S>>
 
     <assign|rsT|<with|math-font|cal*|T>>
+
+    <assign|rsU|<with|math-font|cal*|U>>
+
+    <assign|rsV|<with|math-font|cal*|V>>
+
+    <assign|rsW|<with|math-font|cal*|W>>
+
+    <assign|rsX|<with|math-font|cal*|X>>
+
+    <assign|rsY|<with|math-font|cal*|Y>>
+
+    <assign|rsZ|<with|math-font|cal*|Z>>
 
     \;
 
@@ -88,15 +111,39 @@
 
     <assign|ssAlg|<math|<with|math-font-family|tss|Alg>>>
 
+    <assign|ssB|<math|<with|math-font-family|tss|B>>>
+
     <assign|ssBall|<math|<with|math-font-family|tss|Ball>>>
+
+    <assign|ssC|<math|<with|math-font-family|tss|C>>>
+
+    <assign|ssD|<math|<with|math-font-family|tss|D>>>
+
+    <assign|ssE|<math|<with|math-font-family|tss|E>>>
+
+    <assign|ssF|<math|<with|math-font-family|tss|F>>>
+
+    <assign|ssG|<math|<with|math-font-family|tss|G>>>
 
     <assign|ssGal|<math|<with|math-font-family|tss|Gal>>>
 
     <assign|ssGL|<math|<with|math-font-family|tss|GL>>>
 
+    <assign|ssH|<math|<with|math-font-family|tss|H>>>
+
+    <assign|ssI|<math|<with|math-font-family|tss|I>>>
+
+    <assign|ssIM|<math|<with|math-font-family|tss|IM>>>
+
+    <assign|ssJ|<math|<with|math-font-family|tss|J>>>
+
+    <assign|ssK|<math|<with|math-font-family|tss|K>>>
+
     <assign|ssL|<math|<with|math-font-family|tss|L>>>
 
     <assign|ssLin|<math|<with|math-font-family|tss|Lin>>>
+
+    <assign|ssLM|<math|<with|math-font-family|tss|LM>>>
 
     <assign|ssM|<math|<with|math-font-family|tss|M>>>
 
@@ -104,13 +151,37 @@
 
     <assign|ssMM|<math|<with|math-font-family|tss|MM>>>
 
+    <assign|ssMV|<math|<with|math-font-family|tss|MV>>>
+
+    <assign|ssN|<math|<with|math-font-family|tss|N>>>
+
+    <assign|ssO|<math|<with|math-font-family|tss|O>>>
+
+    <assign|ssP|<math|<with|math-font-family|tss|P>>>
+
+    <assign|ssQ|<math|<with|math-font-family|tss|Q>>>
+
     <assign|ssR|<math|<with|math-font-family|tss|R>>>
 
     <assign|ssRM|<math|<with|math-font-family|tss|RM>>>
 
+    <assign|ssS|<math|<with|math-font-family|tss|S>>>
+
     <assign|ssT|<math|<with|math-font-family|tss|T>>>
 
+    <assign|ssU|<math|<with|math-font-family|tss|U>>>
+
+    <assign|ssV|<inactive|<math|<with|math-font-family|tss|V>>>>
+
     <assign|ssVect|<math|<with|math-font-family|tss|Vect>>>
+
+    <assign|ssW|<math|<with|math-font-family|tss|W>>>
+
+    <assign|ssX|<math|<with|math-font-family|tss|X>>>
+
+    <assign|ssY|<math|<with|math-font-family|tss|Y>>>
+
+    <assign|ssZ|<math|<with|math-font-family|tss|Z>>>
 
     \;
 
@@ -207,6 +278,21 @@
   blue|<arg|new>><active*|<with|color|brown|]>>>>
 
   \;
+
+  <assign|joris-title|<macro|x|<block*|<tformat|<twith|table-width|1par>|<twith|table-hmode|exact>|<cwith|1|1|1|1|cell-lsep|2spc>|<cwith|1|1|1|1|cell-rsep|2spc>|<cwith|1|1|1|1|cell-bsep|2spc>|<cwith|1|1|1|1|cell-tsep|2spc>|<cwith|2|2|1|1|cell-lsep|1spc>|<cwith|2|2|1|1|cell-rsep|1spc>|<cwith|2|2|1|1|cell-bsep|1spc>|<cwith|2|2|1|1|cell-tsep|1spc>|<cwith|1|1|1|1|cell-background|#d0f0ff>|<cwith|2|2|1|1|cell-background|#e8f8ff>|<cwith|1|1|1|1|cell-lborder|1ln>|<cwith|1|1|1|1|cell-rborder|1ln>|<cwith|1|1|1|1|cell-bborder|1ln>|<cwith|1|1|1|1|cell-tborder|1ln>|<cwith|2|2|1|1|cell-lborder|1ln>|<cwith|2|2|1|1|cell-rborder|1ln>|<cwith|2|2|1|1|cell-bborder|1ln>|<cwith|2|2|1|1|cell-tborder|1ln>|<cwith|1|1|1|1|cell-block|no>|<cwith|1|1|1|1|cell-hyphen|t>|<table|<row|<cell|<with|par-mode|center|<very-large|<strong|<name|<arg|x>>>><hidden-title|<arg|x>>>>>|<row|<cell|<small|<strong|[
+  <hlink|Homepage|../main/joris.tm> \| <hlink|Publications|../main/publs.tm>
+  \| <hlink|<TeXmacs>|http://www.texmacs.org> \|
+  <hlink|Mathemagix|http://www.mathemagix.org> ]>>>>>>>>>
+
+  <assign|joris-versions*|<macro|name|<hlink|Pdf|<merge|<arg|name>|.pdf>>,
+  <hlink|Bib<TeX>|<merge|<arg|name>|.bib>>>>
+
+  <assign|joris-versions**|<macro|name|<hlink|Gzipped
+  Postscript|<merge|<arg|name>|.ps.gz>>, <hlink|Bib<TeX>|<merge|<arg|name>|.bib>>>>
+
+  <assign|joris-versions|<macro|name|<hlink|Html|<merge|<arg|name>|.tm>>,
+  <hlink|<TeXmacs>|<merge|<arg|name>|.texmacs>>,
+  <joris-versions*|<arg|name>>>>
 </body>
 
 <\initial>

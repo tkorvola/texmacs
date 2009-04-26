@@ -4,10 +4,9 @@
 * DESCRIPTION: Dynamic linking of extern routines
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "dyn_link.hpp"
@@ -42,7 +41,7 @@ symbol_install (string lib, string symb, pointer& f) {
 	const char *err = dlerror();
 	if (err != NULL) out= string ((char *) err);
       }
-      delete[] _lib;
+      tm_delete_array (_lib);
     }
   }
 
@@ -55,7 +54,7 @@ symbol_install (string lib, string symb, pointer& f) {
     f= dyn_linked [tag];
     if (f != NULL) out= "Dynamically linked symbol '" * symb * "'";
     else out= "Can not find symbol '" * symb * "' in  '" * lib * "'";
-    delete[] _symb;
+    tm_delete_array (_symb);
   }
   else {
     f= NULL;
@@ -100,7 +99,7 @@ dyn_link_rep::~dyn_link_rep () {
 
 tm_link
 make_dynamic_link (string lib, string symb, string init, string session) {
-  return new dyn_link_rep (lib, symb, init, session);
+  return tm_new<dyn_link_rep> (lib, symb, init, session);
 }
 
 static TeXmacs_exports_1 TeXmacs= {
@@ -134,7 +133,7 @@ dyn_link_rep::start () {
       ret= string (_message == NULL? ((char*) ""): _message);
       alive= true;
     }
-    delete[] _init;
+    tm_delete_array (_init);
     return ret;
   }
   else return message;
@@ -147,8 +146,10 @@ void
 dyn_link_rep::write (string s, int channel) {
 #ifndef __MINGW32__
   if ((!alive) || (channel != LINK_IN)) return;
-  if (routs==NULL)
-    fatal_error ("'" * lib * "' not installed", "dyn_link_rep::write");
+  if (routs==NULL) {
+    cerr << "Library= " << lib << "\n";
+    FAILED ("library not installed");
+  }
   package_exports_1* pack= (package_exports_1*) routs;
 
   char* _session= as_charp (session);
@@ -156,8 +157,8 @@ dyn_link_rep::write (string s, int channel) {
   char* _errors= NULL;
   char* _r= pack->evaluate (_s, _session, &_errors);
   ret= string (_r==NULL? (_errors==NULL? ((char*) "Error"): _errors): _r);
-  delete[] _s;
-  delete[] _session;
+  tm_delete_array (_s);
+  tm_delete_array (_session);
 #endif
 }
 

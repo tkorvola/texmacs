@@ -4,14 +4,13 @@
 * DESCRIPTION: Scheme objects
 * COPYRIGHT  : (C) 2003  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "guile.hpp"
 #include "Glue/glue.hpp"
+#include "guile.hpp"
 #include "Scheme/evaluate.hpp"
 #include "Scheme/object.hpp"
 #include "list.hpp"
@@ -57,7 +56,7 @@ operator << (ostream& out, object obj) {
   out.flush ();
   if (out == cout) call ("write", obj);
   else if (out == cerr) call ("write-err", obj);
-  else fatal_error ("Not yet implemented", "object::operator <<", "object.cpp");
+  else FAILED ("not yet implemented");
   call ("force-output");
   return out;
 }
@@ -124,17 +123,17 @@ bool is_url (object obj) { return scm_is_url (obj->lookup()); }
 * Basic conversions
 ******************************************************************************/
 
-object::object (): rep (new object_rep (SCM_NULL)) {}
-object::object (bool b): rep (new object_rep (bool_to_scm (b))) {}
-object::object (int i): rep (new object_rep (int_to_scm (i))) {}
+object::object (): rep (tm_new<object_rep> (SCM_NULL)) {}
+object::object (bool b): rep (tm_new<object_rep> (bool_to_scm (b))) {}
+object::object (int i): rep (tm_new<object_rep> (int_to_scm (i))) {}
 object::object (const char* s):
-  rep (new object_rep (string_to_scm (string (s)))) {}
-object::object (string s): rep (new object_rep (string_to_scm (s))) {}
-object::object (tree t): rep (new object_rep (tree_to_scm (t))) {}
-object::object (list<string> l): rep (new object_rep(list_string_to_scm(l))) {}
-object::object (list<tree> l): rep (new object_rep (list_tree_to_scm (l))) {}
-object::object (path p): rep (new object_rep (path_to_scm (p))) {}
-object::object (url u): rep (new object_rep (url_to_scm (u))) {}
+  rep (tm_new<object_rep> (string_to_scm (string (s)))) {}
+object::object (string s): rep (tm_new<object_rep> (string_to_scm (s))) {}
+object::object (tree t): rep (tm_new<object_rep> (tree_to_scm (t))) {}
+object::object (list<string> l): rep (tm_new<object_rep> (list_string_to_scm(l))) {}
+object::object (list<tree> l): rep (tm_new<object_rep> (list_tree_to_scm (l))) {}
+object::object (path p): rep (tm_new<object_rep> (path_to_scm (p))) {}
+object::object (url u): rep (tm_new<object_rep> (url_to_scm (u))) {}
 
 bool
 as_bool (object obj) {
@@ -270,7 +269,7 @@ public:
 
 command
 as_command (object obj) {
-  return new object_command_rep (obj);
+  return tm_new<object_command_rep> (obj);
 }
 
 class object_promise_widget_rep: public promise_rep<widget> {
@@ -282,7 +281,7 @@ public:
     SCM result= call_scheme (obj->lookup ());
     if (scm_is_widget (result)) return scm_to_widget (result);
     else {
-      fatal_error ("Widget expected", "eval_as_widget", "object.cpp");
+      FAILED ("widget expected");
       return glue_widget ();
     }
   }
@@ -290,7 +289,7 @@ public:
 
 promise<widget>
 as_promise_widget (object obj) {
-  return new object_promise_widget_rep (obj);
+  return tm_new<object_promise_widget_rep> (obj);
 }
 
 /******************************************************************************
@@ -329,6 +328,9 @@ object call (const char* fun, object a1, object a2) {
 object call (const char* fun, object a1, object a2, object a3) {
   return object (call_scheme (eval_scheme(fun), a1->lookup(),
 			      a2->lookup(), a3->lookup())); }
+object call (const char* fun, object a1, object a2, object a3, object a4) {
+  return object (call_scheme (eval_scheme(fun), a1->lookup(),
+			      a2->lookup(), a3->lookup(), a4->lookup())); }
 object call (const char* fun, array<object> a) {
   return object (call_scheme (eval_scheme(fun), array_lookup(a))); }
 
@@ -341,6 +343,9 @@ object call (string fun, object a1, object a2) {
 object call (string fun, object a1, object a2, object a3) {
   return object (call_scheme (eval_scheme(fun), a1->lookup(),
 			      a2->lookup(), a3->lookup())); }
+object call (string fun, object a1, object a2, object a3, object a4) {
+  return object (call_scheme (eval_scheme(fun), a1->lookup(),
+			      a2->lookup(), a3->lookup(), a4->lookup())); }
 object call (string fun, array<object> a) {
   return object (call_scheme (eval_scheme(fun), array_lookup(a))); }
 
@@ -353,6 +358,9 @@ object call (object fun, object a1, object a2) {
 object call (object fun, object a1, object a2, object a3) {
   return object (call_scheme (fun->lookup(), a1->lookup(),
 			      a2->lookup(), a3->lookup())); }
+object call (object fun, object a1, object a2, object a3, object a4) {
+  return object (call_scheme (fun->lookup(), a1->lookup(),
+			      a2->lookup(), a3->lookup(), a4->lookup())); }
 object call (object fun, array<object> a) {
   return object (call_scheme (fun->lookup(), array_lookup(a))); }
 

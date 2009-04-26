@@ -4,10 +4,9 @@
 * DESCRIPTION: Buttons which trigger a popup window.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "timer.hpp"
@@ -62,8 +61,7 @@ popup_button_rep::popup_button_rep (
     where (wh), require_map (false), stick (false)
 {
   if ((where!=east) && (where!=south) && (where!=south_east))
-    fatal_error ("direction not implemented",
-		 "popup_button_rep::popup_button_rep");
+    WK_FAILED ("direction not implemented");
 }
 
 popup_button_rep::popup_button_rep (
@@ -73,8 +71,7 @@ popup_button_rep::popup_button_rep (
     where (where2), require_map (false), stick (false)
 {
   if ((where!=east) && (where!=south) && (where!=south_east))
-    fatal_error ("direction not implemented",
-		 "popup_button_rep::popup_button_rep");
+    WK_FAILED ("direction not implemented");
 }
 
 void
@@ -93,7 +90,7 @@ popup_button_rep::consistent (string s) {
     cerr << "status     = " << status << "\n";
     cerr << "require map= " << require_map << "\n";
     cerr << "popup      = " << (popup != NULL) << "\n";
-    fatal_error ("Inconsistency in " * s, "popup_button_rep::consistent");
+    WK_FAILED ("inconsistency in " * s);
   }
 }
 
@@ -147,17 +144,15 @@ popup_button_rep::map_popup () {
 
 void
 popup_button_rep::unmap_popup () {
-  if (popup == NULL)
-    fatal_error ("Unexpected situation", "popup_button_rep::unmap_popup");
+  if (popup == NULL) WK_FAILED ("unexpected situation");
   popup->set_visibility (false);
-  delete popup;
+  tm_delete (popup);
   popup= NULL;
   if (!is_nil (prom)) popup_w= wk_widget ();
 
   this << emit_invalidate_all ();
   if (!wk_has_pointer_grab (this))
-    fatal_error ("I do not have the pointer grab",
-		 "popup_button_rep::unmap_popup");
+    WK_FAILED ("I do not have the pointer grab");
   wk_ungrab_pointer (this);
 }
 
@@ -288,7 +283,7 @@ opposite (gravity grav) {
   case south     : return north;
   case south_east: return north_west;
   }
-  fatal_error ("unknown gravity", "operator -", "popup_button.cpp");
+  FAILED ("unknown gravity");
   return center; // Because of bug in certain versions of g++
 }
 
@@ -298,20 +293,20 @@ opposite (gravity grav) {
 
 wk_widget
 pulldown_button (wk_widget w, wk_widget pw, bool button_flag) {
-  return new popup_button_rep (w, pw, south_east, button_flag);
+  return tm_new<popup_button_rep> (w, pw, south_east, button_flag);
 }
 
 wk_widget
 pullright_button (wk_widget w, wk_widget pw, bool button_flag) {
-  return new popup_button_rep (w, pw, east, button_flag);
+  return tm_new<popup_button_rep> (w, pw, east, button_flag);
 }
 
 wk_widget
 pulldown_button (wk_widget w, promise<wk_widget> prom) {
-  return new popup_button_rep (w, prom, south_east);
+  return tm_new<popup_button_rep> (w, prom, south_east);
 }
 
 wk_widget
 pullright_button (wk_widget w, promise<wk_widget> prom) {
-  return new popup_button_rep (w, prom, east);
+  return tm_new<popup_button_rep> (w, prom, east);
 }

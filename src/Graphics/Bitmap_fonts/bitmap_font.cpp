@@ -4,10 +4,9 @@
 * DESCRIPTION: bitmap fonts
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bitmap_font.hpp"
@@ -23,10 +22,7 @@ font_metric_rep::font_metric_rep (string name):
   rep<font_metric> (name), bad_font_metric (false) {}
 
 font_metric_rep::~font_metric_rep () {
-  fatal_error ("not yet implemented",
-	       "font_metric_rep::~font_metric_rep",
-	       "font_metric.cpp");
-}
+  FAILED ("not yet implemented"); }
 
 /******************************************************************************
 * Standard bitmap metrics
@@ -61,7 +57,7 @@ std_font_metric_rep::get (int c) {
 font_metric
 std_font_metric (string name, metric* fnm, int bc, int ec) {
   return make (font_metric, name,
-	       new std_font_metric_rep (name, fnm, bc, ec));
+	       tm_new<std_font_metric_rep> (name, fnm, bc, ec));
 }
 
 /******************************************************************************
@@ -72,10 +68,7 @@ font_glyphs_rep::font_glyphs_rep (string name):
   rep<font_glyphs> (name), bad_font_glyphs (false) {}
 
 font_glyphs_rep::~font_glyphs_rep () {
-  fatal_error ("not yet implemented",
-	       "font_glyphs_rep::~font_glyphs_rep",
-	       "font_glyphs.cpp");
-}
+  FAILED ("not yet implemented"); }
 
 /******************************************************************************
 * Standard bitmap fonts
@@ -103,5 +96,5 @@ std_font_glyphs_rep::get (int c) {
 
 font_glyphs
 std_font_glyphs (string name, glyph* fng, int bc, int ec) {
-  return make (font_glyphs, name, new std_font_glyphs_rep (name, fng, bc, ec));
+  return make (font_glyphs, name, tm_new<std_font_glyphs_rep> (name, fng, bc, ec));
 }

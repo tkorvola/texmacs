@@ -4,10 +4,9 @@
 * DESCRIPTION: abstract cursor movement and tree traversal
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tree_traverse.hpp"
@@ -45,6 +44,7 @@ move_any (tree t, path p, bool forward) {
   tree st= subtree (t, q);
   if (is_atomic (st)) {
     string s= st->label;
+    ASSERT (l >= 0 && l <= N(s), "out of range");
     if (forward) {
       if (l<N(s)) {
 	tm_char_forwards (s, l);
@@ -103,6 +103,7 @@ path previous_any (tree t, path p) {
 
 static path
 move_valid (tree t, path p, bool forward) {
+  ASSERT (is_inside (t, p), "invalid cursor");
   path q= p;
   while (true) {
     path r= move_any (t, q, forward);
@@ -207,23 +208,36 @@ path previous_node (tree t, path p) {
 ******************************************************************************/
 
 static bool
-inside_same_argument (tree t, path p, path q, hashset<int> labs) {
+distinct_tag_or_argument (tree t, path p, path q, hashset<int> labs) {
   path c= common (p, q);
   path r= path_up (q);
   while (!is_nil (r) && (r != c)) {
     r= path_up (r);
-    if (labs->contains ((int) L (subtree (t, r)))) return false;
+    if (labs->contains ((int) L (subtree (t, r)))) return true;
   }
-  return true;
+  return false;
+}
+
+static int
+tag_index (tree t, path p, hashset<int> labs) {
+  p= path_up (p);
+  while (!is_nil (p)) {
+    if (labs->contains ((int) L (subtree (t, path_up (p)))))
+      return last_item (p);
+    else p= path_up (p);
+  }
+  return -1;
 }
 
 static path
-move_tag (tree t, path p, hashset<int> labs, bool forward) {
+move_tag (tree t, path p, hashset<int> labs, bool forward, bool preserve) {
   path q= p;
   while (true) {
     path r= move_node (t, q, forward);
     if (r == q) return p;
-    if (!inside_same_argument (t, p, r, labs)) return r;
+    if (distinct_tag_or_argument (t, p, r, labs) &&
+	(!preserve || tag_index (t, r, labs) == tag_index (t, p, labs)))
+      return r;
     q= r;
   }
 }
@@ -243,9 +257,14 @@ get_labels (scheme_tree t) {
 }
 
 path next_tag (tree t, path p, scheme_tree which) {
-  return move_tag (t, p, get_labels (which), true); }
+  return move_tag (t, p, get_labels (which), true, false); }
 path previous_tag (tree t, path p, scheme_tree which) {
-  return move_tag (t, p, get_labels (which), false); }
+  return move_tag (t, p, get_labels (which), false, false); }
+
+path next_tag_same_argument (tree t, path p, scheme_tree which) {
+  return move_tag (t, p, get_labels (which), true, true); }
+path previous_tag_same_argument (tree t, path p, scheme_tree which) {
+  return move_tag (t, p, get_labels (which), false, true); }
 
 /******************************************************************************
 * Traverse the children of a node

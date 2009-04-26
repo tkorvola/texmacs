@@ -12,10 +12,9 @@
 * only behaves as usual for the my_exec_until, my_typeset_will_be_complete
 * and my_typeset methods.
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bridge.hpp"
@@ -55,7 +54,7 @@ bridge_docrange (typesetter ttt, tree st, path ip,
 		 array<bridge>& brs, int begin, int end, bool divide= false)
 {
   // cout << "Make range: " << begin << " -- " << end << "\n";
-  return new bridge_docrange_rep (ttt, st, ip, brs, begin, end, divide);
+  return tm_new<bridge_docrange_rep> (ttt, st, ip, brs, begin, end, divide);
 }
 
 bridge_docrange_rep::bridge_docrange_rep (
@@ -129,8 +128,7 @@ bridge_docrange_rep::rebalance () {
 
 void
 bridge_docrange_rep::notify_assign (path p, tree u) {
-  if (is_nil (p))
-    fatal_error ("Erroneous nil path", "bridge_docrange_rep::notify_assign");
+  ASSERT (!is_nil (p), "erroneous nil path");
   if (divide) {
     int i, n= N(acc);
     for (i=0; i<n; i++)
@@ -144,11 +142,10 @@ void
 bridge_docrange_rep::notify_insert (path p, tree u) {
   // cout << "Notify insert " << p << ", " << N(u)
   //      << " [ " << begin << "--" << end << " ]\n";
-  if (is_nil (p))
-    fatal_error ("Erroneous nil path", "bridge_docrange_rep::notify_insert");
+  ASSERT (!is_nil (p), "erroneous nil path");
   if (p->item > end) {
     cerr << "\nNotify insert " << u << " at " << p << "\n";
-    fatal_error ("Out of range", "bridge_docrange_rep::notify_insert");
+    FAILED ("out of range");
   }
   if (p->item >= begin) status= CORRUPTED;
   else begin += N(u);
@@ -174,10 +171,8 @@ void
 bridge_docrange_rep::notify_remove (path p, int nr) {
   // cout << "Notify insert " << p << ", " << nr
   //      << " [ " << begin << "--" << end << " ]\n";
-  if (is_nil (p))
-    fatal_error ("Erroneous nil path", "bridge_docrange_rep::notify_insert");
-  if (p->item >= end)
-    fatal_error ("Out of range", "bridge_docrange_rep::notify_insert");
+  ASSERT (!is_nil (p), "erroneous nil path");
+  ASSERT (p->item < end, "out of range");
   if (p->item + nr > begin) {
     status= CORRUPTED;
     begin= min (begin , p->item);
@@ -206,8 +201,7 @@ bridge_docrange_rep::notify_remove (path p, int nr) {
 bool
 bridge_docrange_rep::notify_macro (int type, string v, int l, path p, tree u) {
   (void) type; (void) v; (void) l; (void) p; (void) u;
-  fatal_error ("Method should never be called",
-	       "bridge_docrange_rep::notify_macro");
+  FAILED ("method should never be called");
   return false;
 }
 

@@ -7,10 +7,9 @@
 * An inverse path observer maintains the inverse path of the position
 * of the corresponding tree with respect to the global meta-tree.
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tree.hpp"
@@ -28,6 +27,7 @@ class tree_position_rep: public observer_rep {
 
 public:
   tree_position_rep (tree ref, int index2): ptr (ref.rep), index (index2) {}
+  int get_type () { return OBSERVER_POSITION; }
   ostream& print (ostream& out) { return out << " " << index; }
 
   void notify_assign      (tree& ref, tree t);
@@ -60,10 +60,10 @@ tree_position_rep::get_position (tree& t, int& index2) {
 bool
 tree_position_rep::set_position (tree t, int index2) {
   tree ref (ptr);
-  detach_position (ref, observer (this));
+  detach_observer (ref, observer (this));
   ptr  = t.rep;
   index= index2;
-  attach_position (t, observer (this));
+  attach_observer (t, observer (this));
   return true;
 }
 
@@ -181,7 +181,7 @@ tree_position_rep::notify_detach (tree& ref, tree closest, bool right) {
 
 observer
 tree_position (tree ref, int index) {
-  return new tree_position_rep (ref, index);
+  return tm_new<tree_position_rep> (ref, index);
 }
 
 path
@@ -192,18 +192,4 @@ obtain_position (observer o) {
   path ip= obtain_ip (t);
   if (ip == path (DETACHED)) return path ();
   return reverse (ip) * index;
-}
-
-void
-attach_position (tree& ref, observer o) {
-  // cout << "Attach position " << ref << ": " << ref->obs << ", " << o;
-  insert_observer (ref->obs, o);
-  // cout << " -> " << ref->obs << "\n";
-}
-
-void
-detach_position (tree& ref, observer o) {
-  // cout << "Detach position " << ref << ": " << ref->obs << ", " << o;
-  remove_observer (ref->obs, o);
-  // cout << " -> " << ref->obs << "\n";
 }

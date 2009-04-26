@@ -4,12 +4,12 @@
 * DESCRIPTION: base routines for modifying the edit tree + notification
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "modification.hpp"
 #include "edit_modify.hpp"
 #include "tm_window.hpp"
 #ifdef EXPERIMENTAL
@@ -22,215 +22,11 @@ extern int max_undo_depth;
 * Constructors and destructors
 ******************************************************************************/
 
-edit_modify_rep::edit_modify_rep ():
-  undo_flag (false), redo_flag (false) {}
+edit_modify_rep::edit_modify_rep () {}
 edit_modify_rep::~edit_modify_rep () {}
 
 /******************************************************************************
-* modification routines
-******************************************************************************/
-
-// FIXME: the following notification loop is slow when we have many
-// open buffers. In the future, we might obtain the relevant editors
-// from all possible prefixes of p using a hashtable
-
-// FIXME: the undo system is not safe when a change is made inside
-// a buffer which has no editor attached to it
-
-#define FOR_ALL_EDITORS_BEGIN(p)			\
-  int i, j;						\
-  for (i=0; i<sv->nr_bufs(); i++) {			\
-    tm_buffer b= sv->get_buf (i);			\
-    if (b->rp <= p)					\
-      for (j=0; j<N(b->vws); j++) {			\
-	editor& ed= ((tm_view) (b->vws[j]))->ed;
-
-#define FOR_ALL_EDITORS_END			\
-      }						\
-  }
-
-#define CHECK_OTHER_EDITOR(cmd)				\
-  if (!(rp <= pp)) {					\
-    tm_buffer other= sv->get_buf (pp);			\
-    if (N(other->vws) != 0) {				\
-      ((tm_view) (other->vws[0]))->ed->cmd;		\
-      return;						\
-    }							\
-    /*else system_warning ("Dangerous change");*/	\
-  }
-
-void
-edit_modify_rep::assign (path pp, tree u) {
-  CHECK_OTHER_EDITOR (assign (pp, u));
-  path p= copy (pp);
-  // cout << "Assign " << u << " at " << p << "\n";
-  notify_undo ("assign", p, subtree (et, p));
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_assign (p, u);
-  FOR_ALL_EDITORS_END
-
-  ::assign (subtree (et, p), u);
-#ifdef EXPERIMENTAL
-  global_notify_assign (p, u);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::insert (path pp, tree u) {
-  CHECK_OTHER_EDITOR (insert (pp, u));
-  path p= copy (pp);
-  // cout << "Insert " << u << " at " << p << "\n";
-  notify_undo ("remove", p, as_string (is_atomic (u)? N(u->label): N(u)));
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_insert (p, u);
-  FOR_ALL_EDITORS_END
-
-  ::insert (subtree (et, path_up (p)), last_item (p), u);
-#ifdef EXPERIMENTAL
-  global_notify_insert (p, u);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::remove (path pp, int nr) {
-  CHECK_OTHER_EDITOR (remove (pp, nr));
-  if (nr <= 0) return;
-  path p= copy (pp);
-  // cout << "Remove " << nr << " at " << p << "\n";
-  tree& st= subtree (et, path_up (p));
-  int l= last_item (p);
-  if (is_atomic (st)) notify_undo ("insert", p, st->label (l, l+ nr));
-  else notify_undo ("insert", p, st (l, l+ nr));
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_remove (p, nr);
-  FOR_ALL_EDITORS_END
-
-  ::remove (subtree (et, path_up (p)), last_item (p), nr);
-#ifdef EXPERIMENTAL
-  global_notify_remove (p, nr);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::split (path pp) {
-  CHECK_OTHER_EDITOR (split (pp));
-  path p= copy (pp);
-  // cout << "Split at " << p << "\n";
-  if (N(p)<2) fatal_error ("path too short in split", "editor::split");
-  tree& st= subtree (et, path_up (path_up (p)));
-  int  l1 = last_item (path_up (p));
-  int  l2 = last_item (p);
-  notify_undo ("join", path_up (p), "");
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_split (p);
-  FOR_ALL_EDITORS_END
-
-  ::split (st, l1, l2);
-#ifdef EXPERIMENTAL
-  global_notify_split (p);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::join (path pp) {
-  CHECK_OTHER_EDITOR (join (pp));
-  path p= copy (pp);
-  // cout << "Join at " << p << "\n";
-  if (N(p)<1) fatal_error ("path too short in join", "editor::join");
-  tree& st= subtree (et, path_up (p));
-  int  l1 = last_item (p);
-  // int  l2 = is_atomic (st[l1])? N (st[l1]->label): N (st[l1]);
-  if (l1+1 >= arity (st)) fatal_error ("invalid join", "editor::join");
-  bool string_mode= is_atomic (st[l1]) && is_atomic (st[l1+1]);
-  int len= string_mode? N (st[l1]->label): arity (st[l1]);
-  notify_undo ("split", p * len, "");
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_join (p);
-  FOR_ALL_EDITORS_END
-
-  ::join (st, l1);
-#ifdef EXPERIMENTAL
-  global_notify_join (p);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::assign_node (path pp, tree_label op) {
-  CHECK_OTHER_EDITOR (assign_node (pp, op));
-  path p= copy (pp);
-  // cout << "Assign node " << get_label (tree (op)) << " at " << p << "\n";
-  tree& st= subtree (et, p);
-  notify_undo ("assign_node", p, get_label (st));
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_assign_node (p, op);
-  FOR_ALL_EDITORS_END
-
-  ::assign_node (subtree (et, p), op);
-#ifdef EXPERIMENTAL
-  global_notify_assign_node (p, op);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::insert_node (path pp, tree t) {
-  CHECK_OTHER_EDITOR (insert_node (pp, t));
-  path p= copy (pp);
-  // cout << "Insert node " << t << " at " << p << "\n";
-  notify_undo ("remove_node", p, "");
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_insert_node (p, t);
-  FOR_ALL_EDITORS_END
-
-  ::insert_node (subtree (et, path_up (p)), last_item (p), t);
-#ifdef EXPERIMENTAL
-  global_notify_insert_node (p, t);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::remove_node (path pp) {
-  CHECK_OTHER_EDITOR (remove_node (pp));
-  path p= copy (pp);
-  // cout << "Remove node at " << p << "\n";
-  int pos= last_item (pp);
-  tree& st= subtree (et, path_up (p));
-  notify_undo ("insert_node", p, st (0, pos) * st (pos+1, N(st)));
-
-  FOR_ALL_EDITORS_BEGIN (p)
-    ed->notify_remove_node (p);
-  FOR_ALL_EDITORS_END
-
-  ::remove_node (subtree (et, path_up (p)), pos);
-#ifdef EXPERIMENTAL
-  global_notify_remove_node (p);
-#endif
-  finished (pp);
-}
-
-void
-edit_modify_rep::finished (path pp) {
-  // cout << "Finished at " << pp << "\n";
-  FOR_ALL_EDITORS_BEGIN (pp)
-    ed->post_notify (pp);
-  FOR_ALL_EDITORS_END
-}
-
-/******************************************************************************
-* Cursor handling after notification of changes in document
+* Notification of changes in document
 ******************************************************************************/
 
 void
@@ -295,7 +91,6 @@ edit_modify_rep::post_notify (path p) {
   // cout << "Post notify\n";
   if (!(rp <= p)) return;
   selection_cancel ();
-  invalidate_mutators ();
   notify_change (THE_TREE);
   tp= position_get (cur_pos);
   position_delete (cur_pos);
@@ -305,6 +100,113 @@ edit_modify_rep::post_notify (path p) {
   cout << "et= " << et << "\n";
   cout << "tp= " << tp << "\n\n";
   */
+}
+
+/******************************************************************************
+* Hooks / notify changes to editor
+******************************************************************************/
+
+// FIXME: the notification might be slow when we have many
+// open buffers. In the future, we might obtain the relevant editors
+// from all possible prefixes of p using a hashtable
+
+// FIXME: the undo system is not safe when a change is made inside
+// a buffer which has no editor attached to it
+
+void
+edit_assign (editor_rep* ed, path pp, tree u) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_assign (p, u);
+}
+
+void
+edit_insert (editor_rep* ed, path pp, tree u) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_insert (p, u);
+}
+
+void
+edit_remove (editor_rep* ed, path pp, int nr) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  if (nr <= 0) return;
+  ed->notify_remove (p, nr);
+}
+
+void
+edit_split (editor_rep* ed, path pp) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_split (p);
+}
+
+void
+edit_join (editor_rep* ed, path pp) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  if (N(p)<1) FAILED ("path too short in join");
+  ed->notify_join (p);
+}
+
+void
+edit_assign_node (editor_rep* ed, path pp, tree_label op) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_assign_node (p, op);
+}
+
+void
+edit_insert_node (editor_rep* ed, path pp, tree t) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_insert_node (p, t);
+}
+
+void
+edit_remove_node (editor_rep* ed, path pp) {
+  path p= copy (pp);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->notify_remove_node (p);
+}
+
+void
+edit_announce (editor_rep* ed, modification mod) {
+  switch (mod->k) {
+  case MOD_ASSIGN:
+    edit_assign (ed, mod->p, mod->t);
+    break;
+  case MOD_INSERT:
+    edit_insert (ed, mod->p, mod->t);
+    break;
+  case MOD_REMOVE:
+    edit_remove (ed, path_up (mod->p), last_item (mod->p));
+    break;
+  case MOD_SPLIT:
+    edit_split (ed, mod->p);
+    break;
+  case MOD_JOIN:
+    edit_join (ed, mod->p);
+    break;
+  case MOD_ASSIGN_NODE:
+    edit_assign_node (ed, mod->p, L(mod));
+    break;
+  case MOD_INSERT_NODE:
+    edit_insert_node (ed, mod->p, mod->t);
+    break;
+  case MOD_REMOVE_NODE:
+    edit_remove_node (ed, mod->p);
+    break;
+  default: FAILED ("invalid modification type");
+  }
+}
+
+void
+edit_done (editor_rep* ed, modification mod) {
+  path p= copy (mod->p);
+  ASSERT (ed->the_buffer_path() <= p, "invalid modification");
+  ed->post_notify (p);
 }
 
 /******************************************************************************
@@ -349,12 +251,12 @@ decode (tree x, string& op, path& p, tree& t) {
 }
 
 void
-edit_modify_rep::notify_undo (string op, path p, tree t) {
+archive (tm_buffer buf, string op, path p, tree t) {
   // cout << "Undone by " << op << " " << t << " at " << p << "\n";
   tree x= encode (op, p, t);
-  if (undo_flag) buf->redo= tree (BACKUP, x, buf->redo);
+  if (buf->undo_flag) buf->redo= tree (BACKUP, x, buf->redo);
   else {
-    if (!redo_flag) {
+    if (!buf->redo_flag) {
       if (buf->redo != "nil") {
 	buf->redo_to_undo ();
 	buf->mark_undo_block ();
@@ -371,7 +273,7 @@ edit_modify_rep::notify_undo (string op, path p, tree t) {
 	string op2; path p2; tree t2;
 	decode (buf->undo[1][0], op2, p2, t2);
 	if ((op2 == "remove") && (p == path_add (p2, as_int (t2)))) {
-	  if (is_atomic (subtree (et, path_up (p)))) {
+	  if (is_atomic (subtree (the_et, path_up (p)))) {
 	    buf->unmark_undo_block ();
 	    buf->undo= buf->undo [1];
 	    int nr= as_int (t2)+ as_int (t);
@@ -435,10 +337,12 @@ edit_modify_rep::undo (bool redoable) {
   while ((buf->undo != "nil") && (buf->undo[0] != "")) {
     tree x= buf->undo[0];
     buf->undo= buf->undo[1];
-    undo_flag= true;
+    versioning_busy= true;
+    buf->undo_flag= true;
     buf->exdo= tree (BACKUP, copy (x), buf->exdo);
     perform_undo_redo (x);
-    undo_flag= false;
+    buf->undo_flag= false;
+    versioning_busy= false;
   }
   if (!redoable) {
     buf->unmark_redo_block ();
@@ -485,9 +389,11 @@ edit_modify_rep::redo () {
     tree x= buf->redo[0];
     buf->redo= buf->redo[1];
     buf->exdo= buf->exdo[1];
-    redo_flag= true;
+    versioning_busy= true;
+    buf->redo_flag= true;
     perform_undo_redo (x);
-    redo_flag= false;
+    buf->redo_flag= false;
+    versioning_busy= false;
   }
   buf->unmark_redo_block ();
   if (buf->undo_depth == buf->last_save) {
@@ -571,54 +477,153 @@ edit_modify_rep::perform_undo_redo (tree x) {
 }
 
 /******************************************************************************
-* handling multiple cursor positions
+* Hooks / notify changes to undoer
 ******************************************************************************/
 
-/*
-int
-edit_modify_rep::position_new () {
-  int i, n= N(pps);
-  for (i=0; i<n; i++)
-    if (!code_to_nr->contains (i))
-      break;
-  pps << copy (tp);
-  nr_to_code << i;
-  code_to_nr (i)= n;
-  return i;
+void
+archive_assign (tm_buffer buf, path pp, tree u) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  archive (buf, "assign", p, subtree (the_et, p));
+
+#ifdef EXPERIMENTAL
+  global_notify_assign (p, u);
+#endif
 }
 
 void
-edit_modify_rep::position_delete (int i) {
-  if (!code_to_nr->contains (i)) return;
-  int j= code_to_nr (i), n= N(pps), k;
-  for (k=j; k<n-1; k++) {
-    int l= nr_to_code[k+1];
-    pps[k]= pps[k+1];
-    nr_to_code[k]= l;
-    code_to_nr(l)= k;
+archive_insert (tm_buffer buf, path pp, tree u) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  archive (buf, "remove", p, as_string (is_atomic (u)? N(u->label): N(u)));
+
+#ifdef EXPERIMENTAL
+  global_notify_insert (p, u);
+#endif
+}
+
+void
+archive_remove (tm_buffer buf, path pp, int nr) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  if (nr <= 0) return;
+  tree& st= subtree (the_et, path_up (p));
+  int l= last_item (p);
+  if (is_atomic (st)) archive (buf, "insert", p, st->label (l, l+ nr));
+  else archive (buf, "insert", p, st (l, l+ nr));
+
+#ifdef EXPERIMENTAL
+  global_notify_remove (p, nr);
+#endif
+}
+
+void
+archive_split (tm_buffer buf, path pp) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  if (N(p)<2) FAILED ("path too short in split");
+  archive (buf, "join", path_up (p), "");
+
+#ifdef EXPERIMENTAL
+  global_notify_split (p);
+#endif
+}
+
+void
+archive_join (tm_buffer buf, path pp) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  if (N(p)<1) FAILED ("path too short in join");
+  tree& st= subtree (the_et, path_up (p));
+  int  l1 = last_item (p);
+  // int  l2 = is_atomic (st[l1])? N (st[l1]->label): N (st[l1]);
+  if (l1+1 >= arity (st)) FAILED ("invalid join");
+  bool string_mode= is_atomic (st[l1]) && is_atomic (st[l1+1]);
+  int len= string_mode? N (st[l1]->label): arity (st[l1]);
+  archive (buf, "split", p * len, "");
+
+#ifdef EXPERIMENTAL
+  global_notify_join (p);
+#endif
+}
+
+void
+archive_assign_node (tm_buffer buf, path pp, tree_label op) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  tree& st= subtree (the_et, p);
+  archive (buf, "assign_node", p, get_label (st));
+
+#ifdef EXPERIMENTAL
+  global_notify_assign_node (p, op);
+#endif
+}
+
+void
+archive_insert_node (tm_buffer buf, path pp, tree t) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  archive (buf, "remove_node", p, "");
+
+#ifdef EXPERIMENTAL
+  global_notify_insert_node (p, t);
+#endif
+}
+
+void
+archive_remove_node (tm_buffer buf, path pp) {
+  path p= copy (pp);
+  ASSERT (buf->rp <= p, "invalid modification");
+  int pos= last_item (pp);
+  tree& st= subtree (the_et, path_up (p));
+  archive (buf, "insert_node", p, st (0, pos) * st (pos+1, N(st)));
+
+#ifdef EXPERIMENTAL
+  global_notify_remove_node (p);
+#endif
+}
+
+void
+archive_announce (tm_buffer buf, modification mod) {
+  switch (mod->k) {
+  case MOD_ASSIGN:
+    archive_assign (buf, mod->p, mod->t);
+    break;
+  case MOD_INSERT:
+    archive_insert (buf, mod->p, mod->t);
+    break;
+  case MOD_REMOVE:
+    archive_remove (buf, path_up (mod->p), last_item (mod->p));
+    break;
+  case MOD_SPLIT:
+    archive_split (buf, mod->p);
+    break;
+  case MOD_JOIN:
+    archive_join (buf, mod->p);
+    break;
+  case MOD_ASSIGN_NODE:
+    archive_assign_node (buf, mod->p, L(mod));
+    break;
+  case MOD_INSERT_NODE:
+    archive_insert_node (buf, mod->p, mod->t);
+    break;
+  case MOD_REMOVE_NODE:
+    archive_remove_node (buf, mod->p);
+    break;
+  default: FAILED ("invalid modification type");
   }
-  pps->resize (n-1);
-  nr_to_code->resize (n-1);
-  code_to_nr->reset (i);
 }
 
-void
-edit_modify_rep::position_set (int i, path p) {
-  pps[code_to_nr(i)]= copy (p);
-}
-
-path
-edit_modify_rep::position_get (int i) {
-  return copy (pps[code_to_nr(i)]);
-}
-*/
+/******************************************************************************
+* handling multiple cursor positions
+******************************************************************************/
 
 observer
 edit_modify_rep::position_new (path p) {
   tree st= subtree (et, path_up (p));
   int index= last_item (p);
   observer o= tree_position (st, index);
-  attach_position (st, o);
+  attach_observer (st, o);
   return o;
 }
 
@@ -627,7 +632,7 @@ edit_modify_rep::position_delete (observer o) {
   tree st;
   int  index;
   if (o->get_position (st, index))
-    detach_position (st, o);
+    detach_observer (st, o);
 }
 
 void

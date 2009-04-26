@@ -1,9 +1,9 @@
 Summary: A structured wysiwyg scientific text editor
 Name: TeXmacs
-Version: 1.0.7
+Version: 1.0.7.2
 Release: 1
 Url: http://www.texmacs.org
-Source: ftp://ftp.texmacs.org/pub/TeXmacs/TeXmacs-1.0.7-src.tar.gz
+Source: ftp://ftp.texmacs.org/pub/TeXmacs/TeXmacs-1.0.7.2-src.tar.gz
 License: GNU GPL 2.0
 Packager: Joris van der Hoeven <vdhoeven@texmacs.org>
 Distribution: GNU/Linux
@@ -11,7 +11,7 @@ Vendor: Jo the ripper software
 Group: Applications/Editors
 Requires: tetex
 Buildrequires: guile-devel
-BuildRoot: %{_tmppath}/TeXmacs-1.0.7-root
+BuildRoot: %{_tmppath}/TeXmacs-1.0.7.2-root
 
 %description
 
@@ -36,7 +36,7 @@ saved in TeXmacs, Xml or Scheme format and printed as Postscript or
 Pdf files. Converters exist for TeX/LaTeX and Html/Mathml.
 
 %prep
-%setup -q -n TeXmacs-1.0.7-src
+%setup -q -n TeXmacs-1.0.7.2-src
 
 %build
 %configure
@@ -52,12 +52,22 @@ chmod -f 755 $RPM_BUILD_ROOT%{_datadir}/TeXmacs/progs/ice-9
 mkdir -p $RPM_BUILD_ROOT/etc/X11/applnk/Applications
 mkdir -p $RPM_BUILD_ROOT/usr/share/application-registry
 mkdir -p $RPM_BUILD_ROOT/usr/share/mime-info
+mkdir -p $RPM_BUILD_ROOT/usr/share/mime
+mkdir -p $RPM_BUILD_ROOT/usr/share/mime/packages
 mkdir -p $RPM_BUILD_ROOT/usr/share/pixmaps
+mkdir -p $RPM_BUILD_ROOT/usr/share/icons
+mkdir -p $RPM_BUILD_ROOT/usr/share/icons/gnome
+mkdir -p $RPM_BUILD_ROOT/usr/share/icons/gnome/scalable
+mkdir -p $RPM_BUILD_ROOT/usr/share/icons/gnome/scalable/apps
+mkdir -p $RPM_BUILD_ROOT/usr/share/icons/gnome/scalable/mimetypes
 cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.desktop $RPM_BUILD_ROOT/etc/X11/applnk/Applications
 cp -f $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.applications $RPM_BUILD_ROOT/usr/share/application-registry
 cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.keys $RPM_BUILD_ROOT/usr/share/mime-info
 cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.mime $RPM_BUILD_ROOT/usr/share/mime-info
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/mime/texmacs.xml $RPM_BUILD_ROOT/usr/share/mime/packages
 cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/pixmaps/TeXmacs.xpm $RPM_BUILD_ROOT/usr/share/pixmaps
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/images/TeXmacs.svg $RPM_BUILD_ROOT/usr/share/icons/gnome/scalable/apps
+cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/images/text-texmacs.svg $RPM_BUILD_ROOT/usr/share/icons/gnome/scalable/mimetypes
 
 %files
 %{_bindir}/fig2ps
@@ -70,12 +80,18 @@ cp $RPM_BUILD_ROOT%{_datadir}/TeXmacs/misc/pixmaps/TeXmacs.xpm $RPM_BUILD_ROOT/u
 /usr/share/application-registry/texmacs.applications
 /usr/share/mime-info/texmacs.keys
 /usr/share/mime-info/texmacs.mime
+/usr/share/mime/packages/texmacs.xml
 /usr/share/pixmaps/TeXmacs.xpm
+/usr/share/icons/gnome/scalable/apps/TeXmacs.svg
+/usr/share/icons/gnome/scalable/mimetypes/text-texmacs.svg
 
 %clean
 rm -rf $RPM_BUILD_ROOT
 
 %changelog
+
+* Sat Apr 18 2009   Joris van der Hoeven <vdhoeven@texmacs.org>
+- 1.0.7.2 Updated mimetype support
 
 * Sun Oct 09 2005   Joris van der Hoeven <vdhoeven@texmacs.org>
 - 1.0.5.10 Changed description

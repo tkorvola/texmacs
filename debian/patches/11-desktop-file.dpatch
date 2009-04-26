@@ -17,11 +17,10 @@
  Comment=A structured wysiwyg scientific text editor
 -BinaryPattern=texmacs
 -Protocols=
- MimeType=text/texmacs;text/english;text/plain;text/x-tex;
+ MimeType=text/x-texmacs;text/plain;text/x-tex;
  Exec=texmacs %f
--Icon=TeXmacs.xpm
+ Icon=TeXmacs
 -TerminalOptions=
-+Icon=TeXmacs
  Path=
  Type=Application
 -Terminal=0

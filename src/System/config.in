@@ -3,6 +3,9 @@
 /* Enable experimental Cocoa port */
 #undef AQUATEXMACS
 
+/* check assertions in code */
+#undef DEBUG_ASSERT
+
 /* Defined if ...-style argument passing works */
 #undef DOTS_OK
 
@@ -72,6 +75,9 @@
 /* Link axel library with TeXmacs */
 #undef LINKED_AXEL
 
+/* Link cairo library with TeXmacs */
+#undef LINKED_CAIRO
+
 /* Link freetype library with TeXmacs */
 #undef LINKED_FREETYPE
 
@@ -80,6 +86,9 @@
 
 /* Disable fast memory allocator */
 #undef NO_FAST_ALLOC
+
+/* Use g++ strictly prior to g++ 3.0 */
+#undef OLD_GNU_COMPILER
 
 /* Define to the address where bug reports for this package should be sent. */
 #undef PACKAGE_BUGREPORT
@@ -105,6 +114,9 @@
 /* Use axel library */
 #undef USE_AXEL
 
+/* Use cairo library */
+#undef USE_CAIRO
+
 /* Use freetype library */
 #undef USE_FREETYPE
 
@@ -113,6 +125,9 @@
 
 /* Use imlib2 library */
 #undef USE_IMLIB2
+
+/* Use standard X11 port */
+#undef X11TEXMACS
 
 /* Define to 1 if the X Window System is missing or not being used. */
 #undef X_DISPLAY_MISSING

@@ -4,10 +4,9 @@
 * DESCRIPTION: character maps for agglomerated fonts
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "charmap.hpp"
@@ -62,7 +61,7 @@ charmap
 any_charmap () {
   if (charmap::instances -> contains ("any"))
     return charmap ("any");
-  return make (charmap, "any", new charmap_rep ("any"));
+  return make (charmap, "any", tm_new<charmap_rep> ("any"));
 }
 
 /******************************************************************************
@@ -81,7 +80,7 @@ charmap
 ec_charmap () {
   if (charmap::instances -> contains ("ec"))
     return charmap ("ec");
-  return make (charmap, "ec", new ec_charmap_rep ());
+  return make (charmap, "ec", tm_new<ec_charmap_rep> ());
 }
 
 struct range_charmap_rep: public charmap_rep {
@@ -103,7 +102,7 @@ charmap
 range_charmap (int start, int end) {
   string name= as_hexadecimal (start) * "--" * as_hexadecimal (end);
   if (charmap::instances -> contains (name)) return charmap (name);
-  return make (charmap, name, new range_charmap_rep (start, end));
+  return make (charmap, name, tm_new<range_charmap_rep> (start, end));
 }
 
 charmap
@@ -135,7 +134,7 @@ charmap
 explicit_charmap (string name) {
   if (charmap::instances -> contains (name))
     return charmap (name);
-  return make (charmap, name, new explicit_charmap_rep (name));
+  return make (charmap, name, tm_new<explicit_charmap_rep> (name));
 }
 
 /******************************************************************************
@@ -168,7 +167,7 @@ struct join_charmap_rep: public charmap_rep {
       if (ch >= sum && ch < sum+p) return ja[i] -> child (i-sum);
       sum += p;
     }
-    fatal_error ("bad child", "join_charmap_rep::child");
+    FAILED ("bad child");
     return this;
   }
   void lookup (string s, int& ch, string& r) {
@@ -191,7 +190,7 @@ join_charmap (charmap* a, int n) {
   string name= join_name (a, n);
   if (charmap::instances -> contains (name))
     return charmap (name);
-  return make (charmap, name, new join_charmap_rep (a, n));
+  return make (charmap, name, tm_new<join_charmap_rep> (a, n));
 }
 
 /******************************************************************************
@@ -201,7 +200,7 @@ join_charmap (charmap* a, int n) {
 charmap
 load_charmap (tree def) {
   int i, n= N (def);
-  charmap* a= new charmap [n];
+  charmap* a= tm_new_array<charmap> (n);
   for (i=0; i<n; i++) {
     //cout << i << "\t" << def[i] << "\n";
     if (def[i] == "any") a[i]= any_charmap ();

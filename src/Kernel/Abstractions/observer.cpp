@@ -4,25 +4,23 @@
 * DESCRIPTION: Observers of trees
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "tree.hpp"
-#include "path.hpp"
+#include "modification.hpp"
 #include "analyze.hpp"
+#include "hashmap.hpp"
 
 #define DETACHED (-5)
 
 observer nil_observer;
+extern tree the_et;
 
 /******************************************************************************
 * Debugging facilities
 ******************************************************************************/
-
-extern tree the_et;
 
 static void
 consistency_check (tree t, path ip) {
@@ -111,9 +109,11 @@ detach (tree& ref, tree closest, bool right) {
 }
 
 void
-assign (tree& ref, tree t) {
+raw_assign (tree& ref, tree t) {
   // cout << "Assign " << ref << " := " << t << "\n";
+  modification mod= mod_assign (path (), t);
   if (!is_nil (ref->obs)) {
+    ref->obs->announce (ref, mod);
     ref->obs->notify_assign (ref, t);
     simplify (ref->obs);
   }
@@ -123,13 +123,17 @@ assign (tree& ref, tree t) {
       detach (ref[i], t, i >= mid);
   }
   ref= t;
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-insert (tree& ref, int pos, tree t) {
+raw_insert (tree& ref, int pos, tree t) {
   // cout << "Insert " << ref << " += " << t << " at " << pos << "\n";
+  modification mod= mod_insert (path (), pos, t);
+  if (!is_nil (ref->obs))
+    ref->obs->announce (ref, mod);
   if (is_atomic (ref) && is_atomic (t))
     ref->label= ref->label (0, pos) *t->label* ref->label (pos, N(ref->label));
   else {
@@ -144,14 +148,18 @@ insert (tree& ref, int pos, tree t) {
     ref->obs->notify_insert (ref, pos, is_atomic (t)? N(t->label): N(t));
     simplify (ref->obs);
   }
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-remove (tree& ref, int pos, int nr) {
+raw_remove (tree& ref, int pos, int nr) {
   // cout << "Remove " << ref << " -= " << nr << " at " << pos << "\n";
+  modification mod= mod_remove (path (), pos, nr);
+  if (nr == 0) return;
   if (!is_nil (ref->obs)) {
+    ref->obs->announce (ref, mod);
     ref->obs->notify_remove (ref, pos, nr);
     simplify (ref->obs);
   }
@@ -173,13 +181,17 @@ remove (tree& ref, int pos, int nr) {
       ref[i]= ref[i+nr];
     AR(ref)->resize (n);
   }
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-split (tree& ref, int pos, int at) {
+raw_split (tree& ref, int pos, int at) {
   // cout << "Split " << ref << " at " << pos << ", " << at << "\n";
+  modification mod= mod_split (path (), pos, at);
+  if (!is_nil (ref->obs))
+    ref->obs->announce (ref, mod);
   tree t= ref[pos], t1, t2;
   if (is_atomic (ref[pos])) {    
     t1= ref[pos]->label (0, at);
@@ -204,12 +216,13 @@ split (tree& ref, int pos, int at) {
     t->obs->notify_var_split (t, t1, t2);
     simplify (t->obs);
   }
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-join (tree& ref, int pos) {
+raw_join (tree& ref, int pos) {
   // cout << "Join " << ref << " at " << pos << "\n";
   // the following code is added for security
   if (is_atomic (ref[pos]) && (!is_atomic (ref[pos+1])))
@@ -218,6 +231,8 @@ join (tree& ref, int pos) {
     insert_node (ref[pos+1], 0, tree (L(ref[pos])));
   // end security code
 
+  modification mod= mod_join (path (), pos);
+  if (!is_nil (ref->obs)) ref->obs->announce (ref, mod);
   tree t1= ref[pos], t2= ref[pos+1], t;
   int offset= is_atomic (ref)? N(t1->label): N(t1);
   if (is_atomic (t1) && is_atomic (t2)) t= t1->label * t2->label;
@@ -237,25 +252,31 @@ join (tree& ref, int pos) {
   for (i=pos+1; i<n; i++)
     ref[i]= ref[i+1];
   AR(ref)->resize (n);
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-assign_node (tree& ref, tree_label op) {
+raw_assign_node (tree& ref, tree_label op) {
   // cout << "Assign node " << ref << " : " << tree (op) << "\n";
+  modification mod= mod_assign_node (path (), op);
   if (!is_nil (ref->obs)) {
+    ref->obs->announce (ref, mod);
     ref->obs->notify_assign_node (ref, op);
     simplify (ref->obs);
   }
   LR (ref)= op;
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-insert_node (tree& ref, int pos, tree t) {
+raw_insert_node (tree& ref, int pos, tree t) {
   // cout << "Insert node " << ref << " : " << t << " at " << pos << "\n";
+  modification mod= mod_insert_node (path (), pos, t);
+  if (!is_nil (ref->obs)) ref->obs->announce (ref, mod);
   int i, n= N(t);
   tree r (t, n+1);
   for (i=0; i<pos; i++) r[i]= t[i];
@@ -266,14 +287,17 @@ insert_node (tree& ref, int pos, tree t) {
     ref[pos]->obs->notify_insert_node (ref, pos);
     simplify (ref[pos]->obs);
   }
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
 }
 
 void
-remove_node (tree& ref, int pos) {
+raw_remove_node (tree& ref, int pos) {
   // cout << "Remove node " << ref << " : " << pos << "\n";
+  modification mod= mod_remove_node (path (), pos);
   if (!is_nil (ref->obs)) {
+    ref->obs->announce (ref, mod);
     ref->obs->notify_remove_node (ref, pos);
     simplify (ref->obs);
   }
@@ -281,13 +305,317 @@ remove_node (tree& ref, int pos) {
     if (i < pos) detach (ref[i], ref[pos], false);
     else if (i > pos) detach (ref[i], ref[pos], true);
   ref= ref[pos];
+  if (!is_nil (ref->obs)) ref->obs->done (ref, mod);
   // stretched_print (ref, true, 1);
   // consistency_check ();
+}
+
+void
+raw_apply (tree& t, modification mod) {
+  ASSERT (is_applicable (t, mod), "invalid modification");
+  switch (mod->k) {
+  case MOD_ASSIGN:
+    raw_assign (subtree (t, root (mod)), mod->t);
+    break;
+  case MOD_INSERT:
+    raw_insert (subtree (t, root (mod)), index (mod), mod->t);
+    break;
+  case MOD_REMOVE:
+    raw_remove (subtree (t, root (mod)), index (mod), argument (mod));
+    break;
+  case MOD_SPLIT:
+    raw_split (subtree (t, root (mod)), index (mod), argument (mod));
+    break;
+  case MOD_JOIN:
+    raw_join (subtree (t, root (mod)), index (mod));
+    break;
+  case MOD_ASSIGN_NODE:
+    raw_assign_node (subtree (t, root (mod)), L (mod));
+    break;
+  case MOD_INSERT_NODE:
+    raw_insert_node (subtree (t, root (mod)), argument (mod), mod->t);
+    break;
+  case MOD_REMOVE_NODE:
+    raw_remove_node (subtree (t, root (mod)), index (mod));
+    break;
+  }
+}
+
+/******************************************************************************
+* Wrappers which take into account mirroring
+******************************************************************************/
+
+bool versioning_busy= false;
+static bool is_busy= false;
+static list<path> busy_paths;
+static list<modification> upcoming;
+
+bool
+busy_path (path p) {
+  for (list<path> l= busy_paths; !is_nil (l); l= l->next)
+    if (l->item <= p) return true;
+  return false;
+}
+
+bool
+busy_tree (tree& ref) {
+  path ip= obtain_ip (ref);
+  if (ip_attached (ip)) return busy_path (reverse (ip));
+  else return true;
+}
+
+void
+apply (tree& ref, modification mod) {
+  ASSERT (is_applicable (ref, mod), "invalid modification");
+  path ip= obtain_ip (ref);
+  path p = reverse (ip) * root (mod);
+  if (versioning_busy) raw_apply (ref, mod);
+  else if (is_busy) {
+    if (ip_attached (ip) && !busy_path (p)) {
+      //cout << "Postpone " << (reverse (ip) * mod) << "\n";
+      busy_paths= busy_paths * p;
+      upcoming  = upcoming * (reverse (ip) * mod);
+    }
+  }
+  else {
+    if (!ip_attached (ip)) raw_apply (ref, mod);
+    else {
+      is_busy= true;
+      busy_paths= list<path> (p);
+      upcoming  = list<modification> (reverse (ip) * mod);
+      while (!is_nil (upcoming)) {
+	//cout << "Handle " << upcoming->item << "\n";
+	raw_apply (the_et, upcoming->item);
+	//cout << "Done " << upcoming->item << "\n";
+	upcoming= upcoming->next;
+      }
+      busy_paths= list<path> ();
+      is_busy= false;
+    }
+  }
+}
+
+void
+assign (tree& ref, tree t) {
+  apply (ref, mod_assign (path (), t));
+}
+
+void
+insert (tree& ref, int pos, tree t) {
+  apply (ref, mod_insert (path (), pos, t));
+}
+
+void
+remove (tree& ref, int pos, int nr) {
+  apply (ref, mod_remove (path (), pos, nr));
+}
+
+void
+split (tree& ref, int pos, int at) {
+  apply (ref, mod_split (path (), pos, at));
+}
+
+void
+join (tree& ref, int pos) {
+  apply (ref, mod_join (path (), pos));
+}
+
+void
+assign_node (tree& ref, tree_label op) {
+  apply (ref, mod_assign_node (path (), op));
+}
+
+void
+insert_node (tree& ref, int pos, tree t) {
+  apply (ref, mod_insert_node (path (), pos, t));
+}
+
+void
+remove_node (tree& ref, int pos) {
+  apply (ref, mod_remove_node (path (), pos));
+}
+
+/******************************************************************************
+* Wrappers for trees given by a path
+******************************************************************************/
+
+void
+assign (path p, tree t) {
+  assign (subtree (the_et, p), t);
+}
+
+void
+insert (path p, tree ins) {
+  insert (subtree (the_et, path_up (p)), last_item (p), ins);
+}
+
+void
+remove (path p, int nr) {
+  remove (subtree (the_et, path_up (p)), last_item (p), nr);
+}
+
+void
+split (path p) {
+  tree& st= subtree (the_et, path_up (path_up (p)));
+  int   l1= last_item (path_up (p));
+  int   l2= last_item (p);
+  split (st, l1, l2);  
+}
+
+void
+join (path p) {
+  join (subtree (the_et, path_up (p)), last_item (p));
+}
+
+void
+assign_node (path p, tree_label op) {
+  assign_node (subtree (the_et, p), op);
+}
+
+void
+insert_node (path p, tree ins) {
+  insert_node (subtree (the_et, path_up (p)), last_item (p), ins);
+}
+
+void
+remove_node (path p) {
+  remove_node (subtree (the_et, path_up (p)), last_item (p));
 }
 
 /******************************************************************************
 * Default virtual routines
 ******************************************************************************/
+
+void
+observer_rep::announce (tree& ref, modification mod) {
+  // cout << "Modify: " << mod << "\n";
+  switch (mod->k) {
+  case MOD_ASSIGN:
+    announce_assign (ref, mod->p, mod->t);
+    break;
+  case MOD_INSERT:
+    announce_insert (ref, mod->p, mod->t);
+    break;
+  case MOD_REMOVE:
+    announce_remove (ref, path_up (mod->p), last_item (mod->p));
+    break;
+  case MOD_SPLIT:
+    announce_split (ref, mod->p);
+    break;
+  case MOD_JOIN:
+    announce_join (ref, mod->p);
+    break;
+  case MOD_ASSIGN_NODE:
+    announce_assign_node (ref, mod->p, L(mod->t));
+    break;
+  case MOD_INSERT_NODE:
+    announce_insert_node (ref, mod->p, mod->t);
+    break;
+  case MOD_REMOVE_NODE:
+    announce_remove_node (ref, mod->p);
+    break;
+  }
+}
+
+void
+observer_rep::done (tree& ref, modification mod) {
+  (void) ref; (void) mod;
+}
+
+void
+observer_rep::announce_assign (tree& ref, path p, tree t) {
+  (void) ref; (void) p; (void) t;
+}
+
+void
+observer_rep::announce_insert (tree& ref, path p, tree ins) {
+  (void) ref; (void) p; (void) ins;
+}
+
+void
+observer_rep::announce_remove (tree& ref, path p, int nr) {
+  (void) ref; (void) p; (void) nr;
+}
+
+void
+observer_rep::announce_split (tree& ref, path p) {
+  (void) ref; (void) p;
+}
+
+void
+observer_rep::announce_join (tree& ref, path p) {
+  (void) ref; (void) p;
+}
+
+void
+observer_rep::announce_assign_node (tree& ref, path p, tree_label op) {
+  (void) ref; (void) p; (void) op;
+}
+
+void
+observer_rep::announce_insert_node (tree& ref, path p, tree ins) {
+  (void) ref; (void) p; (void) ins;
+}
+
+void
+observer_rep::announce_remove_node (tree& ref, path p) {
+  (void) ref; (void) p;
+}
+
+void
+observer_rep::notify_assign (tree& ref, tree t) {
+  (void) ref; (void) t;
+}
+
+void
+observer_rep::notify_insert (tree& ref, int pos, int nr) {
+  (void) ref; (void) pos; (void) nr;
+}
+
+void
+observer_rep::notify_remove (tree& ref, int pos, int nr) {
+  (void) ref; (void) pos; (void) nr;
+}
+
+void
+observer_rep::notify_split (tree& ref, int pos, tree prev) {
+  (void) ref; (void) pos; (void) prev;
+}
+
+void
+observer_rep::notify_var_split (tree& ref, tree t1, tree t2) {
+  (void) ref; (void) t1; (void) t2;
+}
+
+void
+observer_rep::notify_join (tree& ref, int pos, tree next) {
+  (void) ref; (void) pos; (void) next;
+}
+
+void
+observer_rep::notify_var_join (tree& ref, tree t, int offset) {
+  (void) ref; (void) t; (void) offset;
+}
+
+void
+observer_rep::notify_assign_node (tree& ref, tree_label op) {
+  (void) ref; (void) op;
+}
+
+void
+observer_rep::notify_insert_node (tree& ref, int pos) {
+  (void) ref; (void) pos;
+}
+
+void
+observer_rep::notify_remove_node (tree& ref, int pos) {
+  (void) ref; (void) pos;
+}
+
+void
+observer_rep::notify_detach (tree& ref, tree closest, bool right) {
+  (void) ref; (void) closest; (void) right;
+}
 
 bool
 observer_rep::get_ip (path& ip) {

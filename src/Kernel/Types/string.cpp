@@ -5,10 +5,9 @@
 *              Zero characters can be part of string.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "string.hpp"
@@ -30,7 +29,7 @@ round_length (int n) {
 }
 
 string_rep::string_rep (int n2):
-  n(n2), a ((n==0)?((char*) NULL):new char[round_length(n)]) {}
+  n(n2), a ((n==0)?((char*) NULL):tm_new_array<char> (round_length(n))) {}
 
 void
 string_rep::resize (register int m) {
@@ -39,31 +38,31 @@ string_rep::resize (register int m) {
   if (mm != nn) {
     if (mm != 0) {
       register int i, k= (m<n? m: n);
-      char* b= new char[mm];
+      char* b= tm_new_array<char> (mm);
       for (i=0; i<k; i++) b[i]= a[i];
-      if (nn != 0) delete[] a;
+      if (nn != 0) tm_delete_array (a);
       a= b;
     }
-    else if (nn != 0) delete[] a;
+    else if (nn != 0) tm_delete_array (a);
   }
   n= m;
 }
 
 string::string (char c) {
-  rep= new string_rep(1);
+  rep= tm_new<string_rep> (1);
   rep->a[0]=c;
 }
 
 string::string (const char* a) {
   register int i, n=strlen(a);
-  rep= new string_rep(n);
+  rep= tm_new<string_rep> (n);
   for (i=0; i<n; i++)
     rep->a[i]=a[i];
 }
 
 string::string (const char* a, int n) {
   register int i;
-  rep= new string_rep(n);
+  rep= tm_new<string_rep> (n);
   for (i=0; i<n; i++)
     rep->a[i]=a[i];
 }
@@ -232,8 +231,8 @@ as_double (string s) {
 
 char*
 as_charp (string s) {
-  int i, n=N(s);
-  char *s2= new char[n+1];
+  int i, n= N(s);
+  char *s2= tm_new_array<char> (n+1);
   for (i=0; i<n; i++) s2[i]=s[i];
   s2[n]= '\0';
   return s2;
@@ -241,8 +240,8 @@ as_charp (string s) {
 
 string
 as_string_bool (bool f) {
-    if (f) return string ("true");
-    else return string ("false");
+  if (f) return string ("true");
+  else return string ("false");
 }
 
 string
@@ -250,7 +249,7 @@ as_string (int i) {
   char buf[64];
   sprintf (buf, "%i", i);
   // sprintf (buf, "%i\0", i);
-  return string(buf);
+  return string (buf);
 }
 
 string
@@ -341,13 +340,6 @@ static void (*the_info_handler) (string, string, int) = NULL;
 static void (*the_wait_handler) (string, string, int) = NULL;
 static void (*the_warning_handler) (string, string, int) = NULL;
 static void (*the_error_handler) (string, string, int) = NULL;
-
-void
-fatal_error (string message, string routine, string file) {
-  cerr << "\nFatal error: " << message << " in '" << routine << "'\n";
-  if (N(file)!=0) cerr << "See file   : " << file << "\n";
-  abort ();
-}
 
 void
 set_info_handler (void (*routine) (string, string, int)) {

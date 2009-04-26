@@ -9,10 +9,9 @@
 *              confirmed afterwards.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef REL_HASHMAP_CC
@@ -21,14 +20,14 @@
 
 template <class T, class U> U
 rel_hashmap<T,U>::operator [] (T x) {
-  if (rep==NULL) fatal_error ("invalid relative hashmap");
+  ASSERT (rep != NULL, "invalid relative hashmap");
   if (rep->item->contains (x) || is_nil (rep->next)) return rep->item [x];
   return rep->next [x];
 }
 
 template <class T, class U> U&
 rel_hashmap<T,U>::operator () (T x) {
-  if (rep==NULL) fatal_error ("invalid relative hashmap");
+  ASSERT (rep != NULL, "invalid relative hashmap");
   if (rep->item->contains (x)) return rep->item (x);
   if ((!is_nil (rep->next)) && rep->next->contains (x))
     rep->item(x)= copy (rep->next[x]);
@@ -50,18 +49,14 @@ rel_hashmap_rep<T,U>::extend () {
 
 template <class T, class U> void
 rel_hashmap_rep<T,U>::shorten () {
-  if (is_nil (next))
-    fatal_error ("relative hashmap cannot be shortened",
-		 "rel_hashmap_rep<T,U>::shorten");
+  ASSERT (!is_nil (next), "relative hashmap cannot be shortened");
   item= next->item;
   next= next->next;
 }
 
 template <class T, class U> void
 rel_hashmap_rep<T,U>::merge () {
-  if (is_nil (next))
-    fatal_error ("relative hashmap cannot be merged",
-		 "rel_hashmap_rep<T,U>::merge");
+  ASSERT (!is_nil (next), "relative hashmap cannot be merged");
   next->change (item);
   shorten ();
 }

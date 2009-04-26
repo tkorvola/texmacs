@@ -4,10 +4,9 @@
 * DESCRIPTION: Drawables under X11
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef X_DRAWABLE_H
@@ -22,22 +21,25 @@
 * The x_drawable class
 ******************************************************************************/
 
-class x_drawable_rep: virtual public renderer_rep {
-  x_gui     gui;
-  Display*  dpy;
-  Drawable  win;
-  int       w, h;
-  GC        gc;
-  color     cur_fg, cur_bg;
+class x_window_rep;
+class x_drawable_rep: public renderer_rep {
+  x_gui          gui;
+  Display*       dpy;
+  Drawable       win;
+  x_window_rep*  x_win;
+  int            w, h;
+  GC             gc;
+  color          cur_fg, cur_bg;
 
 public:
 
-  x_drawable_rep (x_gui gui, int w=0, int h=0);
+  x_drawable_rep (x_gui gui, x_window_rep* x_win);
+  x_drawable_rep (x_gui gui, int w, int h);
   ~x_drawable_rep ();
 
   bool is_x_drawable ();
   x_drawable_rep* as_x_drawable ();
-  virtual void get_extents (int& w, int& h);
+  void get_extents (int& w, int& h);
   bool interrupted (bool check= false);
 
   void encode (SI& x, SI& y);  // X coordinates -> mathematical coordinates
@@ -79,7 +81,7 @@ public:
 
   friend class x_gui_rep;
   friend class x_window_rep;
-  friend Bool my_predicate (Display* dpy, XEvent* ev, XPointer arg);
+  friend Bool my_selnotify_predicate (Display* dpy, XEvent* ev, XPointer arg);
 };
 
 #endif // defined X_DRAWABLE_H

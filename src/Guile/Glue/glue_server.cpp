@@ -5,10 +5,9 @@
 * from build-glue-server.scm. Please do not edit its contents.
 * Copyright (C) 2000 Joris van der Hoeven
 *
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 *
 ******************************************************************************/
 
@@ -1094,23 +1093,6 @@ tmg_quit_TeXmacs () {
   return SCM_UNSPECIFIED;
 }
 
-SCM
-tmg_package_evaluate (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "package-evaluate");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "package-evaluate");
-  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "package-evaluate");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  content in3= scm_to_content (arg3);
-
-  // SCM_DEFER_INTS;
-  tree out= get_server()->evaluate (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return tree_to_scm (out);
-}
-
 void
 initialize_glue_server () {
   scm_new_procedure ("insert-kbd-wildcard", (FN) tmg_insert_kbd_wildcard, 5, 0, 0);
@@ -1205,5 +1187,4 @@ initialize_glue_server () {
   scm_new_procedure ("recall-message", (FN) tmg_recall_message, 0, 0, 0);
   scm_new_procedure ("yes?", (FN) tmg_yesP, 1, 0, 0);
   scm_new_procedure ("quit-TeXmacs", (FN) tmg_quit_TeXmacs, 0, 0, 0);
-  scm_new_procedure ("package-evaluate", (FN) tmg_package_evaluate, 3, 0, 0);
 }

@@ -4,5 +4,6 @@
 06_rebuild-r.dpatch
 07_fig2ps.dpatch
 08_gzipbest.dpatch
+09_ipa.dpatch
 10-tex_files.cpp.dpatch
 11-desktop-file.dpatch

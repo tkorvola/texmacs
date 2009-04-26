@@ -4,10 +4,9 @@
 * DESCRIPTION: image file handling
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "file.hpp"
@@ -69,7 +68,10 @@ xpm_size (url u, int& w, int& h) {
   ok= read_int (s, i, w);
   skip_spaces (s, i);
   ok= read_int (s, i, h) && ok;
-  if (!ok) fatal_error ("Invalid xpm (" * file_name * ")", "xpm_size");
+  if (!ok) {
+    cerr << "File name= " << file_name << "\n";
+    FAILED ("invalid xpm");
+  }
 }
 
 array<string>
@@ -85,8 +87,7 @@ xpm_colors (tree t) {
   ok= read_int (s, i, c) && ok;
   skip_spaces (s, i);
   ok= read_int (s, i, b) && ok;
-  if ((!ok) || (N(t)<(c+1)) || (c<=0))
-    fatal_error ("Invalid xpm tree", "x_drawable_rep::xpm_colors");
+  ASSERT (ok && N(t)>c && c>0, "invalid xpm tree");
 
   for (k=0; k<c; k++) {
     string s   = as_string (t[k+1]);
@@ -125,8 +126,7 @@ xpm_hotspot (tree t) {
   ok= read_int (s, i, c) && ok;
   skip_spaces (s, i);
   ok= read_int (s, i, b) && ok;
-  if ((!ok) || (N(t)<(c+1)) || (c<=0))
-    fatal_error ("Invalid xpm tree", "x_drawable_rep::xpm_hotspot");
+  ASSERT (ok && N(t)>c && c>0, "invalid xpm tree");
 
   skip_spaces (s, i);
   ok= read_int (s, i, x) && ok;
@@ -162,7 +162,7 @@ ps_load (url image) {
     char *data;
     char *path= as_charp (as_string (name));
     data= XLoadImageAsPS (path);
-    delete[] path;
+    tm_delete_array (path);
     if (!data) s= "";
     else {
       s= string (data);

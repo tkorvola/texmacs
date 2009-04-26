@@ -7,13 +7,12 @@
 *              at the 'quit' direction.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "renderer.hpp"
+#include "window.hpp"
 #include "Widkit/layout.hpp"
 #include "Widkit/basic_widget.hpp"
 #include "Widkit/Event/attribute_event.hpp"
@@ -71,10 +70,11 @@ popup_widget_rep::handle_position (position_event ev) {
 
 void
 popup_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
-  layout_higher (win, 0, -h, w, 0);
-  layout_default (win, PIXEL, PIXEL-h,
+  renderer ren= win->get_renderer ();
+  layout_higher (ren, 0, -h, w, 0);
+  layout_default (ren, PIXEL, PIXEL-h,
 		  w-PIXEL, -PIXEL);
-  layout_default (win, 2*PIXEL, 2*PIXEL-h,
+  layout_default (ren, 2*PIXEL, 2*PIXEL-h,
 		  w-2*PIXEL, -2*PIXEL);
 }
 
@@ -141,7 +141,7 @@ void
 popup_widget_rep::handle_set_integer (set_integer_event ev) {
   if (ev->which == "stick") { stick= (ev->i != 0); }
   else if (ev->which == "freeze") { freeze= (ev->i != 0); }
-  else fatal_error ("Could not set integer attribute " * ev->which);
+  else WK_FAILED ("could not set integer attribute " * ev->which);
 }
 
 bool
@@ -173,5 +173,5 @@ popup_widget_rep::handle (event ev) {
 
 wk_widget
 popup_widget (wk_widget w, gravity quit) {
-  return new popup_widget_rep (w, quit);
+  return tm_new<popup_widget_rep> (w, quit);
 }

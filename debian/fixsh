@@ -1,0 +1,20 @@
+#!/bin/sh
+set -x
+
+PLGIN=debian/tmp/usr/lib/texmacs/TeXmacs/bin
+BIN="maxima_filter realpath tm_axiom tm_graphviz tm_maple_5 tm_r tm_shell maxima_filter"
+
+cd $PLGIN
+for sc in *; do
+    FL=1
+    for nn in $BIN; do
+	if [ $sc = $nn ]; then
+	    FL=0
+	fi
+    done
+    if [ $FL -eq 1 ]; then
+    sed -e "s/^#!\/bin\/sh/#!\/bin\/bash/" < $sc > $sc.tmp
+    mv $sc.tmp $sc 
+    chmod 755 $sc
+    fi
+done

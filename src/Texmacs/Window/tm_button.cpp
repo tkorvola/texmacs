@@ -4,10 +4,9 @@
 * DESCRIPTION: Text widgets for output only
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "boxes.hpp"
@@ -66,22 +65,22 @@ box_widget_rep::handle_get_size_hint (SI& w, SI& h) {
 void
 box_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2) {
   (void) x1; (void) y1; (void) x2; (void) y2;
-  renderer win= get_renderer (this);
+  renderer ren= get_renderer (this);
 #if defined (QTTEXMACS) || defined(AQUATEXMACS)
   SI w,h;
   handle_get_size_hint (w,h);
 #endif
   if (!transparent) {
-    win->set_background (light_grey);
-    win->set_color (light_grey);
-    win->fill (0, -h, w, 0);
+    ren->set_background (light_grey);
+    ren->set_color (light_grey);
+    ren->fill (0, -h, w, 0);
   }
-  win->set_shrinking_factor (SHRINK);
+  ren->set_shrinking_factor (SHRINK);
   rectangles l (rectangle (0, 0, w, h));
   SI x= ((SHRINK*w-b->w())>>1) - b->x1;
   SI y= ((SHRINK*h-b->h())>>1) - b->y1 - SHRINK*h;
-  b->redraw (win, path(), l, x, y);
-  win->set_shrinking_factor (1);
+  b->redraw (ren, path(), l, x, y);
+  ren->set_shrinking_factor (1);
 }
 
 /******************************************************************************
@@ -90,7 +89,7 @@ box_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2) {
 
 widget
 box_widget (box b, bool tr) {
-  return widget (new box_widget_rep (b, tr, 3*PIXEL, 3*PIXEL));
+  return widget (tm_new<box_widget_rep> (b, tr, 3*PIXEL, 3*PIXEL));
 }
 
 widget
@@ -142,9 +141,7 @@ get_init_environment (tree doc, drd_info& drd) {
     ok= drd->set_locals (t);
   }
   if (!ok) {
-    if (!is_tuple (style))
-      fatal_error ("tuple expected as style",
-		   "edit_interface_rep::typeset_style_using_cache");
+    ASSERT (is_tuple (style), "tuple expected as style");
     tree t (USE_PACKAGE, A (style));
     env->exec (t);
     env->read_env (H);

@@ -5,10 +5,9 @@
 ;; DESCRIPTION : keyboard handling for graphics mode
 ;; COPYRIGHT   : (C) 2007  Joris van der Hoeven and Henri Lesourd
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -75,18 +74,26 @@
   (:mode in-active-graphics?)
   ("+" (graphics-zoom (/ 1.0 0.75)))
   ("-" (graphics-zoom 0.75))
-  ("left" (graphics-move-origin "+0.1gw" "0gh"))
-  ("right" (graphics-move-origin "-0.1gw" "0gh"))
-  ("down" (graphics-move-origin "0gw" "+0.1gh"))
-  ("up" (graphics-move-origin "0gw" "-0.1gh"))
+  ("left" (graphics-move-origin "+0.01gw" "0gh"))
+  ("right" (graphics-move-origin "-0.01gw" "0gh"))
+  ("down" (graphics-move-origin "0gw" "+0.01gh"))
+  ("up" (graphics-move-origin "0gw" "-0.01gh"))
+  ("S-left" (graphics-move-origin "+0.1gw" "0gh"))
+  ("S-right" (graphics-move-origin "-0.1gw" "0gh"))
+  ("S-down" (graphics-move-origin "0gw" "+0.1gh"))
+  ("S-up" (graphics-move-origin "0gw" "-0.1gh"))
   ("home" (graphics-zmove 'foreground))
   ("end" (graphics-zmove 'background))
   ("pageup" (graphics-zmove 'closer))
   ("pagedown" (graphics-zmove 'farther))
-  ("C-left" (graphics-change-extents "-0.5cm" "0cm"))
-  ("C-right" (graphics-change-extents "+0.5cm" "0cm"))
-  ("C-down" (graphics-change-extents "0cm" "+0.5cm"))
-  ("C-up" (graphics-change-extents "0cm" "-0.5cm"))
+  ("A-left" (graphics-change-extents "-0.1cm" "0cm"))
+  ("A-right" (graphics-change-extents "+0.1cm" "0cm"))
+  ("A-down" (graphics-change-extents "0cm" "+0.1cm"))
+  ("A-up" (graphics-change-extents "0cm" "-0.1cm"))
+  ("S-A-left" (graphics-change-extents "-1cm" "0cm"))
+  ("S-A-right" (graphics-change-extents "+1cm" "0cm"))
+  ("S-A-down" (graphics-change-extents "0cm" "+1cm"))
+  ("S-A-up" (graphics-change-extents "0cm" "-1cm"))
   ("M-left"  (if (current-is-textat?)
 		 (text-at-change-halign current-path #f)))
   ("M-right" (if (current-is-textat?)

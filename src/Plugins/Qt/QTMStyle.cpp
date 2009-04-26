@@ -4,17 +4,15 @@
 * DESCRIPTION: QT Texmacs custom style (for some elements)
 * COPYRIGHT  : (C) 2008 Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "QTMStyle.hpp"
 #include <QApplication>
 #include <QStyleOptionMenuItem>
 #include <iostream>
-#include "QTMStyle.moc"
 
 /******************************************************************************
 * QTMProxyStyle (does not own *style)
@@ -185,7 +183,7 @@ qtmstyle () {
     // s->setParent(NULL);
     // FIXME: if we change style at application level and
     // the old style is deleted the application will crash
-    qtmstyle = new QTMStyle(s);
+    qtmstyle = new QTMStyle (s);
     // QApplication::setStyle(qtmstyle);
   }
   return qtmstyle;

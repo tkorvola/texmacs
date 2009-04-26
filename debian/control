@@ -4,12 +4,12 @@ Priority: optional
 Maintainer: Atsuhito KOHDA <kohda@debian.org>
 Uploaders: "Kamaraju Kusumanchi" <kamaraju@gmail.com>
 Homepage: http://www.texmacs.org
-Build-Depends: debhelper (>= 4.2.0), cdbs (>= 0.4), dpatch, guile-1.8-dev [!ia64], guile-1.6-dev [ia64], libxt-dev, libx11-dev, x11proto-core-dev, libltdl3-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
-Standards-Version: 3.7.2
+Build-Depends: debhelper (>= 7.0), cdbs (>= 0.4), dpatch, guile-1.8-dev [!ia64], guile-1.6-dev [ia64], libxt-dev, libx11-dev, x11proto-core-dev, libltdl-dev | libltdl7-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
+Standards-Version: 3.8.1
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, texmacs-common (= ${source:Version}), texlive-base, texlive-extra-utils, texlive-font-utils, texlive-math-extra, x11-apps, x11-session-utils, x11-utils, ghostscript-x, groff, mlocate | slocate | locate | findutils (<< 4.2.31-2)
+Depends: ${shlibs:Depends}, ${misc:Depends}, texmacs-common (= ${source:Version}), texlive-base, texlive-extra-utils, texlive-font-utils, texlive-math-extra, x11-apps, x11-session-utils, x11-utils, ghostscript-x, groff, mlocate | slocate | locate | findutils (<< 4.2.31-2)
 Recommends: texmacs-extra-fonts, netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
 Suggests: wget, python
 Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
@@ -33,6 +33,7 @@ Description: WYSIWYG mathematical text editor using TeX fonts
 
 Package: texmacs-common
 Architecture: all
+Depends: ${misc:Depends}
 Recommends: texmacs (= ${source:Version})
 Replaces: texmacs (<= 1.0.3-4)
 Description: WYSIWYG mathematical text editor using TeX fonts

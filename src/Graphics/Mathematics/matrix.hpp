@@ -4,10 +4,9 @@
 * DESCRIPTION: matrixs with reference counting and pointer copying
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef MATRIX_H
@@ -36,7 +35,7 @@ class matrix_rep: concrete_struct {
 public:
   inline matrix_rep (T* a2, int rows2, int cols2):
     rows (rows2), cols (cols2), a (a2) {}
-  inline ~matrix_rep () { if (a != NULL) delete[] a; }
+  inline ~matrix_rep () { if (a != NULL) tm_delete_array (a); }
   friend class matrix<T>;
   friend int NR LESSGTR (matrix<T> m);
   friend int NC LESSGTR (matrix<T> m);
@@ -47,15 +46,15 @@ TMPL
 class matrix {
 CONCRETE_TEMPLATE(matrix,T);
   inline matrix (T *a, int rows, int cols):
-    rep (new matrix_rep<T> (a, rows, cols)) {}
+    rep (tm_new<matrix_rep<T> > (a, rows, cols)) {}
   inline matrix (T c, int rows, int cols) {
     int i, n= rows * cols;
-    T* a= (n == 0? (T*) NULL: new T[n]);
+    T* a= (n == 0? (T*) NULL: tm_new_array<T> (n));
     for (i=0; i<n; i++)
       a[i]= ((i%(cols+1)) == 0? c: T(0));
-    rep= new matrix_rep<T> (a, rows, cols); }
+    rep= tm_new<matrix_rep<T> > (a, rows, cols); }
   inline matrix () {
-    rep= new matrix_rep<T> (NULL, 0, 0); }
+    rep= tm_new<matrix_rep<T> > ((T*) NULL, 0, 0); }
   inline T& operator () (int i, int j) {
     return rep->a[i*rep->cols + j]; }
 };
@@ -120,8 +119,7 @@ operator << (ostream& out, matrix<T> m) {
 
 TMPL void
 parse (tree t, matrix<T>& m) {
-  if (!is_tuple (t) || N(t)==0 || !is_tuple (t[0]))
-    fatal_error ("Not a matrix", "parse<matrix<T> >", "matrix.hpp");
+  ASSERT (is_tuple (t) && N(t)>0 && is_tuple (t[0]), "not a matrix");
   int i, j, rows= N(t), cols= N(t[0]);
   m= matrix<T> (T(0), rows, cols);
   for (i=0; i<rows; i++)
@@ -144,7 +142,7 @@ template<typename T, typename Op> matrix<T>
 unary (matrix<T> m) {
   int i, n= NR(m) * NC(m);
   T* a= A(m);
-  T* r= new T[n];
+  T* r= tm_new_array<T> (n);
   for (i=0; i<n; i++)
     r[i]= Op::eval (a[i]);
   return matrix<T> (r, NR(m), NC(m));
@@ -161,11 +159,10 @@ operator - (matrix<T> m) {
 template<typename T, typename Op> matrix<T>
 binary (matrix<T> m1, matrix<T> m2) {
   int i, n= NR(m1) * NC(m1);
-  if (NR(m1) != NR(m2) || NC(m1) != NC(m2))
-    fatal_error ("Matrix sizes don't match", "binary<T,Op>", "matrix.hpp");
+  ASSERT (NR(m1) == NR(m2) && NC(m1) == NC(m2), "matrix sizes don't match");
   T* a= A(m1);
   T* b= A(m2);
-  T* r= new T[n];
+  T* r= tm_new_array<T> (n);
   for (i=0; i<n; i++)
     r[i]= Op::eval (a[i], b[i]);
   return matrix<T> (r, NR(m1), NC(m1));
@@ -186,8 +183,7 @@ operator - (matrix<T> m1, matrix<T> m2) {
 TMPL inline matrix<T>
 operator * (matrix<T> m1, matrix<T> m2) {
   int i, j, k, rows= NR (m1), aux= NC (m1), cols= NC (m2);
-  if (NR (m2) != aux)
-    fatal_error ("Dimensions don't match", "operator *", "matrix.hpp");
+  ASSERT (NR (m2) == aux, "dimensions don't match");
   matrix<T> prod (T(0), rows, cols);
   for (i=0; i<rows; i++)
     for (j=0; j<cols; j++)
@@ -199,8 +195,7 @@ operator * (matrix<T> m1, matrix<T> m2) {
 TMPL inline vector<T>
 operator * (matrix<T> m, vector<T> v) {
   int i, j, rows= NR (m), cols= NC (m);
-  if (N (v) != cols)
-    fatal_error ("Dimensions don't match", "operator *", "matrix.hpp");
+  ASSERT (N (v) == cols, "dimensions don't match");
   vector<T> prod (T(0), rows);
   for (i=0; i<rows; i++)
     for (j=0; j<cols; j++)
@@ -211,8 +206,7 @@ operator * (matrix<T> m, vector<T> v) {
 TMPL inline array<T>
 operator * (matrix<T> m, array<T> v) {
   int i, j, rows= NR (m), cols= NC (m);
-  if (N (v) != cols)
-    fatal_error ("Dimensions don't match", "operator *", "matrix.hpp");
+  ASSERT (N (v) == cols, "dimensions don't match");
   array<T> prod (T(0), rows);
   for (i=0; i<rows; i++)
     for (j=0; j<cols; j++)

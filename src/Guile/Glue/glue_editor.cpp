@@ -5,10 +5,9 @@
 * from build-glue-editor.scm. Please do not edit its contents.
 * Copyright (C) 2000 Joris van der Hoeven
 *
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 *
 ******************************************************************************/
 
@@ -64,24 +63,6 @@ tmg_selection_tree () {
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
-}
-
-SCM
-tmg_mutator_path () {
-  // SCM_DEFER_INTS;
-  path out= get_server()->get_editor()->get_mutator_path ();
-  // SCM_ALLOW_INTS;
-
-  return path_to_scm (out);
-}
-
-SCM
-tmg_mutator_time () {
-  // SCM_DEFER_INTS;
-  int out= get_server()->get_editor()->get_mutator_time ();
-  // SCM_ALLOW_INTS;
-
-  return int_to_scm (out);
 }
 
 SCM
@@ -2184,227 +2165,16 @@ tmg_spell_replace (SCM arg1) {
 }
 
 SCM
-tmg_make_session (SCM arg1, SCM arg2) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "make-session");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "make-session");
+tmg_session_complete_tryP (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "session-complete-try?");
 
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
+  tree in1= scm_to_tree (arg1);
 
   // SCM_DEFER_INTS;
-  get_server()->get_editor()->make_session (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_start_input (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "start-input");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "start-input");
-  SCM_ASSERT_PATH (arg3, SCM_ARG3, "start-input");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  path in3= scm_to_path (arg3);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->start_input (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_process_input () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->process_input ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_use_math_input (SCM arg1) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "session-use-math-input");
-
-  bool in1= scm_to_bool (arg1);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_use_math_input (in1);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_math_inputP () {
-  // SCM_DEFER_INTS;
-  bool out= get_server()->get_editor()->session_is_using_math_input ();
+  bool out= get_server()->get_editor()->session_complete_try (in1);
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
-}
-
-SCM
-tmg_session_go_up () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_go_up ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_go_down () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_go_down ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_go_page_up () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_go_page_up ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_go_page_down () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_go_page_down ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_remove (SCM arg1) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "session-remove");
-
-  bool in1= scm_to_bool (arg1);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_remove (in1);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_insert_text_field () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_insert_text_field ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_insert_input_above () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_insert_input_above ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_insert_input_below () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_insert_input_below ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_fold_input () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_fold_input ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_remove_input (SCM arg1) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "session-remove-input");
-
-  bool in1= scm_to_bool (arg1);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_remove_input (in1);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_remove_all_outputs () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_remove_all_outputs ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_remove_previous_output () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_remove_previous_output ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_split () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->session_split ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_session_complete_tryP () {
-  // SCM_DEFER_INTS;
-  bool out= get_server()->get_editor()->session_complete_try ();
-  // SCM_ALLOW_INTS;
-
-  return bool_to_scm (out);
-}
-
-SCM
-tmg_connection_busyP () {
-  // SCM_DEFER_INTS;
-  bool out= get_server()->get_editor()->busy_connection ();
-  // SCM_ALLOW_INTS;
-
-  return bool_to_scm (out);
-}
-
-SCM
-tmg_connection_interrupt () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->interrupt_connection ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_connection_stop () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->stop_connection ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
 }
 
 SCM
@@ -2784,8 +2554,6 @@ initialize_glue_editor () {
   scm_new_procedure ("paragraph-tree", (FN) tmg_paragraph_tree, 0, 0, 0);
   scm_new_procedure ("cursor-path", (FN) tmg_cursor_path, 0, 0, 0);
   scm_new_procedure ("selection-tree", (FN) tmg_selection_tree, 0, 0, 0);
-  scm_new_procedure ("mutator-path", (FN) tmg_mutator_path, 0, 0, 0);
-  scm_new_procedure ("mutator-time", (FN) tmg_mutator_time, 0, 0, 0);
   scm_new_procedure ("path->tree", (FN) tmg_path_2tree, 1, 0, 0);
   scm_new_procedure ("path-correct", (FN) tmg_path_correct, 1, 0, 0);
   scm_new_procedure ("path-insert-with", (FN) tmg_path_insert_with, 3, 0, 0);
@@ -2965,28 +2733,7 @@ initialize_glue_editor () {
   scm_new_procedure ("replace-start", (FN) tmg_replace_start, 3, 0, 0);
   scm_new_procedure ("spell-start", (FN) tmg_spell_start, 0, 0, 0);
   scm_new_procedure ("spell-replace", (FN) tmg_spell_replace, 1, 0, 0);
-  scm_new_procedure ("make-session", (FN) tmg_make_session, 2, 0, 0);
-  scm_new_procedure ("start-input", (FN) tmg_start_input, 3, 0, 0);
-  scm_new_procedure ("process-input", (FN) tmg_process_input, 0, 0, 0);
-  scm_new_procedure ("session-use-math-input", (FN) tmg_session_use_math_input, 1, 0, 0);
-  scm_new_procedure ("session-math-input?", (FN) tmg_session_math_inputP, 0, 0, 0);
-  scm_new_procedure ("session-go-up", (FN) tmg_session_go_up, 0, 0, 0);
-  scm_new_procedure ("session-go-down", (FN) tmg_session_go_down, 0, 0, 0);
-  scm_new_procedure ("session-go-page-up", (FN) tmg_session_go_page_up, 0, 0, 0);
-  scm_new_procedure ("session-go-page-down", (FN) tmg_session_go_page_down, 0, 0, 0);
-  scm_new_procedure ("session-remove", (FN) tmg_session_remove, 1, 0, 0);
-  scm_new_procedure ("session-insert-text-field", (FN) tmg_session_insert_text_field, 0, 0, 0);
-  scm_new_procedure ("session-insert-input-above", (FN) tmg_session_insert_input_above, 0, 0, 0);
-  scm_new_procedure ("session-insert-input-below", (FN) tmg_session_insert_input_below, 0, 0, 0);
-  scm_new_procedure ("session-fold-input", (FN) tmg_session_fold_input, 0, 0, 0);
-  scm_new_procedure ("session-remove-input", (FN) tmg_session_remove_input, 1, 0, 0);
-  scm_new_procedure ("session-remove-all-outputs", (FN) tmg_session_remove_all_outputs, 0, 0, 0);
-  scm_new_procedure ("session-remove-previous-output", (FN) tmg_session_remove_previous_output, 0, 0, 0);
-  scm_new_procedure ("session-split", (FN) tmg_session_split, 0, 0, 0);
-  scm_new_procedure ("session-complete-try?", (FN) tmg_session_complete_tryP, 0, 0, 0);
-  scm_new_procedure ("connection-busy?", (FN) tmg_connection_busyP, 0, 0, 0);
-  scm_new_procedure ("connection-interrupt", (FN) tmg_connection_interrupt, 0, 0, 0);
-  scm_new_procedure ("connection-stop", (FN) tmg_connection_stop, 0, 0, 0);
+  scm_new_procedure ("session-complete-try?", (FN) tmg_session_complete_tryP, 1, 0, 0);
   scm_new_procedure ("view-set-property", (FN) tmg_view_set_property, 2, 0, 0);
   scm_new_procedure ("view-get-property", (FN) tmg_view_get_property, 1, 0, 0);
   scm_new_procedure ("clear-buffer", (FN) tmg_clear_buffer, 0, 0, 0);

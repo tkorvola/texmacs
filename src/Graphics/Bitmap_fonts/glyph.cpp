@@ -4,10 +4,9 @@
 * DESCRIPTION: glyphs of characters
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bitmap_font.hpp"
@@ -30,16 +29,16 @@ glyph_rep::glyph_rep (int w2, int h2, int xoff2, int yoff2,
   status  = status2;
 
   int i, n= (depth==1? (width*height+7)/8: width*height);
-  raster= new QN [n];
+  raster= tm_new_array<QN> (n);
   for (i=0; i<n; i++) raster[i]=0;
 }
 
 glyph_rep::~glyph_rep () {
-  delete[] raster;
+  tm_delete_array (raster);
 }
 
 glyph::glyph (int w2, int h2, int xoff2, int yoff2, int depth2, int status2) {
-  rep= new glyph_rep (w2, h2, xoff2, yoff2, depth2, status2);
+  rep= tm_new<glyph_rep> (w2, h2, xoff2, yoff2, depth2, status2);
 }
 
 /******************************************************************************
@@ -59,10 +58,8 @@ glyph_rep::get_x (int i, int j) {
 
 void
 glyph_rep::set_x (int i, int j, int with) {
-  if ((i<0) || (i>=width))
-    fatal_error ("bad x-index", "glyph_rep::set_x");
-  if ((j<0) || (j>=height))
-    fatal_error ("bad y-index", "glyph_rep::set_x");
+  if ((i<0) || (i>=width)) FAILED ("bad x-index");
+  if ((j<0) || (j>=height)) FAILED ("bad y-index");
   if (depth==1) {
     int bit= j*width+i;
     if (with==0) raster[bit>>3] &= ~(1 << (bit&7));

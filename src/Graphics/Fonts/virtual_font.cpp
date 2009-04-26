@@ -5,10 +5,9 @@
 *              automatically from a defining tree
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "font.hpp"
@@ -42,8 +41,8 @@ virtual_font_rep::virtual_font_rep (
     font_rep (name, base), base_fn (base),
     virt (load_translator (vname)), size (size2), dpi (dpi2),
     last (N(virt->virt_def)),
-    fnm (std_font_metric (name, new metric [last], 0, last-1)),
-    fng (std_font_glyphs (name, new glyph  [last], 0, last-1))
+    fnm (std_font_metric (name, tm_new_array<metric> (last), 0, last-1)),
+    fng (std_font_glyphs (name, tm_new_array<glyph> (last), 0, last-1))
 {
   copy_math_pars (base_fn);
   unit= ((size*dpi)/72)*PIXEL;
@@ -209,8 +208,8 @@ virtual_font_rep::compile (scheme_tree t, metric& ex) {
   }
 
   cerr << "TeXmacs] The defining tree is " << t << "\n";
-  fatal_error ("Invalid virtual character", "virtual_font_rep::compile");
-  return glyph(); // avoids error message when C++ compiler behaves badly
+  FAILED ("invalid virtual character");
+  return glyph ();
 }
 
 /******************************************************************************
@@ -237,8 +236,8 @@ subst_sharp (tree t, string by) {
 
 static void
 make_char_font (string name, font_metric& cfnm, font_glyphs& cfng) {
-  cfnm= std_font_metric (name, new metric [1], 0, 0);
-  cfng= std_font_glyphs (name, new glyph [1], 0, 0);
+  cfnm= std_font_metric (name, tm_new_array<metric> (1), 0, 0);
+  cfng= std_font_glyphs (name, tm_new_array<glyph> (1), 0, 0);
 }
 
 /******************************************************************************
@@ -310,5 +309,5 @@ virtual_font (font base, string name, int size, int dpi) {
     base->res_name * "#virtual-" *
     name * as_string (size) * "@" * as_string (dpi);
   return make (font, full_name,
-    new virtual_font_rep (full_name, base, name, size, dpi));
+    tm_new<virtual_font_rep> (full_name, base, name, size, dpi));
 }

@@ -4,10 +4,9 @@
 * DESCRIPTION: hashsets with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef HASHSET_H
@@ -28,10 +27,10 @@ template<class T> class hashset_rep: concrete_struct {
 
 public:
   inline hashset_rep ():
-    size(0), n(1), max(1), a (new list<T>[1]) {}
+    size(0), n(1), max(1), a (tm_new_array<list<T> > (1)) {}
   inline hashset_rep(int n2, int max2=1):
-    size(0), n(n2), max(max2), a (new list<T>[n]) {}
-  inline ~hashset_rep () { delete[] a; }
+    size(0), n(n2), max(max2), a (tm_new_array<list<T> > (n)) {}
+  inline ~hashset_rep () { tm_delete_array (a); }
 
   bool contains (T x);
   void resize (int n);
@@ -48,7 +47,7 @@ public:
 template<class T> class hashset {
 CONCRETE_TEMPLATE(hashset,T);
   inline hashset (int n=1, int max=1):
-    rep (new hashset_rep<T>(n, max)) {}
+    rep (tm_new<hashset_rep<T> > (n, max)) {}
   operator tree ();
 };
 CONCRETE_TEMPLATE_CODE(hashset,class,T);

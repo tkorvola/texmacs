@@ -4,10 +4,9 @@
 * DESCRIPTION: tile widgets
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "renderer.hpp"
@@ -127,10 +126,10 @@ tile_rep::handle_set_coord2 (set_coord2_event ev) {
 
 wk_widget
 tile (array<wk_widget> a, int cols) {
-  return new tile_rep (a, cols);
+  return tm_new<tile_rep> (a, cols);
 }
 
 wk_widget
 tile (array<wk_widget> a, int cols, array<string> name) {
-  return new tile_rep (a, cols, name);
+  return tm_new<tile_rep> (a, cols, name);
 }

@@ -32,6 +32,7 @@ CXXCOCOA = @COCOA_CFLAGS@
 CXXQT = @QT_CXXFLAGS@
 CXXGUI = $(CXX@CONFIG_GUI@)
 CXXAXEL = @AXEL_CFLAGS@
+CXXCAIRO = @CAIRO_CFLAGS@
 CXXIMLIB2 = @IMLIB2_CFLAGS@
 CXXFREETYPE = @FREETYPE_CFLAGS@
 CXXICONV = @ICONV_CFLAGS@
@@ -47,6 +48,7 @@ LDCOCOA = @COCOA_LDFLAGS@
 LDQT = @QT_LIBS@
 LDGUI = $(LD@CONFIG_GUI@)
 LDAXEL = @AXEL_LDFLAGS@
+LDCAIRO = @CAIRO_LDFLAGS@
 LDIMLIB2 = @IMLIB2_LDFLAGS@
 LDFREETYPE = @FREETYPE_LDFLAGS@
 LDICONV = @ICONV_LDFLAGS@
@@ -89,11 +91,11 @@ kernel_src   := $(call findsrc,Kernel)
 system_src   := $(call findsrc,System)
 data_src     := $(call findsrc,Data)
 graphics_src := $(call findsrc,Graphics)
-plugins_src  := $(call findsrc_in,Plugins,Bibtex Freetype Imlib2 \
+plugins_src  := $(call findsrc_in,Plugins,Bibtex Freetype Cairo Imlib2 \
                                           Ispell Metafont Openssl)
 x11_src      := $(call findsrc_in,Plugins,@CONFIG_X11@)
 cocoa_m_src  := $(call findm_in,Plugins,@CONFIG_COCOA@)
-cocoa_mm_src := $(call findmm_in,Plugins,@CONFIG_COCOA@)
+cocoa_mm_src := $(call findmm_in,Plugins,@CONFIG_COCOA@ @CONFIG_MACOS@)
 qt_src       := $(call findsrc_in,Plugins,@CONFIG_QT@)
 style_src    := $(call findsrc_in,Style,@CONFIG_EXPERIMENTAL@)
 typeset_src  := $(call findsrc,Typeset)
@@ -145,9 +147,20 @@ texmacs_incl  := $(guile_incl)
 # MOC files
 ###############################################################################
 
-qt_moc := Plugins/Qt/QTMStyle.moc Plugins/Qt/QTMGuiHelper.moc Plugins/Qt/QTMInteractiveInputHelper.moc Plugins/Qt/QTMMenuHelper.moc Plugins/Qt/QTMWidget.moc
+# moc source files are generated for each header present in $(qt_moc) and
+# put in the Plugins/Qt directory
 
-%.moc: %.hpp
+ifeq "@CONFIG_QT@" ""
+qt_moc := 
+else
+qt_moc := QTMStyle.hpp QTMGuiHelper.hpp QTMInteractiveInputHelper.hpp QTMMenuHelper.hpp QTMWidget.hpp
+endif
+
+qt_moc_src = $(patsubst %.hpp, moc_%.cpp,$(qt_moc))
+qt_moc_paths = $(patsubst %,./Plugins/Qt/%,$(qt_moc_src))
+
+
+$(qt_moc_paths): ./Plugins/Qt/moc_%.cpp: ./Plugins/Qt/%.hpp
 	$(MOC) $(MOCFLAGS) $< -o $@
 
 ###############################################################################
@@ -157,7 +170,7 @@ qt_moc := Plugins/Qt/QTMStyle.moc Plugins/Qt/QTMGuiHelper.moc Plugins/Qt/QTMInte
 deps_incl = $(call incl_flags,System System/Boot System/Classes System/Files System/Link System/Misc System/Language Kernel/Abstractions Kernel/Containers Kernel/Types Data/Convert Data/Drd Data/Observers Data/String Data/Tmfs Data/Tree Graphics Plugins Style/Memorizer Typeset Edit Texmacs Guile Graphics/Bitmap_fonts Graphics/Fonts Graphics/Gui Graphics/Mathematics Graphics/Renderer)
 
 deps_flags = $(deps_incl)\
- $(CPPFLAGS) $(CXXAXEL) $(CXXIMLIB2) $(CXXFREETYPE) $(CXXICONV) $(CXXGUILE) \
+ $(CPPFLAGS) $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXFREETYPE) $(CXXICONV) $(CXXGUILE) \
  -I$(tmsrc)/include $(CXXGUI)
 # we should use -I- to separate local includes from system includes, but
 # headers of guile 1.6.0 use includes in quotes with names relative to the
@@ -203,7 +216,8 @@ graphics_obj := $(call makeobj,$(graphics_src))
 x11_obj      := $(call makeobj,$(x11_src))
 cocoa_m_obj  := $(call makeobj_m,$(cocoa_m_src))
 cocoa_mm_obj := $(call makeobj_mm,$(cocoa_mm_src))
-qt_obj 	     := $(call makeobj,$(qt_src))
+moc_obj	     := $(call makeobj,$(qt_moc_src))
+qt_obj 	     := $(filter-out $(moc_obj), $(call makeobj,$(qt_src)))
 plugins_obj  := $(call makeobj,$(plugins_src))
 texmacs_obj  := $(call makeobj,$(texmacs_src))
 typeset_obj  := $(call makeobj,$(typeset_src))
@@ -214,11 +228,12 @@ style_obj    := $(call makeobj,$(style_src))
 # we must disable the default (implicit) compilation rule and define
 # an appropriate rule for each object file.
 
+
 %.o: %.cpp # Disable implicit compilation rule
 
 cxx_flags    = $(strip $(CXX) $(1) -c $< -o $@)
 cxx_incl     = $(call cxx_flags,$(1) \
-  $(CXXAXEL) $(CXXIMLIB2) $(CXXFREETYPE) $(CXXICONV) \
+  $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXFREETYPE) $(CXXICONV) \
   $(CXXGUILE) $(CPPFLAGS) $(CXXFLAGS)) 
 
 $(system_obj): Objects/%.o: %.cpp
@@ -237,7 +252,9 @@ $(plugins_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(plugins_incl))
 $(x11_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(x11_incl) $(CXXX11))
-$(qt_obj): Objects/%.o: %.cpp $(qt_moc)
+$(qt_obj): Objects/%.o: %.cpp
+	$(call cxx_incl,$(qt_incl) $(CXXQT))
+$(moc_obj): Objects/%.o: ./Plugins/Qt/%.cpp
 	$(call cxx_incl,$(qt_incl) $(CXXQT))
 $(cocoa_m_obj): Objects/%.o: %.m
 	$(call cxx_incl,$(cocoa_incl) $(CXXCOCOA))
@@ -294,7 +311,7 @@ uses_data     := $(data_obj)
 uses_graphics := $(graphics_obj)
 uses_plugins  := $(plugins_obj)
 uses_x11      := $(x11_obj)
-uses_qt       := $(qt_obj)
+uses_qt       := $(qt_obj) $(moc_obj)
 uses_cocoa    := $(cocoa_m_obj) $(cocoa_mm_obj)
 uses_typeset  := $(typeset_obj)
 uses_style    := $(style_obj)
@@ -308,7 +325,7 @@ TEXMACS_objects := $(strip $(call uses,system kernel data graphics\
  plugins x11 qt cocoa style typeset edit glue texmacs))
 
 link_options:=-L$(tmsrc)/lib -lm $(LDPATH) $(LDGUI) \
-  $(LDGUILE) $(LDAXEL) $(LDIMLIB2) $(LDFREETYPE) $(LDICONV) $(LDDL)
+  $(LDGUILE) $(LDAXEL) $(LDCAIRO) $(LDIMLIB2) $(LDFREETYPE) $(LDICONV) $(LDDL)
 
 $(tmsrc)/bin/texmacs.bin: Objects/texmacs-$(link).bin
 	$(CP) $^ $@
@@ -362,7 +379,7 @@ DISTR:
 
 CLEAN: DISTR
 	$(RM) Objects/*.o
-	$(RM) Plugins/Qt/*.moc
+	$(RM) Plugins/Qt/moc_*.cpp
 
 clean: CLEAN
 

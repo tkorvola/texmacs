@@ -4,10 +4,9 @@
 * DESCRIPTION: grids for the graphics
 * COPYRIGHT  : (C) 2003  Henri Lesourd
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef GRID_H
@@ -28,7 +27,7 @@ public:
 class grid_curve {
   CONCRETE_NULL(grid_curve);
   inline grid_curve (string col, curve c):
-    rep (new grid_curve_rep (col, c)) {}
+    rep (tm_new<grid_curve_rep> (col, c)) {}
 };
 CONCRETE_NULL_CODE(grid_curve);
 

@@ -4,10 +4,9 @@
 * DESCRIPTION: Popup wait indicators
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
@@ -62,28 +61,29 @@ extern font the_default_wait_font;
 void
 wait_widget_rep::handle_repaint (repaint_event ev) {
   (void) ev;
-  win->set_background (rgb_color (255, 255, 160));
-  win->clear (0, 0, w, h);
-  win->set_color (black);
-  win->line (0, 0, w-PIXEL, 0);
-  win->line (0, h-PIXEL, w-PIXEL, h-PIXEL);
-  win->line (0, 0, 0, h);
-  win->line (w-PIXEL, 0, w-PIXEL, h-PIXEL);
+  renderer ren= win->get_renderer ();
+  ren->set_background (rgb_color (255, 255, 160));
+  ren->clear (0, 0, w, h);
+  ren->set_color (black);
+  ren->line (0, 0, w-PIXEL, 0);
+  ren->line (0, h-PIXEL, w-PIXEL, h-PIXEL);
+  ren->line (0, 0, 0, h);
+  ren->line (w-PIXEL, 0, w-PIXEL, h-PIXEL);
 
   font fn= the_default_wait_font;
-  win->set_shrinking_factor (3);
+  ren->set_shrinking_factor (3);
   metric ex;
   fn->var_get_extents (wait_s, ex);
   SI x= (3*w - (ex->x1+ex->x2)) >> 1;
   SI y= 2*h - ((ex->y1+ex->y2) >> 1);
-  win->set_color (red);
-  fn->var_draw (win, wait_s, x, y);
+  ren->set_color (red);
+  fn->var_draw (ren, wait_s, x, y);
   fn->var_get_extents (message, ex);
   x= (3*w - (ex->x1+ex->x2)) >> 1;
   y= h - ((ex->y1+ex->y2) >> 1);
-  win->set_color (black);
-  fn->var_draw (win, message, x, y);
-  win->set_shrinking_factor (1);
+  ren->set_color (black);
+  fn->var_draw (ren, message, x, y);
+  ren->set_shrinking_factor (1);
 }
 
 /******************************************************************************
@@ -92,5 +92,5 @@ wait_widget_rep::handle_repaint (repaint_event ev) {
 
 wk_widget
 wait_wk_widget (SI width, SI height, string message) {
-  return new wait_widget_rep (width, height, message);
+  return tm_new<wait_widget_rep> (width, height, message);
 }

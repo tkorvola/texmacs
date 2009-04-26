@@ -4,10 +4,9 @@
 * DESCRIPTION: TeXmacs servers over sockets
 * COPYRIGHT  : (C) 2007  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "socket_server.hpp"
@@ -45,7 +44,7 @@ socket_server_rep::~socket_server_rep () {
 
 tm_link
 make_socket_server (int port) {
-  return new socket_server_rep (port);
+  return tm_new<socket_server_rep> (port);
 }
 
 int
@@ -173,7 +172,7 @@ listen_to_servers () {
     tv.tv_sec  = 0;
     tv.tv_usec = 0;
     int nr= select (max_fd, &fds, NULL, NULL, &tv);
-    if (nr == -1) fatal_error ("Call to 'select' failed", "listen_to_servers");
+    ASSERT (nr != -1, "call to 'select' failed");
     if (nr == 0) return;
 
     it= iterate (socket_server_set);

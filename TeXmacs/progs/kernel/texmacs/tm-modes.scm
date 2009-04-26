@@ -5,10 +5,9 @@
 ;; DESCRIPTION : defining new TeXmacs modes and some frequently used modes
 ;; COPYRIGHT   : (C) 2001  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -106,7 +105,7 @@
   (in-prog% (and (== (get-env "mode") "prog") (not (in-graphics?))))
   (in-math-not-hybrid% (not (inside? 'hybrid)) in-math%)
   (in-table% (and (inside? 'table) (not (in-graphics?))))
-  (in-io% (and (or (inside? 'input) (inside? 'output)) (not (in-graphics?))))
+  (in-session% (and (inside? 'session) (not (in-graphics?))))
   (in-session% (inside? 'session))
   (not-in-session% (not (inside? 'session)))
   (in-math-in-session% #t in-math% in-session%)
@@ -116,6 +115,7 @@
   (in-tmdoc% (style-has? "tmdoc-style"))
   (in-plugin-with-converters%
    (plugin-supports-math-input-ref (get-env "prog-language")))
+  (with-any-selection% (selection-active-any?))
   (with-active-selection% (selection-active-normal?))
   (in-scheme% (== (get-env "prog-language") "scheme"))
   (in-prog-scheme% #t in-prog% in-scheme%))

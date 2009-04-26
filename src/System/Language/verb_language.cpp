@@ -4,10 +4,9 @@
 * DESCRIPTION: the "verbatim" language
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
@@ -55,6 +54,11 @@ verb_language_rep::hyphenate (
 language
 prog_language (string s) {
   if (language::instances -> contains (s)) return language (s);
-  if (s == "scheme") return make (language, s, new scheme_language_rep (s));
-  return make (language, s, new verb_language_rep (s));
+  if (s == "scheme")
+    return make (language, s, tm_new<scheme_language_rep> (s));
+  if (s == "mathemagix")
+    return make (language, s, tm_new<mathemagix_language_rep> (s));
+  if (s == "cpp")
+    return make (language, s, tm_new<cpp_language_rep> (s));
+  return make (language, s, tm_new<verb_language_rep> (s));
 }

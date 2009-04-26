@@ -4,10 +4,9 @@
 * DESCRIPTION: QT menu proxies
 * COPYRIGHT  : (C) 2007  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "qt_menu.hpp"
@@ -34,12 +33,21 @@
 
 extern char  *slot_name(slot s); // from qt_widget.cpp
 
+
+// this custom action frees its menu if it does not already have an owner.
+class QTMAction : public QAction {
+public:
+  QTMAction(QObject *parent = NULL) : QAction(parent) {}
+ ~QTMAction() { if (menu() && !(menu()->parent())) delete menu(); } //menu()->deleteLater(); }
+};
+
+
 class qt_menu_rep: public qt_widget_rep {
 public:
   bool flag;
   QPointer<QAction> item;
   qt_menu_rep (QAction* _item): flag (false), item (_item) {}
-  ~qt_menu_rep () {}
+  ~qt_menu_rep () { if (item && !flag) delete item; }
 
   virtual void send (slot s, blackbox val);
   virtual widget make_popup_widget (); 
@@ -74,8 +82,7 @@ qt_menu_rep::send (slot s, blackbox val) {
     cout << "qt_menu_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_POSITION:
-    if (type_box (val) != type_helper<coord2>::id)
-      fatal_error ("type mismatch", "SLOT_POSITION");
+    ASSERT (type_box (val) == type_helper<coord2>::id, "type mismatch");
     break;
   case SLOT_VISIBILITY:
     {	
@@ -91,11 +98,11 @@ qt_menu_rep::send (slot s, blackbox val) {
       (void) flag;
       // [NSMenu popUpContextMenu:[item submenu] withEvent:[NSApp currentEvent] forView:( (qt_view_widget_rep*)(the_keyboard_focus.rep))->view ];
       if (item->menu ())
-	     item->menu()->exec (QCursor::pos ());
+	item->menu()->exec (QCursor::pos ());
     }	
     break;
   default:
-    fatal_error ("cannot handle slot type", "qt_menu_rep::send");
+    FAILED ("cannot handle slot type");
   }
 }
 
@@ -106,7 +113,8 @@ qt_menu_rep::send (slot s, blackbox val) {
 widget
 horizontal_menu (array<widget> arr) {
   // a horizontal menu made up of the widgets in a
-  QAction* act= new QAction ("Menu", NULL);
+  QAction* act= new QTMAction (NULL);
+  act->setText("Menu");
   QMenu* m= new QMenu ();
   for (int i = 0; i < N(arr); i++) {
     if (is_nil (arr[i])) break;
@@ -115,7 +123,8 @@ horizontal_menu (array<widget> arr) {
     a->setParent (m);
   }
   act->setMenu (m);
-  return new qt_menu_rep (act);	
+  //m->QObject::setParent(act);
+  return tm_new<qt_menu_rep> (act);	
 }
 
 widget
@@ -231,7 +240,7 @@ tile_menu (array<widget> a, int cols) {
   (void) cols; 
 #if 1
   QWidgetAction* act= new QTMTileAction (NULL, a, cols);  
-  return new qt_menu_rep (act);
+  return tm_new<qt_menu_rep> (act);
 #else
   return horizontal_menu (a); 
 #endif
@@ -241,27 +250,33 @@ widget
 menu_separator (bool vertical) {
   // a horizontal or vertical menu separator
   (void) vertical;
-  QAction* a= new QAction (NULL);
+  QAction* a= new QTMAction (NULL);
   a->setSeparator (true);
-  return new qt_menu_rep (a); 
+  return tm_new<qt_menu_rep> (a); 
 }
 
 widget
 menu_group (string name, string lan) {
   // a menu group; the name should be greyed and centered
   (void) lan;
-  QAction* a= new QAction (to_qstring (name), NULL);
+  QAction* a= new QTMAction (NULL);
+  a->setText(to_qstring (name));
   a->setEnabled (false);
-  return new qt_menu_rep (a);
+  return tm_new<qt_menu_rep> (a);
 }
 
 widget
 pulldown_button (widget w, promise<widget> pw) {
   // a button w with a lazy pulldown menu pw
   QAction* a= concrete (w) -> as_qaction ();
-  QTMLazyMenu* lm= new QTMLazyMenu (pw.rep);
+  QTMLazyMenu* lm= new QTMLazyMenu (pw);
+  QMenu *old_menu = a->menu();
   a->setMenu (lm);
-  return new qt_menu_rep (a);
+  if (old_menu) {
+    cout << "this should not happen\n";
+    delete old_menu;    
+  }
+  return tm_new<qt_menu_rep> (a);
 }
 
 widget
@@ -272,26 +287,16 @@ pullright_button (widget w, promise<widget> pw) {
 
 QAction*
 qt_text_widget_rep::as_qaction () {
-  return new QAction (to_qstring_utf8 (str), NULL);
+  QAction* a= new QTMAction (NULL);
+  a->setText(to_qstring_utf8 (str));
+  return a;
 }
 
 QAction*
 qt_image_widget_rep::as_qaction () {
-  QAction* a= new QAction (NULL);
-  QTMImage* img= the_qt_renderer () -> xpm_image (image);
-#ifdef QTMPIXMAPS
+  QAction* a= new QTMAction (NULL);
+  QPixmap* img= the_qt_renderer () -> xpm_image (image);
   QIcon icon (*img);
-#else
-  // FIXME: going from xpm to QImage and then back to QPixmap is not good.
-  // we must find a way to support both QImages (for alpha blending of
-  // characters) and pixmaps for images which have only a bitwise mask
-  // this would be more efficient.	
-  QPixmap pxm (QPixmap::fromImage (*img));
-  QBitmap mask (QBitmap::fromImage (img->createAlphaMask ()));
-  pxm.setMask (mask);
-  QIcon icon (pxm);
-#endif
-  // cout << pxm.size().width() << " " <<  pxm.size().height() << "\n";
   a->setIcon (icon);  
   return a;
 }
@@ -339,14 +344,14 @@ menu_button (widget w, command cmd, string pre, string ks, bool ok) {
   else if (pre == "*") {}
     // [mi setOnStateImage:[NSImage imageNamed:@"TMStarMenuBullet"]];
   else if (pre == "o") {}
-  return new qt_menu_rep(a);
+  return tm_new<qt_menu_rep> (a);
 }
 
 widget
 balloon_widget (widget w, widget help)  { 
   // given a button widget w, specify a help balloon which should be displayed
   // when the user leaves the mouse pointer on the button for a small while
-  return new qt_balloon_widget_rep (w, help);
+  return tm_new<qt_balloon_widget_rep> (w, help);
 }
 
 widget
@@ -354,20 +359,22 @@ text_widget (string s, color col, bool tsp, string lan) {
   // a text widget with a given color, transparency and language
   string t= qt_translate (s);
   if (t == "Help") t= "Help ";
-  return new qt_text_widget_rep (t, col, tsp, lan);
+  return tm_new<qt_text_widget_rep> (t, col, tsp, lan);
 }
 
 widget
 xpm_widget (url file_name) {
   // return widget ();
   // a widget with an X pixmap icon
-  return new qt_image_widget_rep(file_name);
+  return tm_new<qt_image_widget_rep> (file_name);
 }
 
 QMenu*
 to_qmenu(widget w) {
   QAction *a = concrete(w)->as_qaction();
   QMenu *m = a->menu(); // the menu has no parent
+  m->setParent(NULL);
+  a->setMenu(NULL); // otherwise the deletion of a (really a QTMAction) triggers deletion of m
   delete a;
   return m;
 }
@@ -387,8 +394,9 @@ impress (simple_widget_rep* wid) {
     QRect rect = QRect (0, 0, s.width(), s.height());
     //cout << "impress (" << s.width() << "," << s.height() << ")\n";
     pxm.fill (Qt::transparent);
+    the_qt_renderer()->begin (static_cast<QPaintDevice*>(&pxm));
+    wid->set_current_renderer(the_qt_renderer());    
 
-    the_qt_renderer()->begin (&pxm);
     the_qt_renderer()->set_clipping
       (rect.x() * PIXEL, -(rect.y() + rect.height()) * PIXEL, 
        (rect.x() + rect.width()) * PIXEL, -rect.y() * PIXEL);
@@ -407,26 +415,24 @@ impress (simple_widget_rep* wid) {
 
 QAction*
 simple_widget_rep::as_qaction () {
-  QAction* a= new QAction (NULL);
+  QAction* a= new QTMAction (NULL);
   QPixmap pxm (impress (this));
   QIcon icon (pxm);
   a->setIcon (icon);
   return a;
 }
 
-#include "QTMMenuHelper.moc"
-
 void
 QTMLazyMenu::force () {
   if (!forced) {
-    widget w= pm->eval ();
+    // widget w= pm->eval ();
+    widget w= pm ();
     qt_menu_rep* wid= (qt_menu_rep*) (w.rep); 
     QMenu* menu2= wid->item->menu ();
     replaceActions (this, menu2);
     delete (wid->item);
     wid->item= NULL;
-    DEC_COUNT_NULL (pm);
-    pm= NULL;
+    pm= promise<widget>();
     forced= true;
   }
 }

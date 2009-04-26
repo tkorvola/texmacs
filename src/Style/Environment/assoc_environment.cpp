@@ -4,10 +4,9 @@
 * DESCRIPTION: association lists as environments
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "assoc_environment.hpp"
@@ -37,11 +36,11 @@ void
 assoc_environment_rep::write (int key, const tree& val) {
   for (int i=0; i<n; i++)
     if (a[i].key == key) { a[i].val= val; return; }
-  assoc_node* b= new assoc_node[n+1];
+  assoc_node* b= tm_new_array<assoc_node> (n+1);
   for (int i=0; i<n; i++) b[i]= a[i];
   b[n].key= key;
   b[n].val= val;
-  delete[] a;
+  tm_delete_array (a);
   a= b;
   n++;
 }
@@ -50,10 +49,10 @@ void
 assoc_environment_rep::remove (int key) {
   for (int i=0; i<n; i++)
     if (a[i].key == key) {
-      assoc_node* b= new assoc_node[n-1];
+      assoc_node* b= tm_new_array<assoc_node> (n-1);
       for (int j=0; j<i; j++) b[j]= a[j];
       for (int j=i+1; j<n; j++) b[j-1]= a[j];
-      delete[] a;
+      tm_delete_array (a);
       a= b;
       n--;
       return;

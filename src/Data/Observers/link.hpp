@@ -4,10 +4,9 @@
 * DESCRIPTION: Linking of trees
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef LINK_H
@@ -37,7 +36,7 @@ public:
 CONCRETE(soft_link);
 public:
   inline soft_link (tree t):
-    rep (new soft_link_rep (t)) {}
+    rep (tm_new<soft_link_rep> (t)) {}
   inline friend bool operator == (soft_link ln1, soft_link ln2) {
     return ln1.rep == ln2.rep; }
   inline friend bool operator != (soft_link ln1, soft_link ln2) {
@@ -66,7 +65,7 @@ class link_repository {
 ABSTRACT_NULL(link_repository);
 public:
   inline link_repository (bool active):
-    rep (new link_repository_rep ()) { rep->ref_count++; }
+    rep (tm_new<link_repository_rep> ()) { rep->ref_count++; }
 };
 ABSTRACT_NULL_CODE(link_repository);
 

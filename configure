@@ -681,6 +681,8 @@ ICONV_CFLAGS
 ICONV_LDFLAGS
 FREETYPE_CFLAGS
 FREETYPE_LDFLAGS
+CAIRO_CFLAGS
+CAIRO_LDFLAGS
 IMLIB2_CFLAGS
 IMLIB2_LDFLAGS
 AXEL_CFLAGS
@@ -720,6 +722,7 @@ CONFIG_GUI
 CONFIG_CXXDIALECT
 CONFIG_OS
 CONFIG_OS_SUFFIX
+CONFIG_MACOS
 CONFIG_CXXWARNING
 CONFIG_CXXTEMPLATE
 CONFIG_CXXOPTIMIZE
@@ -1347,6 +1350,7 @@ Optional Features:
   --enable-qt             replace X11 by Qt interface
   --enable-cocoa          replace X11 by Cocoa interface
   --enable-debug=ARG      install a debugging enable executable -ggdb
+  --enable-assert           exit on failed assertions in code
   --enable-warnings       print warning messages during compilation
   --enable-optimize=ARG   compile with optimizations guessed
 
@@ -1356,6 +1360,7 @@ Optional Packages:
   --with-x                use the X Window System
   --with-iconv=DIR        where to find iconv system
   --with-freetype=ARG     with freetype support ARG=linked
+  --with-cairo=ARG        with cairo support ARG=no
   --with-imlib2=ARG       with imlib2 support ARG=no
   --with-axel=ARG       with axel support ARG=no
   --with-qt               Path to Qt [Look in PATH and /usr/local/Trolltech]
@@ -1801,7 +1806,7 @@ ac_config_headers="$ac_config_headers src/System/config.h:src/System/config.in"
 
 
 PACKAGE="TeXmacs"
-DEVEL_VERSION="1.0.7"
+DEVEL_VERSION="1.0.7.2"
 DEVEL_RELEASE="1"
 STABLE_VERSION="1.0.7"
 STABLE_RELEASE="1"
@@ -3106,6 +3111,8 @@ ac_compile='$CXX -c $CXXFLAGS $CPPFLAGS conftest.$ac_ext >&5'
 ac_link='$CXX -o conftest$ac_exeext $CXXFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_cxx_compiler_gnu
 
+
+
 { echo "$as_me:$LINENO: checking whether GNU C++ compiler is default" >&5
 echo $ECHO_N "checking whether GNU C++ compiler is default... $ECHO_C" >&6; }
 case "$GXX" in
@@ -3122,6 +3129,15 @@ echo "${ECHO_T}$GCC_VERSION" >&6; }
 echo $ECHO_N "checking version of g++... $ECHO_C" >&6; }
     { echo "$as_me:$LINENO: result: $GXX_VERSION" >&5
 echo "${ECHO_T}$GXX_VERSION" >&6; }
+    case "$GXX_VERSION" in
+      0* | 1* | 2*)
+        echo "old style GNU compiler"
+        cat >>confdefs.h <<\_ACEOF
+#define OLD_GNU_COMPILER
+_ACEOF
+
+      ;;
+    esac
   ;;
   *)
     GCC_VERSION="none"
@@ -6965,6 +6981,233 @@ LIBS="$SAVE_LIBS"
 
 
 #--------------------------------------------------------------------
+# Checks for Cairo library
+#--------------------------------------------------------------------
+
+
+# Check whether --with-cairo was given.
+if test "${with_cairo+set}" = set; then
+  withval=$with_cairo;
+fi
+
+
+SAVE_CPPFLAGS="$CPPFLAGS"
+SAVE_LDFLAGS="$LDFLAGS"
+SAVE_LIBS="$LIBS"
+if test "$with_cairo" = "no" -o "$with_cairo" = "" ; then
+    { echo "$as_me:$LINENO: result: disabling cairo support" >&5
+echo "${ECHO_T}disabling cairo support" >&6; }
+else
+    CPPFLAGS=`pkg-config --cflags cairo`
+    LIBS=`pkg-config --libs cairo`
+    if test "${ac_cv_header_cairo_h+set}" = set; then
+  { echo "$as_me:$LINENO: checking for cairo.h" >&5
+echo $ECHO_N "checking for cairo.h... $ECHO_C" >&6; }
+if test "${ac_cv_header_cairo_h+set}" = set; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+fi
+{ echo "$as_me:$LINENO: result: $ac_cv_header_cairo_h" >&5
+echo "${ECHO_T}$ac_cv_header_cairo_h" >&6; }
+else
+  # Is the header compilable?
+{ echo "$as_me:$LINENO: checking cairo.h usability" >&5
+echo $ECHO_N "checking cairo.h usability... $ECHO_C" >&6; }
+cat >conftest.$ac_ext <<_ACEOF
+/* confdefs.h.  */
+_ACEOF
+cat confdefs.h >>conftest.$ac_ext
+cat >>conftest.$ac_ext <<_ACEOF
+/* end confdefs.h.  */
+$ac_includes_default
+#include <cairo.h>
+_ACEOF
+rm -f conftest.$ac_objext
+if { (ac_try="$ac_compile"
+case "(($ac_try" in
+  *\"* | *\`* | *\\*) ac_try_echo=\$ac_try;;
+  *) ac_try_echo=$ac_try;;
+esac
+eval "echo \"\$as_me:$LINENO: $ac_try_echo\"") >&5
+  (eval "$ac_compile") 2>conftest.er1
+  ac_status=$?
+  grep -v '^ *+' conftest.er1 >conftest.err
+  rm -f conftest.er1
+  cat conftest.err >&5
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } && {
+	 test -z "$ac_cxx_werror_flag" ||
+	 test ! -s conftest.err
+       } && test -s conftest.$ac_objext; then
+  ac_header_compiler=yes
+else
+  echo "$as_me: failed program was:" >&5
+sed 's/^/| /' conftest.$ac_ext >&5
+
+	ac_header_compiler=no
+fi
+
+rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
+{ echo "$as_me:$LINENO: result: $ac_header_compiler" >&5
+echo "${ECHO_T}$ac_header_compiler" >&6; }
+
+# Is the header present?
+{ echo "$as_me:$LINENO: checking cairo.h presence" >&5
+echo $ECHO_N "checking cairo.h presence... $ECHO_C" >&6; }
+cat >conftest.$ac_ext <<_ACEOF
+/* confdefs.h.  */
+_ACEOF
+cat confdefs.h >>conftest.$ac_ext
+cat >>conftest.$ac_ext <<_ACEOF
+/* end confdefs.h.  */
+#include <cairo.h>
+_ACEOF
+if { (ac_try="$ac_cpp conftest.$ac_ext"
+case "(($ac_try" in
+  *\"* | *\`* | *\\*) ac_try_echo=\$ac_try;;
+  *) ac_try_echo=$ac_try;;
+esac
+eval "echo \"\$as_me:$LINENO: $ac_try_echo\"") >&5
+  (eval "$ac_cpp conftest.$ac_ext") 2>conftest.er1
+  ac_status=$?
+  grep -v '^ *+' conftest.er1 >conftest.err
+  rm -f conftest.er1
+  cat conftest.err >&5
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } >/dev/null && {
+	 test -z "$ac_cxx_preproc_warn_flag$ac_cxx_werror_flag" ||
+	 test ! -s conftest.err
+       }; then
+  ac_header_preproc=yes
+else
+  echo "$as_me: failed program was:" >&5
+sed 's/^/| /' conftest.$ac_ext >&5
+
+  ac_header_preproc=no
+fi
+
+rm -f conftest.err conftest.$ac_ext
+{ echo "$as_me:$LINENO: result: $ac_header_preproc" >&5
+echo "${ECHO_T}$ac_header_preproc" >&6; }
+
+# So?  What about this header?
+case $ac_header_compiler:$ac_header_preproc:$ac_cxx_preproc_warn_flag in
+  yes:no: )
+    { echo "$as_me:$LINENO: WARNING: cairo.h: accepted by the compiler, rejected by the preprocessor!" >&5
+echo "$as_me: WARNING: cairo.h: accepted by the compiler, rejected by the preprocessor!" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h: proceeding with the compiler's result" >&5
+echo "$as_me: WARNING: cairo.h: proceeding with the compiler's result" >&2;}
+    ac_header_preproc=yes
+    ;;
+  no:yes:* )
+    { echo "$as_me:$LINENO: WARNING: cairo.h: present but cannot be compiled" >&5
+echo "$as_me: WARNING: cairo.h: present but cannot be compiled" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h:     check for missing prerequisite headers?" >&5
+echo "$as_me: WARNING: cairo.h:     check for missing prerequisite headers?" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h: see the Autoconf documentation" >&5
+echo "$as_me: WARNING: cairo.h: see the Autoconf documentation" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h:     section \"Present But Cannot Be Compiled\"" >&5
+echo "$as_me: WARNING: cairo.h:     section \"Present But Cannot Be Compiled\"" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h: proceeding with the preprocessor's result" >&5
+echo "$as_me: WARNING: cairo.h: proceeding with the preprocessor's result" >&2;}
+    { echo "$as_me:$LINENO: WARNING: cairo.h: in the future, the compiler will take precedence" >&5
+echo "$as_me: WARNING: cairo.h: in the future, the compiler will take precedence" >&2;}
+
+    ;;
+esac
+{ echo "$as_me:$LINENO: checking for cairo.h" >&5
+echo $ECHO_N "checking for cairo.h... $ECHO_C" >&6; }
+if test "${ac_cv_header_cairo_h+set}" = set; then
+  echo $ECHO_N "(cached) $ECHO_C" >&6
+else
+  ac_cv_header_cairo_h=$ac_header_preproc
+fi
+{ echo "$as_me:$LINENO: result: $ac_cv_header_cairo_h" >&5
+echo "${ECHO_T}$ac_cv_header_cairo_h" >&6; }
+
+fi
+if test $ac_cv_header_cairo_h = yes; then
+  { echo "$as_me:$LINENO: checking for cairo" >&5
+echo $ECHO_N "checking for cairo... $ECHO_C" >&6; }
+    cat >conftest.$ac_ext <<_ACEOF
+/* confdefs.h.  */
+_ACEOF
+cat confdefs.h >>conftest.$ac_ext
+cat >>conftest.$ac_ext <<_ACEOF
+/* end confdefs.h.  */
+
+#include <cairo.h>
+
+int
+main ()
+{
+
+    cairo_surface_t *surface;
+    surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 120, 120);
+
+  ;
+  return 0;
+}
+_ACEOF
+rm -f conftest.$ac_objext conftest$ac_exeext
+if { (ac_try="$ac_link"
+case "(($ac_try" in
+  *\"* | *\`* | *\\*) ac_try_echo=\$ac_try;;
+  *) ac_try_echo=$ac_try;;
+esac
+eval "echo \"\$as_me:$LINENO: $ac_try_echo\"") >&5
+  (eval "$ac_link") 2>conftest.er1
+  ac_status=$?
+  grep -v '^ *+' conftest.er1 >conftest.err
+  rm -f conftest.er1
+  cat conftest.err >&5
+  echo "$as_me:$LINENO: \$? = $ac_status" >&5
+  (exit $ac_status); } && {
+	 test -z "$ac_cxx_werror_flag" ||
+	 test ! -s conftest.err
+       } && test -s conftest$ac_exeext &&
+       $as_test_x conftest$ac_exeext; then
+
+    { echo "$as_me:$LINENO: result: yes" >&5
+echo "${ECHO_T}yes" >&6; }
+
+cat >>confdefs.h <<\_ACEOF
+#define USE_CAIRO 1
+_ACEOF
+
+    CAIRO_CFLAGS="$CPPFLAGS"
+    if test "$with_cairo" = "linked" ; then
+      CAIRO_LDFLAGS="$LIBS"
+
+cat >>confdefs.h <<\_ACEOF
+#define LINKED_CAIRO 1
+_ACEOF
+
+    fi
+
+else
+  echo "$as_me: failed program was:" >&5
+sed 's/^/| /' conftest.$ac_ext >&5
+
+
+    { echo "$as_me:$LINENO: result: no" >&5
+echo "${ECHO_T}no" >&6; }
+fi
+
+rm -f core conftest.err conftest.$ac_objext conftest_ipa8_conftest.oo \
+      conftest$ac_exeext conftest.$ac_ext
+fi
+
+
+fi
+
+CPPFLAGS="$SAVE_CPPFLAGS"
+LDFLAGS="$SAVE_LDFLAGS"
+LIBS="$SAVE_LIBS"
+
+
+
+
+#--------------------------------------------------------------------
 # Checks for Imlib2 library
 #--------------------------------------------------------------------
 
@@ -7772,6 +8015,7 @@ LIBS=""
 
 CONFIG_OS="GNU_LINUX"
 CONFIG_OS_SUFFIX="gnu-linux"
+CONFIG_MACOS=""
 CONFIG_CXXFLAGS=""
 CONFIG_CXXTEMPLATE=""
 CONFIG_STD_SETENV="#define STD_SETENV"
@@ -8000,9 +8244,19 @@ echo "${ECHO_T}final adjustments for cygwin host" >&6; }
 #    CXX="export CYGWIN=check_case:strict; $CXX"
 #    AC_SUBST(CXX)
   ;;
-  powerpc-*-darwin*)
-    echo "$ac_t""final adjustments for a PowerPC/Darwin host" 1>&6
-    CONFIG_OS="DARWIN"
+  *apple*darwin*)
+    echo "$ac_t""final adjustments for a MacOS host" 1>&6
+    CONFIG_OS="MACOS"
+    CONFIG_MACOS="MacOS"
+    CONFIG_CXXFLAGS="-I${prefix}/include"
+    CONFIG_BSHARED=""
+    CONFIG_BFLAGS="-framework Cocoa"
+    CONFIG_BPATH=""
+    CONFIG_SO="dylib"
+    CONFIG_LIB_PATH="DYLD_LIBRARY_PATH"
+  ;;
+  *darwin*)
+    echo "$ac_t""final adjustments for a generic Darwin host" 1>&6
     CONFIG_CXXFLAGS="-I${prefix}/include"
     CONFIG_BSHARED=""
     CONFIG_BPATH=""
@@ -8550,7 +8804,14 @@ echo "$as_me: error: Can't find the .pro file generated by Qmake." >&2;}
   echo "$as_me:$LINENO: Invoking $QMAKE on $pro_file" >&5
   sed 's/^/| /' "$pro_file" >&5
 
-  if $QMAKE -spec macx-g++ ; then :; else
+  additional_qmake_flags=""
+  case $host_os in
+    darwin*)
+      additional_qmake_flags="-spec macx-g++"
+      ;;
+  esac
+
+  if $QMAKE ${additional_qmake_flags} ; then :; else
     { { echo "$as_me:$LINENO: error: Calling $QMAKE failed." >&5
 echo "$as_me: error: Calling $QMAKE failed." >&2;}
    { (exit 1); exit 1; }; }
@@ -8671,7 +8932,7 @@ echo $ECHO_N "checking for the CFLAGS to use with Qt... $ECHO_C" >&6; }
 if test "${at_cv_env_QT_CFLAGS+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
-  at_cv_env_QT_CFLAGS=`sed "/^CFLAGS[^A-Z]*=/!d;$qt_sed_filter" $at_mfile`
+  at_cv_env_QT_CFLAGS=`sed "/^CFLAGS[^A-Za-z]*=/!d;$qt_sed_filter" $at_mfile`
 fi
 { echo "$as_me:$LINENO: result: $at_cv_env_QT_CFLAGS" >&5
 echo "${ECHO_T}$at_cv_env_QT_CFLAGS" >&6; }
@@ -8684,7 +8945,7 @@ echo $ECHO_N "checking for the CXXFLAGS to use with Qt... $ECHO_C" >&6; }
 if test "${at_cv_env_QT_CXXFLAGS+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
-  at_cv_env_QT_CXXFLAGS=`sed "/^CXXFLAGS[^A-Z]*=/!d;$qt_sed_filter" $at_mfile`
+  at_cv_env_QT_CXXFLAGS=`sed "/^CXXFLAGS[^A-Za-z]*=/!d;$qt_sed_filter" $at_mfile`
 fi
 { echo "$as_me:$LINENO: result: $at_cv_env_QT_CXXFLAGS" >&5
 echo "${ECHO_T}$at_cv_env_QT_CXXFLAGS" >&6; }
@@ -8713,7 +8974,7 @@ echo $ECHO_N "checking for the LDFLAGS to use with Qt... $ECHO_C" >&6; }
 if test "${at_cv_env_QT_LDFLAGS+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
-  at_cv_env_QT_LDFLAGS=`sed "/^LFLAGS[^A-Z]*=/!d;$qt_sed_filter" $at_mfile`
+  at_cv_env_QT_LDFLAGS=`sed "/^LFLAGS[^A-Za-z]*=/!d;$qt_sed_filter" $at_mfile`
 fi
 { echo "$as_me:$LINENO: result: $at_cv_env_QT_LDFLAGS" >&5
 echo "${ECHO_T}$at_cv_env_QT_LDFLAGS" >&6; }
@@ -8739,7 +9000,7 @@ echo $ECHO_N "checking for the LIBS to use with Qt... $ECHO_C" >&6; }
 if test "${at_cv_env_QT_LIBS+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
-  at_cv_env_QT_LIBS=`sed "/^LIBS[^A-Z]*=/!d;$qt_sed_filter" $at_mfile`
+  at_cv_env_QT_LIBS=`sed "/^LIBS[^A-Za-z]*=/!d;$qt_sed_filter" $at_mfile`
    if test x$at_darwin = xyes; then
      # Fix QT_LIBS: as of today Libtool (GNU Libtool 1.5.23a) doesn't handle
      # -F properly. The "bug" has been fixed on 22 October 2006
@@ -8767,16 +9028,6 @@ echo "$as_me: error: cannot find Qt!" >&2;}
 	   { echo "$as_me:$LINENO: result: enabling experimental Qt port" >&5
 echo "${ECHO_T}enabling experimental Qt port" >&6; }
            CONFIG_GUI="QT"
-
-cat >>confdefs.h <<\_ACEOF
-#define NO_FAST_ALLOC 1
-_ACEOF
-
-
-cat >>confdefs.h <<\_ACEOF
-#define QTTEXMACS 1
-_ACEOF
-
         fi
         ;;
     no)
@@ -8801,16 +9052,6 @@ case "$enable_cocoa" in
     yes)
 	{ echo "$as_me:$LINENO: result: enabling experimental Cocoa port" >&5
 echo "${ECHO_T}enabling experimental Cocoa port" >&6; }
-
-cat >>confdefs.h <<\_ACEOF
-#define AQUATEXMACS 1
-_ACEOF
-
-
-cat >>confdefs.h <<\_ACEOF
-#define NO_FAST_ALLOC 1
-_ACEOF
-
 	COCOA_CFLAGS=""
 	COCOA_LDFLAGS="-framework Cocoa"
         CONFIG_GUI="COCOA"
@@ -8829,12 +9070,27 @@ esac
 case "$CONFIG_GUI" in
     X11)
 	CONFIG_X11="X11 Widkit Ghostscript"
+
+cat >>confdefs.h <<\_ACEOF
+#define X11TEXMACS 1
+_ACEOF
+
 	;;
     COCOA)
         CONFIG_COCOA="Cocoa"
+
+cat >>confdefs.h <<\_ACEOF
+#define AQUATEXMACS 1
+_ACEOF
+
 	;;
     QT)
         CONFIG_QT="Qt"
+
+cat >>confdefs.h <<\_ACEOF
+#define QTTEXMACS 1
+_ACEOF
+
 	;;
 esac
 
@@ -8945,6 +9201,27 @@ echo "${ECHO_T}enabling debugging, $enable_debug" >&6; }
     optimize_default="no"
 fi
 
+# Check whether --enable-assert was given.
+if test "${enable_assert+set}" = set; then
+  enableval=$enable_assert;
+else
+  enable_assert="yes"
+fi
+
+
+if test "$enable_assert" = "no"; then
+    { echo "$as_me:$LINENO: result: disabling assertion checking" >&5
+echo "${ECHO_T}disabling assertion checking" >&6; }
+else
+    { echo "$as_me:$LINENO: result: enabling assertion checking" >&5
+echo "${ECHO_T}enabling assertion checking" >&6; }
+
+cat >>confdefs.h <<\_ACEOF
+#define DEBUG_ASSERT 1
+_ACEOF
+
+fi
+
 #--------------------------------------------------------------------
 # Warning options
 #--------------------------------------------------------------------
@@ -9035,6 +9312,7 @@ esac
 #--------------------------------------------------------------------
 # Substitute TeXmacs specific configuration parameters
 #--------------------------------------------------------------------
+
 
 
 
@@ -9874,6 +10152,8 @@ ICONV_CFLAGS!$ICONV_CFLAGS$ac_delim
 ICONV_LDFLAGS!$ICONV_LDFLAGS$ac_delim
 FREETYPE_CFLAGS!$FREETYPE_CFLAGS$ac_delim
 FREETYPE_LDFLAGS!$FREETYPE_LDFLAGS$ac_delim
+CAIRO_CFLAGS!$CAIRO_CFLAGS$ac_delim
+CAIRO_LDFLAGS!$CAIRO_LDFLAGS$ac_delim
 IMLIB2_CFLAGS!$IMLIB2_CFLAGS$ac_delim
 IMLIB2_LDFLAGS!$IMLIB2_LDFLAGS$ac_delim
 AXEL_CFLAGS!$AXEL_CFLAGS$ac_delim
@@ -9900,8 +10180,6 @@ QT_CXXFLAGS!$QT_CXXFLAGS$ac_delim
 QT_INCPATH!$QT_INCPATH$ac_delim
 QT_CPPFLAGS!$QT_CPPFLAGS$ac_delim
 QT_LFLAGS!$QT_LFLAGS$ac_delim
-QT_LDFLAGS!$QT_LDFLAGS$ac_delim
-QT_LIBS!$QT_LIBS$ac_delim
 _ACEOF
 
   if test `sed -n "s/.*$ac_delim\$/X/p" conf$$subs.sed | grep -c X` = 97; then
@@ -9943,6 +10221,8 @@ _ACEOF
 ac_delim='%!_!# '
 for ac_last_try in false false false false false :; do
   cat >conf$$subs.sed <<_ACEOF
+QT_LDFLAGS!$QT_LDFLAGS$ac_delim
+QT_LIBS!$QT_LIBS$ac_delim
 X11_CFLAGS!$X11_CFLAGS$ac_delim
 X11_LDFLAGS!$X11_LDFLAGS$ac_delim
 COCOA_CFLAGS!$COCOA_CFLAGS$ac_delim
@@ -9954,6 +10234,7 @@ CONFIG_GUI!$CONFIG_GUI$ac_delim
 CONFIG_CXXDIALECT!$CONFIG_CXXDIALECT$ac_delim
 CONFIG_OS!$CONFIG_OS$ac_delim
 CONFIG_OS_SUFFIX!$CONFIG_OS_SUFFIX$ac_delim
+CONFIG_MACOS!$CONFIG_MACOS$ac_delim
 CONFIG_CXXWARNING!$CONFIG_CXXWARNING$ac_delim
 CONFIG_CXXTEMPLATE!$CONFIG_CXXTEMPLATE$ac_delim
 CONFIG_CXXOPTIMIZE!$CONFIG_CXXOPTIMIZE$ac_delim
@@ -9986,7 +10267,7 @@ LIBOBJS!$LIBOBJS$ac_delim
 LTLIBOBJS!$LTLIBOBJS$ac_delim
 _ACEOF
 
-  if test `sed -n "s/.*$ac_delim\$/X/p" conf$$subs.sed | grep -c X` = 41; then
+  if test `sed -n "s/.*$ac_delim\$/X/p" conf$$subs.sed | grep -c X` = 44; then
     break
   elif $ac_last_try; then
     { { echo "$as_me:$LINENO: error: could not make $CONFIG_STATUS" >&5

@@ -1,3 +1,21 @@
+texmacs (1:1.0.7.2-1) unstable; urgency=low
+
+  [Kamaraju Kusumanchi <kamaraju@gmail.com>]
+  * New upstream release
+  * texmacs crashes if /usr/share/texmacs/TeXmacs/misc/pixmaps/unknown.ps
+    is not present. Do not remove it. (Closes: #484073, #497021)
+  * update patches 03_mupad.dpatch, 04_axiom.dpatch, 11-desktop-file.dpatch
+  * fix the mime problem in gnome. Thanks to Andrea Gamba for the fix.
+  [kohda]
+  * Refined a fix for the mime problem in gnome a bit.
+  * Try to fix /bin/sh problem (debian/fixsh) but it is not complete fix yet.
+  * Try to fix hard coded settings for ipa fonts(patches/09_ipa.dpatch), 
+    especially for Debian where no ipa fonts exist yet.
+  * Fixed obsolete Build-Depends: changed libltdl3-dev to 
+    libltdl-dev | libltdl7-dev (the latter for Ubuntu?)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Sun, 26 Apr 2009 19:35:14 -0400
+
 texmacs (1:1.0.7-2) unstable; urgency=low
 
   * Re-packaged for migrating to unstable.

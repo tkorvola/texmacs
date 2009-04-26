@@ -4,10 +4,9 @@
 * DESCRIPTION: see rel_hashmap.cpp
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef REL_HASMAP_H
@@ -48,12 +47,12 @@ public:
 CONCRETE_NULL_TEMPLATE_2_CODE(rel_hashmap,class,T,class,U);
 #define TMPL template<class T, class U>
 TMPL inline rel_hashmap<T,U>::rel_hashmap (U init):
-  rep (new rel_hashmap_rep<T,U> (hashmap<T,U> (init), rel_hashmap<T,U> ())) {}
+  rep (tm_new<rel_hashmap_rep<T,U> > (hashmap<T,U> (init), rel_hashmap<T,U> ())) {}
 TMPL inline rel_hashmap<T,U>::rel_hashmap (hashmap<T,U> item):
-  rep (new rel_hashmap_rep<T,U> (item, rel_hashmap<T,U> ())) {}
+  rep (tm_new<rel_hashmap_rep<T,U> > (item, rel_hashmap<T,U> ())) {}
 TMPL inline rel_hashmap<T,U>::rel_hashmap
   (hashmap<T,U> item, rel_hashmap<T,U> next):
-    rep (new rel_hashmap_rep<T,U> (item, next)) {}
+    rep (tm_new<rel_hashmap_rep<T,U> > (item, next)) {}
 
 TMPL ostream& operator << (ostream& out, rel_hashmap<T,U> H);
 #undef TMPL

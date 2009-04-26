@@ -4,10 +4,9 @@
 * DESCRIPTION: Off-screen drawables under X
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "X11/x_window.hpp"
@@ -18,7 +17,7 @@
 
 void
 x_drawable_rep::fetch (SI x1, SI y1, SI x2, SI y2, renderer ren, SI x, SI y) {
-  if (ren == NULL) fatal_error ("invalid situation", "x_drawable_rep::fetch");
+  ASSERT (ren != NULL, "invalid situation");
   if (ren->is_printer ()) return;
   x_drawable_rep* src= ren->as_x_drawable ();
   if (src->win == win && x1 == x && y1 == y) return;
@@ -53,13 +52,13 @@ x_drawable_rep::new_shadow (renderer& ren) {
     delete_shadow (ren);
   }
   //cout << "Create " << mw << ", " << mh << "\n";
-  ren= (renderer) new x_drawable_rep (gui, mw, mh);
+  ren= (renderer) tm_new<x_drawable_rep> (gui, mw, mh);
 }
 
 void
 x_drawable_rep::delete_shadow (renderer& ren) {
   if (ren != NULL) {
-    delete ren->as_x_drawable ();
+    tm_delete (ren->as_x_drawable ());
     ren= NULL;
   }
 }
@@ -67,8 +66,7 @@ x_drawable_rep::delete_shadow (renderer& ren) {
 void
 x_drawable_rep::get_shadow (renderer ren, SI x1, SI y1, SI x2, SI y2) {
   // FIXME: we should use the routine fetch later
-  if (ren == NULL)
-    fatal_error ("invalid renderer", "x_drawable_rep::get_shadow");
+  ASSERT (ren != NULL, "invalid renderer");
   if (ren->is_printer ()) return;
   x_drawable_rep* shadow= ren->as_x_drawable ();
   outer_round (x1, y1, x2, y2);
@@ -92,8 +90,7 @@ x_drawable_rep::get_shadow (renderer ren, SI x1, SI y1, SI x2, SI y2) {
 void
 x_drawable_rep::put_shadow (renderer ren, SI x1, SI y1, SI x2, SI y2) {
   // FIXME: we should use the routine fetch later
-  if (ren == NULL)
-    fatal_error ("invalid renderer", "x_drawable_rep::put_shadow");
+  ASSERT (ren != NULL, "invalid renderer");
   if (ren->is_printer ()) return;
   x_drawable_rep* shadow= ren->as_x_drawable ();
   outer_round (x1, y1, x2, y2);

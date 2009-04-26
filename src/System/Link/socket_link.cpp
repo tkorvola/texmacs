@@ -5,10 +5,9 @@
 * COPYRIGHT  : (C) 2003  Joris van der Hoeven
 * THANKS     : Beej's Guide to Network Programming has been helpful
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "socket_link.hpp"
@@ -57,7 +56,7 @@ socket_link_rep::~socket_link_rep () {
 
 tm_link
 make_socket_link (string host, int port, int type, int fd) {
-  return new socket_link_rep (host, port, type, fd);
+  return tm_new<socket_link_rep> (host, port, type, fd);
 }
 
 tm_link
@@ -88,7 +87,7 @@ socket_link_rep::start () {
 #else
   struct hostent *hp = gethostbyname (_host);
 #endif
-  delete[] _host;
+  tm_delete_array (_host);
   if (hp == NULL) return "Error: no connection for '" * host * "'";
 
   // creating socket

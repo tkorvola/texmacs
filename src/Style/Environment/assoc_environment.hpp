@@ -4,10 +4,9 @@
 * DESCRIPTION: association arrays as environments
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef ASSOC_ENVIRONMENT_H
@@ -39,9 +38,9 @@ public:
   assoc_node* a;
 public:
   inline assoc_environment_rep (int n2):
-    n (n2), a (new assoc_node[n]) {}
+    n (n2), a (tm_new_array<assoc_node> (n)) {}
   inline ~assoc_environment_rep () {
-    delete[] a; }
+    tm_delete_array (a); }
   inline void raw_write (int i, int key, const tree& val) {
     a[i].key= key; a[i].val= val; }
   inline void raw_write (int i, const string& key, const tree& val) {
@@ -57,7 +56,7 @@ public:
 class assoc_environment {
   ABSTRACT(assoc_environment);
   inline assoc_environment (int n):
-    rep (new assoc_environment_rep (n)) {}
+    rep (tm_new<assoc_environment_rep> (n)) {}
   inline tree operator [] (int key) {
     return rep->read (key); }
   inline friend environment as_environment (const assoc_environment& env) {

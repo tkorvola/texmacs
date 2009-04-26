@@ -4,10 +4,9 @@
 * DESCRIPTION: file handling
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "sys_utils.hpp"
@@ -25,6 +24,9 @@ int script_status = 1;
 
 int
 system (string s) {
+#if defined(__MINGW__) || defined(__MINGW32__)
+  if (starts (s, "convert ")) return 1;
+#endif
   // cout << "System: " << s << "\n";
   char* _s= as_charp (s);
 #ifdef OS_WIN32
@@ -32,7 +34,7 @@ system (string s) {
 #else
   int r= system (_s);
 #endif
-  delete[] _s;
+  tm_delete_array (_s);
   return r;
 }
 
@@ -47,11 +49,7 @@ eval_system (string s) {
 #endif
   string result;
   bool flag= load_string (temp, result, false);
-#ifdef OS_WIN32
-  system ("rm \"" * temp_s * "\"");
-#else
-  system ("rm " * temp_s);
-#endif
+  remove (temp);
   if (flag) {
 #ifdef OS_WIN32
     cerr << "TeXmacs] failed: " << s * " > " * temp_s << "\n";
@@ -72,7 +70,7 @@ string
 get_env (string var) {
   char* _var= as_charp (var);
   char* _ret= getenv (_var);
-  delete[] _var;
+  tm_delete_array (_var);
   if (_ret==NULL) {
     if (var == "PWD") return get_env ("HOME");
     return "";

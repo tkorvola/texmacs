@@ -5,10 +5,9 @@
 ;; DESCRIPTION : Building basic glue for the editor
 ;; COPYRIGHT   : (C) 1999  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public licence and comes WITHOUT
-;; ANY WARRENTY WHATSOEVER. See the file $TEXMACS_PATH/LICENCE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -25,8 +24,6 @@
   (paragraph-tree the_line (tree))
   (cursor-path the_path (path))
   (selection-tree selection_get (tree))
-  (mutator-path get_mutator_path (path))
-  (mutator-time get_mutator_time (int))
 
   ;; low-level modification routines
   (path->tree the_subtree (tree path))
@@ -237,28 +234,7 @@
   (spell-replace spell_replace (void string))
 
   ;; sessions
-  (make-session make_session (void string string))
-  (start-input start_input (void string string path))
-  (process-input process_input (void))
-  (session-use-math-input session_use_math_input (void bool))
-  (session-math-input? session_is_using_math_input (bool))
-  (session-go-up session_go_up (void))
-  (session-go-down session_go_down (void))
-  (session-go-page-up session_go_page_up (void))
-  (session-go-page-down session_go_page_down (void))
-  (session-remove session_remove (void bool))
-  (session-insert-text-field session_insert_text_field (void))
-  (session-insert-input-above session_insert_input_above (void))
-  (session-insert-input-below session_insert_input_below (void))
-  (session-fold-input session_fold_input (void))
-  (session-remove-input session_remove_input (void bool))
-  (session-remove-all-outputs session_remove_all_outputs (void))
-  (session-remove-previous-output session_remove_previous_output (void))
-  (session-split session_split (void))
-  (session-complete-try? session_complete_try (bool))
-  (connection-busy? busy_connection (bool))
-  (connection-interrupt interrupt_connection (void))
-  (connection-stop stop_connection (void))
+  (session-complete-try? session_complete_try (bool tree))
 
   ;; miscellaneous routines
   (view-set-property set_property (void scheme_tree scheme_tree))

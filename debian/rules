@@ -3,6 +3,7 @@
 include /usr/share/cdbs/1/class/autotools.mk
 include /usr/share/cdbs/1/rules/debhelper.mk
 include /usr/share/cdbs/1/rules/dpatch.mk
+include /usr/share/cdbs/1/class/gnome.mk
 
 DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man
 
@@ -12,9 +13,13 @@ clean::
 
 binary-post-install/texmacs-common::
 	mv debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps debian/texmacs-common/usr/share/pixmaps/texmacs
+	# mime support
+	cp debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/mime/texmacs.xml debian/texmacs-common/usr/share/mime/packages/
+	cp debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/images/text-texmacs.svg debian/texmacs-common/usr/share/icons/gnome/scalable/mimetypes/
+	cp debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/mime/texmacs.desktop debian/texmacs-common/usr/share/applications/
+	cp debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/images/TeXmacs.svg debian/texmacs-common/usr/share/pixmaps/
 
-	rm debian/texmacs-common/usr/share/pixmaps/texmacs/unknown.ps \
-	   debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
+	rm debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
 	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
 
@@ -25,3 +30,4 @@ binary-post-install/texmacs-common::
 
 binary-predeb/texmacs-common::
 	chmod a+x debian/texmacs-common/usr/share/texmacs/TeXmacs/langs/encoding/*.awk
+	sh ./debian/fixsh

@@ -4,10 +4,9 @@
 * DESCRIPTION: functions with a memorizing hash table
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef HASHFUNC_H
@@ -26,7 +25,7 @@ public:
 template<class T, class U> class hashfunc {
   CONCRETE_TEMPLATE_2(hashfunc,T,U);
   inline hashfunc (U (*func) (T), U init):
-    rep (new hashfunc_rep<T,U> (func, init)) {}
+    rep (tm_new<hashfunc_rep<T,U> > (func, init)) {}
   inline U operator [] (T x) { return rep->apply (x); }
   operator tree ();
 };

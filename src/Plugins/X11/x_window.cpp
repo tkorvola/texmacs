@@ -4,10 +4,9 @@
 * DESCRIPTION: Windows under X11
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "X11/x_window.hpp"
@@ -26,23 +25,20 @@ x_window_rep::set_hints (SI min_w, SI min_h, SI max_w, SI max_h) {
   XSizeHints* size_hints;
   XWMHints*   wm_hints;
   XClassHint* class_hints;
-  if (!(size_hints= XAllocSizeHints ()))
-    fatal_error ("out of memory (X server)", "set_attributes");
-  if (!(wm_hints= XAllocWMHints ()))
-    fatal_error ("out of memory (X server)", "set_attributes");
-  if (!(class_hints= XAllocClassHint ()))
-    fatal_error ("out of memory (X server)", "set_attributes");
+  ASSERT (size_hints= XAllocSizeHints (), "out of memory (X server)");
+  ASSERT (wm_hints= XAllocWMHints (), "out of memory (X server)");
+  ASSERT (class_hints= XAllocClassHint (), "out of memory (X server)");
 
   XTextProperty Window_Name;
   XTextProperty Icon_Name;
-  if (XStringListToTextProperty (&name, 1, &Window_Name) == 0)
-    fatal_error ("out of memory (X server)", "set_attributes");
-  if (XStringListToTextProperty (&name, 1, &Icon_Name) == 0)
-    fatal_error ("out of memory (X server)", "set_attributes");
+  ASSERT (XStringListToTextProperty (&name, 1, &Window_Name) != 0,
+	  "out of memory (X server)");
+  ASSERT (XStringListToTextProperty (&name, 1, &Icon_Name) != 0,
+	  "out of memory (X server)");
 
   // int start_1= texmacs_time ();
   if (!gui->xpm_pixmap->contains ("TeXmacs.xpm"))
-    xpm_initialize ("TeXmacs.xpm");
+    ren->xpm_initialize ("TeXmacs.xpm");
   Pixmap pm= (Pixmap) gui->xpm_pixmap ["TeXmacs.xpm"];
   // cout << "Getting pixmap required " << (texmacs_time ()-start_1) << " ms\n";
 
@@ -84,10 +80,10 @@ x_window_rep::initialize () {
   full_screen_flag= false;
   
   // int start_1= texmacs_time ();
-  set_origin (0, 0);
-  decode (def_w, def_h); def_h= -def_h;
-  decode (min_w, min_h); min_h= -min_h;
-  decode (max_w, max_h); max_h= -max_h;
+  ren->set_origin (0, 0);
+  ren->decode (def_w, def_h); def_h= -def_h;
+  ren->decode (min_w, min_h); min_h= -min_h;
+  ren->decode (max_w, max_h); max_h= -max_h;
   // cout << "Size computation required " << (texmacs_time ()-start_1) << " ms\n";
 
   // int start_2= texmacs_time ();
@@ -107,11 +103,13 @@ x_window_rep::initialize () {
   win= XCreateWindow (dpy, gui->root, win_x, win_y, win_w, win_h, 0,
 		      gui->depth, InputOutput, CopyFromParent,
 		      valuemask, &setattr);
-  x_drawable_rep::win= (Drawable) win;
+  ren->win= (Drawable) win;
   // cout << "XWindow creation required " << (texmacs_time ()-start_2) << " ms\n";
 
-  // cout << "Hints: " << min_w << ", " << min_h << " --- "
-  // << max_w << ", " << max_h << "\n";
+  //cout << "Hints: "
+  //     << min_w << ", " << min_h << " --- "
+  //     << def_w << ", " << def_h << " --- "
+  //     << max_w << ", " << max_h << "\n";
   if (name == NULL) name= const_cast<char*> ("popup");
   if (the_name == "") the_name= name;
   set_hints (min_w, min_h, max_w, max_h);
@@ -153,12 +151,16 @@ x_window_rep::initialize () {
 x_window_rep::x_window_rep (widget w2, x_gui gui2, char* n2,
 			    SI min_w, SI min_h, SI def_w, SI def_h,
 			    SI max_w, SI max_h):
-  x_drawable_rep (gui2), window_rep (), w (w2), gui (gui2), name (n2),
+  window_rep (), w (w2), gui (gui2), name (n2),
+  ren (tm_new<x_drawable_rep> (gui2, this)),
   Min_w (min_w), Min_h (min_h), Def_w (def_w), Def_h (def_h),
   Max_w (max_w), Max_h (max_h),
   win_x (0), win_y (0), win_w (Def_w/PIXEL), win_h (Def_h/PIXEL),
   kbd_focus (w.rep), has_focus (false)
 {
+  //cout << "Min " << (min_w >> 8) << ", " << (min_h >> 8) << "\n";
+  //cout << "Def " << (def_w >> 8) << ", " << (def_h >> 8) << "\n";
+  //cout << "Max " << (max_w >> 8) << ", " << (max_h >> 8) << "\n";
   initialize ();
   gui->created_window (win);
 }
@@ -169,6 +171,7 @@ x_window_rep::~x_window_rep () {
   XEvent report;
   while (XCheckWindowEvent (dpy, win, 0xffffffff, &report));
 
+  tm_delete (ren);
   if (ic_ok) XDestroyIC (ic);
   Window_to_window->reset (win);
   nr_windows--;
@@ -179,6 +182,11 @@ x_window_rep::~x_window_rep () {
 widget
 x_window_rep::get_widget () {
   return w;
+}
+
+renderer
+x_window_rep::get_renderer () {
+  return (renderer) ren;
 }
 
 void
@@ -192,7 +200,7 @@ get_Window (widget w) {
   int id= get_identifier (w);
   if (id == 0) {
     cerr << "\nwidget = " << w << "\n";
-    fatal_error ("widget is not attached to a window", "get_Window");
+    FAILED ("widget is not attached to a window");
   }
   return (Window) id;
 }
@@ -255,7 +263,7 @@ x_window_rep::set_position (SI x, SI y) {
 
 void
 x_window_rep::set_size (SI w, SI h) {
-  h=-h; decode (w, h);
+  h=-h; ren->decode (w, h);
   XResizeWindow (dpy, win, w, h);
 }
 
@@ -264,7 +272,7 @@ x_window_rep::set_name (string name) {
   char* s= as_charp (name);
   XStoreName (dpy, win, s);
   XSetIconName (dpy, win, s);
-  delete[] s;
+  tm_delete_array (s);
   the_name= name;
 }
 
@@ -372,8 +380,8 @@ x_window_rep::focus_out_event () {
 void
 x_window_rep::mouse_event (string ev, int x, int y, time_t t) {
   if (is_nil (gui->grab_ptr) || (get_x_window (gui->grab_ptr->item) == NULL)) {
-    set_origin (0, 0);
-    encode (x, y);
+    ren->set_origin (0, 0);
+    ren->encode (x, y);
     send_mouse (w, ev, x, y, gui->state, t);
   }
   else {
@@ -383,8 +391,8 @@ x_window_rep::mouse_event (string ev, int x, int y, time_t t) {
       y += win_y - grab_win->win_y;
       // return;
     }
-    set_origin (0, 0);
-    encode (x, y);
+    ren->set_origin (0, 0);
+    ren->encode (x, y);
     send_mouse (gui->grab_ptr->item, ev, x, y, gui->state, t);
   }
 }
@@ -400,13 +408,13 @@ x_window_rep::repaint_invalid_regions () {
       invalid_regions= rectangles (lub);
   }
   while (!is_nil (invalid_regions)) {
-    set_origin (0, 0);
+    ren->set_origin (0, 0);
     rectangle r= copy (invalid_regions->item);
-    encode (r->x1, r->y1);
-    encode (r->x2, r->y2);
-    x_drawable_rep::set_clipping (r->x1, r->y2, r->x2, r->y1);
+    ren->encode (r->x1, r->y1);
+    ren->encode (r->x2, r->y2);
+    ren->set_clipping (r->x1, r->y2, r->x2, r->y1);
     send_repaint (w, r->x1, r->y2, r->x2, r->y1);
-    if (interrupted ())
+    if (ren->interrupted ())
       new_regions= rectangles (invalid_regions->item, new_regions);
     invalid_regions= invalid_regions->next;
   }
@@ -415,9 +423,7 @@ x_window_rep::repaint_invalid_regions () {
 
 void
 x_window_rep::set_keyboard_focus (widget wid, bool get_focus) {
-  if (!get_focus)
-    fatal_error ("Explicit loss of keyboard focus not yet implemented",
-		 "x_window_rep::set_keyboard_focus");
+  ASSERT (get_focus, "explicit loss of keyboard focus not yet implemented");
   if (has_focus && (kbd_focus != wid.rep)) {
     notify_keyboard_focus (kbd_focus, false);
     notify_keyboard_focus (wid, true);
@@ -454,7 +460,7 @@ x_window_rep::set_mouse_pointer (widget wid, string name, string mask) {
 message_rep::message_rep (widget wid2, string s2, time_t t2):
   wid (wid2), s (s2), t (t2) {}
 message::message (widget wid, string s, time_t t):
-  rep (new message_rep (wid, s, t)) {}
+  rep (tm_new<message_rep> (wid, s, t)) {}
 
 ostream&
 operator << (ostream& out, message m) {
@@ -484,9 +490,9 @@ void
 x_window_rep::translate (SI x1, SI y1, SI x2, SI y2, SI dx, SI dy) {
   SI X1= x1+ dx;
   SI Y2= y2+ dy;
-  decode (x1, y1);
-  decode (x2, y2);
-  decode (X1, Y2);
+  ren->decode (x1, y1);
+  ren->decode (x2, y2);
+  ren->decode (X1, Y2);
   dx= X1- x1;
   dy= Y2- y2;
 
@@ -506,9 +512,9 @@ x_window_rep::translate (SI x1, SI y1, SI x2, SI y2, SI dx, SI dy) {
 
 void
 x_window_rep::invalidate (SI x1, SI y1, SI x2, SI y2) {
-  outer_round (x1, y1, x2, y2);
-  decode (x1, y1);
-  decode (x2, y2);
+  ren->outer_round (x1, y1, x2, y2);
+  ren->decode (x1, y1);
+  ren->decode (x2, y2);
   invalidate_event (x1, y2, x2, y1);
 }
 
@@ -526,9 +532,9 @@ popup_window (widget w, string name, SI min_w, SI min_h,
 	      SI def_w, SI def_h, SI max_w, SI max_h)
 {
   char* _name= as_charp (name);
-  window win= new x_window_rep (w, the_gui, NULL,
-				min_w, min_h, def_w, def_h, max_w, max_h);
-  delete[] _name;
+  window win= tm_new<x_window_rep> (w, the_gui, (char*) NULL,
+				    min_w, min_h, def_w, def_h, max_w, max_h);
+  tm_delete_array (_name);
   return win;
 }
 
@@ -537,8 +543,8 @@ plain_window (widget w, string name, SI min_w, SI min_h,
 	      SI def_w, SI def_h, SI max_w, SI max_h)
 {
   char* _name= as_charp (name);
-  window win= new x_window_rep (w, the_gui, _name,
-				min_w, min_h, def_w, def_h, max_w, max_h);
-  delete[] _name;
+  window win= tm_new<x_window_rep> (w, the_gui, _name,
+				    min_w, min_h, def_w, def_h, max_w, max_h);
+  tm_delete_array (_name);
   return win;
 }

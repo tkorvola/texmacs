@@ -5,10 +5,9 @@
 * from build-glue-basic.scm. Please do not edit its contents.
 * Copyright (C) 2000 Joris van der Hoeven
 *
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 *
 ******************************************************************************/
 
@@ -44,6 +43,15 @@ SCM
 tmg_os_win32P () {
   // SCM_DEFER_INTS;
   bool out= os_win32 ();
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_os_mingwP () {
+  // SCM_DEFER_INTS;
+  bool out= os_mingw ();
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
@@ -181,6 +189,15 @@ SCM
 tmg_texmacs_time () {
   // SCM_DEFER_INTS;
   int out= texmacs_time ();
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
+tmg_texmacs_memory () {
+  // SCM_DEFER_INTS;
+  int out= mem_used ();
   // SCM_ALLOW_INTS;
 
   return int_to_scm (out);
@@ -775,6 +792,19 @@ tmg_tree_extents (SCM arg1) {
 }
 
 SCM
+tmg_tree_emptyP (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "tree-empty?");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= is_empty (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
 tmg_tree_assign (SCM arg1, SCM arg2) {
   SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-assign");
   SCM_ASSERT_CONTENT (arg2, SCM_ARG2, "tree-assign");
@@ -1053,6 +1083,36 @@ tmg_path_previous_word (SCM arg1, SCM arg2) {
 }
 
 SCM
+tmg_path_next_node (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-node");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-node");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= next_node (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous_node (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous-node");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous-node");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= previous_node (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
 tmg_path_next_tag (SCM arg1, SCM arg2, SCM arg3) {
   SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-tag");
   SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-tag");
@@ -1081,6 +1141,40 @@ tmg_path_previous_tag (SCM arg1, SCM arg2, SCM arg3) {
 
   // SCM_DEFER_INTS;
   path out= previous_tag (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_next_tag_same_argument (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-tag-same-argument");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-tag-same-argument");
+  SCM_ASSERT_SCHEME_TREE (arg3, SCM_ARG3, "path-next-tag-same-argument");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+  scheme_tree in3= scm_to_scheme_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  path out= next_tag_same_argument (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous_tag_same_argument (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous-tag-same-argument");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous-tag-same-argument");
+  SCM_ASSERT_SCHEME_TREE (arg3, SCM_ARG3, "path-previous-tag-same-argument");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+  scheme_tree in3= scm_to_scheme_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  path out= previous_tag_same_argument (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return path_to_scm (out);
@@ -2460,21 +2554,6 @@ tmg_system_copy (SCM arg1, SCM arg2) {
 }
 
 SCM
-tmg_system_append (SCM arg1, SCM arg2) {
-  SCM_ASSERT_URL (arg1, SCM_ARG1, "system-append");
-  SCM_ASSERT_URL (arg2, SCM_ARG2, "system-append");
-
-  url in1= scm_to_url (arg1);
-  url in2= scm_to_url (arg2);
-
-  // SCM_DEFER_INTS;
-  append (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
 tmg_system_remove (SCM arg1) {
   SCM_ASSERT_URL (arg1, SCM_ARG1, "system-remove");
 
@@ -3167,16 +3246,18 @@ tmg_enter_secure_mode () {
 }
 
 SCM
-tmg_connection_declaredP (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-declared?");
+tmg_connection_start (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-start");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-start");
 
   string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
 
   // SCM_DEFER_INTS;
-  bool out= connection_declared (in1);
+  string out= connection_start (in1, in2);
   // SCM_ALLOW_INTS;
 
-  return bool_to_scm (out);
+  return string_to_scm (out);
 }
 
 SCM
@@ -3192,57 +3273,6 @@ tmg_connection_status (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return int_to_scm (out);
-}
-
-SCM
-tmg_connection_start (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-start");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-start");
-  SCM_ASSERT_BOOL (arg3, SCM_ARG3, "connection-start");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  bool in3= scm_to_bool (arg3);
-
-  // SCM_DEFER_INTS;
-  string out= connection_start (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
-tmg_connection_eval (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-eval");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-eval");
-  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "connection-eval");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  content in3= scm_to_content (arg3);
-
-  // SCM_DEFER_INTS;
-  tree out= connection_eval (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return tree_to_scm (out);
-}
-
-SCM
-tmg_connection_cmd (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-cmd");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-cmd");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "connection-cmd");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  string in3= scm_to_string (arg3);
-
-  // SCM_DEFER_INTS;
-  tree out= connection_cmd (in1, in2, in3);
-  // SCM_ALLOW_INTS;
-
-  return tree_to_scm (out);
 }
 
 SCM
@@ -3263,20 +3293,67 @@ tmg_connection_write (SCM arg1, SCM arg2, SCM arg3) {
 }
 
 SCM
-tmg_connection_read (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-read");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-read");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "connection-read");
+tmg_connection_cmd (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-cmd");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-cmd");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "connection-cmd");
 
   string in1= scm_to_string (arg1);
   string in2= scm_to_string (arg2);
   string in3= scm_to_string (arg3);
 
   // SCM_DEFER_INTS;
-  tree out= connection_read (in1, in2, in3);
+  tree out= connection_cmd (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
+}
+
+SCM
+tmg_connection_eval (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-eval");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-eval");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "connection-eval");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= connection_eval (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_connection_interrupt (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-interrupt");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-interrupt");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  connection_interrupt (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_connection_stop (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-stop");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-stop");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  connection_stop (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
 }
 
 SCM
@@ -3494,6 +3571,7 @@ initialize_glue_basic () {
   scm_new_procedure ("texmacs-version-release", (FN) tmg_texmacs_version_release, 1, 0, 0);
   scm_new_procedure ("version-before?", (FN) tmg_version_beforeP, 2, 0, 0);
   scm_new_procedure ("os-win32?", (FN) tmg_os_win32P, 0, 0, 0);
+  scm_new_procedure ("os-mingw?", (FN) tmg_os_mingwP, 0, 0, 0);
   scm_new_procedure ("x-gui?", (FN) tmg_x_guiP, 0, 0, 0);
   scm_new_procedure ("qt-gui?", (FN) tmg_qt_guiP, 0, 0, 0);
   scm_new_procedure ("win32-display", (FN) tmg_win32_display, 1, 0, 0);
@@ -3507,6 +3585,7 @@ initialize_glue_basic () {
   scm_new_procedure ("var-eval-system", (FN) tmg_var_eval_system, 1, 0, 0);
   scm_new_procedure ("get-locale-language", (FN) tmg_get_locale_language, 0, 0, 0);
   scm_new_procedure ("texmacs-time", (FN) tmg_texmacs_time, 0, 0, 0);
+  scm_new_procedure ("texmacs-memory", (FN) tmg_texmacs_memory, 0, 0, 0);
   scm_new_procedure ("bench-print", (FN) tmg_bench_print, 1, 0, 0);
   scm_new_procedure ("bench-print-all", (FN) tmg_bench_print_all, 0, 0, 0);
   scm_new_procedure ("system-wait", (FN) tmg_system_wait, 2, 0, 0);
@@ -3551,6 +3630,7 @@ initialize_glue_basic () {
   scm_new_procedure ("tree-load-inclusion", (FN) tmg_tree_load_inclusion, 1, 0, 0);
   scm_new_procedure ("tree-as-string", (FN) tmg_tree_as_string, 1, 0, 0);
   scm_new_procedure ("tree-extents", (FN) tmg_tree_extents, 1, 0, 0);
+  scm_new_procedure ("tree-empty?", (FN) tmg_tree_emptyP, 1, 0, 0);
   scm_new_procedure ("tree-assign", (FN) tmg_tree_assign, 2, 0, 0);
   scm_new_procedure ("tree-var-insert", (FN) tmg_tree_var_insert, 3, 0, 0);
   scm_new_procedure ("tree-remove", (FN) tmg_tree_remove, 3, 0, 0);
@@ -3569,8 +3649,12 @@ initialize_glue_basic () {
   scm_new_procedure ("path-previous", (FN) tmg_path_previous, 2, 0, 0);
   scm_new_procedure ("path-next-word", (FN) tmg_path_next_word, 2, 0, 0);
   scm_new_procedure ("path-previous-word", (FN) tmg_path_previous_word, 2, 0, 0);
+  scm_new_procedure ("path-next-node", (FN) tmg_path_next_node, 2, 0, 0);
+  scm_new_procedure ("path-previous-node", (FN) tmg_path_previous_node, 2, 0, 0);
   scm_new_procedure ("path-next-tag", (FN) tmg_path_next_tag, 3, 0, 0);
   scm_new_procedure ("path-previous-tag", (FN) tmg_path_previous_tag, 3, 0, 0);
+  scm_new_procedure ("path-next-tag-same-argument", (FN) tmg_path_next_tag_same_argument, 3, 0, 0);
+  scm_new_procedure ("path-previous-tag-same-argument", (FN) tmg_path_previous_tag_same_argument, 3, 0, 0);
   scm_new_procedure ("path-next-argument", (FN) tmg_path_next_argument, 2, 0, 0);
   scm_new_procedure ("path-previous-argument", (FN) tmg_path_previous_argument, 2, 0, 0);
   scm_new_procedure ("tree->ids", (FN) tmg_tree_2ids, 1, 0, 0);
@@ -3672,7 +3756,6 @@ initialize_glue_basic () {
   scm_new_procedure ("string-load", (FN) tmg_string_load, 1, 0, 0);
   scm_new_procedure ("system-move", (FN) tmg_system_move, 2, 0, 0);
   scm_new_procedure ("system-copy", (FN) tmg_system_copy, 2, 0, 0);
-  scm_new_procedure ("system-append", (FN) tmg_system_append, 2, 0, 0);
   scm_new_procedure ("system-remove", (FN) tmg_system_remove, 1, 0, 0);
   scm_new_procedure ("system-mkdir", (FN) tmg_system_mkdir, 1, 0, 0);
   scm_new_procedure ("system-search-score", (FN) tmg_system_search_score, 2, 0, 0);
@@ -3725,13 +3808,13 @@ initialize_glue_basic () {
   scm_new_procedure ("client-read", (FN) tmg_client_read, 0, 0, 0);
   scm_new_procedure ("client-write", (FN) tmg_client_write, 1, 0, 0);
   scm_new_procedure ("enter-secure-mode", (FN) tmg_enter_secure_mode, 0, 0, 0);
-  scm_new_procedure ("connection-declared?", (FN) tmg_connection_declaredP, 1, 0, 0);
+  scm_new_procedure ("connection-start", (FN) tmg_connection_start, 2, 0, 0);
   scm_new_procedure ("connection-status", (FN) tmg_connection_status, 2, 0, 0);
-  scm_new_procedure ("connection-start", (FN) tmg_connection_start, 3, 0, 0);
-  scm_new_procedure ("connection-eval", (FN) tmg_connection_eval, 3, 0, 0);
-  scm_new_procedure ("connection-cmd", (FN) tmg_connection_cmd, 3, 0, 0);
   scm_new_procedure ("connection-write", (FN) tmg_connection_write, 3, 0, 0);
-  scm_new_procedure ("connection-read", (FN) tmg_connection_read, 3, 0, 0);
+  scm_new_procedure ("connection-cmd", (FN) tmg_connection_cmd, 3, 0, 0);
+  scm_new_procedure ("connection-eval", (FN) tmg_connection_eval, 3, 0, 0);
+  scm_new_procedure ("connection-interrupt", (FN) tmg_connection_interrupt, 2, 0, 0);
+  scm_new_procedure ("connection-stop", (FN) tmg_connection_stop, 2, 0, 0);
   scm_new_procedure ("widget-hmenu", (FN) tmg_widget_hmenu, 1, 0, 0);
   scm_new_procedure ("widget-vmenu", (FN) tmg_widget_vmenu, 1, 0, 0);
   scm_new_procedure ("widget-tmenu", (FN) tmg_widget_tmenu, 2, 0, 0);

@@ -4,10 +4,9 @@
 * DESCRIPTION: The main event loop
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "X11/x_gui.hpp"
@@ -274,37 +273,51 @@ x_gui_rep::process_event (x_window win, XEvent* ev) {
       if (N(key)>0) win->key_event (key);
       break;
     }
-  case SelectionRequest:
-    {
-      bool flag=true;
+  case SelectionRequest: {
       XSelectionRequestEvent& req= ev->xselectionrequest;
-      if (selection==NULL) flag=false;
-      if ((req.target!=AnyPropertyType) && (req.target!=XA_STRING)) flag=false;
-      if (flag)
-	XChangeProperty (dpy, req.requestor, req.property, XA_STRING,
-			 8, PropModeReplace,
-			 (unsigned char*) selection,
-			 strlen (selection));
       XSelectionEvent sel;
       sel.type      = SelectionNotify;
-      sel.serial    = req.serial;
-      sel.send_event= true;
-      sel.display   = dpy;
       sel.requestor = req.requestor;
       sel.selection = req.selection;
       sel.target    = req.target;
-      sel.property  = flag?req.property:None;
       sel.time      = req.time;
-      XSendEvent (dpy, InputFocus, false, 0, (XEvent*) &sel);
-      break;
+      string key = "none";
+      if (req.selection == XA_PRIMARY) key = "mouse";
+      else if (req.selection == XA_CLIPBOARD) key = "primary";
+      if (!selection_s->contains (key)) sel.property= None;
+      else if (req.target==XA_TARGETS) {
+        Atom targets[2];
+        targets[0] = XA_TARGETS;
+        targets[1] = XA_STRING;
+        XChangeProperty (dpy, req.requestor, req.property, XA_ATOM,
+                         32, PropModeReplace,
+                         (unsigned char*)&targets[0],2);
+        sel.property  = req.property;
+      }
+      else if ((req.target==AnyPropertyType) || (req.target==XA_STRING)) {
+        char *txt = as_charp (selection_s(key));
+        XChangeProperty (dpy, req.requestor, req.property, XA_STRING,
+                         8, PropModeReplace,
+                         (unsigned char*) txt,
+                         strlen (txt));
+        tm_delete_array (txt);
+        sel.property  = req.property;
+      }
+      else sel.property = None;
+      XSendEvent (dpy, sel.requestor, false, 0, (XEvent*) &sel);
     }
+    break;
   case SelectionClear:
-    clear_selection ("primary");
+    {
+      XSelectionClearEvent& req= ev->xselectionclear;
+      if (req.selection == XA_PRIMARY) clear_selection ("mouse");
+      else if (req.selection == XA_CLIPBOARD) clear_selection ("primary");
+    }
     break;
   case ClientMessage:
     {
-      Atom wm_protocols     = XInternAtom(win->dpy, "WM_PROTOCOLS",     1);
-      Atom wm_delete_window = XInternAtom(win->dpy, "WM_DELETE_WINDOW", 1);
+      Atom wm_protocols     = XInternAtom (win->dpy, "WM_PROTOCOLS",     1);
+      Atom wm_delete_window = XInternAtom (win->dpy, "WM_DELETE_WINDOW", 1);
       if ((ev->xclient.message_type == wm_protocols) &&
 	  ((Atom)ev->xclient.data.l[0] == wm_delete_window))
 	win->destroy_event();

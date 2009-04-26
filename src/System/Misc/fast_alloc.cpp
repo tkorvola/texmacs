@@ -9,10 +9,9 @@
 *              Otherwise, change WORD_LENGTH.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "fast_alloc.hpp"
@@ -85,6 +84,85 @@ fast_free (register void* ptr, register size_t sz) {
   }
 }
 
+/*
+void*
+fast_alloc (register size_t s) {
+  register void* ptr;
+  s= (s+ WORD_LENGTH+ WORD_LENGTH_INC)&WORD_MASK;
+  if (s<MAX_FAST) {
+    ptr= alloc_ptr(s);
+    if (ptr==NULL) ptr= enlarge_malloc (s);
+    else alloc_ptr(s)= ind(ptr);
+  }
+  else {
+    if (DEBUG>=3) cout << "Big alloc of " << s << " bytes\n";
+    if (DEBUG>=3) cout << "Memory used: " << mem_used () << " bytes\n";
+    ptr= safe_malloc (s);
+    large_uses += s;
+  }
+  *((size_t *) ptr)=s;
+  return (void*) (((char*) ptr)+ WORD_LENGTH);
+}
+
+void
+fast_free (register void* ptr, register size_t sz) {
+  ptr= (void*) (((char*) ptr)- WORD_LENGTH);
+  register size_t s= *((size_t *) ptr);
+  sz= (sz+ WORD_LENGTH+ WORD_LENGTH_INC)&WORD_MASK;
+  if (s != sz) {
+    cerr << "At " << ptr << ": " << sz << " -> " << s << "\n";
+    assert (s == sz);
+  }
+  if (s<MAX_FAST) {
+    ind(ptr)    = alloc_ptr(s);
+    alloc_ptr(s)= ptr;
+  }
+  else {
+    if (DEBUG>=3) cout << "Big free of " << s << " bytes\n";
+    free (ptr);
+    large_uses -= s;
+    if (DEBUG>=3) cout << "Memory used: " << mem_used () << " bytes\n";
+  }
+}
+*/
+
+void*
+fast_new (register size_t s) {
+  register void* ptr;
+  s= (s+ WORD_LENGTH+ WORD_LENGTH_INC)&WORD_MASK;
+  if (s<MAX_FAST) {
+    ptr= alloc_ptr(s);
+    if (ptr==NULL) ptr= enlarge_malloc (s);
+    else alloc_ptr(s)= ind(ptr);
+  }
+  else {
+    if (DEBUG>=3) cout << "Big alloc of " << s << " bytes\n";
+    if (DEBUG>=3) cout << "Memory used: " << mem_used () << " bytes\n";
+    ptr= safe_malloc (s);
+    //if ((((int) ptr) & 15) != 0) cout << "Unaligned new " << ptr << "\n";
+    large_uses += s;
+  }
+  *((size_t *) ptr)=s;
+  return (void*) (((char*) ptr)+ WORD_LENGTH);
+}
+
+void
+fast_delete (register void* ptr) {
+  ptr= (void*) (((char*) ptr)- WORD_LENGTH);
+  register size_t s= *((size_t *) ptr);
+  if (s<MAX_FAST) {
+    ind(ptr)    = alloc_ptr(s);
+    alloc_ptr(s)= ptr;
+  }
+  else {
+    if (DEBUG>=3) cout << "Big free of " << s << " bytes\n";
+    //if ((((int) ptr) & 15) != 0) cout << "Unaligned delete " << ptr << "\n";
+    free (ptr);
+    large_uses -= s;
+    if (DEBUG>=3) cout << "Memory used: " << mem_used () << " bytes\n";
+  }
+}
+
 /******************************************************************************
 * Fast allocation of blocks whose sizes are small multiples of WORD_LENGTH
 ******************************************************************************/
@@ -111,9 +189,9 @@ fast_free_mw (register void* ptr, register size_t s)
   else free (ptr);
 }
 
-/*****************************************************************************/
-// Statistics
-/*****************************************************************************/
+/******************************************************************************
+* Statistics
+******************************************************************************/
 
 int
 compute_free (void* ptr) {
@@ -153,3 +231,73 @@ mem_info () {
   cout << "Small mallocs : "
        << ((100*((float) small_uses))/((float) total_uses)) << "%\n";
 }
+
+/******************************************************************************
+* Redefine standard new and delete
+******************************************************************************/
+
+#if defined(X11TEXMACS) && (!defined(NO_FAST_ALLOC))
+
+void*
+operator new (register size_t s) {
+  register void* ptr;
+  s= (s+ WORD_LENGTH+ WORD_LENGTH_INC)&WORD_MASK;
+  if (s<MAX_FAST) {
+    ptr= alloc_ptr(s);
+    if (ptr==NULL) ptr= enlarge_malloc (s);
+    else alloc_ptr(s)= ind(ptr);
+  }
+  else {
+    ptr= safe_malloc (s);
+    large_uses += s;
+  }
+  *((size_t *) ptr)=s;
+  return (void*) (((char*) ptr)+ WORD_LENGTH);
+}
+
+void
+operator delete (register void* ptr) {
+  ptr= (void*) (((char*) ptr)- WORD_LENGTH);
+  register size_t s= *((size_t *) ptr);
+  if (s<MAX_FAST) {
+    ind(ptr)    = alloc_ptr(s);
+    alloc_ptr(s)= ptr;
+  }
+  else {
+    free (ptr);
+    large_uses -= s;
+  }
+}
+
+void*
+operator new[] (register size_t s) {
+  register void* ptr;
+  s= (s+ WORD_LENGTH+ WORD_LENGTH_INC)&WORD_MASK;
+  if (s<MAX_FAST) {
+    ptr= alloc_ptr(s);
+    if (ptr==NULL) ptr= enlarge_malloc (s);
+    else alloc_ptr(s)= ind(ptr);
+  }
+  else {
+    ptr= safe_malloc (s);
+    large_uses += s;
+  }
+  *((size_t *) ptr)=s;
+  return (void*) (((char*) ptr)+ WORD_LENGTH);
+}
+
+void
+operator delete[] (register void* ptr) {
+  ptr= (void*) (((char*) ptr)- WORD_LENGTH);
+  register size_t s= *((size_t *) ptr);
+  if (s<MAX_FAST) {
+    ind(ptr)    = alloc_ptr(s);
+    alloc_ptr(s)= ptr;
+  }
+  else {
+    free (ptr);
+    large_uses -= s;
+  }
+}
+
+#endif // defined(X11TEXMACS) && (!defined(NO_FAST_ALLOC))

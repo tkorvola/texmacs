@@ -24,18 +24,6 @@ esac
 exit 0
 
 @DPATCH@
-diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm
---- /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm	2004-01-13 21:00:39.000000000 +0100
-+++ texmacs-1.0.3/plugins/axiom/progs/init-axiom.scm	2004-01-23 21:12:22.000000000 +0100
-@@ -17,7 +17,7 @@
-   (lazy-input-converter (axiom-input) axiom))
- 
- (plugin-configure axiom
--  (:require (url-exists-in-path? "AXIOMsys"))
-+  (:require (url-exists-in-path? "/usr/bin/axiom"))
-   (:initialize (axiom-initialize))
-   (:launch "tm_axiom")
-   (:session "Axiom"))
 diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom.c texmacs-1.0.3/plugins/axiom/src/tm_axiom.c
 --- /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom.c	2004-01-13 21:00:39.000000000 +0100
 +++ texmacs-1.0.3/plugins/axiom/src/tm_axiom.c	2004-01-23 21:12:20.000000000 +0100
@@ -43,7 +31,7 @@ diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom
      case 0: /* Axiom */
        dup2(p1[1],1); close(p1[1]); close(p1[0]);
        dup2(p2[0],0); close(p2[0]); close(p2[1]);
--      execlp("AXIOMsys","AXIOMsys","-noclef",0);
+-      execlp("AXIOMsys","AXIOMsys","-noclef",NULL);
 -      fatal("exec AXIOMsys");
 +      execlp("/usr/bin/axiom","/usr/bin/axiom","-noclef","-noht","-nogr",0);
 +      fatal("exec /usr/bin/axiom");
