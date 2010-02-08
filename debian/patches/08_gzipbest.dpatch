@@ -26,7 +26,7 @@ exit 0
 diff -urNad /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3/Makefile.in texmacs-1.0.3/Makefile.in
 --- /home/rt/debian/own/texmacs/SARGE/texmacs-1.0.3/Makefile.in	2004-01-13 21:00:38.000000000 +0100
 +++ texmacs-1.0.3/Makefile.in	2004-04-04 19:16:33.000000000 +0200
-@@ -27,7 +27,7 @@
+@@ -30,7 +30,7 @@
  MV = mv -f
  LN = ln -f
  CHMOD = @CONFIG_CHMOD@

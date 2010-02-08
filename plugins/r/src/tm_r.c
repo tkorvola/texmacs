@@ -1,3 +1,4 @@
+
 /******************************************************************************
 * MODULE     : tm_r.c
 * DESCRIPTION: Glue between TeXmacs and R
@@ -8,9 +9,12 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "config.h"
 #include <stdio.h>
 #include <sys/select.h>
+#if HAVE_PTY_H
 #include <pty.h>
+#endif
 #include <utmp.h>
 #include <unistd.h>
 #include <termios.h>
@@ -49,14 +53,14 @@
 
 #ifndef USE_DEBUG
 #define WRITELOG(s,n)
-int DEBUG = (1==0) ;
+int R_DEBUG = (1==0) ;
 
 /* #define VERBOSE_TERM */
 #undef VERBOSE_TERM
 #else
-#define WRITELOG(s,n) {if( DEBUG ) write(LOG,s,n);}
+#define WRITELOG(s,n) {if( R_DEBUG ) write(LOG,s,n);}
 int LOG ;
-int DEBUG = (1==1) ;
+int R_DEBUG = (1==1) ;
 #endif
 
 char st[4096] ;
@@ -347,7 +351,7 @@ int main(int arc, char *argv[])
   struct stat stat_buf;
 
 #ifdef USE_DEBUG
-  if( DEBUG ) {
+  if( R_DEBUG ) {
     unlink("/tmp/log") ;
     LOG = open("/tmp/log",O_CREAT|O_WRONLY) ;
   }

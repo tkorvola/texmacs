@@ -7,6 +7,16 @@ include /usr/share/cdbs/1/class/gnome.mk
 
 DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man
 
+ifneq (,$(findstring noopt,$(DEB_BUILD_OPTIONS)))
+	DEB_CONFIGURE_EXTRA_FLAGS += --disable-optimize
+else
+	DEB_CONFIGURE_EXTRA_FLAGS += --enable-optimize
+endif
+
+ifneq (,$(findstring debug,$(DEB_BUILD_OPTIONS)))
+	DEB_CONFIGURE_EXTRA_FLAGS += --enable-debug
+endif
+
 clean::
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
 	rm -f config.log misc/admin/admin.makefile

@@ -14,41 +14,48 @@
 #include "QTMWidget.hpp"
 #include "qt_renderer.hpp"
 #include "qt_gui.hpp"
+#include "qt_simple_widget.hpp"
+
 #include "converter.hpp"
+
+#include "config.h"
 
 #ifdef USE_CAIRO
 #include "Cairo/cairo_renderer.hpp"
+#include "Cairo/tm_cairo.hpp"
+
 #if defined(Q_WS_X11)
-#include <cairo-xlib.h>
 #include <QX11Info>
 extern Drawable qt_x11Handle(const QPaintDevice *pd);
 extern const QX11Info *qt_x11Info(const QPaintDevice *pd);
-#undef KeyPress  // conflict between QEvent::KeyPree and X11 defintion
-#elif defined(Q_WS_MAC)
-#define ID OTHER_ID
-#include <cairo-quartz.h>
-#undef ID
-#endif
-#endif
+#undef KeyPress  // conflict between QEvent::KeyPrees and X11 defintion
+#endif // Q_WS_X11
+
+#endif // USE_CAIRO
 
 #include <QEvent>
 
 #define PIXEL 256
 
 extern bool qt_update_flag;
-extern int time_credit;
-extern int timeout_time;
+extern time_t time_credit;
+extern time_t timeout_time;
 
 hashmap<int,string> qtkeymap (0);
+hashmap<int,string> qtdeadmap (0);
 
 inline void
-scale (QPoint& point) {	
+scale (QPoint& point) {
   point.rx() *= PIXEL; point.ry() *= -PIXEL;
 }
 
 inline void
 map (int code, string name) {
   qtkeymap(code) = name;
+}
+inline void
+deadmap (int code, string name) {
+  qtdeadmap(code) = name;
 }
 
 void
@@ -115,11 +122,11 @@ initkeymap () {
   map (Qt::Key_Execute   , "execute" );
   map (Qt::Key_Help      , "help" );
 
-  map (Qt::Key_Dead_Acute     , "acute");
-  map (Qt::Key_Dead_Grave     , "grave");
-  map (Qt::Key_Dead_Diaeresis , "umlaut");
-  map (Qt::Key_Dead_Circumflex, "hat");
-  map (Qt::Key_Dead_Tilde     , "tilde");
+  deadmap (Qt::Key_Dead_Acute     , "acute");
+  deadmap (Qt::Key_Dead_Grave     , "grave");
+  deadmap (Qt::Key_Dead_Diaeresis , "umlaut");
+  deadmap (Qt::Key_Dead_Circumflex, "hat");
+  deadmap (Qt::Key_Dead_Tilde     , "tilde");
 
   // map (0x0003              , "K-enter");
   // map (Qt::Key_Begin       , "begin" );
@@ -139,31 +146,67 @@ initkeymap () {
   // map (Qt::Key_Undo        , "undo" );
   // map (Qt::Key_Redo        , "redo" );
   // map (Qt::Key_Find        , "find" );
-  // map (Qt::Key_ModeSwitchFunctionKey, "modeswitch" );  
+  // map (Qt::Key_ModeSwitchFunctionKey, "modeswitch" );
 }
 
 void
 QTMWidget::postponedUpdate () {
+#ifdef Q_WS_MAC
+  //FIXME: the call below to update is ignored sometimes (usually in long documents).
+  //       It is a confirmed Qt/Mac bug (#251792). See
+  //       http://www.qtsoftware.com/developer/task-tracker/index_html?method=entry&id=251792
+  //FIXME: This is a workaround for the update(rect) bug. Mac specific.
+  if (DEBUG_QT) {
+    cout << "postponedUpdate (ALL)\n";
+  }
+  update();
+  delayed_rects= list<QRect>();
+#else
   while (!is_nil (delayed_rects)) {
-    update (delayed_rects->item);
+    QRect rect = delayed_rects->item;
+    if (DEBUG_QT) {
+      cout << "postponedUpdate (" << rect.x()
+      << "," <<  rect.y()
+      << "," <<  rect.width()
+      << "," <<  rect.height() << ")\n" ;
+    }
+    update (rect);
     delayed_rects= delayed_rects->next;
   }
+#endif
+}
+
+
+void QTMWidget::resizeEvent( QResizeEvent* event )
+{
+  //cout << "QTMWidget::resizeEvent (" << event->size().width() << "," << event->size().height() << ")" << LF;
+  QWidget::resizeEvent (event);
+#if defined(Q_WS_X11) && defined(USE_CAIRO)
+  backingPixmap = QPixmap(width(),height());
+#endif
 }
 
 void
 QTMWidget::paintEvent (QPaintEvent* event) {
+  //cout << "paint"<< LF;
   QRect rect = event->rect ();
-  if (DEBUG_EVENTS) {
+  bool partial_redraw = false;
+
+  if (DEBUG_QT) {
     QPainter p(this);
     QBrush brush (QColor ("red"));
     p.fillRect (rect, brush);
     p.end ();
+
+    cout << "paintEvent ("<< rect.x()
+    << "," <<  rect.y()
+    << "," <<  rect.width()
+    << "," <<  rect.height() << ")\n" ;
+
   }
 
-  if (qt_update_flag)
-    delayed_rects= list<QRect> (rect, delayed_rects);
-  else {
-    //int start= texmacs_time ();
+  if (!qt_update_flag) {
+    //time_t start= texmacs_time ();
     basic_renderer_rep *r;
 
 #ifdef USE_CAIRO
@@ -171,61 +214,69 @@ QTMWidget::paintEvent (QPaintEvent* event) {
     cairo_surface_t *surf;
 #ifdef Q_WS_X11
     //const QX11Info & info = x11Info();//qt_x11Info(this);
-    Display *dpy = x11Info().display();
-    Drawable drawable = qt_x11Handle(this);
-    Visual *visual = (Visual*)x11Info().visual();
-    surf = cairo_xlib_surface_create(dpy, drawable, visual, width(), height());
+    //    Display *dpy = x11Info().display();
+    //backingPixmap = QPixmap(width(),height());
+    //cout << backingPixmap.width() << LF;
+    Display *dpy = QX11Info::display();
+    Drawable drawable = backingPixmap.handle();
+    Visual *visual = (Visual*)(backingPixmap.x11Info().visual());
+    surf = tm_cairo_xlib_surface_create (dpy, drawable, visual, backingPixmap.width (), backingPixmap.height ());
 #elif defined(Q_WS_MAC)
-    surf = cairo_quartz_surface_create_for_cg_context ((CGContextRef)(this->macCGHandle()), width(), height());
+    surf = tm_cairo_quartz_surface_create_for_cg_context ((CGContextRef)(this->macCGHandle()), width(), height());
 #endif
-    cairo_t *ct = cairo_create(surf);
+    cairo_t *ct = tm_cairo_create (surf);
     r->begin (ct);
-    cairo_surface_destroy(surf);
-    cairo_destroy(ct);
+    tm_cairo_surface_destroy (surf);
+    tm_cairo_destroy (ct);
 #else
     r = the_qt_renderer();
     r->begin (static_cast<QPaintDevice*>(this));
 #endif
 
-    tm_widget()->set_current_renderer(r);    
+    tm_widget()->set_current_renderer(r);
+
+
 
     r -> set_clipping
-    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
+    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL,
      (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
     tm_widget()->handle_repaint
-    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
+    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL,
      (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
-    
-    if (r->interrupted())
+
+    if (r->interrupted()) {
+      if (DEBUG_QT)
+        cout << "Interrupted\n";
       qt_update_flag= true;
-    
+      partial_redraw = true;
+    }
+
     r->end();
-    
-    tm_widget()->set_current_renderer(NULL);    
-    //int end= texmacs_time ();
+
+    tm_widget()->set_current_renderer(NULL);
+    //time_t end= texmacs_time ();
     //if (end > start) cout << "Repaint " << end - start << "\n";
   }
 
-  if (qt_update_flag) {
-    if (DEBUG_EVENTS)
-      cout << "Postponed redrawing\n"; 
+
+#if defined(Q_WS_X11) && defined(USE_CAIRO)
+  {
+    // copy pixmap to screen
+    QPainter painter (this);
+    painter.drawPixmap (0,0,backingPixmap);
+  }
+#endif
+
+
+  if (partial_redraw) 
+  {
+    if (DEBUG_QT)
+      cout << "Postponed redrawing\n";
+    delayed_rects= list<QRect> (rect, delayed_rects);
     QTimer::singleShot (1, this, SLOT (postponedUpdate ()));
   }
 }
 
-/*
-void
-QTMWidget::focusInEvent (QFocusEvent* event) {
-  cout << "Got focus\n";
-  QWidget::focusInEvent (event);
-}
-
-void
-QTMWidget::focusOutEvent (QFocusEvent* event) {
-  cout << "Lost focus\n";
-  QWidget::focusOutEvent (event);
-}
-*/
 
 void
 QTMWidget::keyPressEvent (QKeyEvent* event) {
@@ -233,26 +284,25 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
   timeout_time= texmacs_time () + time_credit;
   static bool fInit = false;
   if (!fInit) {
-    if (DEBUG_EVENTS)
+    if (DEBUG_QT)
       cout << "Initializing keymap\n";
     initkeymap();
     fInit= true;
   }
-	
-  if (DEBUG_EVENTS)
+
+  if (DEBUG_QT)
     cout << "keypressed\n";
   simple_widget_rep *wid =  tm_widget();
   if (!wid) return;
-  
+
   {
-    // char str[256];
     int key = event->key();
-    QString nss = event->text();
     Qt::KeyboardModifiers mods = event->modifiers();
-    if (DEBUG_EVENTS) {
+
+    if (DEBUG_QT) {
       cout << "key  : " << key << LF;
-      cout << "text : " << nss.toAscii().data() << LF;
-      cout << "count: " << nss.count() << LF;
+      cout << "text : " << event->text().toAscii().data() << LF;
+      cout << "count: " << event->text().count() << LF;
       if (mods & Qt::ShiftModifier) cout << "shift\n";
       if (mods & Qt::MetaModifier) cout << "meta\n";
       if (mods & Qt::ControlModifier) cout << "control\n";
@@ -260,56 +310,73 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
       if (mods & Qt::AltModifier) cout << "alt\n";
     }
 
-    bool flag= true;
     string r;
     if (qtkeymap->contains (key)) {
       r = qtkeymap[key];
-      if (mods & Qt::ShiftModifier) r= "S-" * r;
-    }
-    else {
-      QByteArray buf= nss.toUtf8();
-      string rr (buf.constData(), buf.count());
-      r= utf8_to_cork (rr);
-      if (r == "<less>") r= "<";
-      if (r == "<gtr>") r= ">";
+    } else if (qtdeadmap->contains (key)) {
+      mods &=~ Qt::ShiftModifier;
+      r = qtdeadmap[key];
+    } else {
+      QString nss = event->text();
       unsigned short unic= nss.data()[0].unicode();
-      //cout << "unic= " << unic << "\n";
       if (unic < 32 && key < 128) {
-	if ((mods & Qt::ShiftModifier) == 0)
-	  if (((char) key) >= 'A' && ((char) key) <= 'Z')
-	    key= (int) (key + ((int) 'a') - ((int) 'A'));
-	r= string ((char) key);
-      }
-      else {
-	if (unic == 168) r= "umlaut";
-	if (unic == 96) {
-	  if ((mods & Qt::AltModifier) != 0) r= "grave";
-	  else r= "`";
-	}
-	if (unic == 180) r= "acute";
-	if (unic == 710) r= "hat";
-	if (unic == 732) r= "tilde";
-	flag= false;
+        if (((char) key) >= 'A' && ((char) key) <= 'Z') {
+          if ((mods & Qt::ShiftModifier) == 0)
+            key= (int) (key + ((int) 'a') - ((int) 'A'));
+        }
+        mods &=~ Qt::ShiftModifier;
+        r= string ((char) key);
+      } else {
+        switch(unic) {
+        case 96:   r= "`"; // unicode to cork conversion not appropriate for this case...
+#ifdef Q_WS_MAC
+          // CHECKME: are these two MAC exceptions really needed?
+                   if (mods & Qt::AltModifier) r= "grave";
+#endif
+                   break;
+        case 168:  r= "umlaut"; break;
+        case 180:  r= "acute"; break;
+        // the following combining characters should be caught by qtdeadmap
+        case 0x300: r= "grave"; break;
+        case 0x301: r= "acute"; break;
+        case 0x302: r= "hat"; break;
+        case 0x308: r= "umlaut"; break;
+        case 0x33e: r= "tilde"; break;
+        default:
+          QByteArray buf= nss.toUtf8();
+          string rr (buf.constData(), buf.count());
+          r= utf8_to_cork (rr);
+          if (r == "<less>") r= "<";
+          if (r == "<gtr>") r= ">";
+        }
+#ifdef Q_WS_MAC
+        // CHECKME: are these two MAC exceptions really needed?
+        mods &=~ Qt::AltModifier;
+#endif
+        mods &=~ Qt::ShiftModifier;
       }
     }
 
+    if (r == "") return;
+
 #ifdef Q_WS_MAC
-    if (mods & Qt::MetaModifier) r= "C-" * r;
-    if (mods & Qt::ControlModifier) r= "Mod1-" * r;
+    if (mods & Qt::ShiftModifier) r= "S-" * r;
+    if (mods & Qt::MetaModifier) r= "C-" * r;        // The "Control" key
+    if (mods & Qt::ControlModifier) r= "Mod1-" * r;  // The "Command" key
     //if (mods & Qt::KeypadModifier) r= "Mod3-" * r;
-    if (flag && ((mods & Qt::AltModifier) != 0)) r= "Mod4-" * r;
+    if (mods & Qt::AltModifier) r= "Mod4-" * r;
 #else
+    if (mods & Qt::ShiftModifier) r= "S-" * r;
     if (mods & Qt::ControlModifier) r= "C-" * r;
     if (mods & Qt::AltModifier) r= "Mod1-" * r;
     //if (mods & Qt::KeypadModifier) r= "Mod3-" * r;
-    if (mods & Qt::MetaModifier) r= "Mod4-" * r;
+    if (mods & Qt::MetaModifier) r= "Mod4-" * r;     // The "Windows" key
 #endif
 
-    if (r == "") return;
-    if (DEBUG_EVENTS)
+    if (DEBUG_QT)
       cout << "key press: " << r << LF;
     //int start= texmacs_time ();
-    wid -> handle_keypress (r, texmacs_time());        
+    wid -> handle_keypress (r, texmacs_time());
     //int end= texmacs_time ();
     //if (end > start) cout << "Keypress " << end - start << "\n";
     the_gui->update (); // FIXME: remove this line when
@@ -362,9 +429,9 @@ QTMWidget::mousePressEvent (QMouseEvent* event) {
   unsigned int mstate= mouse_state (event, false);
   string s= "press-" * mouse_decode (mstate);
   wid -> handle_mouse (s, point.x (), point.y (), mstate, texmacs_time ());
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "mouse event: " << s << " at "
-	 << point.x () << ", " << point.y () << LF;
+         << point.x () << ", " << point.y () << LF;
 }
 
 void
@@ -376,9 +443,9 @@ QTMWidget::mouseReleaseEvent (QMouseEvent* event) {
   unsigned int mstate= mouse_state (event, true);
   string s= "release-" * mouse_decode (mstate);
   wid -> handle_mouse (s, point.x (), point.y (), mstate, texmacs_time ());
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "mouse event: " << s << " at "
-	 << point.x () << ", " << point.y () << LF;
+         << point.x () << ", " << point.y () << LF;
 }
 
 void
@@ -390,9 +457,9 @@ QTMWidget::mouseMoveEvent (QMouseEvent* event) {
   unsigned int mstate= mouse_state (event, false);
   string s= "move";
   wid -> handle_mouse (s, point.x (), point.y (), mstate, texmacs_time ());
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "mouse event: " << s << " at "
-	 << point.x () << ", " << point.y () << LF;
+         << point.x () << ", " << point.y () << LF;
 }
 
 
@@ -402,15 +469,15 @@ QTMWidget::event (QEvent* event) {
     QKeyEvent *ke = static_cast<QKeyEvent*> (event);
     keyPressEvent (ke);
     return true;
-  }  
+  }
   return QWidget::event (event);
 }
 
 
-void 
+void
 QTMWidget::focusInEvent ( QFocusEvent * event )
 {
-  if (DEBUG_EVENTS) cout << "FOCUSIN" << LF;
+  if (DEBUG_QT) cout << "FOCUSIN" << LF;
   simple_widget_rep *wid = tm_widget ();
   if (wid) {
     wid -> handle_keyboard_focus (true, texmacs_time ());
@@ -418,10 +485,10 @@ QTMWidget::focusInEvent ( QFocusEvent * event )
   QWidget::focusInEvent (event);
 }
 
-void 
+void
 QTMWidget::focusOutEvent ( QFocusEvent * event )
 {
-  if (DEBUG_EVENTS)   cout << "FOCUSOUT" << LF;
+  if (DEBUG_QT)   cout << "FOCUSOUT" << LF;
   simple_widget_rep *wid = tm_widget ();
   if (wid) {
     wid -> handle_keyboard_focus (false, texmacs_time ());

@@ -20,6 +20,8 @@
 
 #include "Freetype/tt_file.hpp" // tt_font_find
 
+#include "mac_images.h"
+
 /******************************************************************************
 * CG images
 ******************************************************************************/
@@ -218,7 +220,7 @@ cg_renderer_rep::polygon (array<SI> x, array<SI> y, bool convex) {
 * Image rendering
 ******************************************************************************/
 struct cg_cache_image_rep: cache_image_element_rep {
-	cg_cache_image_rep (int w2, int h2, int time2, CGImageRef ptr2) :
+	cg_cache_image_rep (int w2, int h2, time_t time2, CGImageRef ptr2) :
     cache_image_element_rep(w2,h2,time2,ptr2) {  CGImageRetain((CGImageRef)ptr); };
 	virtual ~cg_cache_image_rep() { CGImageRelease((CGImageRef)ptr); };
 };
@@ -263,7 +265,8 @@ cg_renderer_rep::image (url u, SI w, SI h, SI x, SI y,
                suffix (u) == "eps" ||
                suffix (u) == "pdf") {
       url temp= url_temp (".png");
-      system ("convert", u, temp);
+//      system ("convert", u, temp);
+      mac_image_to_png (u, temp); 
       string suu = as_string (temp);
       char * buf = as_charp(suu); 
       //cout << suu << LF;

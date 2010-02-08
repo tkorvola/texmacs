@@ -30,7 +30,7 @@ typedef long intptr_t;
 #define LESSGTR <>
 #endif
 
-#define DEBUG(x)
+#define TM_DEBUG(x)
 typedef int SI;
 typedef unsigned int SN;
 typedef short HI;
@@ -53,7 +53,8 @@ typedef void* pointer;
 #endif
 
 enum { DEBUG_FLAG_AUTO, DEBUG_FLAG_VERBOSE, DEBUG_FLAG_EVENTS,
-       DEBUG_FLAG_STD, DEBUG_FLAG_IO, DEBUG_FLAG_BENCH };
+       DEBUG_FLAG_STD, DEBUG_FLAG_IO, DEBUG_FLAG_BENCH,
+       DEBUG_FLAG_HISTORY, DEBUG_FLAG_QT };
 bool debug (int which, bool write_flag= false);
 int  debug_off ();
 void debug_on (int status);
@@ -63,6 +64,8 @@ void debug_on (int status);
 #define DEBUG_STD (debug (DEBUG_FLAG_STD))
 #define DEBUG_IO (debug (DEBUG_FLAG_IO))
 #define DEBUG_BENCH (debug (DEBUG_FLAG_BENCH))
+#define DEBUG_HISTORY (debug (DEBUG_FLAG_HISTORY))
+#define DEBUG_QT (debug (DEBUG_FLAG_QT))
 
 #ifdef DEBUG_ASSERT
 #include <assert.h>
@@ -88,15 +91,15 @@ ostream& operator << (ostream& out, display_control ctrl);
 extern int concrete_count;
 struct concrete_struct {
   int ref_count;
-  inline concrete_struct (): ref_count (1) { DEBUG(concrete_count++); }
-  virtual inline ~concrete_struct () { DEBUG(concrete_count--); }
+  inline concrete_struct (): ref_count (1) { TM_DEBUG(concrete_count++); }
+  virtual inline ~concrete_struct () { TM_DEBUG(concrete_count--); }
 };
 
 extern int abstract_count;
 struct abstract_struct {
   int ref_count;
-  inline abstract_struct (): ref_count (0) { DEBUG(abstract_count++); }
-  virtual inline ~abstract_struct () { DEBUG(abstract_count--); }
+  inline abstract_struct (): ref_count (0) { TM_DEBUG(abstract_count++); }
+  virtual inline ~abstract_struct () { TM_DEBUG(abstract_count--); }
 };
 
 template<typename T>

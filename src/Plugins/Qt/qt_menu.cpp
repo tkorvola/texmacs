@@ -16,8 +16,8 @@
 #include "qt_basic_widgets.hpp"
 #include "QTMMenuHelper.hpp"
 #include "QTMStyle.hpp"
-#include "analyze.hpp" 
-#include "widget.hpp" 
+#include "analyze.hpp"
+#include "widget.hpp"
 #include "message.hpp"
 #include "promise.hpp"
 //#import "TMView.h"
@@ -34,35 +34,65 @@
 extern char  *slot_name(slot s); // from qt_widget.cpp
 
 
+// REMARK on memory management.
+// the hierarchy of a QMenu has parents correctly set to the proper supermenu
+// this guarantees that deletion of the root menu correclty deletes all the tree below it.
+// the root menu itself (without parent QObject) is "owned" by the associate qt_menu_rep instance
+// and it is deallocated by it. This ensure correct memory management between TeXmacs and Qt
+// since qt_menu_rep is sometimes cached at TeXmacs level.
+// this also mean that when we install some menu in the GUI (in the main menu or in the toolbar)
+// we should just add actions and not reroot the qt parent hierarchy since even if the menu will
+// be eventually removed from the GUI it has some chance to still be cached in the TeXmacs side
+// conventions are as follows:
+// - the method as_qaction passes the ownership of the action and the eventual submenu to the caller 
+//   responsibility. When creating menu hierachy (eg. via the scheme interface) you should use this method
+//   to retrieve the relevant Qt objects.
+// - the method qt_menu_rep::get_menu preserve the onwership of the menu to the called qt_menu_rep
+//   (to guarantee correct caching). when installing menus in the gui you should use this method.
+// Submenus belongs implicilty to the parent QTMAction since it controls if the menu has an explicit parent
+// and in negative case delete the submenu. All submenus in the menu hierarchy should have empty parent widget
+// and be attached to some QTMAction. This guarantees correct memory management.
+
+
 // this custom action frees its menu if it does not already have an owner.
 class QTMAction : public QAction {
 public:
-  QTMAction(QObject *parent = NULL) : QAction(parent) {}
- ~QTMAction() { if (menu() && !(menu()->parent())) delete menu(); } //menu()->deleteLater(); }
+  QTMAction(QObject *parent = NULL) : QAction(parent) {  }
+ ~QTMAction() { 
+    if (menu() && !(menu()->parent())) delete menu(); 
+ }
 };
+
 
 
 class qt_menu_rep: public qt_widget_rep {
 public:
-  bool flag;
-  QPointer<QAction> item;
-  qt_menu_rep (QAction* _item): flag (false), item (_item) {}
-  ~qt_menu_rep () { if (item && !flag) delete item; }
+  QAction  *item;
+  qt_menu_rep (QAction* _item) : item (_item ? _item : new QTMAction (NULL)) {  }
+  ~qt_menu_rep () { 
+    delete item; // the submenu is usually also deleted since item is a QTMAction
+  }
 
+  QMenu *get_qmenu() { return (item ? item->menu() : NULL); }
+  // get_menu doest not give ownership of the menu to the caller
+  // this allow menu caching at the TeXmacs level
+  // get_qmenu is called only by code which attach root menus in the GUI elements
+  
   virtual void send (slot s, blackbox val);
-  virtual widget make_popup_widget (); 
-  virtual widget popup_window_widget (string s); 
+  virtual widget make_popup_widget ();
+  virtual widget popup_window_widget (string s);
   virtual QAction* as_qaction ();
 };
 
 QAction*
-qt_menu_rep::as_qaction() { 
+qt_menu_rep::as_qaction() {
   // FIXME: the convention is that as_qaction give ownership of
   // the action to the caller. However in this case we do not want
   // to replicate the action so we must be sure to be called only once.
-  if (flag) cout << "THIS MUST NOT HAPPEN (CALLED TWICE)!!\n"; 
-  flag = true; 
-  return item;
+  if (!item) cout << "THIS MUST NOT HAPPEN TWICE" << LF;
+  QAction *ret = item;
+  item = NULL;
+  return ret;
 }
 
 widget
@@ -78,28 +108,28 @@ qt_menu_rep::popup_window_widget (string s) {
 
 void
 qt_menu_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_menu_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_POSITION:
     ASSERT (type_box (val) == type_helper<coord2>::id, "type mismatch");
     break;
   case SLOT_VISIBILITY:
-    {	
+    {   
       check_type<bool> (val, "SLOT_VISIBILITY");
       bool flag = open_box<bool> (val);
       (void) flag;
-    }	
+    }   
     break;
   case SLOT_MOUSE_GRAB:
-    {	
+    {   
       check_type<bool> (val, "SLOT_MOUSE_GRAB");
       bool flag = open_box<bool> (val);
       (void) flag;
       // [NSMenu popUpContextMenu:[item submenu] withEvent:[NSApp currentEvent] forView:( (qt_view_widget_rep*)(the_keyboard_focus.rep))->view ];
       if (item->menu ())
-	item->menu()->exec (QCursor::pos ());
-    }	
+        item->menu()->exec (QCursor::pos ());
+    }   
     break;
   default:
     FAILED ("cannot handle slot type");
@@ -123,8 +153,7 @@ horizontal_menu (array<widget> arr) {
     a->setParent (m);
   }
   act->setMenu (m);
-  //m->QObject::setParent(act);
-  return tm_new<qt_menu_rep> (act);	
+  return tm_new<qt_menu_rep> (act);     
 }
 
 widget
@@ -145,7 +174,7 @@ public:
 
 class QTMToolButton: public QToolButton {
 public:
-  QTMToolButton (QWidget* parent = 0): QToolButton(parent) {}  
+  QTMToolButton (QWidget* parent = 0): QToolButton(parent) {}
   void mouseReleaseEvent(QMouseEvent *event);
   void mousePressEvent(QMouseEvent *event);
   void paintEvent(QPaintEvent *event);
@@ -157,14 +186,14 @@ QTMToolButton::mousePressEvent (QMouseEvent* event) {
   QToolButton::mousePressEvent (event);
   // this one forwards the event to the parent
   // (which eventually is the menu)
-  QWidget::mousePressEvent (event);  
+  QWidget::mousePressEvent (event);
 }
 
 void
 QTMToolButton::mouseReleaseEvent (QMouseEvent* event) {
   // this one triggers the action and untoggles the button
   QToolButton::mouseReleaseEvent (event);
-  // this one forwards the event to the parent 
+  // this one forwards the event to the parent
   // (which eventually is the menu which then close itself)
   QWidget::mouseReleaseEvent (event);
 }
@@ -199,11 +228,11 @@ public:
       QAction *act = concrete(arr[i])->as_qaction();
       act->setParent(this);
       actions.append(act);
-    };      
+    };
   }
   QWidget* createWidget(QWidget* parent);
   // virtual void activate (ActionEvent event) {
-  //   cout << "TRIG\n"; QWidgetAction::activate (event); } 
+  //   cout << "TRIG\n"; QWidgetAction::activate (event); }
 };
 
 // FIXME: QTMTileAction::createWidget is called twice:
@@ -214,7 +243,7 @@ public:
 
 QWidget*
 QTMTileAction::createWidget(QWidget* parent) {
-  if (DEBUG_EVENTS) cout << "QTMTileAction::createWidget\n";
+  if (DEBUG_QT) cout << "QTMTileAction::createWidget\n";
   QWidget* wid= new QWidget (parent);
   QGridLayout* l= new QGridLayout (wid);
   wid->setLayout (l);
@@ -235,14 +264,14 @@ QTMTileAction::createWidget(QWidget* parent) {
 }
 
 widget
-tile_menu (array<widget> a, int cols) { 
+tile_menu (array<widget> a, int cols) {
   // a menu rendered as a table of cols columns wide & made up of widgets in a
-  (void) cols; 
+  (void) cols;
 #if 1
-  QWidgetAction* act= new QTMTileAction (NULL, a, cols);  
+  QWidgetAction* act= new QTMTileAction (NULL, a, cols);
   return tm_new<qt_menu_rep> (act);
 #else
-  return horizontal_menu (a); 
+  return horizontal_menu (a);
 #endif
 }
 
@@ -252,7 +281,7 @@ menu_separator (bool vertical) {
   (void) vertical;
   QAction* a= new QTMAction (NULL);
   a->setSeparator (true);
-  return tm_new<qt_menu_rep> (a); 
+  return tm_new<qt_menu_rep> (a);
 }
 
 widget
@@ -274,7 +303,7 @@ pulldown_button (widget w, promise<widget> pw) {
   a->setMenu (lm);
   if (old_menu) {
     cout << "this should not happen\n";
-    delete old_menu;    
+    delete old_menu;
   }
   return tm_new<qt_menu_rep> (a);
 }
@@ -297,7 +326,7 @@ qt_image_widget_rep::as_qaction () {
   QAction* a= new QTMAction (NULL);
   QPixmap* img= the_qt_renderer () -> xpm_image (image);
   QIcon icon (*img);
-  a->setIcon (icon);  
+  a->setIcon (icon);
   return a;
 }
 
@@ -328,11 +357,11 @@ menu_button (widget w, command cmd, string pre, string ks, bool ok) {
   QTMCommand* c= new QTMCommand (cmd.rep);
   c->setParent (a);
   QObject::connect (a, SIGNAL (triggered ()), c, SLOT (apply ()),
-		    Qt::QueuedConnection);
+                    Qt::QueuedConnection);
   if (N(ks) > 0) {
     string qtks = conv (ks);
     QKeySequence qks (to_qstring (qtks));
-    if (DEBUG_EVENTS)
+    if (DEBUG_QT)
       cout << "ks: " << ks << " " << qks.toString().toAscii().data() << "\n";
     a->setShortcut (qks);
   }
@@ -348,7 +377,7 @@ menu_button (widget w, command cmd, string pre, string ks, bool ok) {
 }
 
 widget
-balloon_widget (widget w, widget help)  { 
+balloon_widget (widget w, widget help)  {
   // given a button widget w, specify a help balloon which should be displayed
   // when the user leaves the mouse pointer on the button for a small while
   return tm_new<qt_balloon_widget_rep> (w, help);
@@ -371,17 +400,10 @@ xpm_widget (url file_name) {
 
 QMenu*
 to_qmenu(widget w) {
-  QAction *a = concrete(w)->as_qaction();
-  QMenu *m = a->menu(); // the menu has no parent
-  m->setParent(NULL);
-  a->setMenu(NULL); // otherwise the deletion of a (really a QTMAction) triggers deletion of m
-  delete a;
+  //FIXME: the static cast is not sure in general, how we can test for
+  //       the right widget type?
+  QMenu *m = static_cast<qt_menu_rep*>(w.rep)->get_qmenu();
   return m;
-}
-
-QAction*
-to_qaction(widget w) {
-  return concrete(w)->as_qaction();
 }
 
 QPixmap
@@ -395,10 +417,10 @@ impress (simple_widget_rep* wid) {
     //cout << "impress (" << s.width() << "," << s.height() << ")\n";
     pxm.fill (Qt::transparent);
     the_qt_renderer()->begin (static_cast<QPaintDevice*>(&pxm));
-    wid->set_current_renderer(the_qt_renderer());    
+    wid->set_current_renderer(the_qt_renderer());
 
     the_qt_renderer()->set_clipping
-      (rect.x() * PIXEL, -(rect.y() + rect.height()) * PIXEL, 
+      (rect.x() * PIXEL, -(rect.y() + rect.height()) * PIXEL,
        (rect.x() + rect.width()) * PIXEL, -rect.y() * PIXEL);
     wid->handle_repaint
       (rect.x() * PIXEL, -(rect.y() + rect.height()) * PIXEL,
@@ -423,16 +445,25 @@ simple_widget_rep::as_qaction () {
 }
 
 void
-QTMLazyMenu::force () {
-  if (!forced) {
-    // widget w= pm->eval ();
-    widget w= pm ();
-    qt_menu_rep* wid= (qt_menu_rep*) (w.rep); 
-    QMenu* menu2= wid->item->menu ();
-    replaceActions (this, menu2);
-    delete (wid->item);
-    wid->item= NULL;
-    pm= promise<widget>();
-    forced= true;
+rerootActions (QWidget* dest, QWidget* src) {
+  QList<QAction *> list = dest->actions();
+  while (!list.isEmpty()) {
+    QAction* a= list.takeFirst();
+    dest->removeAction (a);
+    delete a;
   }
+  list = src->actions();
+  while (!list.isEmpty()) {
+    QAction* a= list.takeFirst();
+    dest->addAction (a);
+    a->setParent (dest);
+  }
+}
+
+
+void
+QTMLazyMenu::force () {
+  widget w= pm ();
+  QMenu *menu2 = to_qmenu(w);
+  rerootActions (this, menu2);
 }

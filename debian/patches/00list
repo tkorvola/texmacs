@@ -1,7 +1,7 @@
 01_american.dpatch
 03_mupad.dpatch
 04_axiom.dpatch
-06_rebuild-r.dpatch
+#06_rebuild-r.dpatch
 07_fig2ps.dpatch
 08_gzipbest.dpatch
 09_ipa.dpatch

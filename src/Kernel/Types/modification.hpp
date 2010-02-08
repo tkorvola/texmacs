@@ -58,6 +58,8 @@ CONCRETE(modification);
 };
 CONCRETE_CODE(modification);
 
+bool operator == (modification m1, modification m2);
+bool operator != (modification m1, modification m2);
 ostream& operator << (ostream& out, modification mod);
 
 /******************************************************************************
@@ -86,8 +88,10 @@ inline modification operator * (path p, modification mod) {
   return modification (mod->k, p * mod->p, mod->t); }
 inline modification operator * (modification mod, int i) {
   return modification (mod->k, mod->p * i, mod->t); }
+inline modification operator / (modification mod, path p) {
+  return modification (mod->k, mod->p / p, mod->t); }
 inline modification copy (modification mod) {
-  return modification (mod->k, mod->p, copy (mod->t)); }
+  return modification (mod->k, copy (mod->p), copy (mod->t)); }
 
 path root (modification mod);
 int index (modification mod);
@@ -99,6 +103,7 @@ tree_label L (modification mod);
 ******************************************************************************/
 
 bool is_applicable (tree t, modification mod);
+tree clean_apply (tree t, modification mod);
 void raw_apply (tree& t, modification mod);      // in observer.cpp
 void apply (tree& t, modification mod);          // in observer.cpp
 
@@ -108,7 +113,7 @@ void apply (tree& t, modification mod);          // in observer.cpp
 
 void edit_announce (editor_rep* ed, modification mod);
 void edit_done (editor_rep* ed, modification mod);
-void archive_announce (tm_buffer buf, modification mod);
+void archive_announce (archiver_rep* buf, modification mod);
 void link_announce (observer obs, modification mod);
 
 #endif // defined MODIFICATION_H

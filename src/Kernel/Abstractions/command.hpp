@@ -16,8 +16,8 @@
 extern int command_count;
 class command_rep: public abstract_struct {
 public:
-  inline command_rep () { DEBUG(command_count++); }
-  inline virtual ~command_rep () { DEBUG(command_count--); }
+  inline command_rep () { TM_DEBUG(command_count++); }
+  inline virtual ~command_rep () { TM_DEBUG(command_count--); }
   inline virtual ostream& print (ostream& out);
   virtual void apply () = 0;
 };
@@ -26,6 +26,8 @@ class command {
 public:
   ABSTRACT_NULL(command);
   command (void (*routine) (void));
+  command (void (*_callback) (void*, void*), void *_obj, void *_info = NULL);
+
   inline void   operator () (void);
   inline friend ostream& operator << (ostream& out, command cmd);
 };

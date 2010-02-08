@@ -9,6 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "config.h"
 #include "tm_server.hpp"
 #include "drd_std.hpp"
 #include "convert.hpp"
@@ -19,6 +20,7 @@
 #include "socket_link.hpp"
 #include "socket_server.hpp"
 #include "dictionary.hpp"
+#include "socket_notifier.hpp"
 
 server* the_server= NULL;
 bool texmacs_started= false;
@@ -291,11 +293,20 @@ tm_server_rep::style_get_cache (
 
 void
 tm_server_rep::interpose_handler () {
+#ifdef QTTEXMACS
+  // TeXmacs/Qt handles delayed messages and socket notification
+  // in its own runloop 
+#else
+#if 0 // choice between old and new socket listening methods
   listen_to_servers ();
   listen_to_pipes ();
   listen_to_sockets ();
   listen_to_connections ();
+#else
+  perform_select ();
+#endif
   exec_pending_commands ();
+#endif
 
   int i,j;
   for (i=0; i<N(bufs); i++) {
@@ -417,6 +428,7 @@ void
 tm_server_rep::quit () {
   close_all_pipes ();
   call ("quit-TeXmacs-scheme");
+  clear_pending_commands ();
   exit (0);
 }
 

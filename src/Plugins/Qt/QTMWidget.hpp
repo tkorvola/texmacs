@@ -12,16 +12,21 @@
 #ifndef QTMWIDGET_HPP
 #define QTMWIDGET_HPP
 
-#include "qt_simple_widget.hpp" 
+//#include "qt_simple_widget.hpp"
+#include "list.hpp"
 #include <QVariant>
 #include <QWidget>
+
+class simple_widget_rep;
 
 class QTMWidget: public QWidget {
   Q_OBJECT
   list<QRect> delayed_rects;
-
+#if defined(Q_WS_X11) && defined(USE_CAIRO)
+  QPixmap backingPixmap;
+#endif
 public:
-  inline QTMWidget(simple_widget_rep *_wid): QWidget () { 
+  inline QTMWidget(simple_widget_rep *_wid): QWidget ()  {
     setObjectName("A QTMWidget");
     setFocusPolicy (Qt::StrongFocus);
     // setBackgroundRole(QPalette::Window);
@@ -34,7 +39,7 @@ public:
   }
 
   inline simple_widget_rep*
-  tm_widget() { 
+  tm_widget() {
     QVariant v= property("texmacs_widget");
     return (simple_widget_rep *)
       (v.canConvert<void*> ()? v.value<void*> (): NULL);
@@ -43,7 +48,7 @@ public:
 public slots:
   void postponedUpdate ();
 
-protected:	
+protected:
   virtual void paintEvent (QPaintEvent* event);
   virtual void focusInEvent (QFocusEvent* event);
   virtual void focusOutEvent (QFocusEvent* event);
@@ -52,6 +57,7 @@ protected:
   virtual void mouseReleaseEvent (QMouseEvent* event);
   virtual void mouseMoveEvent (QMouseEvent* event);
   virtual bool event (QEvent *event);
+  virtual void resizeEvent (QResizeEvent *event);
 };
 
 #endif // QTMWIDGET_HPP

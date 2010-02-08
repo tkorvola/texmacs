@@ -13,17 +13,36 @@
 #define QTMGUIHELPER_HPP
 
 #include "qt_gui.hpp"
+#include "Scheme/object.hpp"
 #include <QObject>
 
 class QTMGuiHelper : public QObject {
   Q_OBJECT
   qt_gui_rep* gui;
-  
+
 public:
   inline QTMGuiHelper (qt_gui_rep *_gui) : QObject (), gui (_gui) {}
 
+protected:
+  bool eventFilter (QObject *obj, QEvent *event);
+  
 public slots:
   void doUpdate ();
+  void doSocketNotification (int socket);  
+  void doCommands ();
+};
+
+
+class QTMCommandHelper : public QObject {
+  Q_OBJECT
+  object cmd;
+  QTimer timer;
+  
+public:
+  QTMCommandHelper (object _cmd, int _delay);
+  
+public slots:
+  void doCommand ();
 };
 
 #endif // QTMGUIHELPER_HPP

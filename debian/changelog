@@ -1,3 +1,16 @@
+texmacs (1:1.0.7.3-1) unstable; urgency=low
+
+  * New upstream release.
+  * Removed "Kamaraju Kusumanchi" from Uploaders: field with his request.
+    Thanks Kamaraju for your contributions so far.
+  * Removed 06_rebuild-r.dpatch because FTBFS bug temporarily.
+    (Closes: #551254)
+  * Applied a patch of Kamaraju.  (Closes: #496730)
+  * Updated patches 01_american.dpatch, 04_axiom.dpatch, 07_fig2ps.dpatch,
+    08_gzipbest.dpatch
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Tue, 09 Feb 2010 08:25:18 +0900
+
 texmacs (1:1.0.7.2-1) unstable; urgency=low
 
   [Kamaraju Kusumanchi <kamaraju@gmail.com>]

@@ -10,7 +10,7 @@
 diff -ru texmacs-1.0.6.14~/src/System/Language/dictionary.cpp texmacs-1.0.6.14/src/System/Language/dictionary.cpp
 --- texmacs-1.0.6.14~/src/System/Language/dictionary.cpp	2008-03-19 13:16:37.000000000 -0400
 +++ texmacs-1.0.6.14/src/System/Language/dictionary.cpp	2008-04-03 19:37:51.000000000 -0400
-@@ -62,6 +62,8 @@
+@@ -61,6 +61,8 @@
  
  dictionary
  load_dictionary (string from, string to) {
@@ -22,7 +22,7 @@ diff -ru texmacs-1.0.6.14~/src/System/Language/dictionary.cpp texmacs-1.0.6.14/s
 diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.14/src/System/Language/text_language.cpp
 --- texmacs-1.0.6.14~/src/System/Language/text_language.cpp	2008-03-19 13:16:37.000000000 -0400
 +++ texmacs-1.0.6.14/src/System/Language/text_language.cpp	2008-04-03 19:42:41.000000000 -0400
-@@ -162,6 +162,7 @@
+@@ -161,6 +161,7 @@
    if (N(s) > 5) s= s (0, 5);
    if (s == "en_GB") return "british";
    if (s == "zh_TW") return "taiwanese";
@@ -30,7 +30,7 @@ diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.1
    if (N(s) > 2) s= s (0, 2);
    if (s == "bg") return "bulgarian";
    if (s == "zh") return "chinese";
-@@ -184,7 +185,7 @@
+@@ -183,7 +184,7 @@
    if (s == "es") return "spanish";
    if (s == "sv") return "swedish";
    if (s == "uk") return "ukrainian";
@@ -39,7 +39,7 @@ diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.1
  }
  
  string
-@@ -226,7 +227,7 @@
+@@ -225,7 +226,7 @@
    if (env_lan != "") return locale_to_language (env_lan);
    env_lan= get_env ("GDM_LANG");
    if (env_lan != "") return locale_to_language (env_lan);
@@ -47,11 +47,11 @@ diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.1
 +  return "american";
  }
  
- static string
+ /******************************************************************************
 diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm
 --- texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm	2008-03-19 13:16:36.000000000 -0400
 +++ texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm	2008-04-03 19:43:49.000000000 -0400
-@@ -84,6 +84,10 @@
+@@ -83,6 +83,10 @@
        ("Minimal" (init-env "src-close" "minimal"))))
  
  (menu-bind global-language-menu
@@ -62,7 +62,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
    ("British"
     (begin
       (init-language "british")
-@@ -109,10 +113,6 @@
+@@ -108,10 +112,6 @@
     (begin
       (init-language "dutch")
       (set-output-language "dutch")))
@@ -73,7 +73,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
    ("Finnish"
     (begin
       (init-language "finnish")
-@@ -310,6 +310,7 @@
+@@ -309,6 +309,7 @@
        (-> "Language"
  	  ("Default" (init-default "language"))
  	  ---
@@ -81,7 +81,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
  	  ("British" (init-language "british"))
  	  ("Bulgarian" (init-language "bulgarian"))
  	  (when (supports-chinese?)
-@@ -317,7 +318,6 @@
+@@ -316,7 +317,6 @@
  	  ("Czech" (init-language "czech"))
  	  ("Danish" (init-language "danish"))
  	  ("Dutch" (init-language "dutch"))
@@ -92,14 +92,14 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
 diff -ru texmacs-1.0.6.14~/TeXmacs/progs/texmacs/menus/preferences-menu.scm texmacs-1.0.6.14/TeXmacs/progs/texmacs/menus/preferences-menu.scm
 --- texmacs-1.0.6.14~/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2008-03-19 13:16:36.000000000 -0400
 +++ texmacs-1.0.6.14/TeXmacs/progs/texmacs/menus/preferences-menu.scm	2008-04-03 19:43:49.000000000 -0400
-@@ -69,13 +69,13 @@
+@@ -68,13 +68,13 @@
  	      "1" "2" "3" "4" "5" "7" "10" *))
      ---
      (enum ("Language" "language")
 +	  ("American" "american")
  	  ("British" "british")
  	  ("Bulgarian" "bulgarian")
-	  ("Chinese" "chinese")
+ 	  ("Chinese" "chinese")
  	  ("Czech" "czech")
  	  ("Dutch" "dutch")
  	  ("Danish" "danish")
@@ -110,7 +110,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/texmacs/menus/preferences-menu.scm texm
 diff -ru texmacs-1.0.6.14~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0.6.14/TeXmacs/progs/text/format-text-menu.scm
 --- texmacs-1.0.6.14~/TeXmacs/progs/text/format-text-menu.scm	2008-03-19 13:16:36.000000000 -0400
 +++ texmacs-1.0.6.14/TeXmacs/progs/text/format-text-menu.scm	2008-04-03 19:43:49.000000000 -0400
-@@ -244,6 +244,7 @@
+@@ -243,6 +243,7 @@
  ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
  
  (menu-bind text-language-menu
@@ -118,7 +118,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/text/format-text-menu.scm texmacs-1.0.6
    ("British" (make-with "language" "british"))
    ("Bulgarian"
     (begin
-@@ -257,7 +258,6 @@
+@@ -256,7 +257,6 @@
    ("Czech" (make-with "language" "czech"))
    ("Danish" (make-with "language" "danish"))
    ("Dutch" (make-with "language" "dutch"))

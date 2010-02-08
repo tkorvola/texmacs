@@ -19,7 +19,6 @@
 #include "drd_mode.hpp"
 #include "message.hpp"
 #ifdef EXPERIMENTAL
-#include "../../Style/Memorizer/clean_copy.hpp"
 #include "../../Style/Evaluate/evaluate_main.hpp"
 #endif
 
@@ -46,7 +45,7 @@ edit_interface_rep::edit_interface_rep ():
   last_change (texmacs_time()), last_update (last_change-1),
   do_animate (false), next_animate (last_change-1),
   full_screen (false), got_focus (false),
-  sh_s (""), sh_len (0),
+  sh_s (""), sh_mark (0),
   popup_win (),
   sfactor (sv->get_default_shrinking_factor ()),
   pixel (sfactor*PIXEL), copy_always (),
@@ -196,7 +195,7 @@ edit_interface_rep::cursor_visible () {
 	  if (new_xt != old_xt && is_accessible (obtain_ip (old_xt))) {
 	    object fun= symbol_object ("tree-set");
 	    object cmd= list_object (fun, old_xt, new_xt);
-	    eval_delayed (cmd);
+	    exec_delayed (scheme_cmd (cmd));
 	    temp_invalid_cursor= true;
 	  }
 	}
@@ -217,7 +216,7 @@ edit_interface_rep::cursor_visible () {
 	  if (new_yt != old_yt && is_accessible (obtain_ip (old_yt))) {
 	    object fun= symbol_object ("tree-set");
 	    object cmd= list_object (fun, old_yt, new_yt);
-	    eval_delayed (cmd);
+	    exec_delayed (scheme_cmd (cmd));
 	    temp_invalid_cursor= true;
 	  }
 	}
@@ -421,13 +420,9 @@ edit_interface_rep::apply_changes () {
   if (env_change & THE_ENVIRONMENT)
     environment_update ();
   if (env_change & THE_TREE) {
-    //global_trace_subtree (rp);
-    tree raw= global_get_subtree (rp);
     cout << HRULE;
-    mem= evaluate (ste, raw);
+    mem= evaluate (ste, cct);
     tree rew= mem->get_tree ();
-    //cout << HRULE;
-    //print_tree (mem);
     cout << HRULE;
     cout << tree_to_texmacs (rew) << LF;
     //print_tree (rew);
@@ -553,13 +548,14 @@ edit_interface_rep::full_screen_mode (bool flag) {
 
 void
 edit_interface_rep::before_menu_action () {
-  mark_undo_blocks ();
+  start_editing ();
   set_input_normal ();
 }
 
 void
 edit_interface_rep::after_menu_action () {
   notify_change (THE_DECORATIONS);
+  end_editing ();
 }
 
 /******************************************************************************

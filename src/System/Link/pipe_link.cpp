@@ -19,6 +19,10 @@
 #ifdef __MINGW32__
 #ifdef OS_WIN32
 #include <sys/pipe.h>
+#else
+//#define PATTERN WIN_PATTERN
+//#include <winsock.h>
+//#undef PATTERN
 #endif
 #else
 #include <unistd.h>
@@ -30,6 +34,56 @@
 #endif
 
 hashset<pointer> pipe_link_set;
+
+static void pipe_callback (void *obj, void *info) {
+#ifndef __MINGW32__
+  pipe_link_rep* con= (pipe_link_rep*) obj;  
+#ifdef OS_WIN32
+  bool any_update = false;  
+  if (con->alive  && PIPE_CheckStdout (&con->conn)) {
+    //cout << "pipe_callback OUT" << LF;
+    con->feed (LINK_OUT);
+    any_update = true;
+  }
+  if (con->alive  && PIPE_CheckStderr (&con->conn)) {
+    //cout << "pipe_callback ERR" << LF;
+    con->feed (LINK_ERR);
+    any_update = true;
+  }
+  if (!is_nil (con->feed_cmd) && any_update) {
+    //cout << "pipe_callback APPLY" << LF;
+    if (!is_nil (con->feed_cmd)) con->feed_cmd->apply (); // call the data processor
+  }
+#else
+  fd_set rfds;
+  FD_ZERO (&rfds);
+  int max_fd= max (con->err, con->out)+1;
+  FD_SET (con->out, &rfds);
+  FD_SET (con->err, &rfds);
+  
+  struct timeval tv;
+  tv.tv_sec  = 0;
+  tv.tv_usec = 0;
+  select (max_fd, &rfds, NULL, NULL, &tv);
+
+  bool any_update = false;  
+  if (con->alive && FD_ISSET (con->out, &rfds)) {
+    //cout << "pipe_callback OUT" << LF;
+    con->feed (LINK_OUT);
+    any_update = true;
+  }
+  if (con->alive && FD_ISSET (con->err, &rfds)) {
+    //cout << "pipe_callback ERR" << LF;
+    con->feed (LINK_ERR);
+    any_update = true;
+  }
+  if (!is_nil (con->feed_cmd) && any_update) {
+    //cout << "pipe_callback APPLY" << LF;
+    if (!is_nil (con->feed_cmd)) con->feed_cmd->apply (); // call the data processor
+  }
+#endif
+#endif
+}
 
 /******************************************************************************
 * Constructors and destructors for pipe_links
@@ -124,6 +178,11 @@ pipe_link_rep::start () {
 #endif
 
     alive= true;
+    snout = socket_notifier (out, &pipe_callback, this, NULL);
+    snerr = socket_notifier (err, &pipe_callback, this, NULL);
+    add_notifier (snout);
+    add_notifier (snerr);
+    
     if (/* !banner */ true) return "ok";
     else {
       int r;
@@ -213,7 +272,10 @@ pipe_link_rep::feed (int channel) {
       killpg(pid,SIGKILL);
     }
 #endif
+
     alive= false;
+    remove_notifier (snout);      
+    remove_notifier (snerr);      
   }
   else {
     if (DEBUG_IO) cout << debug_io_string (string (tempout, r));
@@ -249,7 +311,7 @@ pipe_link_rep::read (int channel) {
 void
 pipe_link_rep::listen (int msecs) {
   if (!alive) return;
-  int wait_until= texmacs_time () + msecs;
+  time_t wait_until= texmacs_time () + msecs;
   while ((outbuf == "") && (errbuf == "")) {
     listen_to_pipes (); // FIXME: should listen more specifically
     if (texmacs_time () - wait_until > 0) break;
@@ -279,11 +341,14 @@ pipe_link_rep::stop () {
     sleep(2);
     killpg(pid,SIGKILL);
   }
-  alive= false;
+  alive= false;    
   close (in);
 #endif
   alive= false;
   wait (NULL);
+
+  remove_notifier (snout);
+  remove_notifier (snerr);
 #endif
 }
 
