@@ -1,5 +1,5 @@
 #! /bin/sh /usr/share/dpatch/dpatch-run
-## ipa.dpatch by Atsuhito Kohda <kohda@debian.org>
+## ipa.dpatch by Atsuhito Kohda <kohda AT debian.org>
 ##
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: replace "ipa" fonts to "ttf-japanese-mincho/-gothic" fonts

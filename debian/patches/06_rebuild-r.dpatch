@@ -1,7 +1,6 @@
 #! /bin/sh -e
 
-## DP: replace config.{guess,sub} by he vesion installed in
-## DP: /usr/share/misc, #295715
+## DP: #295715
 
 [ -f debian/patches/00patch-opts ] && . debian/patches/00patch-opts
 patch_opts="${patch_opts:--f --no-backup-if-mismatch}"

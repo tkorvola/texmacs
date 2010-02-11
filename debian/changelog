@@ -1,3 +1,12 @@
+texmacs (1:1.0.7.3-2) unstable; urgency=low
+
+  * Fixed TeXmacs.Rd more reasonably.  Thanks to Dirk Eddelbuettel
+    <edd AT debian.org>
+  * Fixed /bin/sh problem with refined debian/fixsh as far as possible.
+    (Closes: #530202)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Thu, 11 Feb 2010 15:17:48 +0900
+
 texmacs (1:1.0.7.3-1) unstable; urgency=low
 
   * New upstream release.
