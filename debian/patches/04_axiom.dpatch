@@ -1,9 +1,9 @@
 #!/bin/sh -e
 ## 04_axiom.dpatch by Ralf Treinen <treinen@debian.org>
-##
+## and modified by Atsuhito Kohda <kohda AT debian.org>
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: modify the axiom plugin to use /usr/bin/axiom instead of AXIOMsys
-## DP: #229172
+## DP: #229172 and also #567339
 
 if [ $# -lt 1 ]; then
     echo >&2 "`basename $0`: script expects -patch|-unpatch as argument"
@@ -38,3 +38,14 @@ diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom
      default: /* parent */
        close(p1[1]); close(p2[0]);
        axin=fdopen(p2[1],"w"); axout=fdopen(p1[0],"r");
+--- texmacs-1.0.7.3/plugins/axiom/progs/init-axiom.scm~	2009-11-27 03:55:20.000000000 +0900
++++ texmacs-1.0.7.3/plugins/axiom/progs/init-axiom.scm	2010-02-17 07:35:44.000000000 +0900
+@@ -16,7 +16,7 @@
+   (lazy-input-converter (axiom-input) axiom))
+ 
+ (plugin-configure axiom
+-  (:require (url-exists-in-path? "AXIOMsys"))
++  (:require (url-exists-in-path? "axiom"))
+   (:initialize (axiom-initialize))
+   (:launch "tm_axiom")
+   (:session "Axiom"))
