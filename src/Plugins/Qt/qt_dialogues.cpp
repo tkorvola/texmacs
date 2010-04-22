@@ -20,14 +20,13 @@
 #include <QtGui>
 #include <QFileDialog>
 #include <QInputDialog>
+#include "QTMFileDialog.hpp"
 
-extern char  *slot_name(slot s); // in qt_widget.cpp
 
 #define TYPE_CHECK(b) ASSERT (b, "type mismatch")
 #define NOT_IMPLEMENTED \
   { if (DEBUG_QT) cout << "STILL NOT IMPLEMENTED\n";  }
 
-#pragma mark qt_chooser_widget_rep
 
 class qt_chooser_widget_rep: public qt_widget_rep {
 protected:      
@@ -217,8 +216,18 @@ qt_chooser_widget_rep::perform_dialog () {
   // int result;
   // FIXME: the chooser dialog is widely incomplete
 
-  QFileDialog dialog (NULL, to_qstring (win_title), to_qstring(directory * "/" * file));
+  QTMFileDialog *dialog;
+  QTMImageDialog *imgdialog= 0; // to avoid a dynamic_cast
+  
+  if (type  == "image")
+    dialog= imgdialog= new QTMImageDialog (NULL, to_qstring (win_title), to_qstring(directory * "/" * file));
+  else
+    dialog= new QTMFileDialog (NULL, to_qstring (win_title), to_qstring(directory * "/" * file));
 
+#if (defined(Q_WS_MAC) && (QT_VERSION >= 0x040600))
+  dialog->setOptions(QFileDialog::DontUseNativeDialog);
+#endif
+  
   QPoint pos = to_qpoint(position);
   //cout << "Size :" << size.x1 << "," << size.x2 << LF;
   if (DEBUG_QT) {
@@ -226,46 +235,46 @@ qt_chooser_widget_rep::perform_dialog () {
     cout << "Dir: " << directory * "/" * file << LF;
   }
   
-  dialog.updateGeometry();
-  QSize sz = dialog.sizeHint();
+  dialog->updateGeometry();
+  QSize sz = dialog->sizeHint();
   QRect r; r.setSize(sz);
   r.moveCenter(pos);
-  dialog.setGeometry(r);
+  dialog->setGeometry(r);
     
-  //dialog.setFileMode (QFileDialog::AnyFile);
-  //dialog.setNameFilter ("TeXmacs file (*.tm)");
-  dialog.setViewMode (QFileDialog::Detail);
+  //dialog->setFileMode (QFileDialog::AnyFile);
+  //dialog->setNameFilter ("TeXmacs file (*.tm)");
+  dialog->setViewMode (QFileDialog::Detail);
   if (type == "directory") {
-    dialog.setFileMode(QFileDialog::Directory);
+    dialog->setFileMode(QFileDialog::Directory);
   } else if (type == "image") {
-    dialog.setFileMode(QFileDialog::ExistingFile);
+    dialog->setFileMode(QFileDialog::ExistingFile);
   } else {
-    dialog.setFileMode(QFileDialog::AnyFile);
+    dialog->setFileMode(QFileDialog::AnyFile);
   }
-
-  dialog.setLabelText(QFileDialog::Accept, "Ok");
+  dialog->setLabelText(QFileDialog::Accept, "Ok");
 
   QStringList fileNames;
-  if (dialog.exec ()) {
-    fileNames = dialog.selectedFiles();
+  if (dialog->exec ()) {
+    fileNames = dialog->selectedFiles();
     if (fileNames.count() > 0) {
       file = from_qstring (fileNames[0]);
       url u = url_system (scm_unquote (file));
       if (type == "image")
         file = "(list (url-system " *
           scm_quote (as_string (u)) *
-          ") \"100\" \"100\" \"0\" \"0\" \"10\" \"10\")";
-      //FIXME: fake image dimensions
+          ") " * imgdialog->getParamsAsString () * ")";
       else
         file = "(url-system " * scm_quote (as_string (u)) * ")";
     }
   } else {
     file = "#f";
   }
-  cmd ();       
+
+  delete dialog;
+
+  cmd ();
 }
 
-#pragma mark qt_input_widget_rep
 
 class qt_field_widget;
 
@@ -623,8 +632,17 @@ qt_tm_widget_rep::do_interactive_prompt () {
     vl -> addWidget (buttonBox);
   }
   //  d.setLayout (vl);
+  
+  QRect wframe = view->window()->frameGeometry();
+  QPoint pos = QPoint(wframe.x()+wframe.width()/2,wframe.y()+wframe.height()/2);
+  
   d.setWindowTitle("Interactive Prompt");
   d.updateGeometry();
+  QSize sz = d.sizeHint();
+  QRect r; r.setSize(sz);
+  r.moveCenter(pos);
+  d.setGeometry(r);
+  
   
   int result = d.exec ();
   if (result == QDialog::Accepted) {

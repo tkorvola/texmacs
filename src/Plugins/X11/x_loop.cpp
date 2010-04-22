@@ -13,7 +13,7 @@
 #include "X11/x_window.hpp"
 #include "iterator.hpp"
 #include "converter.hpp"
-#include "socket_server.hpp"
+#include "tm_link.hpp"
 #include "message.hpp"
 
 #ifdef OS_WIN32
@@ -26,11 +26,9 @@
 #include <unistd.h>
 #endif
 
-
 #if defined(X11TEXMACS) && defined(MACOSX_EXTENSIONS)
 #include "MacOS/mac_app.h"
 #endif
-
 
 extern hashmap<Window,pointer> Window_to_window;
 int  nr_windows= 0;
@@ -375,6 +373,7 @@ x_gui_rep::event_loop () {
 	  report.type == NoExpose) continue;
 
     // Wait for events on all channels and interpose
+    //time_t t1= texmacs_time ();
     if (wait) {
       struct timeval tv;
       tv.tv_sec  = delay/1000;
@@ -386,6 +385,8 @@ x_gui_rep::event_loop () {
     else wait= true;
     if (the_interpose_handler != NULL) the_interpose_handler ();
     if (nr_windows == 0) continue;
+    //time_t t2= texmacs_time ();
+    //if (t2 - t1 >= 12) cout << "interpose took " << t2-t1 << "ms\n";
 
     // Popup help balloons
     if (!is_nil (balloon_wid))

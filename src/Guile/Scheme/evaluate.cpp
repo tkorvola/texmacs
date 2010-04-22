@@ -30,6 +30,7 @@ SCM object_stack;
 static void (*old_call_back) (int, char**)= NULL;
 static void
 new_call_back (void *closure, int argc, char** argv) {
+  (void) closure;
   old_call_back (argc, argv);
 }
 #endif
@@ -56,6 +57,9 @@ initialize_guile () {
     "(debug-enable 'debug)\n"
     ";(debug-enable 'backtrace)\n"
     "\n"
+    "(define (display-to-string obj)\n"
+    "  (call-with-output-string\n"
+    "    (lambda (port) (display obj port))))\n"
     "(define (object->string obj)\n"
     "  (call-with-output-string\n"
     "    (lambda (port) (write obj port))))\n"

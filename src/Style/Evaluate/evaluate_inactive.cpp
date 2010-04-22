@@ -102,7 +102,7 @@ public:
     return (inactive_style_rep*) ((void*) &rep); }
   inline bool operator == (inactive_style sty) { return rep == sty.rep; }
   inline bool operator != (inactive_style sty) { return rep != sty.rep; }
-  inline friend int hash (inactive_style sty) { return sty.rep; }
+	inline friend int hash (inactive_style sty);
 };
 
 inline inactive_style set_bf (inactive_style sty, bool block, bool flush) {
@@ -117,6 +117,8 @@ inline inactive_style reset_bf (inactive_style sty) {
   new_sty->flush= 0;
   return new_sty; }
 
+inline int hash (inactive_style sty) {
+  return sty.rep; }
 
 inactive_style
 retrieve (environment env) {
@@ -172,7 +174,7 @@ class inactive_memorizer_rep: public compound_memorizer_rep {
 public:
   inline inactive_memorizer_rep (environment env, tree t, inactive_style sty):
     env_in (env), t_in (t), sty_in (sty), env_out (), t_out (no_tree) {}
-  void print (ostream& out) {
+  void print (tm_ostream& out) {
     out << "inactive_memorizer (" << t_in << ")"; }
 
   int type () { return MEMORIZE_INACTIVE; }
@@ -230,6 +232,7 @@ rewrite_inactive_arg (tree t, int i, inactive_style sty) {
 
 tree
 rewrite_inactive_raw_data (tree t, inactive_style sty) {
+  (void) t;
   return rewrite_inactive_default (tree (RAW_DATA), sty);
 }
 
@@ -293,6 +296,7 @@ rewrite_inactive_symbol (tree t, inactive_style sty) {
 
 tree
 rewrite_inactive_style_with (tree t, inactive_style sty, bool once) {
+  (void) once;
   int /*i,*/ n= N(t);
   tree recover= tuple ();
   /*

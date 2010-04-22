@@ -13,7 +13,7 @@
 #include "convert.hpp"
 #include "file.hpp"
 #include "web_files.hpp"
-#include "socket_server.hpp"
+#include "tm_link.hpp"
 #include "message.hpp"
 #include "dictionary.hpp"
 
@@ -243,8 +243,10 @@ tm_data_rep::set_abbr_buffer (string abbr) {
   buf->abbr= abbr;
   for (i=0; i<N(buf->vws); i++) {
     tm_view vw2= buf->vws[i];
-    if (vw2->win != NULL)
+    if (vw2->win != NULL) {
       vw2->win->set_window_name (buf->abbr);
+      vw2->win->set_window_url (is_none (buf->extra)? buf->name: buf->extra);
+    }
   }
 }
 
@@ -340,6 +342,7 @@ tm_data_rep::attach_view (tm_window win, tm_view vw) {
   ASSERT (is_attached (wid), "widget should be attached");
   vw->ed->resume ();
   win->set_window_name (vw->buf->abbr);
+  win->set_window_url (is_none (vw->buf->extra)? vw->buf->name: vw->buf->extra);
   // cout << "View attached\n";
 }
 
@@ -354,6 +357,7 @@ tm_data_rep::detach_view (tm_view vw) {
   vw->ed->suspend ();
   set_canvas (wid, glue_widget ());
   win->set_window_name ("TeXmacs");
+  win->set_window_url (url_none ());
   // cout << "View detached\n";
 }
 
@@ -365,7 +369,7 @@ class kill_window_command_rep: public command_rep {
 public:
   inline kill_window_command_rep () {}
   inline void apply () { exec_delayed (scheme_cmd ("(safely-kill-window)")); }
-  ostream& print (ostream& out) { return out << "kill window"; }
+  tm_ostream& print (tm_ostream& out) { return out << "kill window"; }
 };
 
 tm_window
@@ -401,7 +405,7 @@ tm_data_rep::delete_view_from_window (tm_window win) {
 
 void
 tm_data_rep::delete_window (tm_window win) {
-  while (delete_view_from_window (win));
+  while (delete_view_from_window (win)) {}
   win->unmap ();
   destroy_window_widget (win->win);
   tm_delete (win);

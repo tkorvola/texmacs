@@ -1,0 +1,17 @@
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## 02_man.dpatch by Atsuhito Kohda <kohda@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: fixed manual to erase a lintian warning.
+
+@DPATCH@
+--- texmacs-1.0.7.4/misc/man/texmacs.1.in~	2010-03-25 07:58:02.000000000 +0900
++++ texmacs-1.0.7.4/misc/man/texmacs.1.in	2010-04-22 15:32:24.000000000 +0900
+@@ -1,6 +1,6 @@
+ .TH texmacs 1 "12Sep2005" @PACKAGE@-@DEVEL_VERSION@
+ .SH NAME
+-GNU TeXmacs - a WYSIWYG mathematical text editor
++GNU TeXmacs \- a WYSIWYG mathematical text editor
+ .PP
+ .SH SYNOPSIS
+ texmacs [\fIOPTION\fR]... [\fISOURCE\fR]...

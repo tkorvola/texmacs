@@ -13,7 +13,7 @@ TM_CXXGUI = $(CXXX11)
 TM_CXXAXEL = 
 TM_CXXCAIRO = 
 TM_CXXIMLIB2 = 
-TM_CXXFREETYPE = -I/usr/include/freetype2
+TM_CXXFREETYPE =  -I/usr/include/freetype2
 TM_CXXICONV = 
 TM_CXXGUILE = -I/usr/local/guile-1.6.4/include
 TM_LD = g++
@@ -29,7 +29,7 @@ TM_LDGUI = $(LDX11)
 TM_LDAXEL = 
 TM_LDCAIRO = 
 TM_LDIMLIB2 = 
-TM_LDFREETYPE = -lfreetype
+TM_LDFREETYPE =  -lfreetype
 TM_LDICONV = 
 TM_LDGUILE = -L/usr/local/guile-1.6.4/lib -lguile -lguile-ltdl -lcrypt -lm -lltdl -ldl
 
@@ -42,6 +42,7 @@ TM_HEADER_SEARCH_PATHS = $(TM_BASE)/src/System $(TM_BASE)/src/System/Boot $(TM_B
 
 
 // Disable universal binaries
+//ARCHS = $(NATIVE_ARCH)
 ARCHS = $(NATIVE_ARCH)
 ONLY_ACTIVE_ARCH = YES
 

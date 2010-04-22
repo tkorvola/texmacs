@@ -16,6 +16,7 @@
 #include "connect.hpp"
 #include "convert.hpp"
 #include "file.hpp"
+#include "image_files.hpp"
 #include "sys_utils.hpp"
 #include "tmfs.hpp"
 #include "client_server.hpp"
@@ -48,6 +49,10 @@ typedef SCM (*FN)();
 extern void initialize_glue_basic ();
 extern void initialize_glue_editor ();
 extern void initialize_glue_server ();
+
+/******************************************************************************
+* Miscellaneous routines for use by glue only
+******************************************************************************/
 
 string
 scheme_dialect () {
@@ -96,7 +101,7 @@ gui_is_qt () {
 
 bool
 os_win32 () {
-#ifdef OS_WIN32
+#if defined (OS_WIN32)
   return true;
 #else
   return false;
@@ -105,7 +110,7 @@ os_win32 () {
 
 bool
 os_mingw () {
-#ifdef __MINGW32__
+#if defined (__MINGW__) || defined (__MINGW32__)
   return true;
 #else
   return false;
@@ -116,6 +121,18 @@ void
 win32_display (string s) {
   cout << s;
   cout.flush ();
+}
+
+void
+tm_output (string s) {
+  cout << s;
+  cout.flush ();
+}
+
+void
+tm_errput (string s) {
+  cerr << s;
+  cerr.flush ();
 }
 
 #ifdef GUILE_C

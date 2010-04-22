@@ -76,6 +76,32 @@ tmg_qt_guiP () {
 }
 
 SCM
+tmg_tm_output (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tm-output");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tm_output (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tm_errput (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tm-errput");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tm_errput (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_win32_display (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "win32-display");
 
@@ -434,6 +460,19 @@ tmg_get_author () {
   // SCM_ALLOW_INTS;
 
   return double_to_scm (out);
+}
+
+SCM
+tmg_image_2psdoc (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "image->psdoc");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= image_to_psdoc (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
 }
 
 SCM
@@ -3648,6 +3687,8 @@ initialize_glue_basic () {
   scm_new_procedure ("os-mingw?", (FN) tmg_os_mingwP, 0, 0, 0);
   scm_new_procedure ("x-gui?", (FN) tmg_x_guiP, 0, 0, 0);
   scm_new_procedure ("qt-gui?", (FN) tmg_qt_guiP, 0, 0, 0);
+  scm_new_procedure ("tm-output", (FN) tmg_tm_output, 1, 0, 0);
+  scm_new_procedure ("tm-errput", (FN) tmg_tm_errput, 1, 0, 0);
   scm_new_procedure ("win32-display", (FN) tmg_win32_display, 1, 0, 0);
   scm_new_procedure ("scheme-dialect", (FN) tmg_scheme_dialect, 0, 0, 0);
   scm_new_procedure ("get-texmacs-path", (FN) tmg_get_texmacs_path, 0, 0, 0);
@@ -3679,6 +3720,7 @@ initialize_glue_basic () {
   scm_new_procedure ("new-author", (FN) tmg_new_author, 0, 0, 0);
   scm_new_procedure ("set-author", (FN) tmg_set_author, 1, 0, 0);
   scm_new_procedure ("get-author", (FN) tmg_get_author, 0, 0, 0);
+  scm_new_procedure ("image->psdoc", (FN) tmg_image_2psdoc, 1, 0, 0);
   scm_new_procedure ("tree->stree", (FN) tmg_tree_2stree, 1, 0, 0);
   scm_new_procedure ("stree->tree", (FN) tmg_stree_2tree, 1, 0, 0);
   scm_new_procedure ("tree->string", (FN) tmg_tree_2string, 1, 0, 0);

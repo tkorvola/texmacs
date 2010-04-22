@@ -23,6 +23,8 @@
   (os-mingw? os_mingw (bool))
   (x-gui? gui_is_x (bool))
   (qt-gui? gui_is_qt (bool))
+  (tm-output tm_output (void string))
+  (tm-errput tm_errput (void string))
   (win32-display win32_display (void string))
   (scheme-dialect scheme_dialect (string))
   (get-texmacs-path get_texmacs_path (string))
@@ -54,6 +56,9 @@
   (new-author new_author (double))
   (set-author set_author (void double))
   (get-author get_author (double))
+
+  ;; routines for images
+  (image->psdoc image_to_psdoc (string url))
 
   ;; routines for trees
   (tree->stree tree_to_scheme_tree (scheme_tree tree))

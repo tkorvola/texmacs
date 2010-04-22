@@ -28,18 +28,9 @@
 #include <netdb.h>
 #endif
 #include <errno.h>
-#ifdef OS_WIN32
-#include <sys/misc.h>
-#endif
 
 hashset<pointer> socket_link_set;
-
-
-static void
-socket_callback (void *obj, void* info) {
-  socket_link_rep* con= (socket_link_rep*) obj;
-  if (con->alive) con->feed (LINK_OUT);
-}
+void socket_callback (void *obj, void* info);
 
 /******************************************************************************
 * Constructors and destructors for socket_links
@@ -76,6 +67,20 @@ find_socket_link (int fd) {
   return tm_link ();
 }
 
+void
+close_all_sockets () {
+#ifndef __MINGW32__
+  iterator<pointer> it= iterate (socket_link_set);
+  while (it->busy()) {
+    socket_link_rep* con= (socket_link_rep*) it->next();
+    if (con->alive) {
+      // FIXME: cleanly close the connection to the socket here
+      con->alive= false;
+    }
+  }
+#endif
+}
+
 /******************************************************************************
 * Routines for socket_links
 ******************************************************************************/
@@ -89,20 +94,12 @@ socket_link_rep::start () {
   
   // getting host
   char* _host= as_charp (host);
-#ifdef OS_WIN32
-  struct hostent *hp = SOCKET_gethostbyname (_host);
-#else
   struct hostent *hp = gethostbyname (_host);
-#endif
   tm_delete_array (_host);
   if (hp == NULL) return "Error: no connection for '" * host * "'";
 
   // creating socket
-#ifdef OS_WIN32
-  io= SOCKET_socket (AF_INET, SOCK_STREAM, 0);
-#else
   io= socket (AF_INET, SOCK_STREAM, 0);
-#endif
   if (io < 0) return "Error: socket could not be created";
 
   // connecting to socket
@@ -110,26 +107,14 @@ socket_link_rep::start () {
   string where= host * ":" * as_string (port);
   memset ((char*) &insock, 0, sizeof (insock));
   insock.sin_family = AF_INET;
-#ifdef OS_WIN32
-  insock.sin_port = SOCKET_htons ((unsigned short) port);
-#else
   insock.sin_port = htons ((unsigned short) port);
-#endif
   memcpy ((char*) &insock.sin_addr, hp->h_addr, hp->h_length);
-#ifdef OS_WIN32
-  if (SOCKET_connect (io, (struct sockaddr*) &insock, sizeof (insock)) < 0)
-#else
   if (connect (io, (struct sockaddr*) &insock, sizeof (insock)) < 0)
-#endif
     return "Error: refused connection to '" * where * "'";
 
   // testing whether it works
   int flags = O_NONBLOCK;
-#ifdef OS_WIN32
-  if (SOCKET_fcntl (io, F_SETFL, flags) < 0)
-#else
   if (fcntl (io, F_SETFL, flags) < 0)
-#endif
     return "Error: non working connection to '" * where * "'";
   alive = true;
   sn = socket_notifier (io, &socket_callback, this, NULL);  
@@ -202,8 +187,6 @@ socket_link_rep::feed (int channel) {
     if (DEBUG_IO) cout << debug_io_string (string (tempout, r));
     outbuf << string (tempout, r);
   }
-
-  if (!is_nil(feed_cmd)) (feed_cmd)->apply();
 #endif
 }
 
@@ -258,37 +241,35 @@ socket_link_rep::stop () {
 }
 
 /******************************************************************************
-* Listen to all active sockets (may be optimized for speed)
+* Call back for new information on socket
 ******************************************************************************/
 
 void
-listen_to_sockets () {
+socket_callback (void *obj, void* info) {
 #ifndef __MINGW32__
-  while (true) {
+  (void) info;
+  socket_link_rep* con= (socket_link_rep*) obj;  
+  bool busy= true;
+  bool news= false;
+  while (busy) {
     fd_set rfds;
     FD_ZERO (&rfds);
-    int max_fd= 0;
-    iterator<pointer> it= iterate (socket_link_set);
-    while (it->busy()) {
-      socket_link_rep* con= (socket_link_rep*) it->next();
-      if (con->alive) {
-	FD_SET (con->io, &rfds);
-	if (con->io >= max_fd) max_fd= con->io+1;
-      }
-    }
-    if (max_fd == 0) break;
-
+    int max_fd= con->io + 1;
+    FD_SET (con->io, &rfds);
+  
     struct timeval tv;
     tv.tv_sec  = 0;
     tv.tv_usec = 0;
-    int nr= select (max_fd, &rfds, NULL, NULL, &tv);
-    if (nr==0) break;
+    select (max_fd, &rfds, NULL, NULL, &tv);
 
-    it= iterate (socket_link_set);
-    while (it->busy()) {
-      socket_link_rep* con= (socket_link_rep*) it->next();
-      if (con->alive && FD_ISSET (con->io, &rfds)) con->feed (LINK_OUT);
+    busy= false;
+    if (con->alive && FD_ISSET (con->io, &rfds)) {
+      //cout << "socket_callback OUT" << LF;
+      con->feed (LINK_OUT);
+      busy= news= true;
     }
   }
+  if (!is_nil (con->feed_cmd) && news)
+    con->feed_cmd->apply ();
 #endif
 }

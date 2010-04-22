@@ -13,6 +13,7 @@
 #include "drd_std.hpp"
 #include "drd_mode.hpp"
 #include "analyze.hpp"
+#include "vars.hpp"
 
 /******************************************************************************
 * Finding a closest cursor inside a tree
@@ -25,7 +26,7 @@ is_inside (tree t, path p) {
     string s= t->label;
     int i, n= N(s), k= p->item;
     if (!is_atom (p) || k<0 || k>n) return false;
-    for (i=0; i<k; tm_char_forwards (s, i));
+    for (i=0; i<k; tm_char_forwards (s, i)) {}
     return i == k;
   }
   else if (is_atom (p)) return p->item == 0 || p->item == 1;
@@ -41,7 +42,7 @@ closest_inside (tree t, path p) {
   else if (is_atomic (t)) {
     string s= t->label;
     int i, n= N(s), k= max (0, min (n, p->item));
-    for (i=0; i<k; tm_char_forwards (s, i));
+    for (i=0; i<k; tm_char_forwards (s, i)) {}
     return i;
   }
   else if (is_atom (p) || p->item < 0 || p->item >= N(t))
@@ -87,7 +88,7 @@ is_accessible_cursor (tree t, path p) {
     return is_modified_accessible (t, p, false, true);
   default:
     if (!the_drd->is_accessible_child (t, p->item)) return false;
-    else if (the_drd->get_mode_child (t, p->item, MODE_PARENT) == MODE_SRC) {
+    else if (the_drd->get_env_child (t, p->item, MODE, "") == "src") {
       int old_mode= set_access_mode (DRD_ACCESS_SOURCE);
       bool r= is_accessible_cursor (t[p->item], p->next);
       set_access_mode (old_mode);
