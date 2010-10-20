@@ -1,3 +1,12 @@
+texmacs (1:1.0.7.4-3) unstable; urgency=high
+
+  * Contribution of Etienne Millon <etienne.millon AT gmail.com>.
+    Thanks for Etienne.
+   - Fix security issue CVE-2010-3394 (Closes: #598424)
+     So urgency=high.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Wed, 20 Oct 2010 15:09:20 +0900
+
 texmacs (1:1.0.7.4-2) unstable; urgency=low
 
   * Re-upload, former upload failed with wrong diff.gz perhaps.

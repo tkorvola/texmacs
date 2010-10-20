@@ -1,0 +1,19 @@
+#! /bin/sh /usr/share/dpatch/dpatch-run
+## mupad.dpatch by Etienne Millon <etienne.millon AT gmail.com>.
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: Fixed an insecure change to LD_LIBRARY_PATH
+
+@DPATCH@
+
+--- texmacs-1.0.7.4.orig/plugins/mupad/bin/tm_mupad_help
++++ texmacs-1.0.7.4/plugins/mupad/bin/tm_mupad_help
+@@ -26,7 +26,7 @@
+ 
+ SYSINFO=`$MuPAD_ROOT_PATH/share/bin/sysinfo`
+ export SYSINFO
+-LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${MuPAD_ROOT_PATH}/${SYSINFO}/lib:/usr/local/X11R6/motif-2.0/lib:/usr/local/X11R6/lib:$MuPAD_ROOT_PATH/$SYSINFO/bin
++LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}${MuPAD_ROOT_PATH}/${SYSINFO}/lib:/usr/local/X11R6/motif-2.0/lib:/usr/local/X11R6/lib:$MuPAD_ROOT_PATH/$SYSINFO/bin
+ export LD_LIBRARY_PATH
+ 
+ XKEYSYMDB=$MuPAD_ROOT_PATH/share/unix/XKeysymDB
