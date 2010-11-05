@@ -27,10 +27,10 @@
 	(-> "Configuration"
 	    ("Browse" (load-help-buffer "main/config/man-configuration"))
 	    ---
-	    ("Introduction"
-	     (load-help-article "main/config/man-intro"))
-	    ("Keyboard modifiers"
-	     (load-help-article "main/config/man-config-kbd-modkeys"))
+	    ("User preferences"
+	     (load-help-article "main/config/man-preferences"))
+	    ("Keyboard configuration"
+	     (load-help-article "main/config/man-config-keyboard"))
 	    ("Users of Cyrillic languages"
 	     (load-help-article "main/config/man-russian"))
 	    ("Users of oriental languages"
@@ -53,6 +53,8 @@
 	     (load-help-article "main/editing/man-editing-tools"))
 	    ("Advanced layout features"
 	     (load-help-article "main/layout/man-layout"))
+	    ("Laptop presentations"
+	     (load-help-article "main/beamer/man-beamer"))
 	    ("TeXmacs plugins"
 	     (load-help-article "devel/plugin/plugins"))
 	    ("TeXmacs as an interface"
@@ -219,7 +221,11 @@
 	    ("TeXmacs extensions to scheme and utilities"
 	     (load-help-article "devel/scheme/utils/scheme-utils"))
 	    ("Programming routines for editing documents"
-	     (load-help-article "devel/scheme/edit/scheme-edit")))))
+	     (load-help-article "devel/scheme/edit/scheme-edit"))
+	    ("Scheme interface for the graphical mode"
+	     (load-help-article "devel/scheme/graphics/scheme-graphics"))
+	    ("Writing TeXmacs bibliography styles"
+	     (load-help-article "devel/scheme/bibliography/bibliography")))))
   ---
   (-> "Search"
       ("Documentation" (interactive docgrep-in-doc))

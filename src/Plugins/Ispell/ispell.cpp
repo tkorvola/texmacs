@@ -46,13 +46,20 @@ ispeller_rep::ispeller_rep (string lan2): rep<ispeller> (lan2), lan (lan2) {}
 string
 ispeller_rep::start () {
   if (is_nil (ln)) {
+    string cmd;
 #ifdef OS_WIN32
     string prg= "\"$TEXMACS_PATH/bin/aspell/aspell.exe\"";
-    string cmd= prg * " --data-dir=.%//data --dict-dir=.%//dict -a";
+    cmd= prg * " --data-dir=.%//data --dict-dir=.%//dict -a";
 #else
-    string cmd= "ispell -a -d " * ispell_dictionary (lan)
-      * ispell_extra_args (lan);
-    if (exists_in_path ("aspell")) cmd[0]= 'a';
+    if (exists_in_path ("aspell")) cmd= "aspell";
+    else
+#if defined (__MINGW__) || defined (__MINGW32__)
+      if (exists (url_system ("C:\\Program Files\\Aspell\\bin\\aspell.exe")))
+        cmd= "\"C:\\Program Files\\Aspell\\bin\\aspell.exe\"";
+      else
+#endif
+        cmd= "ispell";
+    cmd << " -a -d " * ispell_dictionary (lan) * ispell_extra_args (lan);
 #endif
     ln= make_pipe_link (cmd);
   }
@@ -77,14 +84,22 @@ ispeller_rep::start () {
 string
 ispeller_rep::retrieve () {
   string ret;
+#if defined (__MINGW__) || defined (__MINGW32__)
+  while ((ret != "\r\n") && (!ends (ret, "\r\n\r\n")) &&
+	 ((!ends (ret, "\r\n")) || (!starts (ret, "@(#)"))))
+#else
   while ((ret != "\n") && (!ends (ret, "\n\n")) &&
 	 ((!ends (ret, "\n")) || (!starts (ret, "@(#)"))))
+#endif
     {
       ln->listen (10000);
       string mess = ln->read (LINK_ERR);
       string extra= ln->read (LINK_OUT);
       if (mess  != "") cerr << "TeXmacs] ispell error: " << mess << "\n";
-      if (extra == "") return "Error: ispell does not respond";
+      if (extra == "") {
+	ln->stop ();
+	return "Error: ispell does not respond";
+      }
       ret << extra;
     }
   return ispell_decode (lan, ret);
@@ -92,7 +107,7 @@ ispeller_rep::retrieve () {
 
 void
 ispeller_rep::send (string cmd) {
-  ln->write (ispell_encode(lan,cmd) * "\n", LINK_IN);
+  ln->write (ispell_encode (lan, cmd) * "\n", LINK_IN);
 }
 
 /******************************************************************************
@@ -198,7 +213,11 @@ ispell_decode (string lan, string s) {
 
 static tree
 parse_ispell (string s) {
+#if defined (__MINGW__) || defined (__MINGW32__)
+  while (ends (s, "\r\n")) s= s (0, N(s)-2);
+#else
   while (ends (s, "\n")) s= s (0, N(s)-1);
+#endif
   bool flag= true;
   int i, j;
   tree t (TUPLE);

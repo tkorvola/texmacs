@@ -63,6 +63,35 @@ operator << (tm_ostream& out, drd_info drd) {
 }
 
 /******************************************************************************
+* Tag types
+******************************************************************************/
+
+void
+drd_info_rep::set_type (tree_label l, int tp) {
+  if (info[l]->pi.freeze_type) return;
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.type= tp;
+}
+
+int
+drd_info_rep::get_type (tree_label l) {
+  return info[l]->pi.type;
+}
+
+void
+drd_info_rep::freeze_type (tree_label l) {
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.freeze_type= true;
+}
+
+int
+drd_info_rep::get_type (tree t) {
+  return info[L(t)]->pi.type;
+}
+
+/******************************************************************************
 * Arity related methods
 ******************************************************************************/
 
@@ -180,33 +209,71 @@ drd_info_rep::is_dynamic (tree t) {
 ******************************************************************************/
 
 void
-drd_info_rep::set_no_border (tree_label l, bool has_no_border) {
-  if (info[l]->pi.freeze_no_border) return;
+drd_info_rep::set_border (tree_label l, int mode) {
+  if (info[l]->pi.freeze_border) return;
   if (!info->contains (l)) info(l)= copy (info[l]);
   tag_info& ti= info(l);
-  ti->pi.no_border= has_no_border;
+  ti->pi.border_mode= mode;
 }
 
-bool
-drd_info_rep::get_no_border (tree_label l) {
-  return info[l]->pi.no_border;
+int
+drd_info_rep::get_border (tree_label l) {
+  return info[l]->pi.border_mode;
 }
 
 void
-drd_info_rep::freeze_no_border (tree_label l) {
+drd_info_rep::freeze_border (tree_label l) {
   if (!info->contains (l)) info(l)= copy (info[l]);
   tag_info& ti= info(l);
-  ti->pi.freeze_no_border= true;
+  ti->pi.freeze_border= true;
 }
 
 bool
 drd_info_rep::is_child_enforcing (tree t) {
-  return info[L(t)]->pi.no_border && (N(t) != 0);
+  return ((info[L(t)]->pi.border_mode & BORDER_INNER) != 0) &&
+         (N(t) != 0);
+}
+
+bool
+drd_info_rep::is_parent_enforcing (tree t) {
+  return ((info[L(t)]->pi.border_mode & BORDER_OUTER) != 0) &&
+         (N(t) != 0);
 }
 
 bool
 drd_info_rep::var_without_border (tree_label l) {
-  return info[l]->pi.no_border && (!std_contains (as_string (l)));
+  return ((info[l]->pi.border_mode & BORDER_INNER) != 0) &&
+         (!std_contains (as_string (l)));
+}
+
+/******************************************************************************
+* With-like structures correspond to macros which just modify
+* the current environment, such as the 'strong' tag
+******************************************************************************/
+
+void
+drd_info_rep::set_with_like (tree_label l, bool is_with_like) {
+  if (info[l]->pi.freeze_with) return;
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.with_like= is_with_like;
+}
+
+bool
+drd_info_rep::get_with_like (tree_label l) {
+  return info[l]->pi.with_like;
+}
+
+void
+drd_info_rep::freeze_with_like (tree_label l) {
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.freeze_with= true;
+}
+
+bool
+drd_info_rep::is_with_like (tree t) {
+  return info[L(t)]->pi.with_like && N(t) > 0;
 }
 
 /******************************************************************************
@@ -236,6 +303,63 @@ drd_info_rep::set_name (tree_label l, string val) {
 string
 drd_info_rep::get_name (tree_label l) {
   return as_string (get_attribute (l, "name"));
+}
+
+string
+drd_info_rep::get_class (tree t) {
+  if (is_atomic (t)) {
+    string s= "symbol:" * t->label;
+    if (!existing_tree_label (s)) return "";
+    return as_string (get_attribute (make_tree_label (s), "class"));
+  }
+  else if (is_func (t, VALUE, 1) && is_atomic (t[0])) {
+    string s= "value:" * t[0]->label;
+    if (!existing_tree_label (s)) return "";
+    return as_string (get_attribute (make_tree_label (s), "class"));
+  }
+  return as_string (get_attribute (L(t), "class"));
+}
+
+/******************************************************************************
+* Children's mode
+******************************************************************************/
+
+void
+drd_info_rep::set_type (tree_label l, int nr, int tp) {
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info  & ti= info(l);
+  if (nr >= N(ti->ci)) return;
+  child_info& ci= ti->ci[nr];
+  if (ci.freeze_type) return;
+  ci.type= tp;
+}
+
+int
+drd_info_rep::get_type (tree_label l, int nr) {
+  return info[l]->ci[nr].type;
+}
+
+void
+drd_info_rep::freeze_type (tree_label l, int nr) {
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info  & ti= info(l);
+  child_info& ci= ti->ci[nr];
+  ci.freeze_type= true;
+}
+
+int
+drd_info_rep::get_type_child (tree t, int i) {
+  tag_info ti= info[L(t)];
+  int index= ti->get_index (i, N(t));
+  if (is_func (t, EXTERN) && N(t)>0 && is_atomic (t[0])) {
+    ti= info[make_tree_label ("extern:" * t[0]->label)];
+    index= ti->get_index (i-1, N(t));
+  }
+  if ((index<0) || (index>=N(ti->ci))) return TYPE_INVALID;
+  int r= ti->ci[index].type;
+  if (r != TYPE_BINDING) return r;
+  if ((i & 1) == 0) return TYPE_VARIABLE;
+  return TYPE_REGULAR;
 }
 
 /******************************************************************************
@@ -276,9 +400,18 @@ drd_info_rep::all_accessible (tree_label l) {
 
 bool
 drd_info_rep::is_accessible_child (tree t, int i) {
+  //cout << "l= " << as_string (L(t)) << "\n";
   tag_info ti= info[L(t)];
   int index= ti->get_index (i, N(t));
-  if ((index<0) || (index>=N(ti->ci))) return false;
+  if (is_func (t, EXTERN) && N(t)>0 && is_atomic (t[0])) {
+    ti= info[make_tree_label ("extern:" * t[0]->label)];
+    index= ti->get_index (i-1, N(t));
+  }
+  if ((index<0) || (index>=N(ti->ci))) {
+    if (get_access_mode () == DRD_ACCESS_SOURCE)
+      return !is_atomic (t) && i >= 0 && i < N(t);
+    else return false;
+  }
   switch (get_access_mode ()) {
   case DRD_ACCESS_NORMAL:
     return ti->ci[index].accessible == ACCESSIBLE_ALWAYS;
@@ -322,6 +455,10 @@ int
 drd_info_rep::get_writability_child (tree t, int i) {
   tag_info ti= info[L(t)];
   int index= ti->get_index (i, N(t));
+  if (is_func (t, EXTERN) && N(t)>0 && is_atomic (t[0])) {
+    ti= info[make_tree_label ("extern:" * t[0]->label)];
+    index= ti->get_index (i-1, N(t));
+  }
   if ((index<0) || (index>=N(ti->ci))) return WRITABILITY_DISABLE;
   return ti->ci[index].writability;
 }
@@ -330,30 +467,30 @@ drd_info_rep::get_writability_child (tree t, int i) {
 * Environment determination
 ******************************************************************************/
 
-static tree
-env_write (tree env, string var, tree val) {
+tree
+drd_env_write (tree env, string var, tree val) {
   for (int i=0; i<=N(env); i+=2)
     if (i == N(env))
-      return env * tree (WITH, var, val);
+      return env * tree (ATTR, var, val);
     else if (var <= env[i]->label) {
       if (var == env[i]->label)
-	return env (0, i) * tree (WITH, var, val) * env (i+2, N(env));
-      return env (0, i) * tree (WITH, var, val) * env (i, N(env));
+	return env (0, i) * tree (ATTR, var, val) * env (i+2, N(env));
+      return env (0, i) * tree (ATTR, var, val) * env (i, N(env));
     }
   return env;
 }
 
-static tree
-env_merge (tree env, tree t) {
+tree
+drd_env_merge (tree env, tree t) {
   int i, n= N(t);
   for (i=0; i<n; i+=2)
     if (is_atomic (t[i]))
-      env= env_write (env, t[i]->label, t[i+1]);
+      env= drd_env_write (env, t[i]->label, t[i+1]);
   return env;
 }
 
-static tree
-env_read (tree env, string var, tree val) {
+tree
+drd_env_read (tree env, string var, tree val) {
   int i, n= N(env);
   for (i=0; i<n; i+=2)
     if (env[i] == var)
@@ -364,6 +501,8 @@ env_read (tree env, string var, tree val) {
 void
 drd_info_rep::set_env (tree_label l, int nr, tree env) {
   //if (as_string (l) == "section")
+  //cout << as_string (l) << ", " << nr << " -> " << env << "\n";
+  //if (as_string (l) == "session")
   //cout << as_string (l) << ", " << nr << " -> " << env << "\n";
   if (!info->contains (l)) info(l)= copy (info[l]);
   tag_info  & ti= info(l);
@@ -388,21 +527,42 @@ drd_info_rep::freeze_env (tree_label l, int nr) {
 
 tree
 drd_info_rep::get_env_child (tree t, int i, tree env) {
-  if (L(t) == WITH && i == N(t)-1)
-    return env_merge (env, t (0, N(t)-1));
+  if (L(t) == ATTR && i == N(t)-1)
+    return drd_env_merge (env, t (0, N(t)-1));
   else {
+    /* makes cursor movement (is_accessible_cursor) slow for large preambles
+    if (L(t) == DOCUMENT && N(t) > 0 &&
+	(is_compound (t[0], "hide-preamble", 1) ||
+	 is_compound (t[0], "show-preamble", 1)))
+      {
+	tree u= t[0][0];
+	if (!is_func (u, DOCUMENT)) u= tree (DOCUMENT, u);
+	tree cenv (ATTR);
+	for (int i=0; i<N(u); i++)
+	  if (is_func (u[i], ASSIGN, 2))
+	    cenv << copy (u[i][0]) << copy (u[i][1]);
+	env= drd_env_merge (env, cenv);
+      }
+    */
+
     tag_info ti= info[L(t)];
     int index= ti->get_index (i, N(t));
     if ((index<0) || (index>=N(ti->ci))) return "";
     tree cenv= drd_decode (ti->ci[index].env);
-    return env_merge (env, cenv);
+    for (int i=1; i<N(cenv); i+=2)
+      if (is_func (cenv[i], ARG, 1) && is_int (cenv[i][0])) {
+	cenv= copy (cenv);
+	int j= as_int (cenv[i][0]);
+	if (j>=0 && j<N(t)) cenv[i]= copy (t[j]);
+      }
+    return drd_env_merge (env, cenv);
   }
 }
 
 tree
 drd_info_rep::get_env_child (tree t, int i, string var, tree val) {
-  tree env= get_env_child (t, i, tree (WITH));
-  return env_read (env, var, val);
+  tree env= get_env_child (t, i, tree (ATTR));
+  return drd_env_read (env, var, val);
 }
 
 tree
@@ -419,12 +579,14 @@ drd_info_rep::get_env_descendant (tree t, path p, tree env) {
 * Heuristic initialization of DRD
 ******************************************************************************/
 
-static tree
-arg_access_env (drd_info_rep* drd, tree t, tree arg, tree env) {
+tree
+drd_info_rep::arg_access (tree t, tree arg, tree env, int& type) {
   // returns "" if unaccessible and the env if accessible
-  //cout << "  arg_access_env " << t << ", " << arg << ", " << env << "\n";
+  //cout << "  arg_access " << t << ", " << arg << ", " << env << "\n";
   if (is_atomic (t)) return "";
   else if (t == arg) return env;
+  else if (is_func (t, QUOTE_ARG, 1) && N(arg) == 1 && t[0] == arg[0])
+    return env;
   else if (is_func (t, MAP_ARGS) && (t[2] == arg[0])) {
     if ((N(t) >= 4) && (N(arg) >= 2) && (as_int (t[3]) > as_int (arg[1])))
       return "";
@@ -432,41 +594,68 @@ arg_access_env (drd_info_rep* drd, tree t, tree arg, tree env) {
       return "";
     tree_label inner= make_tree_label (as_string (t[0]));
     tree_label outer= make_tree_label (as_string (t[1]));
-    if ((drd->get_nr_indices (inner) > 0) &&
-	(drd->get_accessible (inner, 0) == ACCESSIBLE_ALWAYS) &&
-	drd->all_accessible (outer))
+    if ((get_nr_indices (inner) > 0) &&
+	(get_accessible (inner, 0) == ACCESSIBLE_ALWAYS) &&
+	all_accessible (outer))
       return env;
     return "";
   }
   else if (is_func (t, MACRO)) return "";
   else if (is_func (t, WITH)) {
     int n= N(t)-1;
-    //cout << "env= " << env_merge (env, t (0, n)) << "\n";
-    return arg_access_env (drd, t[n], arg, env_merge (env, t (0, n)));
+    //cout << "env= " << drd_env_merge (env, t (0, n)) << "\n";
+    return arg_access (t[n], arg, drd_env_merge (env, t (0, n)), type);
   }
   else if (is_func (t, TFORMAT)) {
     int n= N(t)-1;
-    tree oldf= env_read (env, CELL_FORMAT, tree (TFORMAT));
+    tree oldf= drd_env_read (env, CELL_FORMAT, tree (TFORMAT));
     tree newf= oldf * tree (TFORMAT, A (t (0, n)));
-    tree w   = tree (WITH, CELL_FORMAT, newf);
-    tree cenv= drd->get_env_child (t, n, env_merge (env, w));
-    return arg_access_env (drd, t[n], arg, cenv);
+    tree w   = tree (ATTR, CELL_FORMAT, newf);
+    tree cenv= get_env_child (t, n, drd_env_merge (env, w));
+    return arg_access (t[n], arg, cenv, type);
   }
   else if (is_func (t, COMPOUND) && N(t) >= 1 && is_atomic (t[0]))
-    return arg_access_env (drd, compound (t[0]->label, A (t (1, N(t)))),
-			   arg , env);
+    return arg_access (compound (t[0]->label, A (t (1, N(t)))),
+		       arg, env, type);
   else if ((is_func (t, IF) || is_func (t, VAR_IF)) && N(t) >= 2)
-    return arg_access_env (drd, t[1], arg, env);
+    return arg_access (t[1], arg, env, type);
   else {
     int i, n= N(t);
-    for (i=0; i<n; i++)
-      if (drd->is_accessible_child (t, i)) {
-	tree cenv= drd->get_env_child (t, i, env);
-	tree aenv= arg_access_env (drd, t[i], arg, cenv);
-	if (aenv != "") return aenv;
+    for (i=0; i<n; i++) {
+      int  ctype= get_type_child (t, i);
+      tree cenv = get_env_child (t, i, env);
+      tree aenv = arg_access (t[i], arg, cenv, ctype);
+      if (aenv != "") {
+	if (ctype != TYPE_INVALID) type= ctype;
+	if (is_accessible_child (t, i)) return aenv;
       }
+    }
     return "";
   }
+}
+
+static void
+rewrite_symbolic_arguments (tree macro, tree& env) {
+  if (!is_func (env, ATTR)) return;
+  for (int i=1; i<N(env); i+=2)
+    if (is_func (env[i], ARG, 1)) {
+      for (int j=0; j+1<N(macro); j++)
+	if (macro[j] == env[i][0])
+	  env[i]= tree (ARG, as_tree (j));
+    }
+}
+
+bool
+drd_info_rep::heuristic_with_like (tree t, tree arg) {
+  if (arg == "") {
+    if (!is_func (t, MACRO) || N(t) < 2) return false;
+    return heuristic_with_like (t[N(t)-1], t[N(t)-2]);
+  }
+  else if (t == tree (ARG, arg))
+    return true;
+  else if (is_with_like (t))
+    return heuristic_with_like (t[N(t)-1], arg);
+  else return false;
 }
 
 bool
@@ -476,14 +665,25 @@ drd_info_rep::heuristic_init_macro (string var, tree macro) {
   tag_info old_ti= copy (info[l]);
   int i, n= N(macro)-1;
   set_arity (l, n, 0, ARITY_NORMAL, CHILD_DETAILED);
+  set_type (l, get_type (macro[n]));
+  set_with_like (l, heuristic_with_like (macro, ""));
+  //if (heuristic_with_like (macro, ""))
+  //cout << "With-like: " << var << LF;
   for (i=0; i<n; i++) {
+    int  type= TYPE_UNKNOWN;
     tree arg (ARG, macro[i]);
-    tree env= arg_access_env (this, macro[n], arg, tree (WITH));
+    tree env= arg_access (macro[n], arg, tree (ATTR), type);
     //if (var == "section" || var == "section-title")
     //cout << var << " -> " << env << ", " << macro << "\n";
+    //if (var == "math")
+    //cout << var << ", " << i << " -> " << env << ", " << macro << "\n";
+    set_type (l, i, type);
     if (env != "") {
       //if (var == "eqnarray*")
       //cout << var << " -> " << env << "\n";
+      //if (var == "session")
+      //cout << var << " = " << macro << ", " << i << " -> " << env << "\n";
+      rewrite_symbolic_arguments (macro, env);
       set_accessible (l, i, ACCESSIBLE_ALWAYS);
       set_env (l, i, env);
     }
@@ -514,9 +714,12 @@ drd_info_rep::heuristic_init_xmacro (string var, tree xmacro) {
   tag_info old_ti= copy (info[l]);
   int i, m= minimal_arity (xmacro[1], xmacro[0]);
   set_arity (l, m, 1, ARITY_REPEAT, CHILD_DETAILED);
+  set_type (l, get_type (xmacro[1]));
   for (i=0; i<=m; i++) {
+    int type= TYPE_UNKNOWN;
     tree arg (ARG, xmacro[0], as_string (i));
-    tree env= arg_access_env (this, xmacro[1], arg, tree (WITH));
+    tree env= arg_access (xmacro[1], arg, tree (ATTR), type);
+    set_type (l, i, type);
     if (env != "") {
       set_accessible (l, i, ACCESSIBLE_ALWAYS);
       set_env (l, i, env);

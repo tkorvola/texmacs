@@ -37,13 +37,15 @@
 	 (doc-misc (append '(!concat) doc-preamble (list doc-body))))
 
     (receive
-	(tm-uses tm-init tm-preamble)
+	(tm-style-options tm-uses tm-init tm-preamble)
 	(latex-preamble doc-misc style lan init)
       (if (and (== lan "japanese") (== style "article"))
 	  (set! style "jarticle"))
       (if (and (== lan "japanese") (== style "book"))
 	  (set! style "jbook"))
-      (output-verbatim "\\documentclass{" style "}\n")
+      (output-verbatim "\\documentclass")
+      (output-verbatim tm-style-options)
+      (output-verbatim "{" style "}\n")
       (if (== lan "korean")
 	  (output-verbatim "\\usepackage{dhucs}\n"))
       (if (in? lan '("chinese" "taiwanese"))
@@ -80,7 +82,7 @@
 ;; Outputting main flow
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (texout-document l)
+(tm-define (texout-document l)
   (if (nnull? l)
       (begin
 	(texout (car l))
@@ -137,6 +139,7 @@
 		(== x2 "'") (func? x2 '!sub) (func? x2 '!sup)
 		(func? x1 '&) (func? x2 '&)
 		(func? x1 '!nbsp) (func? x2 '!nbsp)
+		(func? x1 '!nbhyph) (func? x2 '!nbhyph)
 		(and (== x1 "'") (nlist? x2))))
        (or (in? x1 '("," ";" ":"))
 	   (func? x1 'tmop) (func? x2 'tmop)
@@ -162,6 +165,9 @@
 (define (texout-nbsp)
   (output-text "~"))
 
+(define (texout-nbhyph)
+  (output-text "\\mbox{-}"))
+
 (define (texout-verb x)
   (cond ((not (string-index x #\|)) (output-verb "\\verb|" x "|"))
 	((not (string-index x #\$)) (output-verb "\\verb$" x "$"))
@@ -172,7 +178,7 @@
 	(else (output-verb "\\verb¤" x "¤"))))
 
 (define (texout-verbatim x)
-  (output-lf-verbatim "\\begin{verbatim}\n" x "\n\\end{verbatim}"))
+  (output-lf-verbatim "\\begin{alltt}\n" x "\n\\end{alltt}"))
 
 (define (texout-group x)
   (output-text "{")
@@ -258,7 +264,8 @@
 ;; Main output routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (texout x)
+(tm-define (texout x)
+  ;; (display* "texout " x "\n")
   (cond ((string? x) (output-text x))
 	((== (car x) '!widechar) (output-text (symbol->string (cadr x))))
 	((== (car x) '!file) (texout-file (cdr x)))
@@ -271,6 +278,7 @@
 	((== (car x) '!newline) (texout-newline))
 	((== (car x) '!nextline) (texout-nextline))
 	((== (car x) '!nbsp) (texout-nbsp))
+	((== (car x) '!nbhyph) (texout-nbhyph))
 	((== (car x) '!verb) (texout-verb (cadr x)))
 	((== (car x) '!verbatim) (texout-verbatim (cadr x)))
 	((== (car x) '!arg) (texout-arg (cadr x)))
@@ -286,3 +294,4 @@
 (tm-define (serialize-latex x)
   (texout x)
   (output-produce))
+

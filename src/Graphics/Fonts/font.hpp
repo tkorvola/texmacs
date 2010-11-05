@@ -18,11 +18,16 @@ RESOURCE(font);
 
 struct glyph;
 
+#define FONT_TYPE_TEX      0
+#define FONT_TYPE_UNICODE  1
+#define FONT_TYPE_OTHER    2
+
 /******************************************************************************
 * The font structure
 ******************************************************************************/
 
 struct font_rep: rep<font> {
+  int      type;             // font type
   SI       size;             // requested size
   SI       design_size;      // design size in points/256
   SI       display_size;     // display size in points/PIXEL
@@ -66,10 +71,15 @@ struct font_rep: rep<font> {
   virtual glyph get_glyph (string s);
 };
 
+string default_chinese_font_name ();
+string default_japanese_font_name ();
+string default_korean_font_name ();
+
 font error_font (font fn);
 font virtual_font (font base, string family, int size, int dpi);
 font tt_font (string family, int size, int dpi);
 font unicode_font (string family, int size, int dpi);
+font unicode_math_font (font up, font it, font bup, font bit, font fb);
 font x_font (string family, int size, int dpi);
 font tex_font (string fam, int size, int dpi, int dsize=10);
 font tex_cm_font (string fam, int size, int dpi, int dsize=10);
@@ -85,9 +95,9 @@ font find_font (scheme_tree t);
 font find_font (string family, string fn_class,
 		string series, string shape, int sz, int dpi);
 
-int  script (int sz, int level);
-
 font math_font (scheme_tree t, font base_fn, font error_fn);
 font compound_font (scheme_tree def);
+
+int  script (int sz, int level);
 
 #endif // defined FONT_H

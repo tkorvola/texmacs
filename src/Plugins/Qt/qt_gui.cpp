@@ -12,6 +12,7 @@
 #include "iterator.hpp"
 #include "dictionary.hpp"
 #include "qt_gui.hpp"
+#include "qt_utilities.hpp"
 #include "analyze.hpp"
 #include <locale.h>
 #include "language.hpp"
@@ -19,10 +20,12 @@
 #include <QDesktopWidget>
 #include <QClipboard>
 #include <QFileOpenEvent>
+#include <QLabel>
 #include <QSocketNotifier>
 #include <QSetIterator>
 #include "QTMGuiHelper.hpp"
 #include "QTMWidget.hpp"
+#include "QTMWindow.hpp"
 #include "qt_renderer.hpp" // for the_qt_renderer
 
 #include "tm_link.hpp" // for number_of_servers
@@ -64,9 +67,22 @@ qt_gui_rep::qt_gui_rep(int &argc, char **argv):
   time_credit = 25;
   timeout_time= texmacs_time () + time_credit;
 
+  //waitDialog = NULL;
+  
   set_output_language (get_locale_language ());
   gui_helper = new QTMGuiHelper (this);
   qApp -> installEventFilter (gui_helper);
+  
+#ifdef QT_MAC_USE_COCOA
+  //HACK: this filter is needed to overcome a bug in Qt/Cocoa
+  extern void mac_install_filter(); // defined in src/Plugins/MacOS/mac_app.mm
+  mac_install_filter();
+#endif
+  
+  
+  
+  qApp-> installTranslator(new QTMTranslator(qApp));
+  
   updatetimer = new QTimer (gui_helper);
   updatetimer->setSingleShot (true);
   QObject::connect ( updatetimer, SIGNAL(timeout()), 
@@ -93,6 +109,12 @@ qt_gui_rep::get_max_size (SI& width, SI& height) {
 
 qt_gui_rep::~qt_gui_rep()  {
   delete gui_helper;
+  
+  while (waitDialogs.count()) {
+    delete waitDialogs.last();
+    waitDialogs.removeLast();
+  }
+  
  // delete updatetimer; we do not need this given that gui_helper is the 
  // parent of updatetimer
 }
@@ -103,36 +125,31 @@ qt_gui_rep::~qt_gui_rep()  {
 
 bool
 qt_gui_rep::get_selection (string key, tree& t, string& s) {
-  QClipboard *cb= QApplication::clipboard();
-  bool owns= true;
-  QClipboard::Mode mode;
-  if (key == "primary") {
-    owns= cb->ownsClipboard();
-    mode= QClipboard::Clipboard;
-  } else if (key == "mouse" && cb->supportsSelection()) {
-    owns= cb->ownsSelection();
-    mode= QClipboard::Selection;
+  QClipboard *cb= QApplication::clipboard ();
+  QClipboard::Mode mode= QClipboard::Clipboard;
+  bool owns= false;
+  if (key == "primary" || (key == "mouse" && cb->supportsSelection ())) {
+    if (key == "mouse") mode= QClipboard::Selection;
+    const QMimeData *md= cb->mimeData (mode);
+    if (md) owns= md->hasFormat ("application/x-texmacs-clipboard");  
   }
+  else owns= true;
+  
   s= "";
   t= "none";
-  
   if (owns) {
-    if (selection_t->contains (key)) {
-      t= copy (selection_t [key]);
-      s= copy (selection_s [key]);
-      return true;
-    }
-    return false;
+    if (!selection_t->contains (key)) return false;
+    t= copy (selection_t [key]);
+    s= copy (selection_s [key]);
+    return true;
   }
-  
-  QString originalText = cb->text(mode);
-  QByteArray buf = originalText.toAscii();
-  if (!(buf.isEmpty())) {
-    s << string(buf.constData(), buf.size());
+  else {
+    QString originalText= cb->text (mode);
+    QByteArray buf= originalText.toAscii ();
+    if (!(buf.isEmpty())) s << string (buf.constData(), buf.size());
+    t= tuple ("extern", s);
+    return true;
   }
-  
-  t= tuple ("extern", s);
-  return true;
 }
 
 bool
@@ -140,19 +157,23 @@ qt_gui_rep::set_selection (string key, tree t, string s) {
   selection_t (key)= copy (t);
   selection_s (key)= copy (s);
         
-                
-  QClipboard *cb = QApplication::clipboard();
-  QClipboard::Mode mode;
-  if (key == "primary") {
-    mode= QClipboard::Clipboard;
-  } else if (key == "mouse" && cb->supportsSelection()) {
+  QClipboard *cb= QApplication::clipboard ();
+  QClipboard::Mode mode= QClipboard::Clipboard;
+  if (key == "primary");
+  else if (key == "mouse" && cb->supportsSelection())
     mode= QClipboard::Selection;
-  } else {
-    return true;
-  }
+  else return true;
+  cb->clear (mode);
 
   char *selection = as_charp (s);
-  cb->setText(selection,mode);
+  cb->setText (selection, mode);
+  QByteArray ba (selection);
+  QMimeData *md= new QMimeData;
+  md->setData ("application/x-texmacs-clipboard", ba);
+  md->setText (selection);
+  cb->setMimeData (md, mode); 
+  // according to the docs, ownership of mimedata is transferred to clipboard
+  // so no memory leak here
   tm_delete_array (selection);
   return true;
 }
@@ -161,6 +182,18 @@ void
 qt_gui_rep::clear_selection (string key) {
   selection_t->reset (key);
   selection_s->reset (key);
+  
+  QClipboard *cb= QApplication::clipboard();
+  QClipboard::Mode mode= QClipboard::Clipboard;
+  bool owns= false;
+  if (key == "primary");
+  else if (key == "mouse" && cb->supportsSelection())
+    mode= QClipboard::Selection;
+  else return;
+
+  const QMimeData *md= cb->mimeData (mode);
+  if (md) owns= md->hasFormat ("application/x-texmacs");
+  if (owns) cb->clear (mode);
 }
 
 /******************************************************************************
@@ -181,6 +214,67 @@ void qt_gui_rep::set_mouse_pointer (string curs_name, string mask_name)
 void
 qt_gui_rep::show_wait_indicator (widget w, string message, string arg)  {
   (void) w; (void) message; (void) arg;
+  
+  if (DEBUG_QT)  cout << "show_wait_indicator \"" << message << "\"\"" << arg << "\"" << LF;
+
+  qt_window_widget_rep *wid = static_cast<qt_window_widget_rep*> (w.rep);
+
+  // we move the texmacs window during an operation. 
+  // We need to disable updates of the window to avoid erasure of the canvas
+  // area
+  //  wid->wid->setUpdatesEnabled(false);
+  
+  //FIXME: we must center the wait widget wrt the current active window
+  
+  if (waitDialogs.count()) {
+    waitDialogs.last()->close();
+  }
+  
+  if (N(message)) {
+    
+    // push a new wait message in the list
+    
+    if (arg != "") message= message * " " * arg * "...";
+    
+    QLabel* lab = new  QLabel(); //(wid->wid->window());
+    lab->setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    //lab->setWindowModality(Qt::ApplicationModal);
+    lab->setFocusPolicy(Qt::NoFocus);
+    lab->setMargin(15);
+    lab->setText (to_qstring_utf8 (tm_var_encode(message)));
+    QSize sz = lab->sizeHint();
+    QRect rect = QRect(QPoint(0,0),sz);
+    //HACK: 
+    // processEvents is needed to let Qt update windows coordinates in the case
+    qApp->processEvents();
+    //ENDHACK
+    QPoint pt = wid->wid->window()->geometry().center();
+    rect.moveCenter(pt);
+    lab->move(rect.topLeft());
+    waitDialogs << lab;
+    
+  } else {
+    // pop the next wait message from the list
+    if (waitDialogs.count()) {
+      waitDialogs.last()->deleteLater();
+      waitDialogs.removeLast();
+    }    
+  }
+
+  if (waitDialogs.count()) {
+    waitDialogs.last()->show();
+    //waitDialogs.last()->raise();
+    qApp->processEvents();
+    waitDialogs.last()->repaint();
+    qApp->processEvents();
+    QApplication::flush();
+
+  }
+
+  //    wid->wid->setUpdatesEnabled(true);
+
+  // next time we do update the dialog will disappear
+  needs_update();  
 }
 
 void (*the_interpose_handler) (void) = NULL;
@@ -207,13 +301,14 @@ void
 qt_gui_rep::add_notifier (socket_notifier sn)
 {
   QSocketNotifier *qsn;
-
-  if (DEBUG_QT) cout << "ADD NOTIFIER " << sn->fd << LF;
   
   // replace any already present notifier
 
   remove_notifier (sn);
 
+  if (DEBUG_QT) cout << "ADD NOTIFIER " << sn->fd << LF;
+
+  
   // installs both a read and a write notifier 
   // (the texmacs interface does not specify enough its needs)
   
@@ -373,8 +468,11 @@ gui_maximal_extents (SI& width, SI& height) {
 
 void
 gui_refresh () {
-  // update and redraw all windows (e.g. on change of output language)
-  // FIXME: add suitable code
+  // called upon change of output language
+  // emit a signal which force every QTMAction to change his text
+  // according to the new language
+
+  the_gui->gui_helper->doRefresh();
 }
 
 
@@ -386,6 +484,11 @@ void
 QTMGuiHelper::doUpdate () {
 //  cout << "UPDATE " << texmacs_time () << LF;
   gui->update();
+}
+
+void
+QTMGuiHelper::doRefresh () {
+  emit refresh();
 }
 
 bool
@@ -405,7 +508,9 @@ QTMGuiHelper::eventFilter (QObject *obj, QEvent *event) {
 
 void
 QTMGuiHelper::doWriteSocketNotification (int socket) {
-//cout << "WRITE SOCKET NOTIFICATION " << socket << " "<< texmacs_time () << LF;
+  if (DEBUG_QT) 
+    cout << "WRITE SOCKET NOTIFICATION " << socket << " "
+         << texmacs_time () << LF;
   iterator<socket_notifier> it = iterate (write_notifiers);
   while (it->busy ()) {
     socket_notifier sn= it->next ();
@@ -419,7 +524,9 @@ QTMGuiHelper::doWriteSocketNotification (int socket) {
 
 void
 QTMGuiHelper::doReadSocketNotification (int socket) {
-//cout << "READ SOCKET NOTIFICATION " << socket << " "<< texmacs_time () << LF;
+  if (DEBUG_QT) 
+    cout << "READ SOCKET NOTIFICATION " << socket << " "
+         << texmacs_time () << LF;
   iterator<socket_notifier> it = iterate (read_notifiers);
   while (it->busy ()) {
     socket_notifier sn= it->next ();
@@ -587,7 +694,14 @@ add_event(const queued_event &ev)
   } else {
     waiting_events << ev;
 //    process_event(ev);
-    the_gui->update();
+//    the_gui->update();
+    needs_update();
+    // NOTE: we cannot update now since sometimes this seems to give problems
+    // to the update of the window size after a resize. In that situation
+    // sometimes when the window take again focus, update will be called for the
+    // focus_in event and interpose_handler is run which send a slot_extent
+    // message to the widget causing a wrong resize of the window.
+    // this seems to cure the problem.
   }
 }
 
@@ -605,8 +719,8 @@ qt_gui_rep::process_keyboard_focus ( simple_widget_rep *wid, bool has_focus,
   typedef triple<widget, bool, time_t > T;
   add_event( 
     queued_event ( QP_KEYBOARD_FOCUS, close_box<T> (T(wid, has_focus, t)))); 
-//  wid -> handle_keyboard_focus (has_focus, t);
-//  needs_update ();
+  //wid -> handle_keyboard_focus (has_focus, t);
+  //needs_update ();
 }
 
 void 
@@ -692,13 +806,32 @@ qt_gui_rep::update () {
   // the eventloop afterwards we reactivate the timer with a pause 
   // (see FIXME below) 
 
+  if (updating) {
+    cout << "NESTED UPDATING: This should not happen" << LF;
+    needs_update();
+    return;
+  }
+      
   time_credit = 100;
-  updating = true;
   updatetimer->stop();
+  updating = true;
   
   int count_events = 0;
   int max_proc_events = 2;
+
   
+  // preamble:
+  // check if a wait dialog is active and in the case remove it.
+  // if we are here then the long operation is finished.
+  
+  while (waitDialogs.count()) {
+    waitDialogs.last()->close();
+    waitDialogs.last()->deleteLater();
+    waitDialogs.removeLast();
+  }
+  
+  // now the serious business
+    
   do {
     time_t now = texmacs_time();
     needing_update = false;
@@ -884,3 +1017,15 @@ font x_font (string family, int size, int dpi)
   return NULL;
 }
 
+
+QString 
+QTMTranslator::translate ( const char * context, const char * sourceText, 
+                           const char * disambiguation ) const 
+{
+  (void) disambiguation;  (void) context;
+  if (DEBUG_QT) {
+    cout << "Translating: " << sourceText << LF;
+    cout << "Translation: " << qt_translate (sourceText) << LF;
+  }
+  return QString (to_qstring_utf8 (qt_translate (sourceText)));
+}

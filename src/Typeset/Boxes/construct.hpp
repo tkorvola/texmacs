@@ -21,6 +21,7 @@
 ******************************************************************************/
 
 box empty_box (path ip, int x1=0, int y1=0, int x2=0, int y2=0);
+box marker_box (path ip, int x1, int y1, int x2, int y2);
 box test_box (path ip);
 box line_box (path ip, SI x1, SI y1, SI x2, SI y2, SI w, color c);
 box arc_box (path ip, SI x1, SI y1, SI x2, SI y2,
@@ -82,6 +83,7 @@ box symbol_box (path ip, box b, int n);
 box shorter_box (path ip, box b, int n);
 box frozen_box (path ip, box b);
 box move_box (path ip, box b, SI x, SI y, bool chf= false, bool bigf= false);
+box shift_box (path ip, box b, SI x, SI y, bool chf= false, bool bigf= false);
 box resize_box (path ip, box b, SI x1, SI y1, SI x2, SI y2,
 		bool chf= false, bool adjust= false);
 box clip_box (path ip, box b, SI x1, SI y1, SI x2, SI y2);

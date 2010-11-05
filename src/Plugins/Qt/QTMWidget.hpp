@@ -17,6 +17,7 @@
 #include <QVariant>
 #include <QTimer>
 #include <QSet>
+#include <QLabel>
 
 class simple_widget_rep;
 class basic_renderer_rep;
@@ -32,6 +33,10 @@ public:
   static QSet<QTMWidget*> all_widgets;
   QPoint backing_pos;
 
+  
+  QLabel *imwidget;
+  QPoint cursor_pos;
+  
   QTMWidget(simple_widget_rep *_wid) ;
   ~QTMWidget();
 
@@ -48,19 +53,21 @@ public:
   void repaint_invalid_regions ();
 
   void scrollContentsBy(int dx, int dy);
-  
+  void setCursorPos(QPoint pos) { cursor_pos = pos; };
 
 protected:
   virtual void paintEvent (QPaintEvent* event);
   virtual void focusInEvent (QFocusEvent* event);
   virtual void focusOutEvent (QFocusEvent* event);
   virtual void keyPressEvent (QKeyEvent* event);
+  virtual void inputMethodEvent (QInputMethodEvent* event);
   virtual void mousePressEvent (QMouseEvent* event);
   virtual void mouseReleaseEvent (QMouseEvent* event);
   virtual void mouseMoveEvent (QMouseEvent* event);
   virtual bool event (QEvent *event);
   virtual void resizeEvent (QResizeEvent *event);
 
+  virtual QVariant inputMethodQuery ( Qt::InputMethodQuery query ) const ;
 private:
   basic_renderer_rep *getRenderer();
 };

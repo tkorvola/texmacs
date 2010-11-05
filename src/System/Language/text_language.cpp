@@ -13,7 +13,9 @@
 #include "hyphenate.hpp"
 #include "impl_language.hpp"
 #include "sys_utils.hpp"
-
+#ifdef QTTEXMACS
+#include "Qt/qt_utilities.hpp"
+#endif
 /******************************************************************************
 * Western text languages
 ******************************************************************************/
@@ -22,7 +24,7 @@ struct text_language_rep: language_rep {
   hashmap<string,string> H;
 
   text_language_rep (string lan_name, string hyph_name);
-  text_property advance (string s, int& pos);
+  text_property advance (tree t, int& pos);
   array<int> get_hyphens (string s);
   void hyphenate (string s, int after, string& left, string& right);
 };
@@ -31,7 +33,8 @@ text_language_rep::text_language_rep (string lan_name, string hyph_name):
   language_rep (lan_name), H (load_hyphen_table (hyph_name)) {}
 
 text_property
-text_language_rep::advance (string s, int& pos) {
+text_language_rep::advance (tree t, int& pos) {
+  string s= t->label;
   if (pos == N(s)) return &tp_normal_rep;
 
   if (s[pos]==' ') {
@@ -100,7 +103,7 @@ text_language_rep::hyphenate (
 
 struct oriental_language_rep: language_rep {
   oriental_language_rep (string lan_name);
-  text_property advance (string s, int& pos);
+  text_property advance (tree t, int& pos);
   array<int> get_hyphens (string s);
   void hyphenate (string s, int after, string& left, string& right);
 };
@@ -109,7 +112,8 @@ oriental_language_rep::oriental_language_rep (string lan_name):
   language_rep (lan_name) {}
 
 text_property
-oriental_language_rep::advance (string s, int& pos) {
+oriental_language_rep::advance (tree t, int& pos) {
+  string s= t->label;
   if (pos == N(s)) return &tp_normal_rep;
 
   if (s[pos]==' ') {
@@ -232,6 +236,13 @@ get_locale_language () {
 * Getting a formatted date
 ******************************************************************************/
 
+#ifdef QTTEXMACS
+string
+get_date (string lan, string fm) {
+  return qt_get_date(lan, fm);
+}
+#else
+
 static bool
 invalid_format (string s) {
   if (N(s) == 0) return true;
@@ -254,9 +265,8 @@ simplify_date (string s) {
 
 string
 get_date (string lan, string fm) {
-#if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
-  return win32::get_date(lan, fm);
-#else
+//#if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
+//  return win32::get_date(lan, fm);
   if (invalid_format (fm)) {
     if ((lan == "british") || (lan == "english") || (lan == "american"))
       fm= "%B %d, %Y";
@@ -285,8 +295,8 @@ get_date (string lan, string fm) {
   // if (lan == "ru_RU") date= iso_to_koi8 (date);
   set_env ("LANG", old);
   return date;
-#endif
 }
+#endif
 
 /******************************************************************************
 * Main interface

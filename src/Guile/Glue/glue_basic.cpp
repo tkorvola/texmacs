@@ -58,6 +58,15 @@ tmg_os_mingwP () {
 }
 
 SCM
+tmg_os_macosP () {
+  // SCM_DEFER_INTS;
+  bool out= os_macos ();
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
 tmg_x_guiP () {
   // SCM_DEFER_INTS;
   bool out= gui_is_x ();
@@ -73,6 +82,42 @@ tmg_qt_guiP () {
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
+}
+
+SCM
+tmg_default_look_and_feel () {
+  // SCM_DEFER_INTS;
+  string out= default_look_and_feel ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_default_chinese_font () {
+  // SCM_DEFER_INTS;
+  string out= default_chinese_font_name ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_default_japanese_font () {
+  // SCM_DEFER_INTS;
+  string out= default_japanese_font_name ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_default_korean_font () {
+  // SCM_DEFER_INTS;
+  string out= default_korean_font_name ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
 }
 
 SCM
@@ -139,6 +184,19 @@ tmg_plugin_list () {
   // SCM_ALLOW_INTS;
 
   return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_set_fast_environments (SCM arg1) {
+  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "set-fast-environments");
+
+  bool in1= scm_to_bool (arg1);
+
+  // SCM_DEFER_INTS;
+  set_fast_environments (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
 }
 
 SCM
@@ -358,6 +416,15 @@ tmg_exec_delayed_pause (SCM arg1) {
 }
 
 SCM
+tmg_notify_preferences_loaded () {
+  // SCM_DEFER_INTS;
+  notify_preferences_loaded ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_set_input_language (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-input-language");
 
@@ -402,12 +469,25 @@ tmg_get_output_language () {
 }
 
 SCM
-tmg_translate (SCM arg1, SCM arg2, SCM arg3) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "translate");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "translate");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "translate");
+tmg_translate (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "translate");
 
-  string in1= scm_to_string (arg1);
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= translate (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_translate_from_to (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "translate-from-to");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "translate-from-to");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "translate-from-to");
+
+  content in1= scm_to_content (arg1);
   string in2= scm_to_string (arg2);
   string in3= scm_to_string (arg3);
 
@@ -416,6 +496,36 @@ tmg_translate (SCM arg1, SCM arg2, SCM arg3) {
   // SCM_ALLOW_INTS;
 
   return string_to_scm (out);
+}
+
+SCM
+tmg_tree_translate (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "tree-translate");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_translate (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_translate_from_to (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "tree-translate-from-to");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tree-translate-from-to");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "tree-translate-from-to");
+
+  content in1= scm_to_content (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_translate (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
 }
 
 SCM
@@ -460,6 +570,52 @@ tmg_get_author () {
   // SCM_ALLOW_INTS;
 
   return double_to_scm (out);
+}
+
+SCM
+tmg_debug_set (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "debug-set");
+  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "debug-set");
+
+  string in1= scm_to_string (arg1);
+  bool in2= scm_to_bool (arg2);
+
+  // SCM_DEFER_INTS;
+  debug_set (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_debug_get (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "debug-get");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= debug_get (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_cout_buffer () {
+  // SCM_DEFER_INTS;
+  cout_buffer ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_cout_unbuffer () {
+  // SCM_DEFER_INTS;
+  string out= cout_unbuffer ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
 }
 
 SCM
@@ -850,12 +1006,12 @@ tmg_tree_load_inclusion (SCM arg1) {
 
 SCM
 tmg_tree_as_string (SCM arg1) {
-  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-as-string");
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "tree-as-string");
 
-  tree in1= scm_to_tree (arg1);
+  content in1= scm_to_content (arg1);
 
   // SCM_DEFER_INTS;
-  string out= var_as_string (in1);
+  string out= tree_as_string (in1);
   // SCM_ALLOW_INTS;
 
   return string_to_scm (out);
@@ -1010,6 +1166,181 @@ tmg_tree_remove_node (SCM arg1, SCM arg2) {
 
   // SCM_DEFER_INTS;
   tree out= tree_remove_node (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_cpp_tree_correct_node (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "cpp-tree-correct-node");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  correct_node (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_cpp_tree_correct_downwards (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "cpp-tree-correct-downwards");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  correct_downwards (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_cpp_tree_correct_upwards (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "cpp-tree-correct-upwards");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  correct_upwards (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_concat_tokenize_math (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "concat-tokenize-math");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  array_tree out= concat_tokenize (in1);
+  // SCM_ALLOW_INTS;
+
+  return array_tree_to_scm (out);
+}
+
+SCM
+tmg_concat_decompose (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "concat-decompose");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  array_tree out= concat_decompose (in1);
+  // SCM_ALLOW_INTS;
+
+  return array_tree_to_scm (out);
+}
+
+SCM
+tmg_concat_recompose (SCM arg1) {
+  SCM_ASSERT_ARRAY_TREE (arg1, SCM_ARG1, "concat-recompose");
+
+  array_tree in1= scm_to_array_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= concat_recompose (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_with_likeP (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "with-like?");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= is_with_like (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_with_same_typeP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "with-same-type?");
+  SCM_ASSERT_CONTENT (arg2, SCM_ARG2, "with-same-type?");
+
+  content in1= scm_to_content (arg1);
+  content in2= scm_to_content (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= with_same_type (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_with_similar_typeP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "with-similar-type?");
+  SCM_ASSERT_CONTENT (arg2, SCM_ARG2, "with-similar-type?");
+
+  content in1= scm_to_content (arg1);
+  content in2= scm_to_content (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= with_similar_type (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_with_correct (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "with-correct");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= with_correct (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_with_correct_superfluous (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "with-correct-superfluous");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= superfluous_with_correct (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_invisible_correct_superfluous (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "invisible-correct-superfluous");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= superfluous_invisible_correct (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_invisible_correct_missing (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "invisible-correct-missing");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "invisible-correct-missing");
+
+  content in1= scm_to_content (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  tree out= missing_invisible_correct (in1, in2);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
@@ -1594,32 +1925,6 @@ tmg_string_minus (SCM arg1, SCM arg2) {
 }
 
 SCM
-tmg_string_encode (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-encode");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  string out= tm_encode (in1);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
-tmg_string_decode (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-decode");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  string out= tm_decode (in1);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
 tmg_escape_generic (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "escape-generic");
 
@@ -1797,6 +2102,131 @@ tmg_xml_unspace (SCM arg1, SCM arg2, SCM arg3) {
 }
 
 SCM
+tmg_string_2tmstring (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string->tmstring");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tm_encode (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmstring_2string (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmstring->string");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tm_decode (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmstring_length (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmstring-length");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  int out= tm_string_length (in1);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
+tmg_tmstring_ref (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmstring-ref");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tmstring-ref");
+
+  string in1= scm_to_string (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  string out= tm_forward_access (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmstring_reverse_ref (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmstring-reverse-ref");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tmstring-reverse-ref");
+
+  string in1= scm_to_string (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  string out= tm_backward_access (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmstring_2list (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmstring->list");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  array_string out= tm_tokenize (in1);
+  // SCM_ALLOW_INTS;
+
+  return array_string_to_scm (out);
+}
+
+SCM
+tmg_list_2tmstring (SCM arg1) {
+  SCM_ASSERT_ARRAY_STRING (arg1, SCM_ARG1, "list->tmstring");
+
+  array_string in1= scm_to_array_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tm_recompose (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_string_next (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-next");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "string-next");
+
+  string in1= scm_to_string (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  int out= tm_char_next (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
+tmg_string_previous (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-previous");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "string-previous");
+
+  string in1= scm_to_string (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  int out= tm_char_previous (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
 tmg_define_grammar_rule (SCM arg1, SCM arg2) {
   SCM_ASSERT_TREE (arg1, SCM_ARG1, "define-grammar-rule");
   SCM_ASSERT_TREE (arg2, SCM_ARG2, "define-grammar-rule");
@@ -1824,6 +2254,110 @@ tmg_grammar_parse (SCM arg1, SCM arg2) {
   // SCM_ALLOW_INTS;
 
   return int_to_scm (out);
+}
+
+SCM
+tmg_packrat_define (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-define");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-define");
+  SCM_ASSERT_TREE (arg3, SCM_ARG3, "packrat-define");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  tree in3= scm_to_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  packrat_define (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_packrat_property (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-property");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-property");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "packrat-property");
+  SCM_ASSERT_STRING (arg4, SCM_ARG4, "packrat-property");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+  string in4= scm_to_string (arg4);
+
+  // SCM_DEFER_INTS;
+  packrat_property (in1, in2, in3, in4);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_packrat_inherit (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-inherit");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-inherit");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  packrat_inherit (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_packrat_parse (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-parse");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-parse");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "packrat-parse");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  path out= packrat_parse (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_packrat_correctP (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-correct?");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-correct?");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "packrat-correct?");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  bool out= packrat_correct (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_packrat_context (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "packrat-context");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "packrat-context");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "packrat-context");
+  SCM_ASSERT_PATH (arg4, SCM_ARG4, "packrat-context");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  content in3= scm_to_content (arg3);
+  path in4= scm_to_path (arg4);
+
+  // SCM_DEFER_INTS;
+  object out= packrat_context (in1, in2, in3, in4);
+  // SCM_ALLOW_INTS;
+
+  return object_to_scm (out);
 }
 
 SCM
@@ -2008,6 +2542,19 @@ tmg_latex_2texmacs (SCM arg1) {
 }
 
 SCM
+tmg_latex_document_2texmacs (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "latex-document->texmacs");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= latex_document_to_tree (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
 tmg_parse_xml (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "parse-xml");
 
@@ -2034,6 +2581,19 @@ tmg_parse_html (SCM arg1) {
 }
 
 SCM
+tmg_parse_bib (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "parse-bib");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= parse_bib (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
 tmg_upgrade_tmml (SCM arg1) {
   SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "upgrade-tmml");
 
@@ -2041,6 +2601,19 @@ tmg_upgrade_tmml (SCM arg1) {
 
   // SCM_DEFER_INTS;
   tree out= tmml_upgrade (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_upgrade_mathml (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "upgrade-mathml");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= upgrade_mathml (in1);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
@@ -3389,6 +3962,23 @@ tmg_connection_status (SCM arg1, SCM arg2) {
 }
 
 SCM
+tmg_connection_write_string (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-write-string");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-write-string");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "connection-write-string");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+
+  // SCM_DEFER_INTS;
+  connection_write (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_connection_write (SCM arg1, SCM arg2, SCM arg3) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-write");
   SCM_ASSERT_STRING (arg2, SCM_ARG2, "connection-write");
@@ -3524,15 +4114,13 @@ tmg_widget_separator (SCM arg1) {
 }
 
 SCM
-tmg_widget_menu_group (SCM arg1, SCM arg2) {
+tmg_widget_menu_group (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-menu-group");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "widget-menu-group");
 
   string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
 
   // SCM_DEFER_INTS;
-  widget out= menu_group (in1, in2);
+  widget out= menu_group (in1);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3614,19 +4202,17 @@ tmg_widget_empty () {
 }
 
 SCM
-tmg_widget_text (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
+tmg_widget_text (SCM arg1, SCM arg2, SCM arg3) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "widget-text");
   SCM_ASSERT_INT (arg2, SCM_ARG2, "widget-text");
   SCM_ASSERT_BOOL (arg3, SCM_ARG3, "widget-text");
-  SCM_ASSERT_STRING (arg4, SCM_ARG4, "widget-text");
 
   string in1= scm_to_string (arg1);
   int in2= scm_to_int (arg2);
   bool in3= scm_to_bool (arg3);
-  string in4= scm_to_string (arg4);
 
   // SCM_DEFER_INTS;
-  widget out= text_widget (in1, in2, in3, in4);
+  widget out= text_widget (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return widget_to_scm (out);
@@ -3679,20 +4265,179 @@ tmg_object_2promise_widget (SCM arg1) {
   return promise_widget_to_scm (out);
 }
 
+SCM
+tmg_bib_add_period (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-add-period");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_add_period (in1);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_upcase_first (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-upcase-first");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_upcase_first (in1);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_locase (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-locase");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_locase (in1);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_upcase (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-upcase");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_upcase (in1);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_default (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-default");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_default (in1);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_purify (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-purify");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= bib_purify (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_bib_text_length (SCM arg1) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-text-length");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  int out= bib_text_length (in1);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
+tmg_bib_prefix (SCM arg1, SCM arg2) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-prefix");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "bib-prefix");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  string out= bib_prefix (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_bib_emptyP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-empty?");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "bib-empty?");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= bib_empty (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_bib_field (SCM arg1, SCM arg2) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-field");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "bib-field");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_field (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
+SCM
+tmg_bib_abbreviate (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_SCHEME_TREE (arg1, SCM_ARG1, "bib-abbreviate");
+  SCM_ASSERT_SCHEME_TREE (arg2, SCM_ARG2, "bib-abbreviate");
+  SCM_ASSERT_SCHEME_TREE (arg3, SCM_ARG3, "bib-abbreviate");
+
+  scheme_tree in1= scm_to_scheme_tree (arg1);
+  scheme_tree in2= scm_to_scheme_tree (arg2);
+  scheme_tree in3= scm_to_scheme_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  scheme_tree out= bib_abbreviate (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return scheme_tree_to_scm (out);
+}
+
 void
 initialize_glue_basic () {
   scm_new_procedure ("texmacs-version-release", (FN) tmg_texmacs_version_release, 1, 0, 0);
   scm_new_procedure ("version-before?", (FN) tmg_version_beforeP, 2, 0, 0);
   scm_new_procedure ("os-win32?", (FN) tmg_os_win32P, 0, 0, 0);
   scm_new_procedure ("os-mingw?", (FN) tmg_os_mingwP, 0, 0, 0);
+  scm_new_procedure ("os-macos?", (FN) tmg_os_macosP, 0, 0, 0);
   scm_new_procedure ("x-gui?", (FN) tmg_x_guiP, 0, 0, 0);
   scm_new_procedure ("qt-gui?", (FN) tmg_qt_guiP, 0, 0, 0);
+  scm_new_procedure ("default-look-and-feel", (FN) tmg_default_look_and_feel, 0, 0, 0);
+  scm_new_procedure ("default-chinese-font", (FN) tmg_default_chinese_font, 0, 0, 0);
+  scm_new_procedure ("default-japanese-font", (FN) tmg_default_japanese_font, 0, 0, 0);
+  scm_new_procedure ("default-korean-font", (FN) tmg_default_korean_font, 0, 0, 0);
   scm_new_procedure ("tm-output", (FN) tmg_tm_output, 1, 0, 0);
   scm_new_procedure ("tm-errput", (FN) tmg_tm_errput, 1, 0, 0);
   scm_new_procedure ("win32-display", (FN) tmg_win32_display, 1, 0, 0);
   scm_new_procedure ("scheme-dialect", (FN) tmg_scheme_dialect, 0, 0, 0);
   scm_new_procedure ("get-texmacs-path", (FN) tmg_get_texmacs_path, 0, 0, 0);
   scm_new_procedure ("plugin-list", (FN) tmg_plugin_list, 0, 0, 0);
+  scm_new_procedure ("set-fast-environments", (FN) tmg_set_fast_environments, 1, 0, 0);
   scm_new_procedure ("get-font-type", (FN) tmg_get_font_type, 0, 0, 0);
   scm_new_procedure ("set-font-type", (FN) tmg_set_font_type, 1, 0, 0);
   scm_new_procedure ("font-exists-in-tt?", (FN) tmg_font_exists_in_ttP, 1, 0, 0);
@@ -3711,15 +4456,23 @@ initialize_glue_basic () {
   scm_new_procedure ("object->command", (FN) tmg_object_2command, 1, 0, 0);
   scm_new_procedure ("exec-delayed", (FN) tmg_exec_delayed, 1, 0, 0);
   scm_new_procedure ("exec-delayed-pause", (FN) tmg_exec_delayed_pause, 1, 0, 0);
+  scm_new_procedure ("notify-preferences-loaded", (FN) tmg_notify_preferences_loaded, 0, 0, 0);
   scm_new_procedure ("set-input-language", (FN) tmg_set_input_language, 1, 0, 0);
   scm_new_procedure ("get-input-language", (FN) tmg_get_input_language, 0, 0, 0);
   scm_new_procedure ("set-output-language", (FN) tmg_set_output_language, 1, 0, 0);
   scm_new_procedure ("get-output-language", (FN) tmg_get_output_language, 0, 0, 0);
-  scm_new_procedure ("translate", (FN) tmg_translate, 3, 0, 0);
+  scm_new_procedure ("translate", (FN) tmg_translate, 1, 0, 0);
+  scm_new_procedure ("translate-from-to", (FN) tmg_translate_from_to, 3, 0, 0);
+  scm_new_procedure ("tree-translate", (FN) tmg_tree_translate, 1, 0, 0);
+  scm_new_procedure ("tree-translate-from-to", (FN) tmg_tree_translate_from_to, 3, 0, 0);
   scm_new_procedure ("color", (FN) tmg_color, 1, 0, 0);
   scm_new_procedure ("new-author", (FN) tmg_new_author, 0, 0, 0);
   scm_new_procedure ("set-author", (FN) tmg_set_author, 1, 0, 0);
   scm_new_procedure ("get-author", (FN) tmg_get_author, 0, 0, 0);
+  scm_new_procedure ("debug-set", (FN) tmg_debug_set, 2, 0, 0);
+  scm_new_procedure ("debug-get", (FN) tmg_debug_get, 1, 0, 0);
+  scm_new_procedure ("cout-buffer", (FN) tmg_cout_buffer, 0, 0, 0);
+  scm_new_procedure ("cout-unbuffer", (FN) tmg_cout_unbuffer, 0, 0, 0);
   scm_new_procedure ("image->psdoc", (FN) tmg_image_2psdoc, 1, 0, 0);
   scm_new_procedure ("tree->stree", (FN) tmg_tree_2stree, 1, 0, 0);
   scm_new_procedure ("stree->tree", (FN) tmg_stree_2tree, 1, 0, 0);
@@ -3759,6 +4512,19 @@ initialize_glue_basic () {
   scm_new_procedure ("tree-assign-node", (FN) tmg_tree_assign_node, 2, 0, 0);
   scm_new_procedure ("tree-insert-node", (FN) tmg_tree_insert_node, 3, 0, 0);
   scm_new_procedure ("tree-remove-node", (FN) tmg_tree_remove_node, 2, 0, 0);
+  scm_new_procedure ("cpp-tree-correct-node", (FN) tmg_cpp_tree_correct_node, 1, 0, 0);
+  scm_new_procedure ("cpp-tree-correct-downwards", (FN) tmg_cpp_tree_correct_downwards, 1, 0, 0);
+  scm_new_procedure ("cpp-tree-correct-upwards", (FN) tmg_cpp_tree_correct_upwards, 1, 0, 0);
+  scm_new_procedure ("concat-tokenize-math", (FN) tmg_concat_tokenize_math, 1, 0, 0);
+  scm_new_procedure ("concat-decompose", (FN) tmg_concat_decompose, 1, 0, 0);
+  scm_new_procedure ("concat-recompose", (FN) tmg_concat_recompose, 1, 0, 0);
+  scm_new_procedure ("with-like?", (FN) tmg_with_likeP, 1, 0, 0);
+  scm_new_procedure ("with-same-type?", (FN) tmg_with_same_typeP, 2, 0, 0);
+  scm_new_procedure ("with-similar-type?", (FN) tmg_with_similar_typeP, 2, 0, 0);
+  scm_new_procedure ("with-correct", (FN) tmg_with_correct, 1, 0, 0);
+  scm_new_procedure ("with-correct-superfluous", (FN) tmg_with_correct_superfluous, 1, 0, 0);
+  scm_new_procedure ("invisible-correct-superfluous", (FN) tmg_invisible_correct_superfluous, 1, 0, 0);
+  scm_new_procedure ("invisible-correct-missing", (FN) tmg_invisible_correct_missing, 2, 0, 0);
   scm_new_procedure ("path-inf?", (FN) tmg_path_infP, 2, 0, 0);
   scm_new_procedure ("path-inf-eq?", (FN) tmg_path_inf_eqP, 2, 0, 0);
   scm_new_procedure ("path-less?", (FN) tmg_path_lessP, 2, 0, 0);
@@ -3799,8 +4565,6 @@ initialize_glue_basic () {
   scm_new_procedure ("locase-all", (FN) tmg_locase_all, 1, 0, 0);
   scm_new_procedure ("string-union", (FN) tmg_string_union, 2, 0, 0);
   scm_new_procedure ("string-minus", (FN) tmg_string_minus, 2, 0, 0);
-  scm_new_procedure ("string-encode", (FN) tmg_string_encode, 1, 0, 0);
-  scm_new_procedure ("string-decode", (FN) tmg_string_decode, 1, 0, 0);
   scm_new_procedure ("escape-generic", (FN) tmg_escape_generic, 1, 0, 0);
   scm_new_procedure ("escape-verbatim", (FN) tmg_escape_verbatim, 1, 0, 0);
   scm_new_procedure ("escape-shell", (FN) tmg_escape_shell, 1, 0, 0);
@@ -3814,8 +4578,23 @@ initialize_glue_basic () {
   scm_new_procedure ("xml-name->tm", (FN) tmg_xml_name_2tm, 1, 0, 0);
   scm_new_procedure ("old-xml-cdata->tm", (FN) tmg_old_xml_cdata_2tm, 1, 0, 0);
   scm_new_procedure ("xml-unspace", (FN) tmg_xml_unspace, 3, 0, 0);
+  scm_new_procedure ("string->tmstring", (FN) tmg_string_2tmstring, 1, 0, 0);
+  scm_new_procedure ("tmstring->string", (FN) tmg_tmstring_2string, 1, 0, 0);
+  scm_new_procedure ("tmstring-length", (FN) tmg_tmstring_length, 1, 0, 0);
+  scm_new_procedure ("tmstring-ref", (FN) tmg_tmstring_ref, 2, 0, 0);
+  scm_new_procedure ("tmstring-reverse-ref", (FN) tmg_tmstring_reverse_ref, 2, 0, 0);
+  scm_new_procedure ("tmstring->list", (FN) tmg_tmstring_2list, 1, 0, 0);
+  scm_new_procedure ("list->tmstring", (FN) tmg_list_2tmstring, 1, 0, 0);
+  scm_new_procedure ("string-next", (FN) tmg_string_next, 2, 0, 0);
+  scm_new_procedure ("string-previous", (FN) tmg_string_previous, 2, 0, 0);
   scm_new_procedure ("define-grammar-rule", (FN) tmg_define_grammar_rule, 2, 0, 0);
   scm_new_procedure ("grammar-parse", (FN) tmg_grammar_parse, 2, 0, 0);
+  scm_new_procedure ("packrat-define", (FN) tmg_packrat_define, 3, 0, 0);
+  scm_new_procedure ("packrat-property", (FN) tmg_packrat_property, 4, 0, 0);
+  scm_new_procedure ("packrat-inherit", (FN) tmg_packrat_inherit, 2, 0, 0);
+  scm_new_procedure ("packrat-parse", (FN) tmg_packrat_parse, 3, 0, 0);
+  scm_new_procedure ("packrat-correct?", (FN) tmg_packrat_correctP, 3, 0, 0);
+  scm_new_procedure ("packrat-context", (FN) tmg_packrat_context, 4, 0, 0);
   scm_new_procedure ("parse-texmacs", (FN) tmg_parse_texmacs, 1, 0, 0);
   scm_new_procedure ("serialize-texmacs", (FN) tmg_serialize_texmacs, 1, 0, 0);
   scm_new_procedure ("parse-texmacs-snippet", (FN) tmg_parse_texmacs_snippet, 1, 0, 0);
@@ -3829,9 +4608,12 @@ initialize_glue_basic () {
   scm_new_procedure ("parse-latex", (FN) tmg_parse_latex, 1, 0, 0);
   scm_new_procedure ("parse-latex-document", (FN) tmg_parse_latex_document, 1, 0, 0);
   scm_new_procedure ("latex->texmacs", (FN) tmg_latex_2texmacs, 1, 0, 0);
+  scm_new_procedure ("latex-document->texmacs", (FN) tmg_latex_document_2texmacs, 1, 0, 0);
   scm_new_procedure ("parse-xml", (FN) tmg_parse_xml, 1, 0, 0);
   scm_new_procedure ("parse-html", (FN) tmg_parse_html, 1, 0, 0);
+  scm_new_procedure ("parse-bib", (FN) tmg_parse_bib, 1, 0, 0);
   scm_new_procedure ("upgrade-tmml", (FN) tmg_upgrade_tmml, 1, 0, 0);
+  scm_new_procedure ("upgrade-mathml", (FN) tmg_upgrade_mathml, 1, 0, 0);
   scm_new_procedure ("string->url", (FN) tmg_string_2url, 1, 0, 0);
   scm_new_procedure ("url", (FN) tmg_url, 2, 0, 0);
   scm_new_procedure ("url-system", (FN) tmg_url_system, 1, 0, 0);
@@ -3932,6 +4714,7 @@ initialize_glue_basic () {
   scm_new_procedure ("enter-secure-mode", (FN) tmg_enter_secure_mode, 0, 0, 0);
   scm_new_procedure ("connection-start", (FN) tmg_connection_start, 2, 0, 0);
   scm_new_procedure ("connection-status", (FN) tmg_connection_status, 2, 0, 0);
+  scm_new_procedure ("connection-write-string", (FN) tmg_connection_write_string, 3, 0, 0);
   scm_new_procedure ("connection-write", (FN) tmg_connection_write, 3, 0, 0);
   scm_new_procedure ("connection-cmd", (FN) tmg_connection_cmd, 3, 0, 0);
   scm_new_procedure ("connection-eval", (FN) tmg_connection_eval, 3, 0, 0);
@@ -3941,14 +4724,25 @@ initialize_glue_basic () {
   scm_new_procedure ("widget-vmenu", (FN) tmg_widget_vmenu, 1, 0, 0);
   scm_new_procedure ("widget-tmenu", (FN) tmg_widget_tmenu, 2, 0, 0);
   scm_new_procedure ("widget-separator", (FN) tmg_widget_separator, 1, 0, 0);
-  scm_new_procedure ("widget-menu-group", (FN) tmg_widget_menu_group, 2, 0, 0);
+  scm_new_procedure ("widget-menu-group", (FN) tmg_widget_menu_group, 1, 0, 0);
   scm_new_procedure ("widget-pulldown-button", (FN) tmg_widget_pulldown_button, 2, 0, 0);
   scm_new_procedure ("widget-pullright-button", (FN) tmg_widget_pullright_button, 2, 0, 0);
   scm_new_procedure ("widget-menu-button", (FN) tmg_widget_menu_button, 5, 0, 0);
   scm_new_procedure ("widget-balloon", (FN) tmg_widget_balloon, 2, 0, 0);
   scm_new_procedure ("widget-empty", (FN) tmg_widget_empty, 0, 0, 0);
-  scm_new_procedure ("widget-text", (FN) tmg_widget_text, 4, 0, 0);
+  scm_new_procedure ("widget-text", (FN) tmg_widget_text, 3, 0, 0);
   scm_new_procedure ("widget-xpm", (FN) tmg_widget_xpm, 1, 0, 0);
   scm_new_procedure ("widget-box", (FN) tmg_widget_box, 5, 0, 0);
   scm_new_procedure ("object->promise-widget", (FN) tmg_object_2promise_widget, 1, 0, 0);
+  scm_new_procedure ("bib-add-period", (FN) tmg_bib_add_period, 1, 0, 0);
+  scm_new_procedure ("bib-upcase-first", (FN) tmg_bib_upcase_first, 1, 0, 0);
+  scm_new_procedure ("bib-locase", (FN) tmg_bib_locase, 1, 0, 0);
+  scm_new_procedure ("bib-upcase", (FN) tmg_bib_upcase, 1, 0, 0);
+  scm_new_procedure ("bib-default", (FN) tmg_bib_default, 1, 0, 0);
+  scm_new_procedure ("bib-purify", (FN) tmg_bib_purify, 1, 0, 0);
+  scm_new_procedure ("bib-text-length", (FN) tmg_bib_text_length, 1, 0, 0);
+  scm_new_procedure ("bib-prefix", (FN) tmg_bib_prefix, 2, 0, 0);
+  scm_new_procedure ("bib-empty?", (FN) tmg_bib_emptyP, 2, 0, 0);
+  scm_new_procedure ("bib-field", (FN) tmg_bib_field, 2, 0, 0);
+  scm_new_procedure ("bib-abbreviate", (FN) tmg_bib_abbreviate, 3, 0, 0);
 }

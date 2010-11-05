@@ -25,11 +25,10 @@ void mac_fix_paths ();
 
 #ifdef QTTEXMACS
 #include "Qt/qt_utilities.hpp"
-#include <QCoreApplication>
 #include <QApplication>
 #endif
 
-#if defined(X11TEXMACS) && defined(MACOSX_EXTENSIONS)
+#ifdef MACOSX_EXTENSIONS
 #include "MacOS/mac_app.h"
 #endif
 
@@ -104,8 +103,14 @@ TeXmacs_init_paths (int& argc, char** argv) {
     set_env ("TEXMACS_PATH", as_string(exedir * "../Resources/share/TeXmacs"));
   //cout << get_env("PATH") * ":" * as_string(url("$PWD") * argv[0]
   // * "../../Resources/share/TeXmacs/bin") << LF;
-  set_env ("PATH", get_env("PATH") * ":" *
-	           as_string (exedir * "../Resources/share/TeXmacs/bin"));
+  if (exists("/bin/bash")) {
+    string shell_env =  eval_system("PATH='' /bin/bash -l -c 'echo $PATH'");
+    set_env ("PATH", get_env("PATH") * ":" * shell_env * ":" *
+           as_string (exedir * "../Resources/share/TeXmacs/bin"));
+  } else {
+    set_env ("PATH", get_env("PATH") * ":" *
+               as_string (exedir * "../Resources/share/TeXmacs/bin"));
+  }
   // system("set");
 #endif
 
@@ -156,6 +161,8 @@ TeXmacs_main (int argc, char** argv) {
       else if (s == "-debug-bench") debug (DEBUG_FLAG_BENCH, true);
       else if (s == "-debug-history") debug (DEBUG_FLAG_HISTORY, true);
       else if (s == "-debug-qt") debug (DEBUG_FLAG_QT, true);
+      else if (s == "-debug-keyboard") debug (DEBUG_FLAG_KEYBOARD, true);
+      else if (s == "-debug-packrat") debug (DEBUG_FLAG_PACKRAT, true);
       else if (s == "-debug-all") {
 	debug (DEBUG_FLAG_EVENTS, true);
 	debug (DEBUG_FLAG_STD, true);
@@ -164,7 +171,6 @@ TeXmacs_main (int argc, char** argv) {
 	debug (DEBUG_FLAG_BENCH, true);
 	debug (DEBUG_FLAG_QT, true);
       }
-      else if (s == "-enable-fastenv") enable_fastenv= true;
       else if ((s == "-fn") || (s == "-font")) {
 	i++;
 	if (i<argc) the_default_font= argv[i];
@@ -396,6 +402,16 @@ int
 main (int argc, char** argv) {
   immediate_options (argc, argv);
   set_env ("LC_NUMERIC", "POSIX");
+#ifdef MACOSX_EXTENSIONS
+  // Reset TeXmacs if Alt is pressed during startup
+  if (mac_alternate_startup()) {
+    cout << "TeXmacs] Performing setup (Alt on startup)" << LF; 
+    remove (url ("$TEXMACS_HOME_PATH/system/settings.scm"));
+    remove (url ("$TEXMACS_HOME_PATH/system/setup.scm"));
+    remove (url ("$TEXMACS_HOME_PATH/system/cache") * url_wildcard ("*"));
+    remove (url ("$TEXMACS_HOME_PATH/fonts/error") * url_wildcard ("*"));    
+  }
+#endif
 #ifdef QTTEXMACS
   // initialize the Qt application infrastructure
   new QApplication (argc, argv);

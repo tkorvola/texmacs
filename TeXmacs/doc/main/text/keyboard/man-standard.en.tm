@@ -1,32 +1,36 @@
-<TeXmacs|1.0.2.9>
+<TeXmacs|1.0.7.7>
 
 <style|tmdoc>
 
 <\body>
-  <tmdoc-title|Some fundamental keyboard shortcuts>
+  <tmdoc-title|Various useful keyboard shortcuts>
 
-  Some standard keyboard actions which are valid in all modes are:
+  Some assorted shortcuts which are often useful are displayed in
+  table<nbsp><reference|various-useful-shortcuts>. Notice that spaces
+  inserted using <shortcut|(make-space "1em")>, <shortcut|(make-space
+  "0.2spc")> and <shortcut|(make-space "-0.2spc")> can be <hlink|resized
+  <em|a posteriori>|../../editing/man-structured-geometry.en.tm> using the
+  shortcuts <shortcut|(geometry-left)> and<nbsp><shortcut|(geometry-right)>.
+  This kind of resizing actually works for more general horizontal and
+  vertical spaces inserted from the menu <menu|Insert|Space>, as well as
+  several other objects, such as images.
 
-  <\description>
-    <item*|<key|S-<key-return>>>always starts a new paragraph.
+  <\big-table|<descriptive-table|<tformat|<table|<row|<cell|Shortcut>|<cell|Action>>|<row|<cell|<shortcut|(remove-structure-upwards)>>|<cell|Remove
+  the containing object or environment.>>|<row|<cell|<shortcut|(make
+  'nbsp)>>|<cell|Insert a non breaking space.>>|<row|<cell|<shortcut|(make-space
+  "1em")>>|<cell|Insert a quad space.>>|<row|<cell|<shortcut|(make-space
+  "0.2spc")>>|<cell|Insert a small space.>>|<row|<cell|<shortcut|(make-space
+  "-0.2spc")>>|<cell|Insert a small negative
+  space.>>|<row|<cell|<shortcut|(make-htab "5mm")>>|<cell|Insert a
+  ``tab''>>|<row|<cell|<shortcut|(go-start)>>|<cell|Go to the start of the
+  document.>>|<row|<cell|<shortcut|(go-end)>>|<cell|Go to the end of the
+  document.>>|<row|<cell|<shortcut|(make 'line-break)>>|<cell|Insert a line
+  break.>>|<row|<cell|<shortcut|(make-rigid)>>|<cell|Insert a ``rigid'' piece
+  of text, which cannot be line-broken.>>>>>>
+    <label|various-useful-shortcuts>Various useful keyboard shortcuts
+  </big-table>
 
-    <item*|<key|C-<key-backspace>>>remove the containing object or
-    environment.
-
-    <item*|<key|A-<localize|space>>>insert a small space.
-
-    <item*|<key|A-S-<localize|space>>>insert a small negative space.
-
-    <item*|<key|M-A-<key-home>>>manually set start of the selection.
-
-    <item*|<key|M-A-<key-end>>>manually set end of the selection.
-
-    <item*|<key|M-\<less\>>>go to the start of the document.
-
-    <item*|<key|M-\<gtr\>>>go to the end of the document.
-  </description>
-
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998--2010|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -38,18 +42,6 @@
 
 <\initial>
   <\collection>
-    <associate|page-even|30mm>
-    <associate|page-reduce-bot|15mm>
-    <associate|page-reduce-right|25mm>
-    <associate|page-reduce-left|25mm>
-    <associate|sfactor|4>
-    <associate|page-top|30mm>
-    <associate|page-type|a4>
-    <associate|page-right|30mm>
-    <associate|par-width|150mm>
-    <associate|page-odd|30mm>
-    <associate|page-bot|30mm>
     <associate|language|english>
-    <associate|page-reduce-top|15mm>
   </collection>
 </initial>

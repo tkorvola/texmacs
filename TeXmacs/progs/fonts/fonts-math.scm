@@ -108,8 +108,10 @@
     ((roman ms medium $a $s $d) (math-std ecss cmss cmssi $s $d))
     ((roman ms bold $a $s $d) (math-std ecsx cmssbx cmmib $s $d))
     ((roman mt medium $a $s $d) (math-std ectt cmtt cmitt $s $d))
-    ((roman trm $a $b $s $d) (math-var ecrm cmr cmmi $s $d))
-    ((roman tss $a $b $s $d) (math-var ecss cmss cmmi $s $d))
+    ((roman trm medium $a $s $d) (math-var ecrm cmr cmmi $s $d))
+    ((roman trm bold $a $s $d) (math-var ecbx cmbx cmmib $s $d))
+    ((roman tss medium $a $s $d) (math-var ecss cmss cmmi $s $d))
+    ((roman tss bold $a $s $d) (math-var ecsx cmssbx cmmib $s $d))
     ((roman ttt $a $b $s $d) (math-var ectt cmtt cmmi $s $d))
     ((roman bf $a $b $s $d) (bold-math-var ecbx cmbx cmmib $s $d))
     ((roman up $a $b $s $d) (math-var ecui cmu cmmi $s $d))
@@ -122,8 +124,10 @@
     ((concrete ms medium $a $s $d) (math-std ecss cmss cmssi $s $d))
     ((concrete ms bold $a $s $d) (math-std ecsx cmssbx cmmib $s $d))
     ((concrete mt medium $a $s $d) (math-std ectt cmtt cmitt $s $d))
-    ((concrete trm $a $b $s $d) (math-conc-var eorm ccr xcmmi $s $d))
-    ((concrete tss $a $b $s $d) (math-var ecss cmss cmmi $s $d))
+    ((concrete trm medium $a $s $d) (math-conc-var eorm ccr xcmmi $s $d))
+    ((concrete trm bold $a $s $d) (math-conc-var ecbx cmbx cmmib $s $d))
+    ((concrete tss medium $a $s $d) (math-var ecss cmss cmmi $s $d))
+    ((concrete tss bold $a $s $d) (math-var ecsx cmssbx cmmib $s $d))
     ((concrete ttt $a $b $s $d) (math-var ectt cmtt cmmi $s $d))
     ((concrete bf $a $b $s $d) (bold-math-var ecbx cmbx cmmib $s $d))
     ((concrete up $a $b $s $d) (math-var ecui cmu cmmi $s $d))
@@ -286,3 +290,63 @@
 
     ((ENR mr medium normal $s $d) (math-enr eurm $s $d))
     ((ENR mr bold normal $s $d) (math-enr eurb $s $d))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Stix fonts
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(set-font-rules
+ '(((unicode-math $up $it $bup $bit $t $a $b $s $d)
+    (unimath
+     (unicode $up $s $d)
+     (unicode $it $s $d)
+     (unicode $bup $s $d)
+     (unicode $bit $s $d)
+     (roman $t $a $b $s $d)))
+
+   ((math-stix $t bold $b $s $d)
+    (unicode-math STIXGeneralBol STIXGeneralBolIta
+		  STIXGeneralBol STIXGeneralBolIta
+		  $t bold $b $s $d))
+   ((math-stix $t $a $b $s $d)
+    (unicode-math STIXGeneral STIXGeneralItalic
+		  STIXGeneralBol STIXGeneralBolIta
+		  $t $a $b $s $d))
+
+   ((math-asana $t $a $b $s $d)
+    (unicode-math Asana-Math Asana-Math
+		  Asana-Math Asana-Math
+		  $t $a $b $s $d))
+   ((math-lucida $t $a $b $s $d)
+    (unicode-math LucidaGrande LucidaGrande
+		  LucidaGrande LucidaGrande
+		  $t $a $b $s $d))
+   ((math-apple $t $a $b $s $d)
+    (unicode-math #{Apple Symbols}# #{Apple Symbols}#
+		  #{Apple Symbols}# #{Apple Symbols}#
+		  $t $a $b $s $d))
+
+   ((math-dejavu ms bold $b $s $d)
+    (unicode-math DejaVuSans-Bold DejaVuSans-BoldOblique
+		  DejaVuSans-Bold DejaVuSans-BoldOblique
+		  ms bold $b $s $d))
+   ((math-dejavu ms $a $b $s $d)
+    (unicode-math DejaVuSans DejaVuSans-Oblique
+		  DejaVuSans-Bold DejaVuSans-BoldOblique
+		  ms $a $b $s $d))
+   ((math-dejavu mt bold $b $s $d)
+    (unicode-math DejaVuSansMono-Bold DejaVuSansMono-BoldOblique
+		  DejaVuSansMono-Bold DejaVuSansMono-BoldOblique
+		  mt bold $b $s $d))
+   ((math-dejavu mt $a $b $s $d)
+    (unicode-math DejaVuSansMono DejaVuSansMono-Oblique
+		  DejaVuSansMono-Bold DejaVuSansMono-BoldOblique
+		  mt $a $b $s $d))
+   ((math-dejavu $t bold $b $s $d)
+    (unicode-math DejaVuSerif-Bold DejaVuSerif-BoldItalic
+		  DejaVuSerif-Bold DejaVuSerif-BoldItalic
+		  $t bold $b $s $d))
+   ((math-dejavu $t $a $b $s $d)
+    (unicode-math DejaVuSerif DejaVuSerif-Italic
+		  DejaVuSerif-Bold DejaVuSerif-BoldItalic
+		  $t $a $b $s $d))))

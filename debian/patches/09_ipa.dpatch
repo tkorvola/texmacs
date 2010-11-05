@@ -10,10 +10,10 @@
 
 --- texmacs-1.0.7.2.orig/TeXmacs/progs/fonts/fonts-truetype.scm
 +++ texmacs-1.0.7.2/TeXmacs/progs/fonts/fonts-truetype.scm
-@@ -61,6 +61,8 @@
-     ((ms-verdana rm $a $b $s $d) (truetype verdana $s $d))
- 
+@@ -68,6 +68,8 @@
+     ((batang $v $a $b $s $d) (unicode Batang $s $d))
      ((fireflysung $v $a $b $s $d) (unicode fireflysung $s $d))
+     ((gulim $v $a $b $s $d) (unicode Gulim $s $d))
 +    ((jpns $v bold $b $s $d) (unicode ttf-japanese-gothic $s $d))
 +    ((jpns $v $a $b $s $d) (unicode ttf-japanese-mincho $s $d))
      ((ipa ss $a $b $s $d) (unicode ipagui $s $d))
@@ -21,15 +21,15 @@
      ((ipa $v bold $b $s $d) (unicode ipag $s $d))
 --- texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm.orig	2009-06-04 16:25:22.000000000 +0900
 +++ texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm	2009-06-04 16:28:24.000000000 +0900
-@@ -128,6 +128,8 @@
- 	      ("Fireflysung" (make-with "font" "fireflysung")))
- 	  (if (font-exists-in-tt? "ipam")
- 	      ("Ipa" (make-with "font" "ipa")))
-+	  (if (font-exists-in-tt? "ttf-japanese-mincho")
-+	      ("Japanese" (make-with "font" "jpns")))
- 	  (if (font-exists-in-tt? "kochi-mincho")
- 	      ("Kochi" (make-with "font" "kochi")))
- 	  (if (url-exists-in-tex? "mxed.mf")
+@@ -144,6 +144,8 @@
+ 		  ("Hiragino Kaku" (make-with "font" "kaku")))
+ 	      (if (font-exists-in-tt? "ipam")
+ 		  ("Ipa" (make-with "font" "ipa")))
++	      (if (font-exists-in-tt? "ttf-japanese-mincho")
++		  ("Japanese" (make-with "font" "jpns")))
+ 	      (if (font-exists-in-tt? "kochi-mincho")
+ 		  ("Kochi" (make-with "font" "kochi")))
+ 	      (if (font-exists-in-tt? "儷黑 Pro")
 --- texmacs-1.0.7.2.orig/TeXmacs/progs/fonts/fonts-composite.scm
 +++ texmacs-1.0.7.2/TeXmacs/progs/fonts/fonts-composite.scm
 @@ -37,5 +37,5 @@

@@ -1,4 +1,4 @@
-<TeXmacs|1.0.3>
+<TeXmacs|1.0.7.7>
 
 <style|tmdoc>
 
@@ -8,41 +8,58 @@
   Since there are many keyboard shortcuts, it is important to have some ways
   of classifying them in several categories, in order to make it easier to
   memorize them. As a general rule, keyboard shortcuts which fall in the same
-  category are identified by a common prefix. The main such common prefixes
-  are:
+  category are identified by a common prefix. The active prefixes heavily
+  depend on the selected ``look and feel'' in <menu|Edit|Preferences>. In the
+  current look and feel of your <TeXmacs> system,<space|0.4spc>the main
+  common prefixes are as follows:
 
   <\description>
-    <item*|<key|C-<with|mode|math|x>>>Control key based shortcuts are used
-    for frequently used editing commands. They depend very much on the ``look
-    and feel'' in <menu|Edit|Preferences>. For instance, if you use an
-    <name|Emacs>-compatible look and feel, then the shortcuts of the form
-    <key|C-<with|mode|math|x>> correspond to <name|Emacs> commands, like
-    <key|C-y> for pasting text.
+    <item*|<prefix|std>>Standard shortcuts, which are similar to shortcuts
+    used by other applications (for the selected look and feel). For
+    instance, <shortcut|(clipboard-paste "primary")> can be used for pasting
+    text on your system.
 
-    <item*|<key|A-<with|mode|math|x>>>The alternate key is used for commands
-    which depend on the mode that you are in. For instance, <kbd-text|s>
-    produces <strong|strong> text in text mode and a square root
-    <with|mode|math|<sqrt|>> in math mode. Notice that <key|<key-escape>
-    <key-escape>> is equivalent to <key|A->.
+    <item*|<prefix|cmd>><TeXmacs> shortcuts, which often rely on the current
+    editing mode. For instance, <key|text s> produces <strong|strong> text in
+    text mode and a square root <math|<sqrt|>> in math mode.
 
-    <item*|<key|M-<with|mode|math|x>>>The meta key is used for general
-    purpose <TeXmacs> commands, which can be used in all modes. For instance,
-    <kbd-gen|!> produces a label. It is also used for additional editing
-    commands, like <key|A-w> for copying text if you use the <name|Emacs>
-    look and feel. Notice that <key|<key-escape>> is equivalent to <key|M->.
+    <item*|<prefix|altcmd>>Compound <TeXmacs> shortcuts. Usually, these
+    shortcuts first indicate the kind of markup to which the command will
+    apply and then specify the specific command. For instance, the
+    <key|executable> prefix is used for insering executable markup, which is
+    useful for <hlink|writing style files|../../../devel/style/style.en.tm>.
+    One example is the shortcut <key|executable +> for the insertion of an
+    addition.
 
-    <item*|<key|H-<with|mode|math|x>>>The user keyboard modifier key is used
-    for producing special symbols like Greek characters in math mode. You may
-    configure your keyboard so as to let caps-lock play the rôle of the hyper
-    key. The <key|F5> is equivalent to <key|H->.
+    <item*|<prefix|structured:geometry>>This prefix is used in combination
+    with arrow keys and certain other special keys for <hlink|positioning and
+    resizing objects|../../editing/man-structured-geometry.en.tm>.
+
+    <item*|<prefix|structured:move>>This prefix is used in combination with
+    arrow keys and some other special keys for <hlink|structured cursor
+    movements|../../editing/man-structured-move.en.tm>.
+
+    <item*|<prefix|special>>This prefix is occasionally used in combination
+    with letters and ponctuation symbols for creating some additional easy to
+    remind shortcuts.
+
+    <item*|<prefix|symbol>>This prefix can be used in combination with normal
+    letters for the insertion of special symbols. For instance,
+    <key|text:symbol s> yields ÿ and <key|math:symbol a> yields
+    <math|<op|\<amalg\>>>. The <prefix|symbol> prefix is also used for the
+    insertion of ``literal characters''. For instance, <key|symbol \\> will
+    always produce the \\ character, whereas the <key|\\> key is used for
+    entering <hlink|hybrid commands|man-hybrid.en.tm>.
   </description>
 
-  We recall that the particular modifier keys which are used in order to
-  obtain the <key|M-> and <key|H-> prefixes can be
-  <hyper-link|configured|../../config/man-config-kbd-modkeys.en.tm> in
-  <menu|Edit|Preferences>.
+  Unfortunately, <prefix|altcmd>-based shortcuts are superseded by system
+  shortcuts on several systems. For instance, accented characters and common
+  special symbols are entered using this prefix under <name|Mac OS>. In that
+  case, you may use the <key*|escape> key as an equivalent for <key|altcmd>.
+  For more information, we refer to the section on <hlink|keyboard
+  configuration|../../config/man-config-keyboard.en.tm>.
 
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998--2010|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -54,35 +71,6 @@
 
 <\initial>
   <\collection>
-    <associate|page-even|30mm>
-    <associate|page-reduce-bot|15mm>
-    <associate|page-reduce-right|25mm>
-    <associate|page-reduce-left|25mm>
-    <associate|sfactor|4>
-    <associate|page-top|30mm>
-    <associate|page-type|a4>
-    <associate|page-right|30mm>
-    <associate|par-width|150mm>
-    <associate|page-odd|30mm>
-    <associate|page-bot|30mm>
     <associate|language|english>
-    <associate|page-reduce-top|15mm>
   </collection>
 </initial>
-
-<\references>
-  <\collection>
-    <associate|idx-1|<tuple|<uninit>|?>>
-    <associate|idx-2|<tuple|<uninit>|?>>
-  </collection>
-</references>
-
-<\auxiliary>
-  <\collection>
-    <\associate|idx>
-      <tuple|<tuple|<with|font-family|<quote|ss>|Edit>|<with|font-family|<quote|ss>|Preferences>>|<pageref|idx-1>>
-
-      <tuple|<tuple|<with|font-family|<quote|ss>|Edit>|<with|font-family|<quote|ss>|Preferences>>|<pageref|idx-2>>
-    </associate>
-  </collection>
-</auxiliary>

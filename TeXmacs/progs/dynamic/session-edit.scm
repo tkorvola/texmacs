@@ -60,7 +60,7 @@
   session-scheme-math)
 
 (tm-define (toggle-session-scheme-math)
-  (:synopsis "Toggle pretty tree output in scheme sessions.")
+  (:synopsis "Toggle pretty math output in scheme sessions.")
   (:check-mark "v" session-scheme-math?)
   (set! session-scheme-math (not session-scheme-math)))
 
@@ -85,7 +85,7 @@
 
 (define (var-object->string t)
   (with s (object->string t)
-    (if (== s "#<unspecified>") "" (replace-newline (string-encode s)))))
+    (if (== s "#<unspecified>") "" (replace-newline (string->tmstring s)))))
 
 (define (eval-string-with-catch s)
   (catch #t
@@ -131,7 +131,8 @@
   (with l (pending-ref lan ses)
     (with (in out next opts) (session-decode (car l))
       ;;(display* "Session do " lan ", " ses ", " in "\n")
-      (if (or (tree-empty? in) (not (session-coherent? out next)))
+      (if (or (and (tree-empty? in) (!= lan "r"))
+	      (not (session-coherent? out next)))
 	  (plugin-next lan ses)
 	  (begin
 	    (plugin-write lan ses in)
@@ -264,13 +265,28 @@
 ;; Subroutines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (session-defined?)
+(tm-define (session-defined? . err-flag?)
   (with lan (get-env "prog-language")
     (or (== lan "scheme")
 	(connection-defined? lan)
 	(begin
-	  (set-message (string-append "plugin '" lan "' not defined") "")
+	  (if err-flag?
+	      (set-message `(concat "undefined plugin: " (verbatim ,lan)) ""))
 	  #f))))
+
+(tm-define (session-status)
+  (let* ((lan (get-env "prog-language"))
+	 (ses (get-env "prog-session")))
+    (cond ((== lan "scheme") 2)
+	  ((not (connection-defined? lan)) 0)
+	  (else (connection-status lan ses)))))
+
+(tm-define (session-alive?)
+  (> (session-status) 1))
+
+(tm-define (session-supports-completions?)
+  (and (session-alive?)
+       (plugin-supports-completions? (get-env "prog-language"))))
 
 (define (field-next t forward?)
   (and-with u (tree-ref t (if forward? :next :previous))
@@ -304,11 +320,17 @@
 (define (field-update-math t)
   (if (session-math-input?)
       (when (field-prog-context? t)
-	(tree-assign-node! t 'folded-io-math)
-	(tree-assign (tree-ref t 1) '(document "")))
+	(if (tm-func? t 'input)
+	    (tree-assign-node! t 'input-math)
+	    (begin
+	      (tree-assign-node! t 'folded-io-math)
+	      (tree-assign (tree-ref t 1) '(document "")))))
       (when (field-math-context? t)
-	(tree-assign-node! t 'folded-io)
-	(tree-assign (tree-ref t 1) '(document "")))))
+	(if (tm-func? t 'input-math)
+	    (tree-assign-node! t 'input)
+	    (begin
+	      (tree-assign-node! t 'folded-io)
+	      (tree-assign (tree-ref t 1) '(document "")))))))
 
 (define (field-create t p forward?)
   (let* ((d (tree-ref t :up))
@@ -348,7 +370,7 @@
 	(session-feed lan ses :start u t '())))))
 
 (define (field-process-input t)
-  (when (session-defined?)
+  (when (session-defined? #t)
     (field-insert-output t)
     (cond ((tm-func? t 'folded-io)
 	   (tree-assign-node! t 'unfolded-io))
@@ -470,9 +492,14 @@
 
 (tm-define (kbd-tab)
   (:context field-input-context?)
-  (:require (plugin-supports-completions? (get-env "prog-language")))
+  (:require (session-supports-completions?))
   (with-innermost t field-input-context?
-    (session-complete-try? t)))
+    (let* ((lan (get-env "prog-language"))
+	   (ses (get-env "prog-session"))
+	   (cmd (session-complete-command t))
+	   (ret (lambda (x) (when x (custom-complete (tm->tree x))))))
+      (when (!= cmd "")
+	(plugin-command lan ses cmd ret '())))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Structured keyboard movements

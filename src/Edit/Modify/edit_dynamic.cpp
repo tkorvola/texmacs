@@ -10,6 +10,7 @@
 ******************************************************************************/
 
 #include "edit_dynamic.hpp"
+#include "tree_analyze.hpp"
 
 /******************************************************************************
 * Constructors and destructors
@@ -53,7 +54,8 @@ edit_dynamic_rep::is_multi_paragraph_macro (tree t) {
   int n= arity (t);
   if (is_document (t) || is_func (t, PARA) || is_func (t, SURROUND))
     return true;
-  if (is_func (t, MACRO) || is_func (t, WITH) || is_func (t, LOCUS) ||
+  if (is_func (t, MACRO) || is_func (t, WITH) ||
+      is_func (t, LOCUS) ||
       is_func (t, CANVAS) || is_func (t, ORNAMENT))
     return is_multi_paragraph_macro (t [n-1]);
   if (is_extension (t) && (!is_compound (t, "footnote"))) {
@@ -83,6 +85,7 @@ contains_table_format (tree t, tree var) {
 void
 edit_dynamic_rep::make_compound (tree_label l, int n= -1) {
   //cout << "Make compound " << as_string (l) << "\n";
+  eval ("(use-modules (generic generic-edit))");
   if (n == -1) {
     for (n=0; true; n++) {
       if (drd->correct_arity (l, n) &&
@@ -94,6 +97,7 @@ edit_dynamic_rep::make_compound (tree_label l, int n= -1) {
   tree t (l, n);
   path p (0, 0);
   if (n == 0) insert_tree (t, 1);
+  else if (is_with_like (t) && as_bool (call ("with-like-check-insert", t)));
   else {
     tree f= get_env_value (as_string (l));
     bool block_macro= (N(f) == 2) && is_multi_paragraph_macro (f);
@@ -116,15 +120,15 @@ edit_dynamic_rep::make_compound (tree_label l, int n= -1) {
     insert_tree (t, p);
     if (table_macro) make_table (1, 1);
     if (sel != "") insert_tree (sel, end (sel));
-
-    string mess;
+    
+    tree mess= concat ();
     if (drd->get_arity_mode (l) != ARITY_NORMAL)
-      mess= "A-right: insert argument";
+      mess= concat (kbd ("A-right"), ": insert argument");
     if (!drd->all_accessible (l)) {
       if (mess != "") mess << ", ";
-      mess << "return: activate";
+      mess << kbd ("return") << ": activate";
     }
-    if (mess == "") mess= "Move to the right when finished";
+    if (mess == concat ()) mess= "Move to the right when finished";
     set_message (mess, drd->get_name (l));
   }
 }
@@ -478,7 +482,8 @@ edit_dynamic_rep::make_hybrid () {
   path p= end (t, path (0));
   if (in_source ()) insert_tree (t, p);
   else insert_tree (tree (INACTIVE, t), path (0, p));
-  set_message ("return: activate symbol or macro", "hybrid");
+  set_message (concat (kbd ("return"), ": activate symbol or macro"),
+	       "hybrid");
 }
 
 bool
@@ -498,7 +503,8 @@ edit_dynamic_rep::activate_latex () {
       if (N(st) == 2) insert_tree (copy (st[1]));
       return true;
     }
-    set_message ("Error: not a command name", "activate latex command");
+    set_message ("Error: not a command name",
+		 "activate latex command");
   }
   return false;
 }
@@ -551,7 +557,8 @@ edit_dynamic_rep::activate_hybrid (bool with_args_hint) {
     make_compound (make_tree_label (name), with_args_hint? 1: 0);
     if (N(st) == 2) insert_tree (st[1]);
   }
-  else set_message ("Error: unknown command", "activate hybrid command");
+  else set_message ("Error: unknown command",
+		    "activate hybrid command");
   env_locked= old_locked;
 }
 
@@ -578,18 +585,6 @@ edit_dynamic_rep::activate_symbol () {
   }
   go_to (end (et, p));
   correct (path_up (p));
-}
-
-void
-edit_dynamic_rep::activate_compound () {
-  path p= search_upwards (COMPOUND);
-  if (!is_nil (p)) {
-    tree st= subtree (et, p);
-    tree u (make_tree_label (st[0]->label));
-    u << A (st (1, N(st)));
-    assign (p, u);
-    go_to (end (et, p));
-  }
 }
 
 /******************************************************************************

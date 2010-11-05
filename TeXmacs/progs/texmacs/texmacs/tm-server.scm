@@ -18,11 +18,8 @@
 ;; Preferences
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (get-default-look-and-feel)
-  (if (os-win32?) "windows" "emacs"))
-
 (define (get-default-interactive-questions)
-  (if (== (get-preference "look and feel") "windows") "popups" "footer"))
+  (if (or (like-gnome?) (like-macos?) (like-windows?)) "popups" "footer"))
 
 (define (notify-look-and-feel var val)
   (set-message "Restart in order to let the new look and feel take effect"
@@ -49,17 +46,32 @@
 (define (notify-bibtex-command var val)
   (set-bibtex-command val))
 
+(define (notify-tool var val)
+  ;; FIXME: the menus sometimes don't get updated,
+  ;; but the fix below does not work
+  (if (has-view?) (notify-change 1)))
+
+(define (notify-fast-environments var val)
+  (set-fast-environments (== val "on")))
+
 (define-preferences
   ("profile" "beginner" (lambda args (noop)))
-  ("look and feel" (get-default-look-and-feel) notify-look-and-feel)
+  ("look and feel" "default" notify-look-and-feel)
   ("detailed menus" "detailed" noop)
   ("interactive questions" (get-default-interactive-questions) noop)
   ("language" (get-locale-language) notify-language)
+  ("fast environments" "off" notify-fast-environments)
+  ("with correct" "off" (lambda args (noop)))
+  ("invisible correct" "off" (lambda args (noop)))
+  ("matching brackets" "off" (lambda args (noop)))
+  ("semantic editing" "off" (lambda args (noop)))
   ("security" "prompt on scripts" notify-security)
   ("bibtex command" "bibtex" notify-bibtex-command)
   ("scripting language" "none" notify-scripting-language)
-  ("remote connections" "off" noop)
-  ("linking tool" "off" noop))
+  ("debugging tool" "off" notify-tool)
+  ("linking tool" "off" notify-tool)
+  ("versioning tool" "off" notify-tool)
+  ("remote connections" "off" notify-tool))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Properties of some built-in routines

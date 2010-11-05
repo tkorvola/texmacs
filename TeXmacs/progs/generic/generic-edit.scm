@@ -46,9 +46,18 @@
 
 (tm-define (kbd-tab)
   (if (not (complete-try?))
-      (set-message "Use M-tab in order to insert a tab" "tab")))
+      (with sh (kbd-system-rewrite (kbd-find-inv-binding '(make-htab "5mm")))
+	(set-message `(concat "Use " ,sh " in order to insert a tab")
+		     "tab"))))
+
+(tm-define (kbd-shift-tab)
+  (complete-try?))
 
 (tm-define (kbd-tab)
+  (:inside label reference)
+  (if (complete-try?) (noop)))
+
+(tm-define (kbd-shift-tab)
   (:inside label reference)
   (if (complete-try?) (noop)))
 
@@ -185,15 +194,18 @@
 ;; Multi-purpose alignment
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (positioning-default) (noop))
-(tm-define (positioning-left) (noop))
-(tm-define (positioning-right) (noop))
-(tm-define (positioning-up) (noop))
-(tm-define (positioning-down) (noop))
-(tm-define (positioning-start) (noop))
-(tm-define (positioning-end) (noop))
-(tm-define (positioning-top) (noop))
-(tm-define (positioning-bottom) (noop))
+(tm-define (geometry-default) (noop))
+(tm-define (geometry-left) (noop))
+(tm-define (geometry-right) (noop))
+(tm-define (geometry-up) (noop))
+(tm-define (geometry-down) (noop))
+(tm-define (geometry-start) (noop))
+(tm-define (geometry-end) (noop))
+(tm-define (geometry-top) (noop))
+(tm-define (geometry-bottom) (noop))
+(tm-define (geometry-slower) (noop))
+(tm-define (geometry-faster) (noop))
+(tm-define (geometry-variant forward?) (noop))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree editing
@@ -296,6 +308,9 @@
   (selection-set-end)
   (clipboard-cut "primary"))
 
+(tm-define (select-all)
+  (tree-select (buffer-tree)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Inserting various kinds of content
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -312,10 +327,10 @@
   (insert `(include ,(url->string u))))
 
 (tm-define (make-inline-image l)
-  (apply make-postscript (cons* (url->string (car l)) #f (cdr l))))
+  (apply make-image (cons* (url->string (car l)) #f (cdr l))))
 
 (tm-define (make-link-image l)
-  (apply make-postscript (cons* (url->string (car l)) #t (cdr l))))
+  (apply make-image (cons* (url->string (car l)) #t (cdr l))))
 
 (tm-define (make-graphics-over-selection)
   (if (selection-active-any?)
@@ -343,7 +358,7 @@
 
 (define (make-thumbnails-sub l)
   (define (mapper x)
-    `(postscript ,(url->string x) "0.22par" "" "" "" "" ""))
+    `(image ,(url->string x) "0.22par" "" "" "" "" ""))
   (let* ((l1 (map mapper l))
 	 (l2 (make-rows l1 4))
 	 (l3 (map (lambda (r) `(row ,@(map (lambda (c) `(cell ,c)) r))) l2)))
@@ -395,54 +410,8 @@
   (toggle-insertion-positioning s))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Animations
+;; Sound and video
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-define (make-anim-constant duration)
-  (:argument duration "Duration")
-  (insert-go-to `(anim-constant "" ,duration) '(0 0)))
-
-(define (make-anim-translate duration start)
-  (insert-go-to `(anim-translate "" ,duration ,start "") '(0 0)))
-
-(tm-define (make-anim-translate-right duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "-1.0" "0.0")))
-
-(tm-define (make-anim-translate-left duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "1.0" "0.0")))
-
-(tm-define (make-anim-translate-up duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "0.0" "-1.0")))
-
-(tm-define (make-anim-translate-down duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "0.0" "1.0")))
-
-(define (make-anim-progressive duration start)
-  (insert-go-to `(anim-progressive "" ,duration ,start "") '(0 0)))
-
-(tm-define (make-anim-progressive-right duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "0.0" "0.0" "1.0")))
-
-(tm-define (make-anim-progressive-left duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "1.0" "0.0" "1.0" "1.0")))
-
-(tm-define (make-anim-progressive-up duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "0.0" "1.0" "0.0")))
-
-(tm-define (make-anim-progressive-down duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "1.0" "1.0" "1.0")))
-
-(tm-define (make-anim-progressive-center duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.5" "0.5" "0.5" "0.5")))
 
 (tm-define (make-sound u)
   (if (not (url-none? u))
@@ -454,3 +423,49 @@
 	(if (== rep "no") (set! rep "false"))
 	(insert `(video ,(url->string u) ,w ,h ,len ,rep)))
     "Width" "Height" "Length" "Repeat?"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Search, replace, spell and tab-completion
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (key-press-command key)
+  ;; FIXME: this routine should do exactly the same as key-press,
+  ;; without modification of the internal state and without executing
+  ;; the actual shortcut. It should rather return a command which
+  ;; does all this, or #f
+  (and-with p (kbd-find-key-binding key)
+    (car p)))
+
+(tm-define (keyboard-press key time)
+  (:mode search-mode?)
+  (with cmd (key-press-command (string-append "search " key))
+    (cond (cmd (cmd))
+	  ((key-press-search key) (noop))
+	  (else (key-press key)))))
+
+(tm-define (search-next)
+  (key-press-search "next"))
+
+(tm-define (search-previous)
+  (key-press-search "previous"))
+
+(tm-define (keyboard-press key time)
+  (:mode replace-mode?)
+  (with cmd (key-press-command (string-append "replace " key))
+    (cond (cmd (cmd))
+	  ((key-press-replace key) (noop))
+	  (else (key-press key)))))
+
+(tm-define (keyboard-spell key time)
+  (:mode replace-mode?)
+  (with cmd (key-press-command (string-append "spell " key))
+    (cond (cmd (cmd))
+	  ((key-press-spell key) (noop))
+	  (else (key-press key)))))
+
+(tm-define (keyboard-complete key time)
+  (:mode replace-mode?)
+  (with cmd (key-press-command (string-append "complete " key))
+    (cond (cmd (cmd))
+	  ((key-press-complete key) (noop))
+	  (else (key-press key)))))

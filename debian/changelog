@@ -1,10 +1,9 @@
-texmacs (1:1.0.7.4-3.1) testing-proposed-updates; urgency=low
+texmacs (1:1.0.7.7-1) unstable; urgency=low
 
-  * Non-maintainer upload.
-  * Fix security issue CVE-2010-3394 (Closes: #598424)
-    - make the substitutions in misc/bundle/TeXmacs too
+  * New Upstream Release.
+  * Updated patches/09_ipa.dpatch for new upstream sources.
 
- -- Mehdi Dogguy <mehdi@debian.org>  Sat, 04 Dec 2010 20:40:54 +0100
+ -- Atsuhito KOHDA <kohda@debian.org>  Fri, 05 Nov 2010 14:47:00 +0900
 
 texmacs (1:1.0.7.4-3) unstable; urgency=high
 

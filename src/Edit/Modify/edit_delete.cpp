@@ -164,6 +164,13 @@ edit_text_rep::remove_text (bool forward) {
     case VSPACE:
     case SPACE:
     case HTAB:
+      back_monolithic (p);
+      return;
+    case AROUND:
+    case VAR_AROUND:
+    case BIG_AROUND:
+      back_around (t, p, forward);
+      return;
     case LEFT:
     case MID:
     case RIGHT:
@@ -206,6 +213,11 @@ edit_text_rep::remove_text (bool forward) {
   // deletion depends on children u
   if (last == (forward? rix: 0)) {
     switch (L (u)) {
+    case AROUND:
+    case VAR_AROUND:
+    case BIG_AROUND:
+      back_in_around (u, p, forward);
+      return;
     case WIDE:
     case VAR_WIDE:
       back_in_wide (u, p, forward);
@@ -265,12 +277,12 @@ edit_text_rep::remove_structure (bool forward) {
     while (true) {
       if (forward) {
 	pos= start;
-	(void) lan->advance (s, pos);
+	(void) lan->advance (t, pos);
 	if (pos <= last) break;
       }
       else {
 	int pos= max (start-1, 0);
-	(void) lan->advance (s, pos);
+	(void) lan->advance (t, pos);
 	if (pos < last) break;
       }
       end= pos;
@@ -323,6 +335,10 @@ edit_text_rep::remove_structure_upwards () {
   int last= last_item (p);
   p= path_up (p);
   tree st= subtree (et, p);
+  if (is_func (st, AROUND, 3) ||
+      is_func (st, VAR_AROUND, 3) ||
+      is_func (st, BIG_AROUND, 2))
+    pre_remove_around (p);
   bool recurse=
     is_func (st, TFORMAT) || is_func (st, TABLE) ||
     is_func (st, ROW) || is_func (st, CELL) ||

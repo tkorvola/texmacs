@@ -24,11 +24,11 @@ edit_math_rep::~edit_math_rep () {}
 ******************************************************************************/
 
 void
-edit_math_rep::make_group () {
+edit_math_rep::make_rigid () {
   if (selection_active_small ())
-    insert_tree (tree (GROUP, selection_get_cut ()));
+    insert_tree (tree (RIGID, selection_get_cut ()));
   else {
-    insert_tree (tree (GROUP, ""), path (0, 0));
+    insert_tree (tree (RIGID, ""), path (0, 0));
     set_message ("move to the right when finished", "group");
   }
 }
@@ -132,7 +132,9 @@ edit_math_rep::make_var_sqrt () {
   }
   else {
     insert_tree (tree (SQRT, "", ""), path (0, 0));
-    set_message ("left: set n, right: when finished", "n-th root");
+    set_message (concat (kbd ("left"), ": set n",
+			 kbd ("right"), ": when finished"),
+		 "n-th root");
   }
 }
 
@@ -170,6 +172,58 @@ edit_math_rep::make_neg () {
 * Deleting mathematical objects
 ******************************************************************************/
 
+static bool
+is_deleted (tree t) {
+  return t == "<nobracket>" || t == tree (LEFT, ".") || t == tree (RIGHT, ".");
+}
+
+void
+edit_math_rep::back_around (tree t, path p, bool forward) {
+  if (is_func (t, BIG_AROUND)) {
+    go_to_border (p * 1, forward);
+    return;
+  }
+  int i= (forward? 0: 2);
+  if (is_deleted (t[i]));
+  else if (is_atomic (t[i]))
+    assign (t[i], "<nobracket>");
+  else if (is_func (t[i], LEFT))
+    assign (t[i], tree (LEFT, "."));
+  else if (is_func (t[i], RIGHT))
+    assign (t[i], tree (RIGHT, "."));
+  go_to_border (p * 1, forward);
+  if (is_deleted (t[0]) && is_deleted (t[2])) {
+    remove_node (t, 1);
+    correct (path_up (p));
+  }
+}
+
+void
+edit_math_rep::back_in_around (tree t, path p, bool forward) {
+  if (is_empty (t[1])) {
+    assign (t, "");
+    correct (path_up (p, 2));
+    return;
+  }
+  if (is_func (t, BIG_AROUND)) {
+    go_to_border (path_up (p), !forward);
+    return;
+  }
+  int i= (forward? 2: 0);
+  if (is_deleted (t[i]));
+  else if (is_atomic (t[i]))
+    assign (t[i], "<nobracket>");
+  else if (is_func (t[i], LEFT))
+    assign (t[i], tree (LEFT, "."));
+  else if (is_func (t[i], RIGHT))
+    assign (t[i], tree (RIGHT, "."));
+  go_to_border (path_up (p), !forward);
+  if (is_deleted (t[0]) && is_deleted (t[2])) {
+    remove_node (t, 1);
+    correct (path_up (p, 2));
+  }
+}
+
 void
 edit_math_rep::back_prime (tree t, path p, bool forward) {
   if ((N(t) == 1) && is_atomic (t[0])) {
@@ -205,6 +259,34 @@ edit_math_rep::back_in_wide (tree t, path p, bool forward) {
   else go_to_border (path_up (p), !forward);
 }
 
+void
+edit_math_rep::pre_remove_around (path p) {
+  tree st= subtree (et, p);
+  if (is_script (st[1]) || is_prime (st[1])) assign (st[1], "");
+  else if (is_concat (st[1]) && N(st[1]) > 0) {
+    int li= 0, ri= N(st[1])-1;
+    while (li<N(st[1])) {
+      tree sst= st[1][li];
+      if (!is_func (sst, RSUB) &&
+	  !is_func (sst, RSUP) &&
+	  !is_func (sst, RPRIME))
+	break;
+      li++;
+    }
+    while (ri >= 0) {
+      tree sst= st[1][ri];
+      if (!is_func (sst, LSUB) &&
+	  !is_func (sst, LSUP) &&
+	  !is_func (sst, LPRIME))
+	break;
+      ri--;
+    }
+    if (ri != N(st[1])-1) remove (p * path (1, ri+1), N(st[1])-1-ri);
+    if (li != 0) remove (p * path (1, 0), li);
+    correct (p * 1);
+  }
+}
+
 /******************************************************************************
 * Trees
 ******************************************************************************/
@@ -215,7 +297,9 @@ edit_math_rep::make_tree () {
     insert_tree (tree (TREE, selection_get_cut (), ""), path (1, 0));
   else {
     insert_tree (tree (TREE, "", ""), path (0, 0));
-    set_message ("E-right: insert a new branch", "tree");
+    set_message (concat (kbd_shortcut ("(structured-insert #t)"),
+			 ": insert a new branch"),
+		 "tree");
   }
 }
 

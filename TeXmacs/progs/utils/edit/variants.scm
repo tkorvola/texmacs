@@ -95,12 +95,23 @@
       (variant-replace old new))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Toggling other binary variants
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (toggle-variant) (noop))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Actions on structured variants
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (variant-replace which by)
   (with-innermost t which
-    (tree-assign-node! t by)))
+    (with i (tree-index (tree-down t))
+      (tree-assign-node! t by)
+      (when (not (tree-accessible-child? t i))
+	(with ac (tree-accessible-children t)
+	  (when (nnull? ac)
+	    (tree-go-to (car ac) :start)))))))
 
 (define (variants-of-sub lab type nv?)
   (with numbered? (in? lab (numbered-tag-list*))
