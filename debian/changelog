@@ -1,3 +1,11 @@
+texmacs (1:1.0.7.4-3.1) testing-proposed-updates; urgency=low
+
+  * Non-maintainer upload.
+  * Fix security issue CVE-2010-3394 (Closes: #598424)
+    - make the substitutions in misc/bundle/TeXmacs too
+
+ -- Mehdi Dogguy <mehdi@debian.org>  Sat, 04 Dec 2010 20:40:54 +0100
+
 texmacs (1:1.0.7.4-3) unstable; urgency=high
 
   * Contribution of Etienne Millon <etienne.millon AT gmail.com>.
