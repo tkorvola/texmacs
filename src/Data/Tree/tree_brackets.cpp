@@ -9,7 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "tree_brackets.hpp"
+#include "tree_correct.hpp"
 #include "tree_analyze.hpp"
 #include "Scheme/object.hpp"
 
@@ -383,7 +383,7 @@ upgrade_above_below (tree t) {
 }
 
 /******************************************************************************
-* Master routines
+* Master routine for upgrading brackets
 ******************************************************************************/
 
 static array<tree>
@@ -459,11 +459,49 @@ upgrade_brackets_bis (tree t, string mode) {
 
 tree
 upgrade_brackets (tree t, string mode) {
-  if (call ("get-preference", "matching brackets") == object ("on")) {
-    //cout << "Upgrade " << t << "\n";
-    with_drd drd (get_document_drd (t));
-    t= upgrade_above_below (t);
-    return upgrade_brackets_bis (t, mode);
+  //cout << "Upgrade " << t << "\n";
+  with_drd drd (get_document_drd (t));
+  t= upgrade_above_below (t);
+  return upgrade_brackets_bis (t, mode);
+}
+
+/******************************************************************************
+* Downgrading brackets
+******************************************************************************/
+
+static tree
+downgrade_bracket (tree t, bool large) {
+  if (!is_atomic (t)) return t;
+  string s= t->label;
+  if (large) {
+    if (t == "<nobracket>") return tree (".");
+    if (starts (s, "<") && ends (s, ">")) return s (1, N(s)-1);
   }
-  else return t;
+  else if (s == "<nobracket>") return "";
+  return t;
+}
+
+tree
+downgrade_brackets (tree t) {
+  if (is_atomic (t)) return t;
+  int i, n= N(t);
+  tree r (t, n);
+  for (i=0; i<n; i++)
+    r[i]= downgrade_brackets (t[i]);
+  if (is_func (r, AROUND, 3)) {
+    tree lb= downgrade_bracket (r[0], false);
+    tree rb= downgrade_bracket (r[2], false);
+    r= concat (lb, r[1], rb);
+  }
+  if (is_func (r, VAR_AROUND, 3)) {
+    tree lb= downgrade_bracket (r[0], true);
+    tree rb= downgrade_bracket (r[2], true);
+    r= concat (tree (LEFT, lb), r[1], tree (RIGHT, rb));
+  }
+  if (is_func (r, BIG_AROUND, 2)) {
+    tree op= downgrade_bracket (r[0], true);
+    r= concat (tree (BIG, op), r[1]);
+  }
+  if (is_concat (r)) r= concat_recompose (concat_decompose (r));
+  return r;
 }

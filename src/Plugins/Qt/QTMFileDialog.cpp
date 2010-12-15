@@ -13,6 +13,12 @@
 #include <QPainter>
 #include <QLineEdit>
 #include <QIntValidator>
+#include <QMimeData>
+#include <QUrl>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDropEvent>
 #include "file.hpp"
 #include "sys_utils.hpp"
 #include "qt_utilities.hpp"
@@ -28,10 +34,41 @@ QTMFileDialog::QTMFileDialog (QWidget * parent, const QString & caption, const Q
   file= new QMyFileDialog (0, caption, directory, filter);
   hbox->addWidget (file);
   setLayout (hbox);
+  setAcceptDrops(true);
   connect(file, SIGNAL(accepted()), this, SLOT(accept()));
   connect(file, SIGNAL(finished(int)), this, SLOT(done(int)));
   connect(file, SIGNAL(rejected()), this, SLOT(reject()));
 }
+
+void QTMFileDialog::dragEnterEvent(QDragEnterEvent *event)
+{
+	event->acceptProposedAction();
+}
+
+void QTMFileDialog::dragMoveEvent(QDragMoveEvent *event)
+{
+	event->acceptProposedAction();
+}
+
+void QTMFileDialog::dropEvent(QDropEvent *event)
+{
+	const QMimeData *mimeData = event->mimeData();
+	
+	foreach (QString format, mimeData->formats()) {
+		if (format == "text/uri-list") {
+			file->selectFile(mimeData->urls().at(0).toLocalFile());
+			break;
+		}
+	}
+	
+	event->acceptProposedAction();
+}
+
+void QTMFileDialog::dragLeaveEvent(QDragLeaveEvent *event)
+{
+	event->accept();
+}
+
 
 static QWidget*
 simple_input (string s, QLineEdit* ledit, QWidget* parent= 0) {
@@ -41,7 +78,7 @@ simple_input (string s, QLineEdit* ledit, QWidget* parent= 0) {
 //  string in_lan= get_input_language ();
 //  string out_lan= get_output_language ();
 //  QLabel* label= new QLabel (to_qstring (tm_var_encode (translate (s, in_lan, out_lan))), parent);
-  QLabel* label= new QLabel (to_qstring_utf8 (qt_translate (s)), parent);
+  QLabel* label= new QLabel (to_qstring (qt_translate (s)), parent);
   layout->addWidget (label);
   layout->addWidget (ledit);
   widget->setLayout (layout);
@@ -61,14 +98,10 @@ QTMImagePreview::QTMImagePreview (QWidget* parent)
   vbox->addWidget (simple_input ("Width:", wid, this));
   hei= new QLineEdit (this);
   vbox->addWidget (simple_input ("Height:", hei, this));
-  leb= new QLineEdit (this);
-  vbox->addWidget (simple_input ("Left border:", leb, this));
-  lob= new QLineEdit (this);
-  vbox->addWidget (simple_input ("Lower border:", lob, this));
-  rib= new QLineEdit (this);
-  vbox->addWidget (simple_input ("Right border:", rib, this));
-  upb= new QLineEdit (this);
-  vbox->addWidget (simple_input ("Upper border:", upb, this));
+  xps= new QLineEdit (this);
+  vbox->addWidget (simple_input ("X-position:", xps, this));
+  yps= new QLineEdit (this);
+  vbox->addWidget (simple_input ("Y-position:", yps, this));
   vbox->addStretch ();
   vbox->addStretch ();
   setLayout (vbox);
@@ -80,13 +113,16 @@ QTMImagePreview::QTMImagePreview (QWidget* parent)
 void
 QTMImagePreview::setImage (const QString& file) {
   QImage img;
-  leb->setText ("");
-  lob->setText ("");
-  rib->setText ("");
-  upb->setText ("");
-  if (file.endsWith (".ps") || file.endsWith (".eps")  || file.endsWith (".pdf")) {
+  wid->setText ("");
+  hei->setText ("");
+  xps->setText ("");
+  yps->setText ("");
+
+  if (file.endsWith (".ps") ||
+      file.endsWith (".eps") ||
+      file.endsWith (".pdf")) {
     url temp= url_temp (".png");
-    url image_url= url_system (scm_unquote (from_qstring (file)));
+    url image_url= url_system (scm_unquote (from_qstring_utf8 (file)));
     int w_pt, h_pt;
     double w, h;
     image_size (image_url, w_pt, h_pt);
@@ -94,26 +130,24 @@ QTMImagePreview::setImage (const QString& file) {
       w= 98;
       h= h_pt*98/w_pt;
       if ((int)h < h) h= (int)h+1; else h= (int)h;
-    } else {
+    }
+    else {
       w= w_pt*98/h_pt;
       if ((int)w < w) w= (int)w+1; else w= (int)w;
       h= 98;
     }
-    wid->setText (to_qstring (as_string (w_pt) * "pt"));
-    hei->setText (to_qstring (as_string (h_pt) * "pt"));
     image_to_png (image_url, temp, w, h);
-    img.load (to_qstring (as_string (temp)));
+    img.load (utf8_to_qstring (as_string (temp)));
     remove (temp);
-  } else {
+  }
+  else {
     img.load (file);
     if (!img.isNull()) {
       wid->setText (QString::number (img.width ()) + "px");
       hei->setText (QString::number (img.height ()) + "px");
-    } else {
-      wid->setText ("");
-      hei->setText ("");
     }
   }
+
   if (img.isNull()) {
     QImage vide (100, 100, QImage::Format_RGB32);
     QPainter painter;
@@ -128,9 +162,9 @@ QTMImagePreview::setImage (const QString& file) {
     painter.drawRect (0, 0, 99, 99);
     painter.end ();
     image->setPixmap(QPixmap::fromImage(vide));
-  } else {
-    image->setPixmap(QPixmap::fromImage(img.scaled (98, 98, Qt::KeepAspectRatio, Qt::FastTransformation)));
   }
+  else
+    image->setPixmap (QPixmap::fromImage (img.scaled (98, 98, Qt::KeepAspectRatio, Qt::FastTransformation)));
 }
 
 QTMImageDialog::QTMImageDialog (QWidget* parent, const QString& caption, const QString& directory, const QString& filter)
@@ -146,10 +180,7 @@ QTMImageDialog::getParamsAsString () {
   string params;
   params << "\"" << from_qstring (preview->wid->text ()) << "\" ";
   params << "\"" << from_qstring (preview->hei->text ()) << "\" ";
-  params << "\"" << from_qstring (preview->leb->text ()) << "\" ";
-  params << "\"" << from_qstring (preview->lob->text ()) << "\" ";
-  params << "\"" << from_qstring (preview->rib->text ()) << "\" ";
-  params << "\"" << from_qstring (preview->upb->text ()) << "\"";
+  params << "\"" << from_qstring (preview->xps->text ()) << "\" ";
+  params << "\"" << from_qstring (preview->yps->text ()) << "\"";
   return params;
 }
-
