@@ -16,6 +16,7 @@
 #include "convert.hpp"
 #include "merge_sort.hpp"
 #include "drd_std.hpp"
+#include "language.hpp"
 
 tree texmacs_settings = tuple ();
 int  install_status   = 0;
@@ -242,9 +243,6 @@ init_env_vars () {
   (void) set_env_path ("TEXMACS_SECURE_PATH",
 		       get_env_path ("TEXMACS_SECURE_PATH") |
 		       "$TEXMACS_PATH:$TEXMACS_HOME_PATH");
-  (void) get_env_path ("TEXMACS_SYNTAX_PATH",
-		       "$TEXMACS_HOME_PATH/langs/mathematical/syntax" |
-		       url ("$TEXMACS_PATH/langs/mathematical/syntax"));
   (void) get_env_path ("TEXMACS_PATTERN_PATH",
 		       "$TEXMACS_HOME_PATH/misc/patterns" |
 		       url ("$TEXMACS_PATH/misc/patterns") |
@@ -375,6 +373,7 @@ setup_texmacs () {
 
 void
 init_texmacs () {
+  init_succession_status_table ();
   init_std_drd ();
   init_main_paths ();
   init_user_dirs ();

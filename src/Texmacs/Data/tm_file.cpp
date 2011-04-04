@@ -25,6 +25,7 @@ tm_data_rep::load_tree (url u, string fm) {
   string s, suf= suffix (u);
   string action= "load " * fm * " file";
   u= resolve (u);
+  set_file_focus (u);
   if (is_none (u) || load_string (u, s, false)) {
     tree vname= verbatim (as_string (u));
     set_message (concat ("Error: file ", vname, " not found"), action);
@@ -173,6 +174,7 @@ compute_env_and_drd (tree style) {
     if (ok) {
       env->patch_env (H);
       ok= drd->set_locals (t);
+      drd->set_environment (H);
     }
     if (!ok) {
       env->exec (tree (USE_PACKAGE, A (style)));
@@ -231,8 +233,11 @@ get_document_preamble (tree t) {
 drd_info
 get_document_drd (tree doc) {
   tree style= extract (doc, "style");
-  if (extract (doc, "TeXmacs") == "")
+  if (extract (doc, "TeXmacs") == "") {
+    if (the_drd->get_syntax (make_tree_label ("theorem")) != tree (UNINIT))
+      return the_drd;
     style= tree (TUPLE, "generic");
+  }
   //cout << "style= " << style << "\n";
   drd_info drd= get_style_drd (style);
   tree p= get_document_preamble (doc);

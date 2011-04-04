@@ -26,6 +26,8 @@ public:
   string                    current_string;
   hashmap<path,int>         current_start;
   hashmap<path,int>         current_end;
+  hashmap<path,int>         current_path_pos;
+  hashmap<int,path>         current_pos_path;
   C                         current_cursor;
   int                       current_hl_lan;
 
@@ -34,6 +36,8 @@ public:
   hashmap<D,tree>           current_production;
 
 protected:
+  void serialize_atomic (tree t, path p);
+  void serialize_compound (tree t, path p);
   void serialize (tree t, path p);
   void set_input (tree t);
   void set_cursor (path t_pos);

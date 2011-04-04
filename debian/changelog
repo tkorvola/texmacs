@@ -1,3 +1,10 @@
+texmacs (1:1.0.7.10-1) unstable; urgency=low
+
+  * New Upstream Release.
+  * Added gostscript to Build-Depends.  (Closes: #582228)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 04 Apr 2011 13:58:09 +0900
+
 texmacs (1:1.0.7.9-1) unstable; urgency=low
 
   * New Upstream Release.
