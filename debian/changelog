@@ -1,9 +1,24 @@
+texmacs (1:1.0.7.13-1) unstable; urgency=low
+
+  * New Upstream Release.
+  * Since 1.0.7 12, TeXmacs doesn't depends on TeX/LaTeX and it looks
+    TeXmacs now provides sufficients fonts.  This means there are many
+    duplication with texmacs-extra-fonts package.
+    So we set Conflicts with texmacs-extra-fonts in texmacs-common.
+    If you find any insufficiency, please let me know.
+  * TeXmacs is now built with qt-library by default so we add libqt4-dev
+    to Build-Depends.
+  * Stop to apply 12_mupad.dpatch because there is no misc/bundle/TeXmacs
+    anymore.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 26 Sep 2011 15:42:18 +0900
+
 texmacs (1:1.0.7.10-1) unstable; urgency=low
 
   * New Upstream Release.
   * Added gostscript to Build-Depends.  (Closes: #582228)
 
- -- Atsuhito KOHDA <kohda@debian.org>  Mon, 04 Apr 2011 13:58:09 +0900
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 04 Apr 2011 09:45:39 +0900
 
 texmacs (1:1.0.7.9-1) unstable; urgency=low
 

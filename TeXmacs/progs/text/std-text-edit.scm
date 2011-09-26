@@ -25,7 +25,8 @@
     (and-with t (tree-ref bt :down)
       (and (tree-is? bt 'document)
 	   (== (tree-index t) 0)
-	   (not (tree-in? t '(doc-data tmdoc-title)))))))
+	   (not (tree-in? t '(doc-data tmdoc-title)))
+           (not (style-has? "beamer-style"))))))
 
 (tm-define (document-propose-abstract?)
   (with bt (buffer-tree)
@@ -281,7 +282,7 @@
 
 (tm-define (make-bib style file-name)
   (:argument style "Bibliography style")
-  (:proposals style '("tm-plain" "tm-alpha" "tm-ieeetr" "tm-siam"))
+  (:proposals style '("tm-plain" "tm-alpha" "tm-acm" "tm-ieeetr" "tm-siam"))
   (:argument file-name "Bibliography file")
   (if (not (make-return-after))
       (insert (list 'bibliography "bib" style file-name '(document "")))))

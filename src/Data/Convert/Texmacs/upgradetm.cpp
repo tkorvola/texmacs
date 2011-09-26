@@ -1385,7 +1385,8 @@ upgrade_project (tree t) {
 static tree
 upgrade_title (tree t, tree& params) {
   if (is_atomic (t)) return t;
-  else if (is_func (t, APPLY, 2)) {
+  else if (is_func (t, APPLY, 2) ||
+           is_func (t, EXPAND, 2)) {
     if (t[0] == "title") { params[0]= t[1]; return ""; }
     if (t[0] == "author") { params[1]= t[1]; return ""; }
     if (t[0] == "address") { params[2]= t[1]; return ""; }
@@ -1395,7 +1396,10 @@ upgrade_title (tree t, tree& params) {
     if (t[0] == "keywords") { params[6]= t[1]; return ""; }
     if (t[0] == "subjclass") { params[7]= t[1]; return ""; }
     if (t[0] == "classification") { params[8]= t[1]; return ""; }
-    return t;
+  }
+  else if (is_func (t, APPLY, 3) ||
+           is_func (t, EXPAND, 3)) {
+    if (t[0] == "subjclass*") { params[7]= t[2]; return ""; }
   }
   else if ((t == tree (APPLY, "maketitle")) ||
 	   (t == tree (EXPAND, "maketitle")))
@@ -1417,13 +1421,12 @@ upgrade_title (tree t, tree& params) {
       doc << tree (EXPAND, "title-date", tree (_DATE, ""));
       return tree (EXPAND, "make-title", doc);
     }
-  else {
-    int i, n= N(t);
-    tree r (t, n);
-    for (i=0; i<n; i++)
-      r[i]= upgrade_title (t[i], params);
-    return r;
-  }
+
+  int i, n= N(t);
+  tree r (t, n);
+  for (i=0; i<n; i++)
+    r[i]= upgrade_title (t[i], params);
+  return r;
 }
 
 static tree
@@ -3146,6 +3149,8 @@ upgrade_algorithm (tree t, bool flag= true) {
     return compound ("algorithm-body", upgrade_algorithm (t[0]));
   else if (is_compound (t, "pile", 1))
     return compound ("tabbed", upgrade_algorithm (t[0]));
+  else if (is_compound (t, "scm-fragment", 1))
+    return compound ("scm-code", upgrade_algorithm (t[0]));
   else if (is_compound (t, "scheme-fragment", 1))
     return compound ("scm-code", upgrade_algorithm (t[0]));
   else if (is_compound (t, "mmx-fragment", 1))
@@ -3209,6 +3214,109 @@ upgrade_math_ops (tree t) {
 }
 
 /******************************************************************************
+* Cleaning spurious spaces in the document
+******************************************************************************/
+
+static bool
+only_spaces (string s) {
+  for (int i=0; i<N(s); i++)
+    if (s[i] != ' ') return false;
+  return true;
+}
+
+static bool
+eat_spaces (tree t, bool after) {
+  (void) after;
+  if (is_atomic (t)) return false;
+  return
+    is_compound (t, "hide-preamble") ||
+    is_compound (t, "doc-data") ||
+    is_compound (t, "abstract") ||
+    is_compound (t, "bibliography") ||
+    is_compound (t, "bibitem") ||
+    is_compound (t, "bibitem*");
+}
+
+static tree
+clean_spaces (tree t) {
+  if (is_atomic (t)) return t;
+  int i, n= N(t);
+  tree r (t, n);
+  for (i=0; i<n; i++)
+    r[i]= clean_spaces (t[i]);
+  if (!is_func (r, CONCAT)) return r;
+  t= r;
+  r= tree (CONCAT);
+  for (i=0; i<n; i++)
+    if (!is_atomic (t[i])) r << t[i];
+    else {
+      string s= t[i]->label;
+      if (i>0 && eat_spaces (t[i-1], true))
+        while (starts (s, " ")) s= s (1, N(s));
+      if (i<N(t)-1 && eat_spaces (t[i+1], false))
+        while (ends (s, " ")) s= s (0, N(s)-1);
+      if (s != "") r << tree (s);
+    }
+  if (N(r) == 0) return "";
+  if (N(r) == 1) return r[0];
+  return r;
+}
+
+/******************************************************************************
+* Cleaning the document header
+******************************************************************************/
+
+static tree
+search_header_tag (tree t, string which, tree& h) {
+  if (is_compound (t, which)) {
+    h << t;
+    return "";
+  }
+  if (is_func (t, DOCUMENT)) {
+    tree r (DOCUMENT);
+    for (int i=0; i<N(t); i++) {
+      if (is_compound (t[i], which)) h << t[i];
+      else if (is_func (t[i], SURROUND, 3)) {
+        tree x= search_header_tag (t[i], which, h);
+        if (x != "") r << x;
+      }
+      else r << t[i];
+    }
+    return r;
+  }
+  if (is_func (t, SURROUND, 3)) {
+    tree r (SURROUND, 3);
+    r[0]= search_header_tag (t[0], which, h);
+    r[2]= search_header_tag (t[2], which, h);
+    r[1]= search_header_tag (t[1], which, h);
+    if (r[0] == "" && r[1] == "") r= r[2];
+    else if (r[0] == "" && r[2] == "") r= r[1];
+    else if (r[1] == "" && r[2] == "") r= r[0];
+    return r;
+  }
+  return t;
+}
+
+tree
+clean_header (tree t) {
+  if (!is_func (t, DOCUMENT)) return t;
+  tree r        (DOCUMENT);
+  tree preamble (DOCUMENT);
+  tree title    (DOCUMENT);
+  tree abstract (DOCUMENT);
+  t= search_header_tag (t, "hide-preamble", preamble);
+  t= search_header_tag (t, "doc-data", title);
+  t= search_header_tag (t, "abstract", abstract);
+  while (N(t) > 0 && is_atomic (t[0]) && only_spaces (t[0]->label))
+    t= t (1, N(t));
+  r << A (preamble);
+  r << A (title);
+  r << A (abstract);
+  r << A (t);
+  return r;
+}
+
+/******************************************************************************
 * Upgrade from previous versions
 ******************************************************************************/
 
@@ -3245,6 +3353,8 @@ upgrade_tex (tree t) {
   t= move_brackets (t);
   t= upgrade_image (t);
   t= upgrade_math_ops (t);
+  t= clean_spaces (t);
+  t= clean_header (t);
   upgrade_tex_flag= false;
   return t;
 }
@@ -3252,6 +3362,7 @@ upgrade_tex (tree t) {
 tree
 upgrade_mathml (tree t) {
   t= upgrade_brackets (t, "math");
+  t= downgrade_big (t);
   return t;
 }
 
@@ -3365,6 +3476,8 @@ upgrade (tree t, string version) {
       t= upgrade_algorithm (t, false);
     t= upgrade_math_ops (t);
   }
+  if (version_inf_eq (version, "1.0.7.10"))
+    t= downgrade_big (t);
   if (is_non_style_document (t))
     t= automatic_correct (t, version);
   return t;
