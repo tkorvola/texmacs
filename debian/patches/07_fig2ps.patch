@@ -1,0 +1,18 @@
+#! /bin/sh -e
+## 07_fig2ps.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: fig2ps from the fig2ps package writes to standard output,
+## DP: instead of to the file given as second argument
+
+--- TeXmacs-1.0.6.1-src/TeXmacs/progs/convert/images/init-images.scm	2006-05-12 22:23:09.000000000 +0200
++++ texmacs-1.0.6.1/TeXmacs/progs/convert/images/init-images.scm	2006-05-12 22:21:23.000000000 +0200
+@@ -36,7 +36,7 @@
+   (:suffix "fig"))
+ 
+ (converter xfig-file postscript-file
+-  (:shell "fig2ps" from to))
++  (:shell "/usr/lib/texmacs/TeXmacs/bin/fig2ps" from to))
+ 
+ (define-format xmgrace
+   (:name "Xmgrace")

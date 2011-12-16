@@ -343,6 +343,9 @@ concater_rep::typeset (tree t, path ip) {
   case BIG:
     typeset_bigop (t, ip);
     break;
+  case LONG_ARROW:
+    typeset_long_arrow (t, ip);
+    break;
   case LPRIME:
     typeset_lprime (t, ip);
     break;
@@ -679,6 +682,9 @@ concater_rep::typeset (tree t, path ip) {
     break;
   case TEXT_AT:
     typeset_text_at (t, ip);
+    break;
+  case MATH_AT:
+    typeset_math_at (t, ip);
     break;
   case _POINT:
     typeset_point (t, ip);

@@ -2,7 +2,7 @@
 
 include /usr/share/cdbs/1/class/autotools.mk
 include /usr/share/cdbs/1/rules/debhelper.mk
-include /usr/share/cdbs/1/rules/dpatch.mk
+include /usr/share/cdbs/1/rules/patchsys-quilt.mk
 include /usr/share/cdbs/1/class/gnome.mk
 
 DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man
@@ -31,9 +31,13 @@ binary-post-install/texmacs-common::
 	cp debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/images/TeXmacs.svg debian/texmacs-common/usr/share/pixmaps/
 
 	rm debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/LICENSE \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/LATEX_LICENSE \
 	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
-
+	rm debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/type1/.*DS* \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/type1/math/.*DS* \
+	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/fricas/progs/._*
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
 
 	ln -s ../../../pixmaps/texmacs debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps

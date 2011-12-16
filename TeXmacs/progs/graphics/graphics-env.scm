@@ -13,9 +13,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (graphics graphics-env)
-  (:use (utils library cursor) (utils library tree)
-	(kernel texmacs tm-states)
-	(graphics graphics-utils)))
+  (:use (graphics graphics-utils)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; State variables & history for the current graphics context
@@ -28,6 +26,7 @@
 	  (current-graphical-object #f)
 	  (choosing #f)
 	  (sticky-point #f)
+	  (dragging-create? #f)
 	  (leftclick-waiting #f)
 	  (current-point-no #f)
 	  (current-edge-sel? #f)
@@ -91,6 +90,7 @@
     (state-set! st 'current-graphical-object (get-graphical-object))
     (state-set! st 'choosing choosing)
     (state-set! st 'sticky-point sticky-point)
+    (state-set! st 'dragging-create? dragging-create?)
     (state-set! st 'leftclick-waiting leftclick-waiting)
     (state-set! st 'current-obj current-obj)
     (state-set! st 'current-point-no current-point-no)
@@ -116,6 +116,7 @@
 	(graphics-decorations-reset)))
   (set! choosing (state-ref st 'choosing))
   (set! sticky-point (state-ref st 'sticky-point))
+  (set! dragging-create? (state-ref st 'dragging-create?))
   (set! leftclick-waiting (state-ref st 'leftclick-waiting))
   (set! current-obj (state-ref st 'current-obj))
   (set! current-point-no (state-ref st 'current-point-no))
@@ -184,6 +185,7 @@
   (graphics-decorations-reset)
   (set! choosing #f)
   (set! sticky-point #f)
+  (set! dragging-create? #f)
   (set! leftclick-waiting #f)
   (set! current-obj #f)
   (set! current-point-no #f)
@@ -292,7 +294,7 @@
   (with res (tree->stree (graphical-select-area x1 y1 x2 y2))
    ;(display* "res=" res "\n")
     (set! res (filter-graphical-select res #f #f))
-    (foreach (e res)
+    (for (e res)
        (set! l (cons (graphics-path (car e)) l))
     )
     (reverse (list-remove-duplicates l))))
@@ -375,18 +377,6 @@
 
 (hash-set! define-option-table :state-slots define-option-state-slots)
 
-;(define-public-macro (tmdefine head . body)
-;  (with st #f
-;    (foreach-cons (c body)
-;      (with i (car c)
-;        (if (and (pair? i) (eq? (car i) ':state))
-;            (set! st c)))
-;    )
-;    (if st
-;    (begin
-;      (set-car! st `(with-state-by-name ,(cadar st) . ,(cdr st)))
-;      (set-cdr! st '()))))
-;  `(tm-define ,head . ,body))
 
 ;; Graphics context [reset]
 (define current-cursor #f)
@@ -462,6 +452,7 @@
 	      (graphics-decorations-reset))
 	  (set! choosing #f)
 	  (set! sticky-point #f)
+	  (set! dragging-create? #f)
 	  (set! current-point-no #f)
 	  (set! graphics-undo-enabled #t)
 	  (set! remove-undo-mark? #f)

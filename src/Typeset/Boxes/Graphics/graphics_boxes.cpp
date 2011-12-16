@@ -12,6 +12,7 @@
 #include "env.hpp"
 #include "Boxes/graphics.hpp"
 #include "Boxes/composite.hpp"
+#include "Boxes/construct.hpp"
 #include "Graphics/math_util.hpp"
 
 /******************************************************************************
@@ -33,6 +34,7 @@ struct graphics_box_rep: public composite_box_rep {
   void post_display (renderer &ren);
   int reindex (int i, int item, int n);
   virtual int find_child (SI x, SI y, SI delta, bool force);
+  gr_selections graphical_select (SI x, SI y, SI dist);
   gr_selections graphical_select (SI x1, SI y1, SI x2, SI y2);
 };
 
@@ -94,30 +96,39 @@ graphics_box_rep::find_child (SI x, SI y, SI delta, bool force) {
   for (i=0; i<n; i++)
     if (distance (i, x, y, delta)==0) {
       tree ty= (tree)bs[i];
-      if ((bs[i]->accessible () || force)
-       && is_tuple (ty) && ty[0]=="textat")
+      if ((bs[i]->accessible () || force) && is_tuple (ty) && ty[0]=="text-at")
         return i;
     }
   return m;
 }
 
-gr_selections
-graphics_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
-  gr_selections res;
-  int i, n= subnr();
-  for (i=0; i<n; i++)
-    res << bs[i]->graphical_select (x1- sx(i), y1- sy(i),
-				    x2- sx(i), y2- sy(i));
-  return res;
-}
 /*NOTE: It seems that the dimensions of the boxes that inherit from
   composite_box are not calculated correctly (namely : one can find
   points inside the box that are outside the rectangle (x1, y1, x2, y2)
   that defines the border of the box). As a consequence, we use a traversal
   routine that doesn't tests contains_rectangle(). When this problem
   will have been corrected, the method of composite_box should work,
-  and consequently, its more specific implementation above should be
+  and consequently, its more specific implementation below should be
   removed (this is the same in concat_boxes and stack_boxes). */
+
+gr_selections
+graphics_box_rep::graphical_select (SI x, SI y, SI dist) {
+  gr_selections res;
+  int i, n= subnr();
+  for (i=n-1; i>=0; i--)
+    res << bs[i]->graphical_select (x- sx(i), y- sy(i), dist);
+  return res;
+}
+
+gr_selections
+graphics_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
+  gr_selections res;
+  int i, n= subnr();
+  for (i=n-1; i>=0; i--)
+    res << bs[i]->graphical_select (x1- sx(i), y1- sy(i),
+				    x2- sx(i), y2- sy(i));
+  return res;
+}
 
 /******************************************************************************
 * Group boxes
@@ -140,6 +151,7 @@ graphics_group_box_rep::graphical_select (SI x, SI y, SI dist) {
   gr_selections res;
   if (graphical_distance (x, y) <= dist) {
     gr_selection gs;
+    gs->type= "group";
     gs->dist= graphical_distance (x, y);
   //gs->p= point (x, y); // The cursor moves freely inside the box
     gs->cp << reverse (path (0, ip));
@@ -155,6 +167,7 @@ graphics_group_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
   gr_selections res;
   if (in_rectangle (x1, y1, x2, y2)) {
     gr_selection gs;
+    gs->type= "group";
     gs->dist= graphical_distance (x1, y1);
     gs->cp << reverse (path (0, ip));
     gs->pts= array<point> (0);
@@ -207,6 +220,7 @@ point_box_rep::graphical_select (SI x, SI y, SI dist) {
   gr_selections res;
   if (graphical_distance (x, y) <= dist) {
     gr_selection gs;
+    gs->type= "point";
     gs->dist= graphical_distance (x, y);
     gs->p= p;
     gs->cp << reverse (path (0, ip));
@@ -377,6 +391,7 @@ curve_box_rep::graphical_select (SI x, SI y, SI dist) {
       SI n= (SI)norm (p - pts[i]);
       if (n <= dist) {
 	gr_selection gs;
+	gs->type= "curve-handle";
 	gs->dist= n;
 	gs->p= pts[i];
 	gs->cp << reverse (paths[i]);
@@ -397,6 +412,7 @@ curve_box_rep::graphical_select (SI x, SI y, SI dist) {
 	SI n= (SI)norm (p - p2);
 	if (n <= dist) {
 	  gr_selection gs;
+	  gs->type= "curve-point";
 	  gs->dist= n;
 	  gs->p= p2;
 	  gs->cp << reverse (paths[i]);
@@ -417,6 +433,7 @@ curve_box_rep::graphical_select (SI x1, SI y1, SI x2, SI y2) {
   gr_selections res;
   if (in_rectangle (x1, y1, x2, y2)) {
     gr_selection gs;
+    gs->type= "curve";
     gs->dist= graphical_distance (x1, y1);
     gs->cp << reverse (path (0, ip));
     gs->pts= array<point> (0);
@@ -597,7 +614,9 @@ box
 graphics_box (
   path ip, array<box> bs, frame f, grid g, point lim1, point lim2)
 {
-  return tm_new<graphics_box_rep> (ip, bs, f, g, lim1, lim2);
+  box r= tm_new<graphics_box_rep> (ip, bs, f, g, lim1, lim2);
+  if (r->x1 != 0) r= move_box (ip, r, -r->x1, 0);
+  return r;
 }
 
 box
@@ -618,5 +637,5 @@ curve_box (path ip, curve c, SI width, color col,
   array<box> arrows)
 {
   return tm_new<curve_box_rep> (ip, c, width, col,
-			    style, style_unit, fill, fill_col, arrows);
+                                style, style_unit, fill, fill_col, arrows);
 }

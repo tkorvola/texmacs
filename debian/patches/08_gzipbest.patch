@@ -1,0 +1,18 @@
+#! /bin/sh -e
+## 08_gzipbest.dpatch by Ralf Treinen <treinen@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: use gzip with maximal compression level
+## DP: Updated for 1.0.7.9 by Atsuhito Kohda :2011-1-26(Wed)
+
+--- texmacs-1.0.7.9/Makefile.in.orig	2004-01-13 21:00:38.000000000 +0100
++++ texmacs-1.0.7.9/Makefile.in	2004-04-04 19:16:33.000000000 +0200
+@@ -38,7 +38,7 @@
+ MV = mv -f
+ LN = ln -f
+ CHMOD = @CONFIG_CHMOD@
+-GZIP = gzip -f
++GZIP = gzip -f --best
+ STRIP = @CONFIG_STRIP@
+ TOUCH = touch
+ 

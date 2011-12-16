@@ -189,8 +189,15 @@
   (declare-visited declare_visited (void string))
   (has-been-visited? has_been_visited (bool string))
 
+  (graphics-set set_graphical_value (void content content))
+  (graphics-has? has_graphical_value (bool content))
+  (graphics-ref get_graphical_value (tree content))
+  (graphics-needs-update? graphics_needs_update (bool))
+  (graphics-notify-update graphics_notify_update (void content))
+
   ;; routines for strings
   (string-number? is_double (bool string))
+  (string-occurs? occurs (bool string string))
   (string-search-forwards search_forwards (int string int string))
   (string-search-backwards search_backwards (int string int string))
   (string-replace replace (string string string string))
@@ -267,6 +274,7 @@
   (url-any url_wildcard (url))
   (url-wildcard url_wildcard (url string))
   (url-parent url_parent (url))
+  (url-ancestor url_ancestor (url))
   (url-append url_concat (url url url))
   (url-or url_or (url url url))
   (url->string as_string (string url))
@@ -275,6 +283,7 @@
   (url-concat? is_concat (bool url))
   (url-or? is_or (bool url))
   (url-ref url_ref (url url int))
+  (url-head head (url url))
   (url-tail tail (url url))
   (url-suffix suffix (string url))
   (url-glue glue (url url string))

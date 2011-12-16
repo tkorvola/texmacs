@@ -1,0 +1,39 @@
+#! /bin/sh 
+## ipa.dpatch by Atsuhito Kohda <kohda AT debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: replace "ipa" fonts to "ttf-japanese-mincho/-gothic" fonts
+## DP: because ipa fonts are not in Debian and ttf-japanese-mincho/-gothic
+## DP: are more robust/reasonable candidates. 
+
+--- texmacs-1.0.7.2.orig/TeXmacs/progs/fonts/fonts-truetype.scm
++++ texmacs-1.0.7.2/TeXmacs/progs/fonts/fonts-truetype.scm
+@@ -68,6 +68,8 @@
+     ((batang $v $a $b $s $d) (unicode Batang $s $d))
+     ((fireflysung $v $a $b $s $d) (unicode fireflysung $s $d))
+     ((gulim $v $a $b $s $d) (unicode Gulim $s $d))
++    ((jpns $v bold $b $s $d) (unicode ttf-japanese-gothic $s $d))
++    ((jpns $v $a $b $s $d) (unicode ttf-japanese-mincho $s $d))
+     ((ipa ss $a $b $s $d) (unicode ipagui $s $d))
+     ((ipa $v bold proportional $s $d) (unicode ipagp $s $d))
+     ((ipa $v bold $b $s $d) (unicode ipag $s $d))
+--- texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm.orig	2009-06-04 16:25:22.000000000 +0900
++++ texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm	2009-06-04 16:28:24.000000000 +0900
+@@ -144,6 +144,8 @@
+ 		  ("Hiragino Kaku" (make-with "font" "kaku")))
+ 	      (if (font-exists-in-tt? "ipam")
+ 		  ("Ipa" (make-with "font" "ipa")))
++	      (if (font-exists-in-tt? "ttf-japanese-mincho")
++		  ("Japanese" (make-with "font" "jpns")))
+ 	      (if (font-exists-in-tt? "kochi-mincho")
+ 		  ("Kochi" (make-with "font" "kochi")))
+ 	      (if (font-exists-in-tt? "儷黑 Pro")
+--- texmacs-1.0.7.2.orig/TeXmacs/progs/fonts/fonts-composite.scm
++++ texmacs-1.0.7.2/TeXmacs/progs/fonts/fonts-composite.scm
+@@ -37,5 +37,5 @@
+ 	       (negate (virtual negate $s $d))
+ 	       (misc (virtual misc $s $d))
+ 	       (hangul (unbatang $v $a $b $s $d))
+-	       (oriental (ipa $v $a $b $s $d))
++	       (oriental (jpns $v $a $b $s $d))
+ 	       (any (roman $v $a $b $s $d))))))

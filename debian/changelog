@@ -1,3 +1,12 @@
+texmacs (1:1.0.7.14-1) unstable; urgency=low
+
+  * New Upstream Release.
+  * Converted from dpatch to quilt.  Thanks to lintian.  Also cleaned up
+    some lintian warnings.
+  * Added README.source and updated 01_american.patch and 08_gzipbest.patch
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Fri, 16 Dec 2011 09:22:46 +0900
+
 texmacs (1:1.0.7.13-1) unstable; urgency=low
 
   * New Upstream Release.

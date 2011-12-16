@@ -50,7 +50,7 @@ edit_interface_rep::edit_interface_rep ():
   message_l (""), message_r (""), last_l (""), last_r (""),
   sfactor (sv->get_default_shrinking_factor ()),
   pixel (sfactor*PIXEL), copy_always (),
-  last_click (0), last_x (0), last_y (0), dragging (false),
+  last_x (0), last_y (0),
   made_selection (false), table_selection (false),
   oc (0, 0), temp_invalid_cursor (false),
   shadow (NULL), stored (NULL),
@@ -321,7 +321,7 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
            is_func (st, ROW) || is_func (st, TFORMAT) ||
            is_graphical (st) ||
            (is_func (st, WITH) && is_graphical (st[N(st)-1])) ||
-           (is_func (st, WITH) && is_func (st[N(st)-1], TEXT_AT)) ||
+           (is_func (st, WITH) && is_graphical_text (st[N(st)-1])) ||
            (is_compound (st, "math", 1) &&
             is_compound (subtree (et, path_up (p)), "input")))
     compute_env_rects (path_up (p), rs, recurse);

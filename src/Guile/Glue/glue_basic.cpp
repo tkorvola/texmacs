@@ -2073,6 +2073,69 @@ tmg_has_been_visitedP (SCM arg1) {
 }
 
 SCM
+tmg_graphics_set (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "graphics-set");
+  SCM_ASSERT_CONTENT (arg2, SCM_ARG2, "graphics-set");
+
+  content in1= scm_to_content (arg1);
+  content in2= scm_to_content (arg2);
+
+  // SCM_DEFER_INTS;
+  set_graphical_value (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_graphics_hasP (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "graphics-has?");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= has_graphical_value (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_graphics_ref (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "graphics-ref");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  tree out= get_graphical_value (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_graphics_needs_updateP () {
+  // SCM_DEFER_INTS;
+  bool out= graphics_needs_update ();
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_graphics_notify_update (SCM arg1) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "graphics-notify-update");
+
+  content in1= scm_to_content (arg1);
+
+  // SCM_DEFER_INTS;
+  graphics_notify_update (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_string_numberP (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-number?");
 
@@ -2080,6 +2143,21 @@ tmg_string_numberP (SCM arg1) {
 
   // SCM_DEFER_INTS;
   bool out= is_double (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_string_occursP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-occurs?");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "string-occurs?");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= occurs (in1, in2);
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
@@ -3032,6 +3110,15 @@ tmg_url_parent () {
 }
 
 SCM
+tmg_url_ancestor () {
+  // SCM_DEFER_INTS;
+  url out= url_ancestor ();
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
+}
+
+SCM
 tmg_url_append (SCM arg1, SCM arg2) {
   SCM_ASSERT_URL (arg1, SCM_ARG1, "url-append");
   SCM_ASSERT_URL (arg2, SCM_ARG2, "url-append");
@@ -3136,6 +3223,19 @@ tmg_url_ref (SCM arg1, SCM arg2) {
 
   // SCM_DEFER_INTS;
   url out= url_ref (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
+}
+
+SCM
+tmg_url_head (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "url-head");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  url out= head (in1);
   // SCM_ALLOW_INTS;
 
   return url_to_scm (out);
@@ -5126,7 +5226,13 @@ initialize_glue_basic () {
   scm_new_procedure ("set-locus-rendering", (FN) tmg_set_locus_rendering, 2, 0, 0);
   scm_new_procedure ("declare-visited", (FN) tmg_declare_visited, 1, 0, 0);
   scm_new_procedure ("has-been-visited?", (FN) tmg_has_been_visitedP, 1, 0, 0);
+  scm_new_procedure ("graphics-set", (FN) tmg_graphics_set, 2, 0, 0);
+  scm_new_procedure ("graphics-has?", (FN) tmg_graphics_hasP, 1, 0, 0);
+  scm_new_procedure ("graphics-ref", (FN) tmg_graphics_ref, 1, 0, 0);
+  scm_new_procedure ("graphics-needs-update?", (FN) tmg_graphics_needs_updateP, 0, 0, 0);
+  scm_new_procedure ("graphics-notify-update", (FN) tmg_graphics_notify_update, 1, 0, 0);
   scm_new_procedure ("string-number?", (FN) tmg_string_numberP, 1, 0, 0);
+  scm_new_procedure ("string-occurs?", (FN) tmg_string_occursP, 2, 0, 0);
   scm_new_procedure ("string-search-forwards", (FN) tmg_string_search_forwards, 3, 0, 0);
   scm_new_procedure ("string-search-backwards", (FN) tmg_string_search_backwards, 3, 0, 0);
   scm_new_procedure ("string-replace", (FN) tmg_string_replace, 3, 0, 0);
@@ -5195,6 +5301,7 @@ initialize_glue_basic () {
   scm_new_procedure ("url-any", (FN) tmg_url_any, 0, 0, 0);
   scm_new_procedure ("url-wildcard", (FN) tmg_url_wildcard, 1, 0, 0);
   scm_new_procedure ("url-parent", (FN) tmg_url_parent, 0, 0, 0);
+  scm_new_procedure ("url-ancestor", (FN) tmg_url_ancestor, 0, 0, 0);
   scm_new_procedure ("url-append", (FN) tmg_url_append, 2, 0, 0);
   scm_new_procedure ("url-or", (FN) tmg_url_or, 2, 0, 0);
   scm_new_procedure ("url->string", (FN) tmg_url_2string, 1, 0, 0);
@@ -5203,6 +5310,7 @@ initialize_glue_basic () {
   scm_new_procedure ("url-concat?", (FN) tmg_url_concatP, 1, 0, 0);
   scm_new_procedure ("url-or?", (FN) tmg_url_orP, 1, 0, 0);
   scm_new_procedure ("url-ref", (FN) tmg_url_ref, 2, 0, 0);
+  scm_new_procedure ("url-head", (FN) tmg_url_head, 1, 0, 0);
   scm_new_procedure ("url-tail", (FN) tmg_url_tail, 1, 0, 0);
   scm_new_procedure ("url-suffix", (FN) tmg_url_suffix, 1, 0, 0);
   scm_new_procedure ("url-glue", (FN) tmg_url_glue, 2, 0, 0);

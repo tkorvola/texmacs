@@ -1,0 +1,28 @@
+#! /bin/sh
+## 11-desktop-file.dpatch by  <rvb@debian.org>
+##
+## All lines beginning with `## DP:' are a description of the patch.
+## DP: No description.
+
+--- texmacs-1.0.6.orig/TeXmacs/misc/mime/texmacs.desktop
++++ texmacs-1.0.6/TeXmacs/misc/mime/texmacs.desktop
+@@ -1,13 +1,13 @@
+ [Desktop Entry]
+-Name=GNU TeXmacs
++Version=1.0
++Encoding=UTF-8
++Name=GNU TeXmacs Editor
++GenericName=TeXmacs Editor
+ Comment=A structured wysiwyg scientific text editor
+-BinaryPattern=texmacs
+-Protocols=
+ MimeType=text/x-texmacs;text/plain;text/x-tex;
+ Exec=texmacs %f
+ Icon=TeXmacs
+-TerminalOptions=
+ Path=
+ Type=Application
+-Terminal=0
+-MapNotify=false
++Terminal=false
++Categories=Application;Science;Utility;
