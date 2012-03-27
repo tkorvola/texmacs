@@ -35,7 +35,7 @@ binary-post-install/texmacs-common::
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/LATEX_LICENSE \
 	   debian/texmacs-common/usr/share/pixmaps/texmacs/LICENSE \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/octave/doc/COPYING
-	rm debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/type1/.*DS* \
+#	rm debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/type1/.*DS* \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/fonts/type1/math/.*DS* \
 	   debian/texmacs-common/usr/share/texmacs/TeXmacs/plugins/fricas/progs/._*
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common

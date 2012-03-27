@@ -1,0 +1,60 @@
+Index: src/Plugins/Qt/QTMMenuHelper.cpp
+===================================================================
+--- src/Plugins/Qt/QTMMenuHelper.cpp	(revision 5071)
++++ src/Plugins/Qt/QTMMenuHelper.cpp	(working copy)
+@@ -13,7 +13,7 @@
+ 
+ #include "qt_gui.hpp"
+ #include "qt_utilities.hpp"
+-#include "Scheme/object.hpp"
++#include "scheme.hpp"
+ 
+ 
+ //////////////////////////////// QTMCommand ////////////////////////////////////
+Index: src/makefile.in
+===================================================================
+--- src/makefile.in	(revision 5071)
++++ src/makefile.in	(working copy)
+@@ -284,9 +284,9 @@
+ $(kernel_obj): Objects/%.o: %.cpp
+ 	$(call cxx_incl,$(kernel_incl))
+ $(data_obj): Objects/%.o: %.cpp
+-	$(call cxx_incl,$(data_incl) -I$(tmsrc)/include $(CXXGUILE))
++	$(call cxx_incl,$(data_incl) -I$(tmsrc)/include)
+ $(edit_obj): Objects/%.o: %.cpp
+-	$(call cxx_incl,$(edit_incl) $(CXXGUILE))
++	$(call cxx_incl,$(edit_incl))
+ $(scheme_obj): Objects/%.o: %.cpp
+ 	$(call cxx_incl,$(scheme_incl) $(CXXGUILE))
+ $(graphics_obj): Objects/%.o: %.cpp
+@@ -300,7 +300,7 @@
+ $(os_obj): Objects/%.o: %.cpp
+ 	$(call cxx_incl,$(os_incl))
+ $(qt_obj): Objects/%.o: %.cpp
+-	$(call cxx_incl,$(qt_incl) $(CXXQT) $(CXXGUILE))
++	$(call cxx_incl,$(qt_incl) $(CXXQT))
+ $(moc_obj): Objects/%.o: ./Plugins/Qt/%.cpp
+ 	$(call cxx_incl,$(qt_incl) $(CXXQT))
+ $(gs_obj): Objects/%.o: %.cpp
+@@ -310,7 +310,7 @@
+ $(cocoa_mm_obj): Objects/%.o: %.mm
+ 	$(call cxx_incl,$(cocoa_incl) $(CXXCOCOA))
+ $(texmacs_obj): Objects/%.o: %.cpp
+-	$(call cxx_incl,$(texmacs_incl) $(CXXGUILE))
++	$(call cxx_incl,$(texmacs_incl))
+ $(typeset_obj): Objects/%.o: %.cpp
+ 	$(call cxx_incl,$(typeset_incl))
+ $(style_obj): Objects/%.o: %.cpp
+Index: src/Data/Document/new_style.hpp
+===================================================================
+--- src/Data/Document/new_style.hpp	(revision 5071)
++++ src/Data/Document/new_style.hpp	(working copy)
+@@ -12,7 +12,7 @@
+ #ifndef NEW_STYLE_H
+ #define NEW_STYLE_H
+ #include "drd_std.hpp"
+-#include "Scheme/object.hpp"
++#include "scheme.hpp"
+ 
+ void style_invalidate_cache ();
+ void style_set_cache (tree style, hashmap<string,tree> H, tree t);

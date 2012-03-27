@@ -50,7 +50,7 @@
     (set-aux-buffer name name doc)))
 
 (tm-define (build-locus-page)
-  (let* ((name (string-append (get-abbr-buffer) " - loci"))
+  (let* ((name (string-append (buffer-get-short-name (this-buffer)) " - loci"))
 	 (style (tree->stree (get-style-tree)))
 	 (l (tree-search (buffer-tree) (cut tm-func? <> 'locus))))
     (build-locus-page-sub name style l #t)))
@@ -61,14 +61,18 @@
   (let* ((env-l (map string->symbol (string-tokenize-comma env)))
 	 (pred-l (map (lambda (tag) (cut tm-func? <> tag)) env-l))
 	 (l (append-map (cut tree-search (buffer-tree) <>) pred-l)))
-    (dialogue
-      (if (and (not (locified? l))
-	       (dialogue-confirm? "Locify environments?" #f))
-	  (locify l))
-      (let* ((name (string-append (get-abbr-buffer) " - " env))
-	     (style (tree->stree (get-style-tree)))
-	     (r (filter-map environment->locus l)))
-	(delayed (:pause 25) (build-locus-page-sub name style r #f))))))
+    (with cont
+	(lambda ()
+	  (let* ((name (string-append (buffer-get-short-name (this-buffer))
+                                      " - " env))
+		 (style (tree->stree (get-style-tree)))
+		 (r (filter-map environment->locus l)))
+	    (delayed (:pause 25) (build-locus-page-sub name style r #f))))
+      (if (locified? l) (cont)
+	  (user-confirm "Locify environments?" #f 
+	    (lambda (answ) 
+	      (if answ (locify l))
+	      (cont)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Constellation page

@@ -21,13 +21,25 @@ LIBTOOL    := $(shell glibtool --help >/dev/null 2>&1 && echo g)libtool
 LIBTOOLIZE := $(shell glibtoolize --help >/dev/null 2>&1 && echo g)libtoolize
 PATCH      := $(shell gpatch --help >/dev/null 2>&1 && echo g)patch
 SED        := $(shell gsed --help >/dev/null 2>&1 && echo g)sed
-VERSION    := $(shell $(SED) -n 's,^.*<span id="latest-version">\([^<]*\)</span>.*$$,\1,p' '$(TOP_DIR)/doc/index.html')
+VERSION    := 0.1
+#VERSION    := $(shell $(SED) -n 's,^.*<span id="latest-version">\([^<]*\)</span>.*$$,\1,p' '$(TOP_DIR)/doc/index.html')
 
 
-BUILD_ARCHS    := ppc i386 x86_64
-TARGET_i386    := i686-apple-darwin10.4.0
+#BUILD_ARCHS    := ppc i386 x86_64
+BUILD_ARCH    :=  i386
+TARGET_i386    := i386-apple-darwin10.4.0
 TARGET_x86_64  := x86_64-apple-darwin10.4.0
 TARGET_ppc     := powerpc-apple-darwin10.4.0
+
+HOST := $(shell sh ./config.guess)
+
+# point to your devtools here
+DEVTOOLS := /Developer_3.2.6
+MACOS_SDK := $(DEVTOOLS)/SDKs/MacOSX10.5.sdk
+BASE_FLAGS := -arch $(BUILD_ARCH) -mmacosx-version-min=10.5 -isysroot $(MACOS_SDK) -Wl,-syslibroot,$(MACOS_SDK) -Wl,-search_paths_first
+BASE_CFLAGS := -I$(PREFIX)/include 
+BASE_LDFLAGS :=  -L$(PREFIX)/lib  
+
 
 REQUIREMENTS := 
 #autoconf automake bash bison bzip2 cmake flex \
@@ -41,6 +53,15 @@ unexport CPPFLAGS CROSS CXX CXXCPP CXXFLAGS EXEEXT EXTRA_CFLAGS
 unexport EXTRA_LDFLAGS LD LDFLAGS LIBRARY_PATH LIBS NM
 unexport OBJC_INCLUDE_PATH PKG_CONFIG PKG_CONFIG_PATH QMAKESPEC
 unexport RANLIB STRIP
+
+
+
+export PATH := $(DEVTOOLS)/usr/bin:$(PATH)
+# be sure to use the non-llvm gcc
+#export CC := gcc-4.2
+#export CXX := g++-4.2
+#export CPP := cpp-4.2
+#export CXXCPP := cpp-4.2
 
 SHORT_PKG_VERSION = \
     $(word 1,$(subst ., ,$($(1)_VERSION))).$(word 2,$(subst ., ,$($(1)_VERSION)))
@@ -68,8 +89,8 @@ CHECK_PKG_ARCHIVE = \
 DOWNLOAD_PKG_ARCHIVE = \
     mkdir -p '$(PKG_DIR)' && \
     $(if $($(1)_URL_2), \
-        ( wget -T 30 -O- '$($(1)_URL)' || wget -O- '$($(1)_URL_2)' ), \
-        wget -O- '$($(1)_URL)') \
+        ( curl -s -L --connect-timeout 30 '$($(1)_URL)' || curl -s -L  '$($(1)_URL_2)' ), \
+        curl -s -L  '$($(1)_URL)') \
     $(if $($(1)_FIX_GZIP), \
         | gzip -d | gzip -9n, \
         ) \
@@ -157,6 +178,7 @@ build-only-$(1):
 	    cd '$(2)' && $(call UNPACK_PKG_ARCHIVE,$(1))
 	    cd '$(2)/$($(1)_SUBDIR)'
 	    $(foreach PKG_PATCH,$(sort $(wildcard $(TOP_DIR)/src/$(1)-*.patch)),
+			    @echo '[patch]   $(1) $(PKG_PATCH)' 
 	        (cd '$(2)/$($(1)_SUBDIR)' && $(PATCH) -p1 -u) < $(PKG_PATCH))
 	    $$(call $(1)_BUILD,$(2)/$($(1)_SUBDIR),$(TOP_DIR)/src/$(1)-test,$(1))
 	    rm -rfv  '$(2)'

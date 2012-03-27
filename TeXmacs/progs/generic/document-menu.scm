@@ -12,14 +12,34 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (generic document-menu)
-  (:use (generic document-edit)))
+  (:use (generic document-edit)
+        (generic generic-menu)
+        (texmacs menus file-menu)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Project menu
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (include-list base t)
+  (cond ((tree-is? t 'document)
+         (apply append (map (cut include-list base <>) (tree-children t))))
+        ((and (tree-is? t 'include) (tree-atomic? (tree-ref t 0)))
+         (list (url-relative base (tree->string (tree-ref t 0)))))
+        (else (list))))
+
+(tm-define (project-file-list)
+  (if (project-attached?)
+      (let* ((prj (project-get))
+             (t (buffer->tree prj)))
+        (include-list prj t))
+      (list)))
+
+(tm-define (project-menu)
+  (buffer-list-menu (project-file-list)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Submenus for the Document menu and the iconbars
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(menu-bind project-menu
-  (link project-buffer-menu))
 
 (menu-bind document-style-menu
   ("No style" (init-style "none"))
@@ -642,7 +662,7 @@
 (tm-menu (standard-focus-icons t)
   (:require (tree-is-buffer? t))
   (dynamic (focus-style-icons t))  
-  (glue #f #f 5 0)
+  //
   (dynamic (focus-document-icons t))  
-  (glue #f #f 5 0)   
+  //   
   (dynamic (focus-document-extra-icons t)))

@@ -19,14 +19,42 @@
 #include <QMenu>
 #include <QWidgetAction>
 #include <QLineEdit>
+#include <QTabWidget>
+#include <QLayout>
 
 #include "qt_gui.hpp"
 #include "qt_basic_widgets.hpp"
 
+
+/*! Handles TeXmacs commands in the QT way.
+ *
+ * Most TeXmacs widgets accept one command_rep as an argument. This is a scheme
+ * closure which will usually  be executed when the widget is closed, in the
+ * case of dialogs, or activated in the case of checkboxes, combo boxes, etc.
+ * This means connecting them to signals emmitted by our QWidgets and that's the
+ * purpose of this wrapping class. Furthermore, this commands must be processed
+ * in a separate queue. The slot apply() takes care of that.
+ *
+ * To use this class, one typically takes some given command "cmd" and does the
+ * following:
+ 
+    QTMCommand* qtmcmd = new QTMCommand(cmd);
+    theQWidget->setParent(qtmcmd);
+    QObject::connect(theQWidget, SIGNAL(somethingHappened()), qtmcmd, SLOT(apply()));
+ 
+ * Since the slot in this class accepts no arguments, commands which require
+ * access to the QWidget must be subclassed from command_rep to accept the
+ * particular QWidget as a parameter. Then their invocation (which apply() will
+ * call) must access it.
+ *
+ * An alternative would be to subclass QTMCommand to add slots accepting arguments
+ * but making sure that the underlying command_rep is properly sent to the mentioned
+ * queue.
+ */
 class QTMCommand: public QObject {
   Q_OBJECT
   command cmd;
-        
+
 public:
   inline QTMCommand (command _cmd):
     cmd (_cmd) {  }
@@ -36,18 +64,9 @@ public slots:
 };
 
 
-class QTMKeyCommand: public QObject {
-  Q_OBJECT
-  string ks;
-  
-public:
-  inline QTMKeyCommand (string _ks):
-  ks (_ks) {  }
-  
-public slots:
-  void apply();
-};
-
+/*!
+ *
+ */
 class QTMLazyMenu: public QMenu {
   Q_OBJECT
   promise<widget> pm;
@@ -62,28 +81,40 @@ public slots:
   void force();
 };
 
-// this custom action frees its menu if it does not already have an owner.
+
+/*! This custom action frees its menu if it does not already have an owner. 
+ *
+ * What's with the timer? the toolTips are not shown for items in the
+ * menu bar, because no mouse related events are ever sent to QActions placed
+ * there under MacOSX. We must use the signal hover() and add a timer to avoid
+ * instantly displaying the tooltip. This implies however ugly tradeoffs,
+ * see doShowToolTip().
+ */
 class QTMAction : public QAction {
   Q_OBJECT
   
+  QTimer* _timer;
+  QPoint    _pos;
 public:
   string str;
   
   QTMAction(QObject *parent = NULL);
   ~QTMAction();
-  
+
 public slots:
   void doRefresh();
-  
+  void showToolTip();   //<! Force the display of the tooltip (starts a timer)
+
+protected slots:
+  void doShowToolTip();  // Actually show it.
 };
+
 
 struct QLineEdit;
 class QTMInputTextWidgetHelper : public QObject {
   Q_OBJECT
 
-  widget p_wid; 
-  // we keep reference to the texmacs widget
-  // which is always a qt_input_text_widget_rep
+  widget p_wid; /*!< A reference to the tm widget, always a qt_input_text_widget_rep */
 
   bool done;
   
@@ -125,6 +156,15 @@ public slots:
 protected:
   QWidget * createWidget ( QWidget * parent );
   
+};
+
+/*! Implements a QTabWidget which resizes itself to the currently displayed page. */
+class QTMTabWidget : public QTabWidget {
+  Q_OBJECT
+public:
+  QTMTabWidget(QWidget* p=NULL);
+public slots:
+  void resizeOthers(int index);
 };
 
 

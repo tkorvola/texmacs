@@ -12,7 +12,7 @@
 #include "analyze.hpp"
 #include "merge_sort.hpp"
 #include "converter.hpp"
-#include "Scheme/object.hpp"
+#include "scheme.hpp"
 
 /******************************************************************************
 * Tests for caracters
@@ -959,6 +959,12 @@ read (string s, int& i, const char* test) {
   }
   i=k;
   return true;
+}
+
+bool
+read (string s, string test) {
+  int i = 0;
+  return read (s, i, test);
 }
 
 bool

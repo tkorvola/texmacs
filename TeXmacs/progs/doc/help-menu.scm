@@ -12,7 +12,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (doc help-menu)
-  (:use (doc help-funcs)))
+  (:use (doc help-funcs) (doc scheme-help)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The Help menu
@@ -59,22 +59,26 @@
 	     (load-help-article "main/math/man-math"))
 	    ("Tabular material"
 	     (load-help-article "main/table/man-table"))
-	    ("Automatically generated content"
+	    ("Automatic content generation"
 	     (load-help-article "main/links/man-links"))
-	    ("Editing tools"
-	     (load-help-article "main/editing/man-editing-tools"))
+	    ("Creating technical pictures"
+	     (load-help-article "main/graphics/man-graphics"))
 	    ("Advanced layout features"
 	     (load-help-article "main/layout/man-layout"))
+            ---
+	    ("Editing tools"
+	     (load-help-article "main/editing/man-editing-tools"))
 	    ("Laptop presentations"
 	     (load-help-article "main/beamer/man-beamer"))
-	    ("TeXmacs plug-ins"
-	     (load-help-article "devel/plugin/plugins"))
 	    ("TeXmacs as an interface"
 	     (load-help-article "main/interface/man-itf"))
+            ---
 	    ("Writing your own style files"
 	     (load-help-article "devel/style/style"))
 	    ("Customizing TeXmacs"
-	     (load-help-article "main/scheme/man-scheme"))))
+	     (load-help-article "main/scheme/man-scheme"))
+	    ("The TeXmacs plug-in system"
+	     (load-help-article "devel/plugin/plugins"))))
   (when (url-exists-in-help? "main/man-manual.en.tm")
 	(-> "Reference guide"
 	    ("Browse" (load-help-buffer "main/man-reference"))
@@ -210,6 +214,7 @@
       (when (url-exists-in-help? "devel/scheme/scheme.en.tm")
 	(-> "Scheme extensions"
 	    ("Browse" (load-help-buffer "devel/scheme/scheme"))
+      ("List all commands" (help-all-scheme-commands))
 	    ---
 	    ("Overview of the scheme extension language"
 	     (load-help-article "devel/scheme/overview/scheme-overview"))
@@ -219,6 +224,8 @@
 	     (load-help-article "devel/scheme/edit/scheme-edit"))
 	    ("Scheme interface for the graphical mode"
 	     (load-help-article "devel/scheme/graphics/scheme-graphics"))
+      ("Customizing and extending the user interface"
+       (load-help-article "devel/scheme/gui/scheme-gui"))
 	    ("Writing TeXmacs bibliography styles"
 	     (load-help-article "devel/scheme/bibliography/bibliography")))))
   ---

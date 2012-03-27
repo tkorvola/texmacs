@@ -166,6 +166,30 @@ INSTALL:
 	$(RM) -r $(DESTDIR)$(tmdata)/plugins/*/bin
 	$(RM) -r $(DESTDIR)$(tmdata)/plugins/*/lib
 	@echo installed TeXmacs plugins data in $(DESTDIR)$(tmdata)/plugins
+	$(MKDIR) $(DESTDIR)$(datadir)/applications
+	$(CP) $(tmdir)/misc/mime/texmacs.desktop \
+	$(DESTDIR)$(datadir)/applications
+	$(MKDIR) $(DESTDIR)$(datadir)/application-registry
+	$(CP) $(tmdir)/misc/mime/texmacs.applications \
+	$(DESTDIR)$(datadir)/application-registry
+	$(MKDIR) $(DESTDIR)$(datadir)/mime-info
+	$(CP) $(tmdir)/misc/mime/texmacs.keys $(DESTDIR)$(datadir)/mime-info
+	$(CP) $(tmdir)/misc/mime/texmacs.mime $(DESTDIR)$(datadir)/mime-info
+	$(MKDIR) $(DESTDIR)$(datadir)/mime
+	$(MKDIR) $(DESTDIR)$(datadir)/mime/packages
+	$(CP) $(tmdir)/misc/mime/texmacs.xml $(DESTDIR)$(datadir)/mime/packages
+	$(MKDIR) $(DESTDIR)$(datadir)/pixmaps
+	$(CP) $(tmdir)/misc/pixmaps/TeXmacs.xpm $(DESTDIR)$(datadir)/pixmaps
+	$(MKDIR) $(DESTDIR)$(datadir)/icons
+	$(MKDIR) $(DESTDIR)$(datadir)/icons/gnome
+	$(MKDIR) $(DESTDIR)$(datadir)/icons/gnome/scalable
+	$(MKDIR) $(DESTDIR)$(datadir)/icons/gnome/scalable/apps
+	$(CP) $(tmdir)/misc/images/TeXmacs.svg \
+	$(DESTDIR)$(datadir)/icons/gnome/scalable/apps
+	$(MKDIR) $(DESTDIR)$(datadir)/icons/gnome/scalable/mimetypes
+	$(CP) $(tmdir)/misc/images/text-texmacs.svg \
+	$(DESTDIR)$(datadir)/icons/gnome/scalable/mimetypes
+	@echo installed TeXmacs mime info in $(DESTDIR)$(datadir)
 	$(MKDIR) $(DESTDIR)$(bindir)
 	$(CHMOD) 755 $(tmdir)/bin/*
 	$(CP) $(tmdir)/bin/fig2ps $(DESTDIR)$(bindir)
@@ -192,6 +216,15 @@ UNINSTALL:
 	@echo removed TeXmacs executables from $(tmbin)
 	$(RM) -r $(tmdata)
 	@echo removed TeXmacs data from $(tmdata)
+	$(RM) $(datadir)/applications/texmacs.desktop
+	$(RM) $(datadir)/application-registry/texmacs.applications
+	$(RM) $(datadir)/mime-info/texmacs.keys
+	$(RM) $(datadir)/mime-info/texmacs.mime
+	$(RM) $(datadir)/mime/packages/texmacs.xml
+	$(RM) $(datadir)/pixmaps/TeXmacs.xpm
+	$(RM) $(datadir)/icons/gnome/scalable/apps/TeXmacs.svg
+	$(RM) $(datadir)/icons/gnome/scalable/mimetypes/text-texmacs.svg
+	@echo removed TeXmacs mime info from $(datadir)
 	$(RM) $(includedir)/TeXmacs.h
 	@echo removed TeXmacs include files from $(includedir)
 	$(RM) $(bindir)/fig2ps
@@ -398,6 +431,9 @@ UBUNTU_PACKAGE: COPY_SOURCES_TGZ
 # Make Mac OS X bundles and diskimages
 ###############################################################################
 
+QT_FRAMEWORKS_PATH = @QT_FRAMEWORKS_PATH@
+QT_PLUGINS_PATH = @QT_PLUGINS_PATH@
+
 MACOS_PACKAGE_SRC = packages/macos
 MACOS_PACKAGE_DIR = ../distr/macos
 
@@ -426,11 +462,8 @@ MACOS_BUNDLE: TEXMACS
 	$(MKDIR) $(MACOS_PACKAGE_RESOURCES)/share
 	$(CP) TeXmacs $(MACOS_PACKAGE_RESOURCES)/share
 	$(RM) $(MACOS_PACKAGE_TEXMACS)/bin/texmacs.bin
-	GUILE_DATA_PATH=`guile-config info pkgdatadir`; \
-	export GUILE_DATA_PATH; \
-	GUILE_LOAD_PATH=`find $$GUILE_DATA_PATH -type d | grep ice-9`; \
-	export GUILE_LOAD_PATH; \
-	$(CP) $$GUILE_LOAD_PATH $(MACOS_PACKAGE_TEXMACS)/progs/
+	GUILE_DATA_PATH=@GUILE_DATA_PATH@; \
+  	  $(CP) `find $$GUILE_DATA_PATH -type d | grep ice-9` $(MACOS_PACKAGE_TEXMACS)/progs/
 	$(CHMOD) -R go=rX $(MACOS_PACKAGE_TEXMACS)/progs/ice-9
 	$(RM) -r $(MACOS_PACKAGE_TEXMACS)/.svn
 	$(RM) -r $(MACOS_PACKAGE_TEXMACS)/*/.svn
@@ -440,8 +473,10 @@ MACOS_BUNDLE: TEXMACS
 	$(RM) -r $(MACOS_PACKAGE_TEXMACS)/*/*/*/*/*/.svn
 	$(RM) -r $(MACOS_PACKAGE_TEXMACS)/*/*/*/*/*/*/.svn
 	$(RM) -r $(MACOS_PACKAGE_TEXMACS)/*/*/*/*/*/*/*/.svn
-	$(MACOS_PACKAGE_SRC)/bundle-libs.sh \
-	$(MACOS_PACKAGE_CONTENTS)/MacOS/TeXmacs
+	# deploy libraries
+	QT_FRAMEWORKS_PATH=$(QT_FRAMEWORKS_PATH) QT_PLUGINS_PATH=$(QT_PLUGINS_PATH) \
+	  $(MACOS_PACKAGE_SRC)/bundle-libs.sh \
+	  $(MACOS_PACKAGE_CONTENTS)/MacOS/TeXmacs
 
 MACOS_PACKAGE: MACOS_BUNDLE
 	$(RM) $(MACOS_PACKAGE_DMG)
@@ -467,7 +502,7 @@ WINDOWS_BUILD_BIN_DIR = $(WINDOWS_BUILD_DIR)/bin
 ## WARNING: the following path list needs to be adapted manually 
 DLLPATH = $(PATH)
 DLLS_IN_PATH = $(wildcard $(addsuffix /$(1),$(subst :, ,$(DLLPATH))))
-DLL_LIST = QtCore4.dll QtGui4.dll QtSvg4.dll mingwm10.dll libgmp*.dll libguile*.dll libfreetype*.dll libltdl*.dll libiconv*.dll $(GS_EXE) $(GS_DLL) wget.exe
+DLL_LIST = pthreadGC2.dll libgcc_s_dw2-1.dll QtCore4.dll QtGui4.dll QtSvg4.dll mingwm10.dll libgmp*.dll libguile*.dll libfreetype*.dll libltdl*.dll libiconv*.dll libintl-8.dll libstdc++*.dll $(GS_EXE) $(GS_DLL) wget.exe
 DLLS = $(foreach DLL,$(DLL_LIST),$(call DLLS_IN_PATH,$(DLL)))
 
 WINDOWS_BUNDLE: TEXMACS
@@ -494,6 +529,7 @@ WINDOWS_BUNDLE: TEXMACS
 	$(RM) -r $(WINDOWS_BUILD_DIR)/*/*/*/*/*/*/.svn
 	$(RM) -r $(WINDOWS_BUILD_DIR)/*/*/*/*/*/*/*/.svn
 	for DLL in $(DLLS) ; do $(CP) $$DLL $(WINDOWS_BUILD_BIN_DIR) ; done
+	$(CP) /local/share/gsv*/* $(WINDOWS_BUILD_BIN_DIR)
 
 WINDOWS_PACKAGE: WINDOWS_BUNDLE
 	iscc $(WINDOWS_PACKAGE_SRC)/TeXmacs.iss

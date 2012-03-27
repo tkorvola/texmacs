@@ -51,7 +51,7 @@ diff -ru texmacs-1.0.6.14~/src/System/Language/text_language.cpp texmacs-1.0.6.1
 diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm
 --- texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm	2008-03-19 13:16:36.000000000 -0400
 +++ texmacs-1.0.6.14/TeXmacs/progs/generic/document-menu.scm	2008-04-03 19:43:49.000000000 -0400
-@@ -84,6 +84,10 @@
+@@ -104,6 +104,10 @@
        ("Minimal" (init-env "src-close" "minimal"))))
  
  (menu-bind global-language-menu
@@ -62,7 +62,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
    ("British"
     (begin
       (init-language "british")
-@@ -109,10 +113,6 @@
+@@ -129,10 +133,6 @@
     (begin
       (init-language "dutch")
       (set-output-language "dutch")))
@@ -73,7 +73,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
    ("Finnish"
     (begin
       (init-language "finnish")
-@@ -446,6 +446,7 @@
+@@ -466,6 +466,7 @@
        (-> "Language"
  	  ("Default" (init-default "language"))
  	  ---
@@ -81,7 +81,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
  	  ("British" (init-language "british"))
  	  ("Bulgarian" (init-language "bulgarian"))
  	  (when (supports-chinese?)
-@@ -453,7 +454,6 @@
+@@ -473,7 +474,6 @@
  	  ("Czech" (init-language "czech"))
  	  ("Danish" (init-language "danish"))
  	  ("Dutch" (init-language "dutch"))

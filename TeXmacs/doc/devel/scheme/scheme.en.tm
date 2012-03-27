@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.4>
+<TeXmacs|1.0.7.14>
 
 <style|tmdoc>
 
@@ -6,7 +6,7 @@
   <tmdoc-title|Programming <scheme> extensions to <TeXmacs>>
 
   <\traverse>
-    <branch|Overwiew of the <scheme> extension
+    <branch|Overview of the <scheme> extension
     language|overview/scheme-overview.en.tm>
 
     <branch|<TeXmacs> extensions to <scheme> and
@@ -17,6 +17,9 @@
 
     <branch|Scheme interface for the graphical
     mode|graphics/scheme-graphics.en.tm>
+    
+    <branch|Customizing and extending the graphical
+    user interface|gui/scheme-gui.en.tm>
 
     <branch|Writing <TeXmacs> bibliography
     styles|bibliography/bibliography.en.tm>
