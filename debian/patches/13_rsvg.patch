@@ -9,10 +9,10 @@
    (:shell "inkscape" "-z" "-f" from "-P" to))
  
  (converter svg-file png-file
--   (:require (url-exists-in-path? "rsvg"))
--   (:shell "rsvg" "-f png" from to))
-+   (:require (url-exists-in-path? "rsvg-convert"))
-+   (:shell "rsvg-convert" "-f png" from "-o" to))
+-  (:require (url-exists-in-path? "rsvg"))
+-  (:shell "rsvg" "-f png" from to))
++  (:require (url-exists-in-path? "rsvg-convert"))
++  (:shell "rsvg-convert" "-f png" from "-o" to))
  
- ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
- ;; Bitmap image formats
+ (define-format geogebra
+   (:name "Geogebra")

@@ -11,6 +11,7 @@
 
 #include "new_style.hpp"
 #include "file.hpp"
+#include "data_cache.hpp"
 #include "convert.hpp"
 #include "../../Typeset/env.hpp"
 
@@ -45,12 +46,33 @@ init_style_data () {
 }
 
 /******************************************************************************
-* Caching style files
+* Modify style so as to search in all ancestor directories
+******************************************************************************/
+
+tree
+preprocess_style (tree st, url name) {
+  if (is_rooted_tmfs (name)) return st;
+  if (is_atomic (st)) st= tree (TUPLE, st);
+  if (!is_tuple (st)) return st;
+  tree r (TUPLE, N(st));
+  for (int i=0; i<N(st); i++) {
+    r[i]= st[i];
+    if (!is_atomic (st[i])) continue;
+    string pack= st[i]->label * ".ts";
+    url stf= resolve (expand (head (name) * url_ancestor () * pack));
+    if (!is_none (stf)) r[i]= as_string (stf);
+  }
+  //if (r != st) cout << "old: " << st << "\nnew: " << r << "\n";
+  return r;
+}
+
+/******************************************************************************
+* Caching style files on disk
 ******************************************************************************/
 
 static string
 cache_file_name (tree t) {
-  if (is_atomic (t)) return t->label;
+  if (is_atomic (t)) return replace (t->label, "/", "%");
   else {
     string s;
     int i, n= N(t);
@@ -62,9 +84,11 @@ cache_file_name (tree t) {
 
 void
 style_invalidate_cache () {
+  if (sd != NULL) {
+    tm_delete<style_data_rep> (sd);
+    sd= NULL;
+  }
   init_style_data ();
-  sd->style_cache=
-    hashmap<tree,hashmap<string,tree> > (hashmap<string,tree> (UNINIT));
   remove ("$TEXMACS_HOME_PATH/system/cache" * url_wildcard ("__*"));
 }
 
@@ -155,6 +179,7 @@ compute_env_and_drd (tree style) {
 
 hashmap<string,tree>
 get_style_env (tree style) {
+  //cout << "get_style_env " << style << "\n";
   init_style_data ();
   if (sd->style_cached->contains (style))
     return sd->style_cached [style];
@@ -168,6 +193,7 @@ get_style_env (tree style) {
 
 drd_info
 get_style_drd (tree style) {
+  //cout << "get_style_drd " << style << "\n";
   init_style_data ();
   init_std_drd ();
   if (sd->drd_cached->contains (style))

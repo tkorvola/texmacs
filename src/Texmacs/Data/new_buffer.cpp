@@ -17,8 +17,11 @@
 #include "message.hpp"
 #include "dictionary.hpp"
 #include "new_document.hpp"
+#include "merge_sort.hpp"
 
 array<tm_buffer> bufs;
+
+string propose_title (string old_title, url u, tree doc);
 
 /******************************************************************************
 * Check for changes in the buffer
@@ -26,7 +29,7 @@ array<tm_buffer> bufs;
 
 bool
 tm_buffer_rep::needs_to_be_saved () {
-  if (!buf->in_menu) return false;
+  if (buf->read_only) return false;
   for (int i=0; i<N(vws); i++)
     if (vws[i]->ed->need_save ())
       return true;
@@ -35,7 +38,7 @@ tm_buffer_rep::needs_to_be_saved () {
 
 bool
 tm_buffer_rep::needs_to_be_autosaved () {
-  if (!buf->in_menu) return false;
+  if (buf->read_only) return false;
   for (int i=0; i<N(vws); i++)
     if (vws[i]->ed->need_save (false))
       return true;
@@ -43,60 +46,135 @@ tm_buffer_rep::needs_to_be_autosaved () {
 }
 
 /******************************************************************************
-* Finding buffers
+* Manipulation of buffer list
 ******************************************************************************/
 
-url
-get_all_buffers () {
-  url u= url_none ();
-  for (int i=N(bufs)-1; i>=0; i--)
-    u= bufs[i]->buf->name | u;
-  return u;
+void
+insert_buffer (url name) {
+  if (is_none (name)) return;
+  if (!is_nil (concrete_buffer (name))) return;
+  tm_buffer buf= tm_new<tm_buffer_rep> (name);
+  bufs << buf;
+}
+
+void
+remove_buffer (tm_buffer buf) {
+  int nr, n= N(bufs);
+  for (nr=0; nr<n; nr++)
+    if (bufs[nr] == buf) {
+      for (int i=0; i<N(buf->vws); i++)
+        delete_view (abstract_view (buf->vws[i]));
+      if (n == 1 && number_of_servers () == 0)
+        get_server () -> quit ();
+      for (int i=nr; i<n-1; i++)
+        bufs[i]= bufs[i+1];
+      bufs->resize (n-1);
+      tm_delete (buf);
+      return;
+    }
+}
+
+void
+remove_buffer (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (!is_nil (buf)) remove_buffer (buf);
 }
 
 int
-nr_bufs () {
+number_buffers () {
   return N(bufs);
 }
 
-bool
-no_bufs () {
-  return N(bufs) == 0;
+array<url>
+get_all_buffers () {
+  array<url> r;
+  for (int i=N(bufs)-1; i>=0; i--)
+    r << bufs[i]->buf->name;
+  return r;
 }
 
-int
-find_buffer (tm_buffer buf) {
-  int i;
-  for (i=0; i<N(bufs); i++)
-    if (bufs[i] == buf)
-      return i;
-  return -1;
-}
-
-int
-find_buffer (path p) {
-  int i;
-  for (i=0; i<N(bufs); i++)
-    if (bufs[i]->rp <= p)
-      return i;
-  return -1;
-}
-
-int
-find_buffer (url name) {
-  int i;
-  for (i=0; i<N(bufs); i++)
+tm_buffer
+concrete_buffer (url name) {
+  int i, n= N(bufs);
+  for (i=0; i<n; i++)
     if (bufs[i]->buf->name == name)
-      return i;
-  return -1;
+      return bufs[i];
+  return nil_buffer ();
+}
+
+tm_buffer
+concrete_buffer_insist (url u) {
+  tm_buffer buf= concrete_buffer (u);
+  if (!is_nil (buf)) return buf;
+  buffer_load (u);
+  return concrete_buffer (u);
 }
 
 /******************************************************************************
-* Information attached to buffers
+* Buffer names
+******************************************************************************/
+
+url
+get_current_buffer () {
+  tm_view vw= concrete_view (get_current_view ());
+  return vw->buf->buf->name;
+}
+
+url
+get_current_buffer_safe () {
+  url v= get_current_view_safe ();
+  if (is_none (v)) return v;
+  return concrete_view (v)->buf->buf->name;
+}
+
+url
+path_to_buffer (path p) {
+  int i;
+  for (i=0; i<N(bufs); i++)
+    if (bufs[i]->rp <= p)
+      return bufs[i]->buf->name;
+  return url_none ();
+}
+
+void
+rename_buffer (url name, url new_name) {
+  if (new_name == name || is_nil (concrete_buffer (name))) return;
+  kill_buffer (new_name);
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  notify_rename_before (name);
+  buf->buf->name= new_name;
+  buf->buf->master= new_name;
+  notify_rename_after (new_name);
+  tree doc= subtree (the_et, buf->rp);
+  string title= propose_title (buf->buf->title, new_name, doc);
+  set_title_buffer (new_name, title);
+}
+
+url
+make_new_buffer () {
+  int i=1;
+  while (true) {
+    url name= url_scratch ("no_name_", ".tm", i);
+    if (is_nil (concrete_buffer (name))) {
+      set_buffer_tree (name, tree (DOCUMENT));
+      return name;
+    }
+    else i++;
+  }
+}
+
+bool
+buffer_has_name (url name) {
+  return !is_scratch (name);
+}
+
+/******************************************************************************
+* Buffer title
 ******************************************************************************/
 
 string
-new_menu_name (url u) {
+propose_title (string old_title, url u, tree doc) {
   string name= as_string (tail (u));
   if (starts (name, "no_name_") && ends (name, ".tm")) {
     string no_name= translate ("No name");
@@ -110,337 +188,332 @@ new_menu_name (url u) {
   if ((name == "") || (name == "."))
     name= as_string (u);
   if (is_rooted_tmfs (u))
-    name= as_string (call ("tmfs-name", as_string (u)));
+    name= as_string (call ("tmfs-title", as_string (u), object (doc)));
 
   int i, j;
   for (j=1; true; j++) {
     bool flag= true;
     string ret (name);
     if (j>1) ret= name * " (" * as_string (j) * ")";
+    if (ret == old_title) return ret;
     for (i=0; i<N(bufs); i++)
-      if (bufs[i]->buf->abbr == ret) flag= false;
+      if (bufs[i]->buf->title == ret) flag= false;
     if (flag) return ret;
   }
 }
 
-url
-get_this_buffer () {
-  tm_buffer buf= get_buffer ();
-  return buf->buf->name;
-}
-
-url
-get_name_buffer () {
-  tm_buffer buf= get_buffer ();
-  if (!is_none (buf->buf->extra)) return buf->buf->extra;
-  return buf->buf->name;
-}
-
-url
-get_name_buffer (path p) {
-  int nr= find_buffer (p);
-  if (nr == -1) return url_none ();
-  return bufs[nr]->buf->name;
-}
-
-void
-set_name_buffer (url name) {
-  tm_buffer buf= get_buffer ();
-  if (buf->buf->name == name) return;
-  buf->buf->name= name;
-  set_abbr_buffer (name, new_menu_name (name));
-}
-
 string
-get_abbr_buffer (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return "";
-  else return bufs[nr]->buf->abbr;
+get_title_buffer (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return "";
+  return buf->buf->title;
 }
 
 void
-set_abbr_buffer (url name, string abbr) {
-  int nr= find_buffer (name);
-  if (nr == -1) return;
-  tm_buffer buf= bufs[nr];
-  if (buf->buf->abbr == abbr) return;
-  buf->buf->abbr= abbr;
-  for (int i=0; i<N(buf->vws); i++) {
-    tm_view vw2= buf->vws[i];
-    if (vw2->win != NULL) {
-      vw2->win->set_window_name (buf->buf->abbr);
-      vw2->win->set_window_url (is_none (buf->buf->extra)?
-                                buf->buf->name: buf->buf->extra);
+set_title_buffer (url name, string title) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  if (buf->buf->title == title) return;
+  buf->buf->title= title;
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++) {
+    tm_window win= concrete_window (view_to_window (vs[i]));
+    if (win != NULL) {
+      win->set_window_name (title);
+      win->set_window_url (name);
     }
   }
 }
 
-bool
-buffer_in_menu (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return false;
-  else return bufs[nr]->buf->in_menu;
-}
+/******************************************************************************
+* Setting and getting the buffer tree contents
+******************************************************************************/
 
-bool
-is_aux_buffer (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return false;
-  else return !is_none (bufs[nr]->buf->extra);
-}
-
-double
-last_visited (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return (double) texmacs_time ();
-  else return (double) bufs[nr]->buf->last_visit;
-}
-
-bool
-buffer_modified (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return false;
-  return bufs[nr]->needs_to_be_saved ();
+void
+set_buffer_data (url name, new_data data) {
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++)
+    view_to_editor (vs[i]) -> set_data (data);
 }
 
 void
 set_buffer_tree (url name, tree doc) {
-  int nr= find_buffer (name);
-  if (nr == -1) create_buffer (name, tree (DOCUMENT, ""));
-  nr= find_buffer (name);
-  tm_buffer buf= bufs[nr];
-  assign (buf->rp, doc);
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) {
+    insert_buffer (name);
+    buf= concrete_buffer (name);
+    tree body= detach_data (doc, buf->data);
+    set_document (buf->rp, body);
+    buf->buf->title= propose_title (buf->buf->title, name, body);
+    if (buf->data->project != "") {
+      url prj_name= head (name) * as_string (buf->data->project);
+      buf->prj= concrete_buffer_insist (prj_name);
+    }
+  }
+  else {
+    string old_title= buf->buf->title;
+    string old_project= buf->data->project->label;
+    tree body= detach_data (doc, buf->data);
+    assign (buf->rp, body);
+    set_buffer_data (name, buf->data);
+    buf->buf->title= propose_title (old_title, name, body);
+    if (buf->data->project != "" && buf->data->project != old_project) {
+      url prj_name= head (name) * as_string (buf->data->project);
+      buf->prj= concrete_buffer_insist (prj_name);
+    }
+  }
+  pretend_buffer_saved (name);
 }
 
 tree
 get_buffer_tree (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) return "";
-  tm_buffer buf= bufs[nr];
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return "";
+  tree body= subtree (the_et, buf->rp);
+  return attach_data (body, buf->data, true);
+}
+
+void
+set_buffer_body (url name, tree body) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) {
+    new_data data;
+    set_buffer_tree (name, attach_data (body, data));
+  }
+  else {
+    assign (buf->rp, body);
+    pretend_buffer_saved (name);
+  }
+}
+
+tree
+get_buffer_body (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return "";
   return subtree (the_et, buf->rp);
 }
 
 /******************************************************************************
-* Creating and destroying buffers
+* Further information attached to buffers
 ******************************************************************************/
-
-tm_buffer
-create_buffer (url name) {
-  int nr= find_buffer (name);
-  if (nr != -1) return bufs[nr];
-  tm_buffer buf= tm_new<tm_buffer_rep> (name);
-  buf->buf->abbr= new_menu_name (name);
-  bufs << buf;
-  return buf;
-}
-
-tm_buffer
-create_buffer (url name, tree doc) {
-  int nr= find_buffer (name);
-  if (nr != -1) return bufs[nr];
-  tm_buffer buf= create_buffer (name);
-  tree body= detach_data (doc, buf->data);
-  set_document (buf->rp, body);
-  if (buf->data->project != "") {
-    url prj_name= head (name) * as_string (buf->data->project);
-    buf->prj= load_passive_buffer (prj_name);
-  }
-  return buf;
-}
 
 url
-create_buffer () {
-  int i=1;
-  while (true) {
-    url name= url_scratch ("no_name_", ".tm", i);
-    int nr= find_buffer (name);
-    if (nr == -1) {
-      new_buffer_in_this_window (name, tree (DOCUMENT));
-      return name;
-    }
-    else i++;
+get_master_buffer (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return url_none ();
+  return buf->buf->master;
+}
+
+void
+set_master_buffer (url name, url master) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  if (buf->buf->master == master) return;
+  buf->buf->master= master;
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++)
+    view_to_editor (vs[i]) -> set_master (master);
+}
+
+void
+set_last_save_buffer (url name, int t) {
+  tm_buffer buf= concrete_buffer (name);
+  if (!is_nil (buf)) buf->buf->last_save= t;
+  //cout << "Set last save " << name << " -> " << t << "\n";
+}
+
+int
+get_last_save_buffer (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) {
+    //cout << "Get last save " << name << " -> *\n";
+    return - (int) (((unsigned int) (-1)) >> 1);
   }
-}
-
-void
-revert_buffer (url name, tree doc) {
-  int i, nr= find_buffer (name);
-  if (nr == -1) return;
-  tm_buffer buf= bufs[nr];
-  tree body= detach_data (doc, buf->data);
-  if (N(buf->vws)==0) set_document (buf->rp, body);
-  else for (i=0; i<N(buf->vws); i++) {
-    tm_view vw= buf->vws[i];
-    if (i==0) assign (vw->ed->rp, body);
-    vw->ed->set_data (buf->data);
-    vw->ed->notify_save ();
-  }
-}
-
-void
-revert_buffer () {
-  tm_buffer buf= get_buffer ();
-  web_cache_invalidate (buf->buf->name);
-  tree doc= load_tree (buf->buf->name, buf->buf->fm);
-  if (doc == "error") set_message ("Error: file not found", "revert buffer");
-  else revert_buffer (buf->buf->name, doc);
-}
-
-void
-delete_buffer (tm_buffer buf) {
-  int nr= find_buffer (buf), n= N(bufs);
-  if (nr >= 0) {
-    for (int i=nr; i<(n-1); i++) bufs[i]= bufs[i+1];
-    bufs->resize (n-1);
-  }
-  for (int i=0; i<N(buf->vws); i++)
-    delete_view (buf->vws[i]);
-  tm_delete (buf);
-}
-
-void
-kill_buffer () {
-  int i, nr;
-  if (N(bufs) <= 1) get_server () -> quit();
-  tm_buffer buf= get_buffer();
-  for (nr=0; nr<N(bufs); nr++) if (buf == bufs[nr]) break;
-  ASSERT (nr != N(bufs), "buffer not found");
-  for (nr=0; nr<N(bufs); nr++) if (buf != bufs[nr]) break;
-  ASSERT (nr != N(bufs), "no suitable new buffer");
-  tm_buffer new_buf = bufs[nr];
-
-  for (i=0; i<N(buf->vws); i++) {
-    tm_view old_vw= buf->vws[i];
-    if (old_vw->win != NULL) {
-      tm_window win = old_vw->win;
-      tm_view new_vw= get_passive_view (new_buf);
-      detach_view (old_vw);
-      attach_view (win, new_vw);
-      if (get_view () == old_vw) set_view (new_vw);
-    }
-  }
-  delete_buffer (buf);
-}
-
-/******************************************************************************
-* Switching to another buffer
-******************************************************************************/
-
-void
-switch_to_buffer (int nr) {
-  // cout << "Switching to buffer " << nr << "\n";
-  tm_window win    = get_window ();
-  tm_buffer buf    = bufs[nr];
-  tm_view   old_vw = get_view ();
-  tm_view   new_vw = get_passive_view (buf);
-  detach_view (old_vw);
-  attach_view (win, new_vw);
-  set_view (new_vw);
-  buf->buf->last_visit= texmacs_time ();
-  tm_window nwin= new_vw->win;
-  nwin->set_shrinking_factor (nwin->get_shrinking_factor ());
-  // cout << "Switched to buffer " << nr << "\n";
+  //cout << "Get last save " << name << " -> " << buf->buf->last_save << "\n";
+  return (int) buf->buf->last_save;
 }
 
 bool
-switch_to_buffer (path p) {
-  int nr= find_buffer (p);
-  if (nr != -1) switch_to_buffer (nr);
-  return nr != -1;
+is_aux_buffer (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return false;
+  return buf->buf->master != buf->buf->name;
+}
+
+double
+last_visited (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return (double) texmacs_time ();
+  return (double) buf->buf->last_visit;
+}
+
+bool
+buffer_modified (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return false;
+  return buf->needs_to_be_saved ();
+}
+
+bool
+buffer_modified_since_autosave (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return false;
+  return buf->needs_to_be_autosaved ();
 }
 
 void
-switch_to_buffer (url name) {
-  int nr= find_buffer (name);
-  if (nr == -1) {
-    load_passive_buffer (name);
-    nr= find_buffer (name);
-  }
-  if (nr != -1) switch_to_buffer (nr);
+pretend_buffer_modified (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++)
+    view_to_editor (vs[i]) -> require_save ();
 }
 
 void
-switch_to_active_buffer (url name) {
-  // This function is a temporary hack for coq
-  // Switching to buffers in other windows should be completely rewritten
+pretend_buffer_saved (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++)
+    view_to_editor (vs[i]) -> notify_save ();
+  set_last_save_buffer (name, last_modified (name));
+}
 
-  int nr= find_buffer (name);
-  if (nr == -1) {
-    load_passive_buffer (name);
-    nr= find_buffer (name);
-  }
-  if (nr != -1) {
-    int i;
-    tm_buffer buf= bufs[nr];
-    for (i=0; i<N(buf->vws); i++) // search active view
-      if (buf->vws[i]->win != NULL) {
-        tm_view vw= buf->vws[i];
-        set_view (vw);
-        buf->buf->last_visit= texmacs_time ();
-        return;
-      }
-  }
-  switch_to_buffer (name);
+void
+pretend_buffer_autosaved (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  array<url> vs= buffer_to_views (name);
+  for (int i=0; i<N(vs); i++)
+    view_to_editor (vs[i]) -> notify_save (false);
 }
 
 /******************************************************************************
-* Auxiliary buffers and help buffers
+* Loading
 ******************************************************************************/
 
-void
-set_aux (string aux, url name) {
-  int i, nr= find_buffer (aux);
-  if (nr != -1) {
-    tm_buffer buf= bufs[nr];
-    buf->buf->extra= name;
-    if (starts (aux, "Help - ")) {
-      buf->buf->fm= "help";
-      buf->buf->read_only= true;
-    }
-    for (i=0; i<N(buf->vws); i++) {
-      tm_view vw= buf->vws[i];
-      vw->ed->set_base_name (name);
-    }
+tree
+attach_subformat (tree t, url u, string fm) {
+  if (fm != "verbatim") return t;
+  string s= suffix (u);
+  if (s == "scm") fm= "scheme";
+  if (s == "cpp" || s == "hpp" || s == "cc" || s == "hh") fm= "cpp";
+  if (s == "mmx" || s == "mmh") fm= "mathemagix";
+  if (fm == "verbatim") return t;
+  hashmap<string,tree> h (UNINIT, extract (t, "initial"));
+  h (MODE)= "prog";
+  h (PROG_LANGUAGE)= fm;
+  return change_doc_attr (t, "initial", make_collection (h));
+}
+
+tree
+import_tree (url u, string fm) {
+  u= resolve (u, "fr");
+  set_file_focus (u);
+  string s;
+  if (is_none (u) || load_string (u, s, false)) return "error";
+  if (fm == "generic") fm= get_format (s, suffix (u));
+  if (fm == "texmacs" && starts (s, "(document (TeXmacs")) fm= "stm";
+  if (fm == "verbatim" && starts (s, "(document (TeXmacs")) fm= "stm";
+  tree t= generic_to_tree (s, fm * "-document");
+  tree links= extract (t, "links");
+  if (N (links) != 0)
+    (void) call ("register-link-locations", object (u), object (links));
+  return attach_subformat (t, u, fm);
+}
+
+bool
+buffer_import (url name, url src, string fm) {
+  tree t= import_tree (src, fm);
+  if (t == "error") return true;
+  set_buffer_tree (name, t);
+  return false;
+}
+
+bool
+buffer_load (url name) {
+  string fm= file_format (name);
+  return buffer_import (name, name, fm);
+}
+
+/******************************************************************************
+* Saving
+******************************************************************************/
+
+bool
+export_tree (tree doc, url u, string fm) {
+  if (fm == "generic") fm= "verbatim";
+  string s= tree_to_generic (doc, fm * "-document");
+  if (s == "* error: unknown format *") return true;
+  return save_string (u, s);
+}
+
+bool
+buffer_export (url name, url dest, string fm) {
+  tm_view vw= concrete_view (get_recent_view (name));
+  ASSERT (vw != NULL, "view expected");
+
+  if (fm == "postscript" || fm == "pdf") {
+    int old_stamp= last_modified (dest, false);
+    vw->ed->print_to_file (dest);
+    int new_stamp= last_modified (dest, false);
+    return new_stamp <= old_stamp;
   }
+
+  tree body= subtree (the_et, vw->buf->rp);
+  if (fm == "verbatim")
+    body= vw->ed->exec_verbatim (body);
+  if (fm == "html")
+    body= vw->ed->exec_html (body);
+  if (fm == "latex")
+    body= vw->ed->exec_latex (body);
+
+  vw->ed->get_data (vw->buf->data);
+  tree doc= attach_data (body, vw->buf->data, !vw->ed->get_save_aux());
+
+  object arg1 (vw->buf->buf->name);
+  object arg2 (body);
+  tree links= as_tree (call ("get-link-locations", arg1, arg2));
+  if (N (links) != 0)
+    doc << compound ("links", links);
+  
+  return export_tree (doc, dest, fm);
+}
+
+bool
+buffer_save (url name) {
+  string fm= file_format (name);
+  if (fm == "generic") fm= "verbatim";
+  bool r= buffer_export (name, name, fm);
+  if (!r) pretend_buffer_saved (name);
+  return r;
+}
+
+/******************************************************************************
+* Loading inclusions
+******************************************************************************/
+
+static hashmap<string,tree> document_inclusions ("");
+
+void
+reset_inclusions () {
+  document_inclusions= hashmap<string,tree> ("");
 }
 
 void
-set_aux_buffer (string aux, url name, tree doc) {
-  int nr= find_buffer (aux);
-  if (nr == -1) create_buffer (aux, doc);
-  else revert_buffer (aux, doc);
-  nr= find_buffer (aux);
-  if (nr != -1) {
-    set_aux (aux, name);
-    switch_to_buffer (nr);
-  }
+reset_inclusion (url name) {
+  string name_s= as_string (name);
+  document_inclusions->reset (name_s);
 }
 
-static string
-get_doc_title (tree t) {
-  if (is_atomic (t)) return "";
-  if (is_compound (t, "doc-title") ||
-      is_compound (t, "tmdoc-title") ||
-      is_compound (t, "tmdoc-title*") ||
-      is_compound (t, "tmweb-title"))
-    return tree_to_verbatim (t[0]);
-  else {
-    for (int i=0; i<N(t); i++) {
-      string r= get_doc_title (t[i]);
-      if (r != "") return r;
-    }
-    return "";
-  }
-}
-
-string
-get_help_title (url name, tree t) {
-  string s= get_doc_title (t);
-  if (s == "") return "Help - " * as_string (tail (name));
-  else return "Help - " * s;
-}
-
-void
-set_help_buffer (url name, tree doc) {
-  set_aux_buffer (get_help_title (name, doc), name, doc);
+tree
+load_inclusion (url name) {
+  // url name= relative (base_file_name, file_name);
+  string name_s= as_string (name);
+  if (document_inclusions->contains (name_s))
+    return document_inclusions [name_s];
+  tree doc= extract_document (import_tree (name, "generic"));
+  if (!is_func (doc, ERROR)) document_inclusions (name_s)= doc;
+  return doc;
 }

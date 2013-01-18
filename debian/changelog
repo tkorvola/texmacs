@@ -1,3 +1,16 @@
+texmacs (1:1.0.7.16-1) unstable; urgency=low
+
+  * New Upstream Release.
+   - In tm-print.scm, there is "xdg-open" command so now the print preview
+     should work.  (Closes: #695638)
+  * Remove packages/macos/Base.xcconfig by clean target of rules.
+    It seems it was misc/bundle/Base.xcconfig in the past and removed
+    by clean target of rules.
+  * Updated patches/11_desktop-file.patch
+  * Fixed relations between texmacs-common and texmacs-extra-fonts.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Fri, 18 Jan 2013 13:38:20 +0900
+
 texmacs (1:1.0.7.15-2) unstable; urgency=low
 
   * Call rsvg-convert instead of rsvg in init-images.scm to allow for

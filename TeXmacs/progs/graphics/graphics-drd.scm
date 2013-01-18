@@ -44,12 +44,15 @@
 (tm-define (inside-graphical-text?)
   (tree-innermost graphical-text-context?))
 
-(tm-define gr-tags-all          (graphical-tag-list))
-(tm-define gr-tags-curves       (graphical-curve-tag-list))
-(tm-define gr-tags-noncurves    (append (graphical-atomic-tag-list)
-                                        (graphical-text-tag-list)
-                                        (graphical-group-tag-list)))
-(tm-define gr-tags-oneshot      '(point arc carc text-at gr-group))
+(tm-define gr-tags-user      (list))
+(tm-define gr-tags-all       (graphical-tag-list))
+(tm-define gr-tags-curves    (graphical-curve-tag-list))
+(tm-define gr-tags-noncurves (append (graphical-atomic-tag-list)
+                                     (graphical-text-tag-list)
+                                     (graphical-group-tag-list)))
+
+(tm-define (graphical-user-tag? l)
+  (in? l gr-tags-user))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; List of graphical attributes and their properties
@@ -130,7 +133,7 @@
             "point-style")))
 
 (tm-define (graphics-attributes tag)
-  (:require (graphical-curve-tag? tag))
+  (:require (or (graphical-curve-tag? tag) (graphical-user-tag? tag)))
   (append (graphics-common-attributes)
           '("fill-color"
             "line-width" "line-join" "line-caps" "line-effects"
@@ -160,3 +163,17 @@
 
 (tm-define (graphics-mode-attribute? mode attr)
   (in? attr (graphics-mode-attributes mode)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Refined properties concerning arity and types of children
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (graphics-minimal? obj)
+  (or (tm-is? obj 'point)
+      (== (tm-arity obj) (tag-minimal-arity (tm-car obj)))))
+
+(tm-define (graphics-incomplete? obj)
+  (< (tm-arity obj) (tag-minimal-arity (tm-car obj))))
+
+(tm-define (graphics-complete? obj)
+  (>= (tm-arity obj) (tag-maximal-arity (tm-car obj))))

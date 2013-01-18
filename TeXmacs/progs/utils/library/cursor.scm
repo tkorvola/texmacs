@@ -141,10 +141,10 @@
 (define cursor-history (make-ahash-table))
 (define cursor-future (make-ahash-table))
 
-(define (history-get) (ahash-ref* cursor-history (window-get-id) '()))
-(define (history-set l) (ahash-set! cursor-history (window-get-id) l))
-(define (future-get) (ahash-ref* cursor-future (window-get-id) '()))
-(define (future-set l) (ahash-set! cursor-future (window-get-id) l))
+(define (history-get) (ahash-ref* cursor-history (window-get-serial) '()))
+(define (history-set l) (ahash-set! cursor-history (window-get-serial) l))
+(define (future-get) (ahash-ref* cursor-future (window-get-serial) '()))
+(define (future-set l) (ahash-set! cursor-future (window-get-serial) l))
 
 (define (cursor-same? l p)
   (and (nnull? l) (== (position-get (car l)) p)))
@@ -211,31 +211,24 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (list-abbrs)
-  (map buffer-get-short-name (buffer-sorted-list)))
+  (map buffer-get-title (buffer-sorted-list)))
 
 (define (abbr->buffer abbr)
-  (assoc-ref (map (lambda (x) (cons (buffer-get-short-name x) x))
+  (assoc-ref (map (lambda (x) (cons (buffer-get-title x) x))
                   (buffer-sorted-list))
              abbr))
 
 (tm-define (go-to-buffer name)
   (:argument  name "Switch to buffer")
   (:proposals name (list-abbrs))
-  (cond ((abbr->buffer name)
+  (cond ((in? name (buffer-list))
+         (switch-to-buffer name))
+        ((abbr->buffer name)
          (switch-to-buffer (abbr->buffer name)))
-        ((in? (string->url name) (buffer-list))
-         (switch-to-buffer (string->url name)))
+        ((in? (unix->url name) (buffer-list))
+         (switch-to-buffer (unix->url name)))
         (else (set-message `(concat "Error: no buffer " (verbatim ,name))
                            "switch to buffer"))))
-
-(tm-define (with-active-buffer-sub name cmd)
-  (let ((old (get-name-buffer)))
-    (switch-to-active-buffer name)
-    (eval cmd)
-    (switch-to-active-buffer old)))
-
-(tm-define-macro (with-active-buffer buf . body)
-  `(with-active-buffer-sub ,buf `(begin ,@body)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Search and replace

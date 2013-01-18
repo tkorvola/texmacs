@@ -6,7 +6,7 @@
 
 --- texmacs-1.0.6.orig/TeXmacs/misc/mime/texmacs.desktop
 +++ texmacs-1.0.6/TeXmacs/misc/mime/texmacs.desktop
-@@ -1,13 +1,13 @@
+@@ -1,14 +1,13 @@
  [Desktop Entry]
 -Name=GNU TeXmacs
 +Version=1.0
@@ -24,5 +24,6 @@
  Type=Application
 -Terminal=0
 -MapNotify=false
+-Categories=Education;Science;Math;
 +Terminal=false
 +Categories=Application;Science;Utility;

@@ -263,7 +263,7 @@
   ("emacs:prefix C-c" (safely-quit-TeXmacs))
   ("emacs:prefix C-f" (interactive load-buffer))
   ("emacs:prefix C-s" (save-buffer))
-  ("emacs:prefix C-w" (interactive save-buffer))
+  ("emacs:prefix C-w" (interactive save-buffer-as))
 
   ("search emacs s" (search-next))
   ("search emacs r" (search-previous))
@@ -340,13 +340,13 @@
 
   ;; further shortcuts for the Emacs mode
   ("F2" (open-buffer))
-  ("S-F2" (choose-file load-in-new-window "Load file" ""))
+  ("S-F2" (choose-file load-buffer-in-new-window "Load file" ""))
   ("C-F2" (revert-buffer))
   ("M-F2" (new-buffer))
   ("M-S-F2" (open-window))
   ("M-C-F2" (clone-window))
   ("F3" (save-buffer))
-  ("S-F3" (choose-file save-buffer "Save TeXmacs file" "texmacs"))
+  ("S-F3" (choose-file save-buffer-as "Save TeXmacs file" "texmacs"))
   ("F4" (preview-buffer))
   ("S-F4" (print-buffer))
   ("C-F4" (interactive print-to-file))
@@ -391,7 +391,7 @@
   ("std p" (preview-buffer))
   ("std q" (safely-quit-TeXmacs))
   ("std s" (save-buffer))
-  ("std S" (choose-file save-buffer "Save TeXmacs file" "texmacs"))
+  ("std S" (choose-file save-buffer-as "Save TeXmacs file" "texmacs"))
   ("std u" (toggle-underlined))
   ("std v" (clipboard-paste "primary"))
   ("std w" (safely-kill-buffer))
@@ -440,10 +440,10 @@
   ("A-left" (cursor-history-backward))
   ("A-right" (cursor-history-forward))
 
-  ("F3" (search-next))
-  ("S-F3" (search-previous))
-  ("gnome g" (search-next))
-  ("gnome G" (search-previous))
+  ("search F3" (search-next))
+  ("search S-F3" (search-previous))
+  ("search gnome g" (search-next))
+  ("search gnome G" (search-previous))
 
   ;; not yet implemented
   ;;("gnome delete" (delete-end-word))
@@ -498,8 +498,8 @@
   ("A-left" (cursor-history-backward))
   ("A-right" (cursor-history-forward))
 
-  ("F3" (search-next))
-  ("S-F3" (search-previous))
+  ("search F3" (search-next))
+  ("search S-F3" (search-previous))
 
   ;; not yet implemented
   ;;("kde N" (add-tab))
@@ -547,7 +547,8 @@
   ("macos S-up" (kbd-select go-start))
   ("macos S-down" (kbd-select go-end))
 
-  ("macos g" (search-next))
+  ("search macos g" (search-next))
+  ("search macos G" (search-previous))
 
   ;; not yet supported
   ;;("macos :" (display-spelling-window))
@@ -636,10 +637,10 @@
   ("A-left" (cursor-history-backward))
   ("A-right" (cursor-history-forward))
 
-  ("windows g" (search-next))
-  ("windows G" (search-previous))
-  ("F3" (search-next))
-  ("S-F3" (search-previous))
+  ("search windows g" (search-next))
+  ("search windows G" (search-previous))
+  ("search F3" (search-next))
+  ("search S-F3" (search-previous))
 
   ;; not yet implemented
   ;;("F4" (go-to-different-folder))

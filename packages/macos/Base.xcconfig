@@ -5,36 +5,36 @@ TM_CXXTEMPLATE =
 TM_CXXOPTIMIZE = -O3 -fexpensive-optimizations -fno-rtti -fno-exceptions
 TM_CXXDEBUG =  
 TM_CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG)  
-TM_CPPFLAGS = -D_FORTIFY_SOURCE=2 -DQT_WEBKIT -DQT_NO_DEBUG -DQT_GUI_LIB -DQT_CORE_LIB -DQT_SHARED -I/usr/share/qt4/mkspecs/linux-g++ -I. -I/usr/include/qt4/QtCore -I/usr/include/qt4/QtGui -I/usr/include/qt4 -I. -I.
-TM_CXXX11 = 
+TM_CPPFLAGS =  
+TM_CXXX11 =  -I/usr/X11R6/include
 TM_CXXCOCOA = 
-TM_CXXQT = -pipe -O2 -Wall -W -D_REENTRANT $(QT_DEFINES)
-TM_CXXGUI = $(CXXQT)
+TM_CXXQT = 
+TM_CXXGUI = $(CXXX11)
 TM_CXXAXEL = 
 TM_CXXCAIRO = 
 TM_CXXIMLIB2 = 
-TM_CXXFREETYPE = -D_FORTIFY_SOURCE=2 -I/usr/include/freetype2
+TM_CXXFREETYPE =  -I/usr/include/freetype2
 TM_CXXICONV = 
-TM_CXXGUILE =   
+TM_CXXGUILE = -I/usr/local/guile-1.6.4/include
 TM_LD = g++
-TM_LDFLAGS =  -Wl,-O1
-TM_LDSTATIC = -static
-TM_LDSHARED = -dynamic
+TM_LDFLAGS =  
+TM_LDSTATIC = -Wl,-Bstatic
+TM_LDSHARED = -Wl,-Bdynamic
 TM_LDPATH = -Wl,-rpath,
 TM_LDDL = -ldl
-TM_LDX11 =  -lXext -lX11
+TM_LDX11 =  -L/usr/X11R6/lib -lXext -lX11
 TM_LDCOCOA = 
-TM_LDQT = -L/usr/lib/i386-linux-gnu -lQtGui -lQtCore -lpthread 
-TM_LDGUI = $(LDQT)
+TM_LDQT = 
+TM_LDGUI = $(LDX11)
 TM_LDAXEL = 
 TM_LDCAIRO = 
 TM_LDIMLIB2 = 
-TM_LDFREETYPE = -Wl,-z,relro -L/usr/lib/i386-linux-gnu -lfreetype -lz
+TM_LDFREETYPE =  -lfreetype
 TM_LDICONV = 
-TM_LDGUILE =    -lguile -lltdl -lgmp -lcrypt -lm -lltdl -lltdl -ldl
+TM_LDGUILE = -L/usr/local/guile-1.6.4/lib -lguile -lguile-ltdl -lcrypt -lm -lltdl -ldl
 
-TM_MOC = /usr/bin/moc
-TM_MOCFLAGS = -DQT_WEBKIT -DQT_NO_DEBUG -DQT_GUI_LIB -DQT_CORE_LIB -DQT_SHARED -I/usr/share/qt4/mkspecs/linux-g++ -I. -I/usr/include/qt4/QtCore -I/usr/include/qt4/QtGui -I/usr/include/qt4 -I. -I.
+TM_MOC = 
+TM_MOCFLAGS = 
 
 
 TM_BASE = $(SRCROOT)/../..

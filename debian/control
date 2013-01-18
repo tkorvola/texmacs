@@ -34,8 +34,9 @@ Package: texmacs-common
 Architecture: all
 Depends: ${misc:Depends}, gnome-icon-theme
 Recommends: texmacs (= ${source:Version})
-Replaces: texmacs (<= 1.0.3-4)
-Conflicts: texmacs-extra-fonts (<= 0.2)
+Replaces: texmacs (<= 1.0.3-4), texmacs-extra-fonts
+Conflicts: texmacs-extra-fonts
+Provides: texmacs-extra-fonts
 Description: WYSIWYG mathematical text editor using TeX fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
  by TeX and GNU Emacs.
