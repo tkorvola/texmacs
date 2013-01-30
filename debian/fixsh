@@ -2,7 +2,7 @@
 set -x
 
 # BIN are lists of ELF binaries and Perl/Python scripts so should be omitted.
-PLGIN=debian/tmp/usr/lib/texmacs/TeXmacs/bin
+PLGIN=debian/texmacs/usr/lib/texmacs/TeXmacs/bin
 BIN="maxima_filter realpath tm_axiom tm_graphviz tm_maple_5 tm_r tm_shell bbox_add.pl perl-tm_asy realpath.py tm_asy2 tm_mupad tm_python tm_sage"
 
 cd $PLGIN

@@ -24,6 +24,7 @@ clean::
 	rm -rf TeXmacs/misc/pixmacs/.xvpics
 	rm -f config.log misc/admin/admin.makefile
 	rm -f packages/macos/Base.xcconfig
+	rm -f plugins/maxima/bin/maxima_filter
 
 binary-post-install/texmacs-common::
 	mv debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps debian/texmacs-common/usr/share/pixmaps/texmacs
@@ -46,6 +47,8 @@ binary-post-install/texmacs-common::
 	ln -s ../../../pixmaps/texmacs debian/texmacs-common/usr/share/texmacs/TeXmacs/misc/pixmaps
 	ln -s ../../common-licenses/GPL debian/texmacs-common/usr/share/texmacs/TeXmacs/LICENSE 
 
+binary-post-install/texmacs::
+	sh ./debian/fixsh
+
 binary-predeb/texmacs-common::
 	chmod a+x debian/texmacs-common/usr/share/texmacs/TeXmacs/langs/encoding/*.awk
-	sh ./debian/fixsh

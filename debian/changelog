@@ -1,3 +1,16 @@
+texmacs (1:1.0.7.16+1-1) unstable; urgency=low
+
+  * Dropped i386 binary without sources, maxima_filter, from orig.tar.gz
+    and so changed version number of orig.tar.gz from 1.0.7.16 to 1.0.7.16+1
+    and also applied a patch by Adam Conrad.  (Closes: #699132)
+    Thanks to Adam Conrad <adconrad AT debian DOT org>
+   - Make debian/fixsh operate on debian/texmacs instead of debian/tmp,
+     and move it to binary-post-install/texmacs:: to keep consistency
+     when not building arch-indep packages, as on the Dbeian buildds.
+   - Remove maxima_filter in clean to fix FTBFS on on non-i386 arches.
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Wed, 30 Jan 2013 10:28:20 +0900
+
 texmacs (1:1.0.7.16-1) unstable; urgency=low
 
   * New Upstream Release.
