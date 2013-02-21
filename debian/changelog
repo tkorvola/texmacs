@@ -1,3 +1,11 @@
+texmacs (1:1.0.7.18-1) unstable; urgency=low
+
+  * New Upstream Release.
+  * Removed 05_fixRd.patch and updated 01_american.patch, 09_ipa.patch
+    10_tex-files.cpp.patch
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Thu, 21 Feb 2013 11:51:59 +0900
+
 texmacs (1:1.0.7.16+1-1) unstable; urgency=low
 
   * Dropped i386 binary without sources, maxima_filter, from orig.tar.gz

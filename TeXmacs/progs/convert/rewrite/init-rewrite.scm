@@ -20,9 +20,9 @@
 (define (texmacs-recognizes? s)
   (and (string? s)
        (or (string-starts? s "<TeXmacs")
-	   (string-starts? s "\\(\\)(TeXmacs")
-	   (string-starts? s "TeXmacs")
-	   (string-starts? s "edit"))))
+           (string-starts? s "\\(\\)(TeXmacs")
+           (string-starts? s "TeXmacs")
+           (string-starts? s "edit"))))
 
 (define-format texmacs
   (:name "TeXmacs")
@@ -55,7 +55,7 @@
   (and (string? s) (string-starts? s "(document (TeXmacs")))
 
 (define-format stm
-  (:name "Scheme")
+  (:name "TeXmacs Scheme")
   (:suffix "stm")
   (:must-recognize stm-recognizes?))
 
@@ -72,6 +72,66 @@
   (:function stm-snippet->texmacs))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Scheme source files
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-format scheme
+  (:name "Scheme source")
+  (:suffix "scm"))
+
+(define (texmacs->scheme x . opts)
+  (texmacs->verbatim x (acons "texmacs->verbatim:encoding" "SourceCode" '())))
+
+(define (scheme->texmacs x . opts)
+  (verbatim->texmacs x (acons "verbatim->texmacs:encoding" "SourceCode" '())))
+
+(define (scheme-snippet->texmacs x . opts)
+  (verbatim-snippet->texmacs x 
+    (acons "verbatim->texmacs:encoding" "SourceCode" '())))
+
+(converter texmacs-tree scheme-document
+  (:function texmacs->scheme))
+
+(converter scheme-document texmacs-tree
+  (:function scheme->texmacs))
+  
+(converter texmacs-tree scheme-snippet
+  (:function texmacs->scheme))
+
+(converter scheme-snippet texmacs-tree
+  (:function scheme-snippet->texmacs))
+  
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; C++ source files
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-format cpp
+  (:name "C++ source")
+  (:suffix "cpp" "cc" "hpp" "hh"))
+
+(define (texmacs->cpp x . opts)
+  (texmacs->verbatim x (acons "texmacs->verbatim:encoding" "SourceCode" '())))
+
+(define (cpp->texmacs x . opts)
+  (verbatim->texmacs x (acons "verbatim->texmacs:encoding" "SourceCode" '())))
+
+(define (cpp-snippet->texmacs x . opts)
+  (verbatim-snippet->texmacs x 
+    (acons "verbatim->texmacs:encoding" "SourceCode" '())))
+
+(converter texmacs-tree cpp-document
+  (:function texmacs->cpp))
+
+(converter cpp-document texmacs-tree
+  (:function cpp->texmacs))
+  
+(converter texmacs-tree cpp-snippet
+  (:function texmacs->cpp))
+
+(converter cpp-snippet texmacs-tree
+  (:function cpp-snippet->texmacs))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Verbatim
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -84,13 +144,13 @@
 (tm-define (texmacs->verbatim x . opts)
   (if (list-1? opts) (set! opts (car opts)))
   (let* ((wrap? (== (assoc-ref opts "texmacs->verbatim:wrap") "on"))
-	 (enc (or (assoc-ref opts "texmacs->verbatim:encoding") "utf-8")))
+         (enc (or (assoc-ref opts "texmacs->verbatim:encoding") "utf-8")))
     (cpp-texmacs->verbatim x wrap? enc)))
 
 (tm-define (texmacs->verbatim-snippet x . opts)
   (if (list-1? opts) (set! opts (car opts)))
   (let* ((wrap? (== (assoc-ref opts "texmacs->verbatim:wrap") "on"))
-	 (enc (or (assoc-ref opts "texmacs->verbatim:encoding") "utf-8")))
+         (enc (or (assoc-ref opts "texmacs->verbatim:encoding") "utf-8")))
     ;; FIXME: dirty hack for "copy to verbatim" of code snippets
     (if (or (== (get-env "mode") "prog") (== (get-env "font-family") "tt"))
         (set! wrap? #f))
@@ -99,28 +159,28 @@
 (tm-define (verbatim->texmacs x . opts)
   (if (list-1? opts) (set! opts (car opts)))
   (let* ((wrap? (== (assoc-ref opts "verbatim->texmacs:wrap") "on"))
-	 (enc (or (assoc-ref opts "verbatim->texmacs:encoding") "utf-8")))
+         (enc (or (assoc-ref opts "verbatim->texmacs:encoding") "auto")))
     (cpp-verbatim->texmacs x wrap? enc)))
 
 (tm-define (verbatim-snippet->texmacs x . opts)
   (if (list-1? opts) (set! opts (car opts)))
   (let* ((wrap? (== (assoc-ref opts "verbatim->texmacs:wrap") "on"))
-	 (enc (or (assoc-ref opts "verbatim->texmacs:encoding") "utf-8")))
+         (enc (or (assoc-ref opts "verbatim->texmacs:encoding") "auto")))
     (cpp-verbatim-snippet->texmacs x wrap? enc)))
 
 (define-format verbatim
-  (:name "Verbatim")
-  (:suffix "txt"))
+  (:name "Verbatim"))
+;;(:suffix "txt"))
 
 (converter verbatim-document texmacs-tree
   (:function-with-options verbatim->texmacs)
   (:option "verbatim->texmacs:wrap" "off")
-  (:option "verbatim->texmacs:encoding" "utf-8"))
+  (:option "verbatim->texmacs:encoding" "auto"))
 
 (converter verbatim-snippet texmacs-tree
   (:function-with-options verbatim-snippet->texmacs)
   (:option "verbatim->texmacs:wrap" "off")
-  (:option "verbatim->texmacs:encoding" "utf-8"))
+  (:option "verbatim->texmacs:encoding" "auto"))
 
 (converter texmacs-tree verbatim-document
   (:function-with-options texmacs->verbatim)

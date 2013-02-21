@@ -2,7 +2,7 @@
 02_man.patch
 03_mupad.patch
 04_axiom.patch
-05_fixRd.patch
+#05_fixRd.patch
 07_fig2ps.patch
 08_gzipbest.patch
 09_ipa.patch

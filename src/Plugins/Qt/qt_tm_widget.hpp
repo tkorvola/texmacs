@@ -15,6 +15,8 @@
 #include "list.hpp"
 
 #include "qt_widget.hpp"
+#include "qt_simple_widget.hpp"
+#include "qt_window_widget.hpp"
 #include "qt_view_widget.hpp"
 
 #include "QTMInteractiveInputHelper.hpp"
@@ -31,54 +33,62 @@ class QTMInteractivePrompt;
 
 /*! Models one main window with toolbars, an associated view, etc.
  
- The underlying QWidget is a QTMWindow, whose central widget is a 
- QStackedWidget holding the canvases for all the open buffers. Each canvas
+ The underlying QWidget is a QTMWindow, whose central widget is a QWidget
+ holding the extra toolbars and the canvas for the open buffer. Each canvas
  is of type QTMWidget and belongs to one qt_simple_widget_rep.
  */
-class qt_tm_widget_rep: public qt_view_widget_rep {
-public: 
-  QLabel *rightLabel;
-  QLabel *leftLabel;
-  
-  QToolBar *mainToolBar;
-  QToolBar *modeToolBar;
-  QToolBar *focusToolBar;
-  QToolBar *userToolBar;
-  QToolBar *sideToolBar;
-  
+class qt_tm_widget_rep: public qt_window_widget_rep {
+
+  /*
+   enum { 
+   header_visibility        =  1, // all toolbars
+   main_toolbar_visibility  =  2, 
+   mode_toolbar_visibility  =  4,
+   focus_toolbar_visibility =  8,
+   user_toolbar_visibility  = 16,
+   footer_visibility        = 32,
+   side_tools_0_visibility  = 64
+   } visibility_t;
+   */
+  QLabel*     rightLabel;
+  QLabel*      leftLabel;
+  QToolBar*  mainToolBar;
+  QToolBar*  modeToolBar;
+  QToolBar* focusToolBar;
+  QToolBar*  userToolBar;
+  QDockWidget*  sideDock;
 
 #ifdef Q_WS_MAC
-  QToolBar *dumbToolBar;
-  
-  QAction *modeToolBarAction;
-  QAction *mainToolBarAction;
-  
-  QWidget *rulerWidget;
+  QToolBar*      dumbToolBar;
+  QAction* modeToolBarAction;
+  QAction* mainToolBarAction;
+  QWidget*       rulerWidget;
 #endif
-  
-  QWidget *centralWidget;
-  
+
   QTMInteractiveInputHelper helper;
-  QTMInteractivePrompt *prompt;
+  QTMInteractivePrompt*     prompt;
   qt_widget int_prompt;
   qt_widget int_input;
   
   bool visibility[7];
   bool full_screen;
   
-  command quit;
+  string orig_name;
   
+  widget main_widget;
   widget main_menu_widget;
   widget main_icons_widget;
   widget mode_icons_widget;
   widget focus_icons_widget;
   widget user_icons_widget;
   widget side_tools_widget;
+  widget dock_window_widget;   // trick to return correct widget position
   widget waiting_main_menu_widget;
   
 public:
   qt_tm_widget_rep (int mask, command _quit);
   ~qt_tm_widget_rep ();
+  virtual inline string get_nickname () { return orig_name; }
   
   virtual widget plain_window_widget (string title, command quit);
 
@@ -88,22 +98,26 @@ public:
   virtual void     write (slot s, blackbox index, widget w);
     
   void set_full_screen (bool flag);
-  void updateVisibility();
+  void update_visibility();
   void install_main_menu ();
 
-    ////// Convenience methods to access our QWidgets
+  friend class QTMInteractiveInputHelper;
+  
 protected:
+  
+      ////// Convenience methods to access our QWidgets
+  
   QMainWindow* mainwindow () {
     return qobject_cast<QMainWindow*> (qwid); 
   }
-  QStackedWidget* centralwidget () {
-    return qwid->findChild<QStackedWidget*>("stacked widget");
+  QWidget* centralwidget () {
+    return mainwindow()->centralWidget();
   }
   QTMScrollView* scrollarea () {
-    return qobject_cast<QTMScrollView*> (centralwidget()->currentWidget());
+    return qobject_cast<QTMScrollView*> (concrete(main_widget)->qwid);
   }
   QTMWidget* canvas () {
-    return qobject_cast<QTMWidget*> (scrollarea());
+    return qobject_cast<QTMWidget*> (concrete(main_widget)->qwid);
   }
 };
 
@@ -118,29 +132,25 @@ extern int menu_count;
 /*! A simple texmacs input widget.
  
  This is a stripped down version of qt_tm_widget_rep, whose underlying widget
- isn't a QTMWindow anymore, but a regular QWidget (right now a QStackedWidget)
- because it is intended to be embedded into a window.
- 
- FIXME: the QStackedWidget is not needed for embedded texmacs widgets.
+ isn't a QTMWindow anymore, but a regular QTMWidget because it is intended to be
+ embedded somewhere else.
+
 */
-class qt_tm_embedded_widget_rep: public qt_view_widget_rep {
+class qt_tm_embedded_widget_rep: public qt_widget_rep {
+  widget main_widget;
+
 public:
   command quit;
   
   qt_tm_embedded_widget_rep (command _quit);
-  ~qt_tm_embedded_widget_rep ();
 
   virtual void      send (slot s, blackbox val);
   virtual blackbox query (slot s, int type_id);
+  virtual widget    read (slot s, blackbox index);
   virtual void     write (slot s, blackbox index, widget w);
   
-protected:
-  QTMScrollView* scrollarea () {
-    return qobject_cast<QTMScrollView*> (qwid);
-  }
-  QTMWidget* canvas () {
-    return qobject_cast<QTMWidget*> (scrollarea());
-  }
+  virtual QWidget*         as_qwidget ();
+  virtual QLayoutItem* as_qlayoutitem ();
 };
 
 #endif // QT_TM_WIDGET_HPP

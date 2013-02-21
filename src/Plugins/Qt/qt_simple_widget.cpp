@@ -13,13 +13,29 @@
 #include "qt_utilities.hpp"
 #include "qt_renderer.hpp"
 
-#include "message.hpp"
+#include "QTMWidget.hpp"
 #include "QTMMenuHelper.hpp"
 #include <QPixmap>
 
+qt_simple_widget_rep::qt_simple_widget_rep ()
+ : qt_view_widget_rep (simple_widget) { }
+
+QWidget*
+qt_simple_widget_rep::as_qwidget () {
+  qwid = new QTMWidget(0, this);
+  reapply_sent_slots();
+  SI width, height;
+  handle_get_size_hint (width, height);
+  QSize sz = to_qsize(width, height);
+  scrollarea()->setExtents (QRect (QPoint(0,0), sz));
+  canvas()->resize(sz);
+  return qwid;
+}
+
 
 /******************************************************************************
- * Empty handlers for redefinition by our subclass editor_rep.
+ * Empty handlers for redefinition by our subclasses editor_rep, 
+ * box_widget_rep...
  ******************************************************************************/
 
 void
@@ -48,8 +64,8 @@ qt_simple_widget_rep::handle_mouse (string kind, SI x, SI y, int mods, time_t t)
 }
 
 void
-qt_simple_widget_rep::handle_set_shrinking_factor (int sf) {
-  (void) sf;
+qt_simple_widget_rep::handle_set_zoom_factor (double zoom) {
+  (void) zoom;
 }
 
 void
@@ -69,79 +85,8 @@ qt_simple_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2) {
 
 void
 qt_simple_widget_rep::send (slot s, blackbox val) {
-  //if (DEBUG_QT) cout << "qt_qt_simple_widget_rep::send " << slot_name(s) << LF;
-  switch (s) {
-    case SLOT_INVALIDATE:
-    {
-      TYPE_CHECK (type_box (val) == type_helper<coord4>::id);
-      coord4 p = open_box<coord4> (val);
-      //if (DEBUG_QT)
-      //cout << "Invalidating rect " << rectangle(p.x1,p.x2,p.x3,p.x4) << LF;
-      qt_renderer_rep* ren = (qt_renderer_rep*)get_renderer (this);
-      if (ren) {
-        SI x1 = p.x1, y1 = p.x2, x2 = p.x3, y2 = p.x4;    
-        ren->outer_round (x1, y1, x2, y2);
-        ren->decode (x1, y1);
-        ren->decode (x2, y2);
-        canvas()->invalidate_rect (x1,y2,x2,y1);
-      }
-    }
-      break;
-    case SLOT_INVALIDATE_ALL:
-    {
-      ASSERT (is_nil (val), "type mismatch");
-      if (DEBUG_QT)
-        cout << "qt_simple_widget_rep(), invalidating all." <<  LF;
-      canvas()->invalidate_all ();
-    }
-      break;
-    case SLOT_CURSOR:
-    {
-      TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
-      coord2 p = open_box<coord2> (val);
-      canvas()->setCursorPos(to_qpoint(p));
-    }
-      break;
-    case SLOT_EXTENTS:
-    {
-      TYPE_CHECK (type_box (val) == type_helper<coord4>::id);
-      coord4 p= open_box<coord4> (val);
-      QRect rect = to_qrect (p);
-        //NOTE: rect.topLeft is ignored since it is always (0,0)
-      canvas()->setExtents(rect);
-    }
-      break;
-    default:
-      qt_view_widget_rep::send (s, val);
-  }
-}
-
-
-blackbox
-qt_simple_widget_rep::query (slot s, int type_id) {
-  //if ((DEBUG_QT) && (s != SLOT_RENDERER))
-  //cout << "qt_qt_simple_widget_rep::query " << slot_name(s) << LF;
-  switch (s) {
-    case SLOT_RENDERER:
-    {
-      TYPE_CHECK (type_id == type_helper<renderer>::id);
-      renderer r = get_current_renderer();
-        //FIXME: sometimes the renderer is queried outside repaint events 
-        //       (see e.g. edit_interface_rep::idle_time)
-        //       TeXmacs current policy is that we should return NULL only 
-        //       if the widget is not attached (in X11 sense)
-      if (!r) 
-        r = the_qt_renderer();
-      SI ox = - canvas()->backing_pos.x()*PIXEL;
-      SI oy = canvas()->backing_pos.y()*PIXEL;
-      r->set_origin(ox,oy);
-
-      return close_box<renderer> (r);
-    }
-      
-    default:
-      return qt_view_widget_rep::query (s, type_id);      
-  }
+  save_send_slot(s, val);
+  qt_view_widget_rep::send (s, val);
 }
 
 
@@ -155,7 +100,7 @@ impress (qt_simple_widget_rep* wid) {
   if (wid) {
     int width, height;
     wid->handle_get_size_hint (width, height);
-    QSize s = QSize (width/PIXEL, height/PIXEL);
+    QSize s = to_qsize(width, height);
     QPixmap pxm(s);
     if (DEBUG_QT)
       cout << "impress (" << s.width() << "," << s.height() << ")\n";

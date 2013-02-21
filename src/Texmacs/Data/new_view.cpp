@@ -375,7 +375,8 @@ switch_to_buffer (url name) {
   if (vw == NULL) return;
   window_set_view (get_current_window (), u, true);
   tm_window nwin= vw->win;
-  nwin->set_shrinking_factor (nwin->get_shrinking_factor ());
+  if (nwin != NULL)
+    nwin->set_window_zoom_factor (nwin->get_window_zoom_factor ());
   //cout << "Switched to buffer " << new_vw->buf->buf->name << "\n";
 }
 

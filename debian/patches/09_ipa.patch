@@ -21,7 +21,7 @@
      ((unbatang ss bold $b $s $d) (unicode UnDotumBold $s $d))
 --- texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm.orig	2009-06-04 16:25:22.000000000 +0900
 +++ texmacs-1.0.7.2/TeXmacs/progs/text/format-text-menu.scm	2009-06-04 16:28:24.000000000 +0900
-@@ -143,8 +143,8 @@
+@@ -134,8 +134,8 @@
  		  ("Hiragino Kaku" (make-with "font" "kaku")))
  	      (if (font-exists-in-tt? "ipam")
  		  ("Ipa" (make-with "font" "ipa")))

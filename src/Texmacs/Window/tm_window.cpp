@@ -15,6 +15,7 @@
 #include "dictionary.hpp"
 #include "merge_sort.hpp"
 #include "iterator.hpp"
+#include "boot.hpp"
 
 int geometry_w= 800, geometry_h= 600;
 int geometry_x= 0  , geometry_y= 0;
@@ -22,6 +23,72 @@ int geometry_x= 0  , geometry_y= 0;
 widget texmacs_window_widget (widget wid, tree geom);
 widget make_menu_widget (object menu);
 void refresh_size (widget wid, bool exact);
+
+/******************************************************************************
+* User preference management concerning the geometry of windows
+******************************************************************************/
+
+hashmap<string,string> window_names ("");
+
+string
+unique_window_name (string name) {
+  for (int i=1; true; i++) {
+    string wname= name;
+    if (i > 1) wname= wname * ":" * as_string (i);
+    if (!window_names->contains (wname)) {
+      window_names (wname)= name;
+      return wname;
+    }
+  }
+}
+
+void
+notify_window_move (string name, SI xx, SI yy) {
+  int x=  xx / PIXEL;
+  int y= -yy / PIXEL;
+  if (name != "popup") {
+    //cout << "Move " << name << " to " << x << ", " << y << "\n";
+    set_user_preference ("abscissa " * name, as_string (x));
+    set_user_preference ("ordinate " * name, as_string (y));
+  }
+}
+
+void
+notify_window_resize (string name, SI ww, SI hh) {
+  int w= ww / PIXEL;
+  int h= hh / PIXEL;
+  if (name != "popup") {
+    //cout << "Resize " << name << " to " << ww << ", " << hh << "\n";
+    set_user_preference ("width " * name, as_string (w));
+    set_user_preference ("height " * name, as_string (h));
+  }
+}
+
+void
+notify_window_destroy (string name) {
+  window_names->reset (name);
+}
+
+void
+get_preferred_position (string name, SI& xx, SI& yy) {
+  if (has_user_preference ("abscissa " * name)) {
+    int x= as_int (get_user_preference ("abscissa " * name));
+    int y= as_int (get_user_preference ("ordinate " * name));
+    
+    xx=  x * PIXEL;
+    yy= -y * PIXEL;
+  }
+}
+
+void
+get_preferred_size (string name, SI& ww, SI& hh) {
+  if (has_user_preference ("width " * name)) {
+    int w= as_int (get_user_preference ("width " * name));
+    int h= as_int (get_user_preference ("height " * name));
+    ww= w * PIXEL;
+    hh= h * PIXEL;
+  }
+}
 
 /******************************************************************************
 * Meta editor constructor and destructor
@@ -36,7 +103,7 @@ tm_window_rep::tm_window_rep (widget wid2, tree geom):
   menu_current (object ()), menu_cache (widget ()),
   text_ptr (NULL)
 {
-  sfactor= get_server () -> get_default_shrinking_factor ();
+  zoomf= get_server () -> get_default_zoom_factor ();
 }
 
 tm_window_rep::tm_window_rep (tree doc, command quit):
@@ -46,7 +113,7 @@ tm_window_rep::tm_window_rep (tree doc, command quit):
   menu_current (object ()), menu_cache (widget ()),
   text_ptr (NULL)
 {
-  sfactor= get_server () -> get_default_shrinking_factor ();
+  zoomf= get_server () -> get_default_zoom_factor ();
 }
 
 tm_window_rep::~tm_window_rep () {
@@ -62,17 +129,28 @@ texmacs_window_widget (widget wid, tree geom) {
   int W, H;
   int w= geometry_w, h= geometry_h;
   int x= geometry_x, y= geometry_y;
+  bool custom= is_tuple (geom) && N (geom) >= 2;
+#ifndef QTTEXMACS
   if (use_side_tools) { w += 200; h += 100; }
-  if (is_tuple (geom) && N (geom) >= 2) {
+#endif
+  if (custom) {
     w= as_int (geom[0]);
     h= as_int (geom[1]);
   }
   gui_root_extents (W, H); W /= PIXEL; H /= PIXEL;
   if (x < 0) x= W + x + 1 - w;
   if (y < 0) y= H + y + 1 - h;
-  widget win= plain_window_widget (wid, "TeXmacs");
-  set_size (win, w*PIXEL, h*PIXEL);
-  set_position (win, x*PIXEL, (-y)*PIXEL);
+  string name= "TeXmacs";
+  name= unique_window_name (name);
+  widget win= plain_window_widget (wid, name);
+  SI xx= x * PIXEL, yy= -y * PIXEL;
+  SI ww= w * PIXEL, hh=  h * PIXEL;
+  if (!custom) {
+    get_preferred_position (name, xx, yy);
+    get_preferred_size (name, ww, hh);
+  }
+  set_size (win, ww, hh);
+  set_position (win, xx, yy);
   return win;
 }
 
@@ -120,11 +198,10 @@ embedded_name () {
 }
 
 tree
-enrich_embedded_document (tree body) {
+enrich_embedded_document (tree body, tree style) {
   tree orig= body;
   if (is_func (body, WITH)) body= body[N(body)-1];
   if (!is_func (body, DOCUMENT)) body= tree (DOCUMENT, body);
-  tree style= "generic";
   hashmap<string,tree> initial (UNINIT);
   initial (PAGE_MEDIUM)= "automatic";
   initial (PAGE_SCREEN_LEFT)= "4px";
@@ -137,16 +214,16 @@ enrich_embedded_document (tree body) {
         initial (orig[i]->label)= orig[i+1];
   tree doc (DOCUMENT);
   doc << compound ("TeXmacs", TEXMACS_VERSION);
-  doc << compound ("style", tree (TUPLE, "generic"));
+  doc << style; //compound ("style", style);
   doc << compound ("body", body);
   doc << compound ("initial", make_collection (initial));
   return doc;
 }
 
 widget
-texmacs_input_widget (tree doc, command cmd, bool continuous) {
+texmacs_input_widget (tree doc, tree style, command cmd, bool continuous) {
   (void) cmd; (void) continuous;
-  doc= enrich_embedded_document (doc);
+  doc= enrich_embedded_document (doc, style);
   url       base = get_master_buffer (get_current_buffer ());
   tm_view   curvw= concrete_view (get_current_view ());
   url       name = embedded_name (); create_buffer (name, doc);
@@ -166,7 +243,10 @@ texmacs_input_widget (tree doc, command cmd, bool continuous) {
 
 void
 tm_window_rep::set_window_name (string s) {
-  set_name (wid, s);
+  if (cur_title != s) {
+    cur_title= s;
+    set_name (wid, s);
+  }
 }
 
 void
@@ -285,14 +365,14 @@ tm_window_rep::get_side_tools_flag (int which) {
 ******************************************************************************/
 
 void
-tm_window_rep::set_shrinking_factor (int sf) {
-  sfactor= sf;
-  ::set_shrinking_factor (wid, sf);
+tm_window_rep::set_window_zoom_factor (double zoom) {
+  zoomf= zoom;
+  ::set_zoom_factor (wid, zoom);
 }
 
-int
-tm_window_rep::get_shrinking_factor () {
-  return sfactor;
+double
+tm_window_rep::get_window_zoom_factor () {
+  return zoomf;
 }
 
 void
@@ -379,7 +459,8 @@ tm_window_rep::interactive (string name, string type, array<string> def,
   text_ptr = &s;
   call_back= cmd;
   widget tw = text_widget (translate (name), 0, black, false);
-  widget inp= input_text_widget (tm_new<ia_command_rep> (this), type, def);
+  widget inp= input_text_widget (tm_new<ia_command_rep> (this), type, def,
+                                 WIDGET_STYLE_MINI);
   set_interactive_prompt (wid, tw);
   set_interactive_input (wid, inp);
   set_interactive_mode (true);
@@ -443,6 +524,38 @@ window_hide (int win) {
   ASSERT (window_table->contains (win), "window does not exist");
   widget pww= window_table [win];
   set_visibility (pww, false);
+}
+
+scheme_tree
+window_get_size (int win) {
+  ASSERT (window_table->contains (win), "window does not exist");
+  widget pww= window_table [win];
+  int w, h;
+  get_size(pww, w, h);
+  return tuple (as_string (w/PIXEL), as_string (h/PIXEL));
+}
+
+void
+window_set_size (int win, int w, int h) {
+  ASSERT (window_table->contains (win), "window does not exist");
+  widget pww= window_table [win];
+  set_size (pww, w*PIXEL, h*PIXEL);
+}
+
+scheme_tree
+window_get_position (int win) {
+  ASSERT (window_table->contains (win), "window does not exist");
+  widget pww= window_table [win];
+  int x, y;
+  get_position(pww, x, y);
+  return tuple (as_string (x/PIXEL), as_string (y/PIXEL));
+}
+
+void
+window_set_position (int win, int x, int y) {
+  ASSERT (window_table->contains (win), "window does not exist");
+  widget pww= window_table [win];
+  set_position (pww, x*PIXEL, y*PIXEL);
 }
 
 void
