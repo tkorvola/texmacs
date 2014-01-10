@@ -17,6 +17,7 @@
 #include "image_files.hpp"
 #include <X11/cursorfont.h>
 #include "message.hpp"
+#include "x_picture.hpp"
 
 extern hashmap<Window,pointer> Window_to_window;
 
@@ -292,7 +293,8 @@ x_gui_rep::clear_selection (string key) {
 }
 
 bool
-set_selection (string key, tree t, string s, string format) {
+set_selection (string key, tree t,
+               string s, string sv, string sh, string format) {
   (void) format;
   return the_gui->set_selection (key, t, s);
 }
@@ -453,12 +455,8 @@ void
 x_gui_rep::set_mouse_pointer (widget w, string name, string mask_name) {
   static hashmap<string,tree> xpm_cache ("");
   if (mask_name=="") mask_name= name;
-  x_drawable_rep* dra= tm_new<x_drawable_rep> (this, 1, 1);
-  dra->xpm_initialize (name);
-  if (mask_name!=name) dra->xpm_initialize (mask_name);
-  tm_delete (dra);
-  Pixmap curs= (Pixmap) xpm_bitmap [name];
-  Pixmap mask= (Pixmap) xpm_bitmap [mask_name];
+  Pixmap curs= retrieve_bitmap (load_xpm (name));
+  Pixmap mask= retrieve_bitmap (load_xpm (mask_name));
 
   if (!xpm_cache->contains (name))
     xpm_cache (name)= xpm_load (name);
@@ -470,12 +468,10 @@ x_gui_rep::set_mouse_pointer (widget w, string name, string mask_name) {
   array<SI> hotspot= xpm_hotspot (xpm_cache[name]);
   ASSERT (N(hotspot) != 0, "missing hotspot");
   array<string> cnames_mask= xpm_colors (xpm_cache[mask_name]);
-  char* bgcolor= as_charp (N(cnames_mask)>1 ? cnames_mask[1] :
-					      string ("white"));
-  char* fgcolor= as_charp (N(cnames_curs)>1 ? cnames_curs[1] :
-					      string ("black"));
-  if (!strcmp (bgcolor, "none")) bgcolor= as_charp (string ("white"));
-  if (!strcmp (fgcolor, "none")) fgcolor= as_charp (string ("white"));
+  c_string bgcolor (N(cnames_mask)>1 ? cnames_mask[1]: string ("white"));
+  c_string fgcolor (N(cnames_curs)>1 ? cnames_curs[1]: string ("black"));
+  if (!strcmp (bgcolor, "none")) bgcolor= c_string (string ("white"));
+  if (!strcmp (fgcolor, "none")) fgcolor= c_string (string ("white"));
 
   XColor *bg= NULL, *fg= NULL;
   XColor exact1, closest1;
@@ -489,9 +485,6 @@ x_gui_rep::set_mouse_pointer (widget w, string name, string mask_name) {
   if (XAllocColor (dpy, cols, &exact2)) bg= &exact2;
   else if (XAllocColor (dpy, cols, &closest2)) bg= &closest2;
   else FAILED ("unable to allocate bgcolor");
-
-  tm_delete_array (bgcolor);
-  tm_delete_array (fgcolor);
 
   SI x= hotspot[0], y= hotspot[1];
   Cursor cursor=XCreatePixmapCursor (dpy, curs, mask, fg, bg, x, y);
@@ -635,3 +628,10 @@ bool
 check_event (int type) {
   return the_gui->check_event (type);
 }
+
+bool
+gui_interrupted (bool check) {
+  return check_event (check? INTERRUPT_EVENT: INTERRUPTED_EVENT);
+}
+
+

@@ -99,18 +99,9 @@
 ;; Further subroutines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (tmdoc-search-env-var t which)
-  (cond ((nlist? t) #f)
-	((null? t) #f)
-	((match? t '(associate "language" :%1)) (caddr t))
-	(else (let ((val (tmdoc-search-env-var (car t) which)))
-		(if val val (tmdoc-search-env-var (cdr t) which))))))
-
 (define (tmdoc-language file-name)
-  (let* ((t (tree-import file-name "texmacs"))
-	 (init (assoc 'initial (cdr (tree->stree t))))
-	 (lan (and init (tmdoc-search-env-var (cadr init) "language"))))
-    (if lan lan "english")))
+  (with t (tree-import file-name "texmacs")
+    (tmfile-language t)))
 
 (define (tmdoc-add-aux doc)
   (let* ((l0 (cdr doc))
@@ -143,7 +134,9 @@
            `(document
               (TeXmacs ,(texmacs-version))
               (style "tmdoc")
-              (body (document "Broken link."))))
+              (body (document
+                      "Broken link."
+                      (concat "File " (tt ,root) " does not exist")))))
           ((== (url-suffix root) "html")
            (with doc (tm->stree (tree-import root "html"))
              `(document
@@ -159,19 +152,17 @@
              (tm->stree
               `(document
                  (TeXmacs ,(texmacs-version))
-                 (style "tmmanual")
+                 (style (tuple "tmmanual" ,lan))
                  (body ,(tmdoc-add-aux body))
-                 (initial (collection (associate "language" ,lan)
-                                      (associate "page-medium" "paper")))))))
+                 (initial (collection (associate "page-medium" "paper")))))))
           (else
            (let* ((body (tmdoc-expand root root 'tmdoc-title))
                   (lan (tmdoc-language root)))
              (tm->stree
               `(document
                  (TeXmacs ,(texmacs-version))
-                 (style "tmdoc")
-                 (body ,body)
-                 (initial (collection (associate "language" ,lan))))))))))
+                 (style (tuple "tmdoc" ,lan))
+                 (body ,body))))))))
 
 (define (tmdoc-find-title-list l)
   (and (nnull? l)
@@ -194,8 +185,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (tmdoc-expand-help root type)
-  (load-buffer (string-append "tmfs://help/" type "/"
-                              (url->tmfs-string root))))
+  (with name (url->tmfs-string root)
+    (when (string-starts? name "tmfs/help/")
+      (set! name (string-drop name 10))
+      (set! name (tmfs-cdr name)))
+    (load-buffer (string-append "tmfs://help/" type "/" name))))
 
 (tm-define (delayed-update nr cont)
   (system-wait "Generating automatic content" nr)
@@ -221,7 +215,7 @@
   (system-wait (string-append "Generating " type) "(can be long)")
   (with mmx? (style-has? "mmxdoc-style")
     (tmdoc-expand-help (current-buffer) type)
-    (if mmx? (init-style "mmxmanual"))
+    (if mmx? (set-main-style "mmxmanual"))
     (user-delayed
       (lambda ()
         (delayed-update "(pass 1/3)"

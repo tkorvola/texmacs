@@ -13,20 +13,31 @@
 #include "gui.hpp"
 #include "rectangles.hpp"
 #include "image_files.hpp"
+#include "frame.hpp"
 
 int std_shrinkf= 5;
 
 /******************************************************************************
-* Constructors
+* Constructors and handles
 ******************************************************************************/
 
 renderer_rep::renderer_rep (bool screen_flag):
   ox (0), oy (0), cx1 (0), cy1 (0), cx2 (0), cy2 (0),
   is_screen (screen_flag),
-  zoomf (std_shrinkf), shrinkf (1), pixel (PIXEL), thicken (0),
-  master (NULL), pattern (UNINIT), pattern_alpha (255) {}
+  zoomf (std_shrinkf), shrinkf (1), pixel (PIXEL), brushpx (-1), thicken (0),
+  master (NULL), cur_page (0) {}
 
 renderer_rep::~renderer_rep () {}
+
+void*
+renderer_rep::get_handle () {
+  return NULL;
+}
+
+void*
+renderer_rep::get_data_handle () {
+  return NULL;
+}
 
 /******************************************************************************
 * Device specific
@@ -37,54 +48,45 @@ renderer_rep::is_printer () {
   return false;
 }
 
-bool
-renderer_rep::is_x_drawable () {
-  return false;
-}
-
 void
 renderer_rep::get_extents (int& w, int& h) {
   w= h= 0;
 }
 
-x_drawable_rep*
-renderer_rep::as_x_drawable () {
-  return NULL;
-}
-
-qt_renderer_rep*
-renderer_rep::as_qt_renderer () {
-  return NULL;
+void
+renderer_rep::set_page_nr (int nr) {
+  cur_page= nr;
 }
 
 void
 renderer_rep::next_page () {
 }
 
-bool
-renderer_rep::repainted () {
-  return true;
-}
-
-bool
-renderer_rep::interrupted (bool check) {
-  (void) check;
-  return false;
-}
-
 void
-renderer_rep::anchor(string label, SI x, SI y) {
-  (void) label; (void) x; (void) y;
-  return;
-}
-
-void
-renderer_rep::href(string label, SI x1, SI y1, SI x2, SI y2) {
+renderer_rep::anchor (string label, SI x1, SI y1, SI x2, SI y2) {
   (void) label;
   (void) x1; (void) y1; (void) x2; (void) y2;
   return;
 }
 
+void
+renderer_rep::href (string label, SI x1, SI y1, SI x2, SI y2) {
+  (void) label;
+  (void) x1; (void) y1; (void) x2; (void) y2;
+  return;
+}
+
+void
+renderer_rep::toc_entry (string kind, string title, SI x, SI y) {
+  (void) kind; (void) title;
+  (void) x; (void) y;
+  return;
+}
+
+void
+renderer_rep::set_metadata (string kind, string val) {
+  (void) kind; (void) val;
+}
 
 /******************************************************************************
 * Origin and shrinking factor
@@ -104,7 +106,7 @@ renderer_rep::move_origin (SI dx, SI dy) {
 
 double
 normal_zoom (double zoom) {
-  return 320.0 / ceil (320.0 / zoom - 0.0001);
+  return 320.0 / ceil (320.0 / zoom - 0.01);
 }
 
 void
@@ -147,6 +149,16 @@ renderer_rep::set_shrinking_factor (int sf) {
   set_zoom_factor (((double) std_shrinkf) / ((double) sf));
 }
 
+void
+renderer_rep::set_transformation (frame fr) {
+  (void) fr;
+  // FIXME: might replace the renderer by a transformed renderer
+}
+
+void
+renderer_rep::reset_transformation () {
+}
+
 /******************************************************************************
 * Clipping
 ******************************************************************************/
@@ -184,7 +196,7 @@ renderer_rep::clip (SI x1, SI y1, SI x2, SI y2) {
 void
 renderer_rep::unclip () {
   rectangle r (clip_stack->item);
-  set_clipping (r->x1- ox, r->y1- oy, r->x2- ox, r->y2- oy);
+  set_clipping (r->x1- ox, r->y1- oy, r->x2- ox, r->y2- oy, true);
   clip_stack= clip_stack->next;
 }
 
@@ -193,6 +205,35 @@ renderer_rep::is_visible (SI x1, SI y1, SI x2, SI y2) {
   return
     (x2 >= (cx1- ox)) && (y2 >= (cy1- oy)) &&
     (x1 <  (cx2- ox)) && (y1 <  (cy2- oy));
+}
+
+/******************************************************************************
+* Reencoding and rounding
+******************************************************************************/
+
+void
+renderer_rep::encode (SI& x, SI& y) {
+  x= (x*pixel) - ox;
+  y= ((-y)*pixel) - oy;
+}
+
+void
+renderer_rep::decode (SI& x, SI& y) {
+  x += ox; y += oy;
+  if (x>=0) x= x/pixel; else x= (x-pixel+1)/pixel;
+  if (y>=0) y= -(y/pixel); else y= -((y-pixel+1)/pixel);
+}
+
+void
+renderer_rep::encode (double x, double y, SI& rx, SI& ry) {
+  rx= ((SI) ((  x  + 0.5) * pixel)) - ox;
+  ry= ((SI) (((-y) + 0.5) * pixel)) - oy;
+}
+
+void
+renderer_rep::decode (SI x, SI y, double& rx, double& ry) {
+  rx=   ((double) (x + ox)) / pixel - 0.5;
+  ry= -(((double) (y + oy)) / pixel - 0.5);
 }
 
 #define RND(x) (((x)>=0)?(((x)/pixel)*pixel):((((x)-pixel+1)/pixel)*pixel))
@@ -255,7 +296,7 @@ abs_outer_round (SI& x1, SI& y1, SI& x2, SI& y2) {
 ******************************************************************************/
 
 void
-renderer_rep::triangle (SI x1, SI y1, SI x2, SI y2, SI x3, SI y3) {
+renderer_rep::draw_triangle (SI x1, SI y1, SI x2, SI y2, SI x3, SI y3) {
   array<SI> x (3), y (3);
   x[0]= x1; y[0]= y1;
   x[1]= x2; y[1]= y2;
@@ -264,27 +305,18 @@ renderer_rep::triangle (SI x1, SI y1, SI x2, SI y2, SI x3, SI y3) {
 }
 
 void
-renderer_rep::set_background_pattern (tree pat, int alpha) {
-  pattern= pat;
-  pattern_alpha= alpha;
-  if (pattern == "");
-  else if (is_atomic (pattern))
-    set_background (named_color (pat->label, alpha));
-  else if (is_func (pattern, PATTERN, 4))
-    set_background (named_color (as_string (pattern[3]), alpha));
+renderer_rep::draw_spacial (spacial obj) {
+  obj->draw (this);
 }
 
-tree
-renderer_rep::get_background_pattern (int& alpha) {
-  alpha= pattern_alpha;
-  if (is_atomic (pattern) || is_func (pattern, PATTERN, 4))
-    return pattern;
-  else {
-    tree s= get_named_color (get_background ());
-    if (is_func (pattern, PATTERN, 3))
-      return pattern * tree (PATTERN, s);
-    else return s;
-  }
+void
+renderer_rep::set_brush (brush b) {
+  set_pencil (b->get_color ());
+}
+
+brush
+renderer_rep::get_brush () {
+  return brush (get_pencil () -> get_brush ());
 }
 
 bool is_percentage (tree t, string s= "%");
@@ -292,10 +324,14 @@ double as_percentage (tree t);
 
 void
 renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
-  if (pattern == "");
-  else if (is_atomic (pattern))
+  brush b= get_background ();
+  brush_kind kind= b->get_type ();
+  if (kind == brush_none);
+  else if (kind == brush_color)
     clear (x1, y1, x2, y2);
-  else if (is_func (pattern, PATTERN)) {
+  else if (kind == brush_pattern && is_func (b->get_pattern (), PATTERN)) {
+    tree pattern= b->get_pattern ();
+    int pattern_alpha= b->get_alpha ();
     outer_round (x1, y1, x2, y2);
     //cout << "A: " << x1 << ", " << y1 << ", " << x2 << ", " << y2 << "\n";
     //cout << "A: " << x/pixel1 << ", " << y1 << ", " << x2 << ", " << y2 << "\n";
@@ -328,12 +364,15 @@ renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
 
     SI sx= 0; //is_percentage (pattern[1])? 0: ox;
     SI sy= 0; //is_percentage (pattern[2])? 0: oy;
+    if (is_percentage (pattern[1]) || is_percentage (pattern[1], "@")) sx= -x1;
+    if (is_percentage (pattern[2]) || is_percentage (pattern[2], "@")) sy= -y1;
+    scalable im= load_scalable_image (u, w, h, pixel);
     for (int i= ((x1+sx)/w) - 1; i <= ((x2+sx)/w) + 1; i++)
       for (int j= ((y1+sy)/h) - 1; j <= ((y2+sy)/h) + 1; j++) {
 	SI X1= i*w     - sx, Y1= j*h     - sy;
 	SI X2= (i+1)*w - sx, Y2= (j+1)*h - sy;
 	if (X1 < x2 && X2 > x1 && Y1 < y2 && Y2 > y1)
-	  image (u, w, h, X1, Y1, 0.0, 0.0, 1.0, 1.0, pattern_alpha);
+          draw_scalable (im, X1, Y1, pattern_alpha);
       }
     set_clipping (cx1, cy1, cx2, cy2, true);
   }
@@ -341,6 +380,11 @@ renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
 }
 
 #undef RND
+
+void
+renderer_rep::draw_scalable (scalable im, SI x, SI y, int alpha) {
+  im->draw (this, x, y, alpha);
+}
 
 /******************************************************************************
 * Drawing selections using alpha transparency
@@ -357,14 +401,135 @@ renderer_rep::draw_rectangles (rectangles rs) {
 
 void
 renderer_rep::draw_selection (rectangles rs) {
-  color fg= get_color ();
+  color fg= get_pencil () -> get_color ();
   int r, g, b, a;
   get_rgb_color (fg, r, g, b, a);
   color pfg= rgb_color (r, g, b, (a + 1) / 16);
   rectangles inn= ::thicken (rs, -pixel, -pixel);
-  rectangles out= ::simplify (::correct (rs - inn));
-  set_color (pfg);
+  rectangles out= ::correct (rs - inn);
+  set_pencil (pfg);
   draw_rectangles (::simplify (inn));
-  set_color (fg);
-  draw_rectangles (out);
+  set_pencil (fg);
+  draw_rectangles (::simplify (out));
 }
+
+/******************************************************************************
+* Reversed colors
+******************************************************************************/
+
+void
+reverse (int& r, int& g, int& b) {
+  int m= min (r, min (g, b));
+  int M= max (r, max (g, b));
+  int t= (r + g + b) / 3;
+  int tt= 255 - t;
+  double mu= 1.0;
+  // tt= 6 * tt / 7;
+  if (M != m) {
+    double lambda1= max (((double) (t - m)) / t,
+			 ((double) (M - t)) / (255 - t));
+    double lambda2= max (((double) (t - m)) / tt,
+			 ((double) (M - t)) / (255 - tt));
+    mu= lambda1 / lambda2;
+  }
+  r= (int) (tt + mu * (r - t) + 0.5);
+  g= (int) (tt + mu * (g - t) + 0.5);
+  b= (int) (tt + mu * (b - t) + 0.5);
+}
+
+/******************************************************************************
+* Images
+******************************************************************************/
+
+renderer
+renderer_rep::shadow (picture& pic, SI x1, SI y1, SI x2, SI y2) {
+  SI x0= 0, y0= 0;
+  decode (x0, y0);
+  outer_round (x1, y1, x2, y2);
+  decode (x1, y1);
+  decode (x2, y2);
+  x2= max (x1, x2);
+  y2= min (y1, y2);
+  pic= native_picture (x2-x1, y1-y2, x0 - x1, (y1 - y2 - 1) - (y0 - y2));
+  renderer ren= picture_renderer (pic, zoomf);
+
+  ren->ox = ox;
+  ren->oy = oy;
+  ren->cx1= cx1;
+  ren->cy1= cy1;
+  ren->cx2= cx2;
+  ren->cy2= cy2;
+  ren->is_screen= is_screen;
+  ren->zoomf= zoomf;
+  ren->shrinkf= shrinkf;
+  ren->pixel= pixel;
+  ren->brushpx= brushpx;
+  ren->thicken= thicken;
+  
+  int x1b= x0 - pic->get_origin_x ();
+  int y2b= y0 + pic->get_origin_y () - (pic->get_height () - 1);
+  ren->ox  -= x1b * pixel;
+  ren->oy  += y2b * pixel;
+  ren->cx1 -= x1b * pixel;
+  ren->cy1 += y2b * pixel;
+  ren->cx2 -= x1b * pixel;
+  ren->cy2 += y2b * pixel;
+  return ren;
+}
+
+renderer
+renderer_rep::shadow (scalable& im , SI x1, SI y1, SI x2, SI y2) {
+  (void) im; (void) x1; (void) y1; (void) x2; (void) y2;
+  FAILED ("shadowing is not supported");
+}
+
+void
+renderer_rep::draw_picture (picture p, SI x, SI y, int alpha) {
+  (void) p; (void) x; (void) y; (void) alpha;
+  FAILED ("rendering pictures is not supported");
+}
+
+renderer
+scalable_renderer (scalable im) {
+  (void) im;
+  FAILED ("not yet implemented");
+  return NULL;
+}
+
+void
+delete_renderer (renderer ren) {
+  tm_delete (ren);
+}
+
+#ifndef QTTEXMACS
+#ifndef X11TEXMACS
+
+picture
+native_picture (int w, int h, int ox, int oy) {
+  (void) w; (void) h; (void) ox; (void) oy;
+  FAILED ("not yet implemented");
+  return picture ();
+}
+
+renderer
+picture_renderer (picture p, double zoomf) {
+  (void) p; (void) zoomf;
+  FAILED ("not yet implemented");
+  return NULL;
+}
+
+picture
+load_picture (url u, int w, int h) {
+  (void) u; (void) w; (void) h;
+  FAILED ("not yet implemented");
+  return picture ();
+}
+
+picture
+as_native_picture (picture pict) {
+  FAILED ("not yet implemented");
+  return pict;
+}
+
+#endif
+#endif

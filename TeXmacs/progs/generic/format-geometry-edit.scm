@@ -13,7 +13,8 @@
 
 (texmacs-module (generic format-geometry-edit)
   (:use (utils edit selections)
-	(generic generic-edit)))
+	(generic generic-edit)
+        (generic format-drd)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Customizable step changes for length modifications
@@ -34,7 +35,7 @@
   ("sec increase" "1" noop)
   ("min increase" "0.1" noop)
   ("% increase" "5" noop)
-  ("default unit" "spc" noop))
+  ("default unit" "ex" noop))
 
 (define step-table (make-ahash-table))
 (define step-list
@@ -44,7 +45,8 @@
 (define (get-step unit)
   (when (not (ahash-ref step-table unit))
     (with pref (get-preference (string-append unit " increase"))
-      (with step (if pref (string->number pref) 0.1)
+      (if pref (set! pref (string->number pref)))
+      (with step (or pref 0.1)
 	(ahash-set! step-table unit step))))
   (ahash-ref step-table unit))
 
@@ -79,6 +81,38 @@
     (set-unit next)
     (set-message `(concat "Default unit: " ,next)
 		 "Change default unit")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Extra conversion routines for lengths
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (tm-rich-length? t)
+  (cond ((tm-atomic? t) #t)
+	((and (tm-is? t 'minus) (not (tm-atomic? (tm-ref t :last)))) #f)
+	((tm-in? t '(plus minus))
+	 (list-and (map tm-rich-length? (tm-children t))))
+	(else #f)))
+
+(tm-define (tm->rich-length t)
+  (cond ((tm-atomic? t) (tm->string t))
+	((tm-is? t 'plus)
+	 (with s (string-recompose (map tm->rich-length (tm-children t)) "+")
+	   (string-replace s "+-" "-")))
+	((tm-func? t 'minus 1)
+	 (with s (string-append "-" (tm->rich-length (tm-ref t 0)))
+	   (if (string-starts? s "--")
+	       (substring s 2 (string-length s))
+	       s)))
+	((tm-is? t 'minus)
+	 (with r `(plus ,@(cDr (tm-children t)) (minus ,(cAr (tm-children t))))
+	   (tm->rich-length r)))
+	(else "")))
+
+(tm-define (rich-length->tm s)
+  (with r (string-replace s "-" "+-")
+    (with l (string-decompose r "+")
+      (if (<= (length l) 1) s
+	  `(plus ,@l)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Useful subroutines for length manipulations
@@ -216,19 +250,30 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (move-context? t)
-  (tree-in? t '(move shift)))
+  (tree-in? t (move-tag-list)))
+
+(define (set-adjust-message s c)
+  (let* ((l (kbd-find-inv-system-binding '(geometry-left)))
+	 (r (kbd-find-inv-system-binding '(geometry-right))))
+    (if (and l r)
+	(set-message (string-append s " using " l ", " r ", etc. or "
+				    "via the fields in the focus bar") c)
+	(set-message (string-append s " using the keyboard or "
+				    "via the fields in the focus bar") c))))
 
 (tm-define (make-move hor ver)
   (:argument hor "Horizontal")
   (:argument ver "Vertical")
   (wrap-selection-small
-    (insert-go-to `(move "" ,hor ,ver) '(0 0))))
+    (insert-go-to `(move "" ,hor ,ver) '(0 0))
+    (set-adjust-message "Adjust position" "move")))
 
 (tm-define (make-shift hor ver)
   (:argument hor "Horizontal")
   (:argument ver "Vertical")
   (wrap-selection-small
-    (insert-go-to `(shift "" ,hor ,ver) '(0 0))))
+    (insert-go-to `(shift "" ,hor ,ver) '(0 0))
+    (set-adjust-message "Adjust position" "shift")))
 
 (tm-define (geometry-speed t inc?)
   (:require (move-context? t))
@@ -261,7 +306,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (resize-context? t)
-  (tree-in? t '(resize clipped)))
+  (tree-in? t (resize-tag-list)))
 
 (tm-define (make-resize l b r t)
   (:argument l "Left")
@@ -269,7 +314,17 @@
   (:argument r "Right")
   (:argument t "Top")
   (wrap-selection-small
-    (insert-go-to `(resize "" ,l ,b ,r ,t) '(0 0))))
+    (insert-go-to `(resize "" ,l ,b ,r ,t) '(0 0))
+    (set-adjust-message "Adjust extents" "resize")))
+
+(tm-define (make-extend l b r t)
+  (:argument l "Left")
+  (:argument b "Bottom")
+  (:argument r "Right")
+  (:argument t "Top")
+  (wrap-selection-small
+    (insert-go-to `(extend "" ,l ,b ,r ,t) '(0 0))
+    (set-adjust-message "Adjust extension" "extend")))
 
 (tm-define (make-clipped l b r t)
   (:argument l "Left")
@@ -277,7 +332,8 @@
   (:argument r "Right")
   (:argument t "Top")
   (wrap-selection-small
-    (insert-go-to `(clipped "" ,l ,b ,r ,t) '(0 0))))
+    (insert-go-to `(clipped "" ,l ,b ,r ,t) '(0 0))
+    (set-adjust-message "Adjust clipping" "clipped")))
 
 (define (replace-empty-horizontal t)
   (replace-empty t 1 `(plus "1l" ,(get-zero-unit)))

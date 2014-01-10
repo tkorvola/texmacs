@@ -9,14 +9,24 @@
  * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
  ******************************************************************************/
 
-#include <QtGui>
+#include <QToolBar>
+#include <QToolButton>
+#include <QDialog>
+#include <QComboBox>
+#include <QStatusBar>
+#include <QDockWidget>
+#include <QMainWindow>
+#include <QMenuBar>
+#include <QLayoutItem>
 
 #include "analyze.hpp"
+#include "scheme.hpp"
 
 #include "qt_tm_widget.hpp"
 #include "qt_utilities.hpp"
 #include "qt_renderer.hpp"
 #include "qt_gui.hpp"
+#include "qt_picture.hpp"
 
 #include "qt_dialogues.hpp"
 #include "qt_simple_widget.hpp"
@@ -109,11 +119,10 @@ tweak_iconbar_size (QSize& sz) {
 }
 
 qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
- : qt_window_widget_rep (new QTMWindow (0), _quit), helper (this), 
+ : qt_window_widget_rep (new QTMWindow (0), "popup", _quit), helper (this),
    prompt (NULL), full_screen (false)
 {
   type = texmacs_widget;
-  orig_name = "popup";
 
   main_widget = ::glue_widget (true, true, 1, 1);
   
@@ -150,12 +159,6 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
   rightLabel= new QLabel (qt_translate ("Booting"), mw);
   leftLabel->setFrameStyle (QFrame::NoFrame);
   rightLabel->setFrameStyle (QFrame::NoFrame);
-  {
-    QFont f = leftLabel->font();
-    f.setPixelSize(12);
-    leftLabel->setFont(f);
-    rightLabel->setFont(f);
-  }
   bar->addWidget (leftLabel, 1);
   bar->addPermanentWidget (rightLabel);
   bar->setStyle (qtmstyle ());
@@ -172,7 +175,7 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
   //    also at minimumSize, didn't notice it first time and spend lot of time
   //    trying to figure this out :)
   
-  bar->setMinimumWidth(2);
+  bar->setMinimumWidth (2);
   mw->setStatusBar (bar);
  
   // toolbars
@@ -185,7 +188,10 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
   sideDock     = new QDockWidget ("Side tools", 0);
     // HACK: Wrap the dock in a "fake" window widget (last parameter = true) to
     // have clicks report the right position.
-  dock_window_widget = tm_new<qt_window_widget_rep> (sideDock, command(), true);
+  static int cnt=0;
+  string dock_name = "dock:" * as_string(cnt++);
+  dock_window_widget = tm_new<qt_window_widget_rep> (sideDock, dock_name,
+                                                     command(), true);
   
   mainToolBar->setStyle (qtmstyle ());
   modeToolBar->setStyle (qtmstyle ());
@@ -195,15 +201,15 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
   
   {
     // set proper sizes for icons
-    QPixmap *pxm = the_qt_renderer()->xpm_image ("tm_new.xpm");
+    QImage *pxm = xpm_image ("tm_new.xpm");
     QSize sz = (pxm ? pxm->size() : QSize(24,24));
     tweak_iconbar_size (sz);
     mainToolBar->setIconSize (sz);
-    pxm = the_qt_renderer()->xpm_image ("tm_section.xpm");
+    pxm = xpm_image ("tm_section.xpm");
     sz = (pxm ? pxm->size() : QSize(20,20));
     tweak_iconbar_size (sz);
     modeToolBar->setIconSize(sz);
-    pxm = the_qt_renderer()->xpm_image ("tm_add.xpm");
+    pxm = xpm_image ("tm_add.xpm");
     sz = (pxm ? pxm->size() : QSize(16,16));
     tweak_iconbar_size (sz);
     focusToolBar->setIconSize(sz);
@@ -310,20 +316,21 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit)
 }
 
 qt_tm_widget_rep::~qt_tm_widget_rep () {
-  if (DEBUG_QT)
-    cout << "qt_tm_widget_rep::~qt_tm_widget_rep of widget" << type_as_string() << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep::~qt_tm_widget_rep of widget "
+                  << type_as_string() << LF;
   
     // clear any residual waiting menu installation
   waiting_widgets = remove(waiting_widgets, this);
 }
 
-/*! FIXME: should we overwrite the previous quit command?
+/*! Return ourselves as a window widget.
+ \param name A unique identifier for the window (e.g. "TeXmacs:3")
  */
 widget
-qt_tm_widget_rep::plain_window_widget (string title, command quit) {
-  (void) quit;
-  orig_name = title;
-  qwid->setWindowTitle (to_qstring (title));
+qt_tm_widget_rep::plain_window_widget (string name, command _quit) {
+  (void) _quit; // The widget already has a command. Don't overwrite. 
+  orig_name = name;
   return this;
 }
 
@@ -418,6 +425,13 @@ qt_tm_widget_rep::update_visibility () {
   }
 #endif // UNIFIED_TOOLBAR
 #undef XOR
+  {
+    QFont f = leftLabel->font();
+    int fs = as_int (get_preference ("gui:mini-fontsize", QTM_MINI_FONTSIZE));
+    f.setPixelSize (fs > 0 ? fs : QTM_MINI_FONTSIZE);
+    leftLabel->setFont(f);
+    rightLabel->setFont(f);
+  }
 }
 
 widget
@@ -434,9 +448,9 @@ qt_tm_widget_rep::read(slot s, blackbox index) {
       return qt_window_widget_rep::read(s, index);
   }
   
-  if (DEBUG_QT)
-    cout << "qt_tm_widget_rep::read " << slot_name (s) << "\t\tfor widget\t" 
-         << type_as_string() << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep::read " << slot_name (s)
+                  << "\t\tfor widget\t" << type_as_string() << LF;
   
   return ret;
 }
@@ -452,7 +466,14 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
     case SLOT_MOUSE_GRAB:
       main_widget->send(s, val);
       return;
-      
+    case SLOT_KEYBOARD_FOCUS:
+    {
+      check_type<bool> (val, s);
+      bool focus = open_box<bool> (val);
+      if (focus && canvas() && !canvas()->hasFocus())
+        canvas()->setFocus (Qt::OtherFocusReason);
+    }
+      break;
     case SLOT_HEADER_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -460,7 +481,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       update_visibility();
     }
       break;
-
     case SLOT_MAIN_ICONS_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -468,7 +488,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       update_visibility();
     }
       break;
-
     case SLOT_MODE_ICONS_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -476,7 +495,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       update_visibility();
     }
       break;
-
     case SLOT_FOCUS_ICONS_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -484,7 +502,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       update_visibility();
     }
       break;
-
     case SLOT_USER_ICONS_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -500,7 +517,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       update_visibility();
     }
       break;
-
     case SLOT_SIDE_TOOLS_VISIBILITY:
     {
       check_type<bool>(val, s);
@@ -517,7 +533,6 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       leftLabel->update ();
     }
       break;
-
     case SLOT_RIGHT_FOOTER:
     {
       check_type<string>(val, s);
@@ -526,12 +541,10 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       rightLabel->update ();
     }
       break;
-
     case SLOT_SCROLLBARS_VISIBILITY:
         // ignore this: qt handles scrollbars independently
         //                send_int (THIS, "scrollbars", val);
       break;
-
     case SLOT_INTERACTIVE_MODE:
     {
       check_type<bool>(val, s);
@@ -554,67 +567,30 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       }
     }
       break;
-      
     case SLOT_FILE:
     {
       check_type<string>(val, s);
       string file = open_box<string> (val);
-      if (DEBUG_QT) cout << "File: " << file << LF;
+      if (DEBUG_QT_WIDGETS) debug_widgets << "\tFile: " << file << LF;
 #if (QT_VERSION >= 0x040400)
-      mainwindow()->setWindowFilePath(utf8_to_qstring(file));
+      mainwindow()->setWindowFilePath (utf8_to_qstring (file));
 #endif
     }
       break;
-
-      /* SLOT_POSITION and SLOT_SIZE are ugly and wrong:
-       we have identified qt_tm_widget with its window, but read (SLOT_POSITION)
-       on the tm_widget must return position of the canvas relative to window
-       coordinates (for use for instance in right clicks, inside mouse_adjust()),
-       whereas, write (SLOT_POSITION) is (mostly?) used by texmacs thinking that
-       we are a window. This is because in plain_window_widget, we return the
-       qt_tm_widget_rep instead of another widget. As a consequence we have to
-       implement two behaviours: as widget and as window inside the same class
-       qt_tm_widget_rep. Therefore qt_tm_widget must handle SLOT_SIZE and 
-       SLOT_POSITION in two ways and at the same time workaround buggy reporting
-       of sizes by Qt, taking into account whether toolbars are on or not
-
-       The current "solution" is a hack until this mess is cleaned up.
-       */
     case SLOT_POSITION:
     {
       check_type<coord2>(val, s);
       coord2 p= open_box<coord2> (val);
-      QPoint pt = to_qpoint (p);
-      
-#ifdef OS_MACOS
-      if (!visibility[0]) {
-        pt.ry() -= (mainwindow()->frameGeometry().height() -
-                    mainwindow()->geometry().height());
-      }
-        // to avoid window under menu bar on MAC when moving at (0,0)
-        // FIXME: use the real menu bar height.
-      pt.ry() = (pt.y() <= 40) ? 40 : pt.y();
-
-#endif
-      mainwindow()->move (pt);
+      mainwindow()->move (to_qpoint (p));
     }
       break;
-      
     case SLOT_SIZE:
     {
       check_type<coord2>(val, s);
       coord2 p= open_box<coord2> (val);
-      QSize sz= to_qsize (p);
-      
-#ifdef OS_MACOS
-      sz.rheight() += (mainwindow()->frameGeometry().height() -
-                       mainwindow()->geometry().height());
-      sz.rheight() += focusToolBar->height();
-#endif
-      mainwindow()->resize (sz);
+      mainwindow()->resize (to_qsize (p));
     }
       break;
-      
     case SLOT_DESTROY:
     {
       ASSERT (is_nil (val), "type mismatch");
@@ -623,29 +599,27 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       needs_update ();
     }
       break;
-
     case SLOT_FULL_SCREEN:
     {
       check_type<bool> (val, s);
       set_full_screen(open_box<bool> (val));
     }
       break;
-      
     default:
       qt_window_widget_rep::send (s, val);
       return;
   }
   
-  if (DEBUG_QT)
-    cout << "qt_tm_widget_rep: sent " << slot_name (s) 
-         << "\t\tto widget\t"      << type_as_string() << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep: sent " << slot_name (s) 
+                  << "\t\tto widget\t"      << type_as_string() << LF;
 }
 
 blackbox
 qt_tm_widget_rep::query (slot s, int type_id) {
-  if ((DEBUG_QT) && (s != SLOT_RENDERER))
-    cout << "qt_tm_widget_rep: queried " << slot_name(s)
-         << "\t\tto widget\t" << type_as_string() << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep: queried " << slot_name(s)
+                  << "\t\tto widget\t" << type_as_string() << LF;
   
   switch (s) {
     case SLOT_SCROLL_POSITION:
@@ -696,23 +670,13 @@ qt_tm_widget_rep::query (slot s, int type_id) {
     case SLOT_POSITION:
     {
       check_type_id<coord2> (type_id, s);
-        // Skip title and toolbars
-      QPoint pt = QPoint (mainwindow()->geometry().x(),
-                          mainwindow()->geometry().y());
-      //cout << "wpos: " << pt.x() << ", " << pt.y() << LF;
+      return close_box<coord2> (from_qpoint (mainwindow()->pos()));
+    }
       
-        // HACK: Qt seems seems not properly report geometry if the toolbars
-        // are hidden
-#ifdef OS_MACOS
-      if (!visibility[0]) {
-        pt.ry() -= (mainwindow()->frameGeometry().height() -
-                    mainwindow()->geometry().height());
-        if (visibility[3]) pt.ry() += focusToolBar->height();
-          //adding the user toolbar shifts the position too much
-          //if (visibility[4]) pt.ry() += userToolBar->height();
-      }
-#endif
-      return close_box<coord2> (from_qpoint (pt));
+    case SLOT_SIZE:
+    {
+      check_type_id<coord2> (type_id, s);
+      return close_box<coord2> (from_qsize (mainwindow()->size()));
     }
 
     case SLOT_INTERACTIVE_MODE:
@@ -768,8 +732,8 @@ qt_tm_widget_rep::install_main_menu () {
 
 void
 qt_tm_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_QT)
-    cout << "qt_tm_widget_rep::write " << slot_name (s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep::write " << slot_name (s) << LF;
   
   switch (s) {
         // Widget w is usually a qt_simple_widget_rep, with a QTMWidget as
@@ -780,28 +744,21 @@ qt_tm_widget_rep::write (slot s, blackbox index, widget w) {
     {
       check_type_void (index, s);
       
-      QLayout* l = centralwidget()->layout();
-      
-        //// Reparent the current main_widget's QWidget to the window
       QWidget* q = concrete(main_widget)->qwid;
+      q->hide();
+      QLayout* l = centralwidget()->layout();
       l->removeWidget(q);
-      q->setParent(qwid);
-      q->deleteLater();                 // careful with pending QEvents...
-      concrete(main_widget)->qwid = 0;  // Unnecessary in principle.
       
       q = concrete(w)->as_qwidget();   // force creation of the new QWidget
-      q->setParent(qwid);  // l->removeWidget(q) will reset ownership to this
       l->addWidget(q);
-
+        // The layout will automatically reparent the widgets so
+        // that they are children of the widget on which the layout is installed.
       main_widget = w; // canvas() now returns the new QTMWidget (or 0)
-
-      if (canvas()) {
-        canvas()->show();
-        canvas()->setFocusPolicy(Qt::StrongFocus);
-        canvas()->setFocus();
-          // Fix horizontal size to draw vertical margins around.
-        scrollarea()->surface()->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-      }
+      
+      if (scrollarea())   // Fix size to draw margins around.
+        scrollarea()->surface()->setSizePolicy (QSizePolicy::Fixed,
+                                                QSizePolicy::Fixed);
+      send_keyboard_focus (main_widget);
     }
       break;
       
@@ -814,8 +771,9 @@ qt_tm_widget_rep::write (slot s, blackbox index, widget w) {
       } else { 
           // menu interaction ongoing.
           // postpone menu installation when the menu interaction is done
-        if (DEBUG_QT)
-          cout << "Main menu is busy: postponing menu installation" << LF;
+        if (DEBUG_QT_WIDGETS)
+          debug_widgets << "Main menu is busy: "
+                        << "postponing menu installation" << LF;
         if (!contains(waiting_widgets,this))
           waiting_widgets << this;
       }
@@ -937,10 +895,7 @@ qt_tm_widget_rep::set_full_screen(bool flag) {
 
 qt_tm_embedded_widget_rep::qt_tm_embedded_widget_rep (command _quit) 
  : qt_widget_rep(embedded_tm_widget), quit(_quit) {
-
   main_widget = ::glue_widget (true, true, 1, 1);
-    // force creation of QWidget and reparent main_widget's QWidget to it.
-  qwid = as_qwidget();
 }
 
 void
@@ -970,9 +925,9 @@ qt_tm_embedded_widget_rep::send (slot s, blackbox val) {
     case SLOT_INTERACTIVE_MODE:
     case SLOT_FILE:
       break;
-
+ 
     case SLOT_DESTROY:
-    {  
+    {
       ASSERT (is_nil (val), "type mismatch");
       if (!is_nil (quit))
         quit ();
@@ -984,15 +939,15 @@ qt_tm_embedded_widget_rep::send (slot s, blackbox val) {
       qt_widget_rep::send (s, val);
       return;
   }
-  if (DEBUG_QT)
-    cout << "qt_tm_embedded_widget_rep: sent " << slot_name (s) 
-         << "\t\tto widget\t" << type_as_string() << LF;  
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_embedded_widget_rep: sent " << slot_name (s) 
+                  << "\t\tto widget\t" << type_as_string() << LF;  
 }
 
 blackbox
 qt_tm_embedded_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_QT)
-    cout << "qt_tm_embedded_widget_rep::query " << slot_name (s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_embedded_widget_rep::query " << slot_name (s) << LF;
   
   switch (s) {
     case SLOT_IDENTIFIER:
@@ -1035,17 +990,17 @@ qt_tm_embedded_widget_rep::read(slot s, blackbox index) {
       return qt_widget_rep::read(s, index);
   }
   
-  if (DEBUG_QT)
-    cout << "qt_tm_widget_rep::read " << slot_name (s) 
-         << "\t\tfor widget\t" << type_as_string() << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_widget_rep::read " << slot_name (s) 
+                  << "\t\tfor widget\t" << type_as_string() << LF;
   
   return ret;
 }
 
 void
 qt_tm_embedded_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_QT)
-    cout << "qt_tm_embedded_widget_rep::write " << slot_name (s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_tm_embedded_widget_rep::write " << slot_name (s) << LF;
 
   switch (s) {
       // Widget w is a qt_simple_widget_rep, with a QTMWidget as underlying
@@ -1054,22 +1009,9 @@ qt_tm_embedded_widget_rep::write (slot s, blackbox index, widget w) {
     case SLOT_SCROLLABLE:
     {
       check_type_void (index, s);
-      
-      QLayout* l = qwid->layout();
-      QWidget* q = concrete(main_widget)->qwid;
-      l->removeWidget(q);
-      q->deleteLater();
-      concrete(main_widget)->qwid = 0;
-      q = concrete(w)->as_qwidget();
-      q->setParent(qwid);
-      l->addWidget(q);
       main_widget = w;
-        //qwid->show();
-      qwid->setFocusPolicy (Qt::StrongFocus);
-      qwid->setFocus ();       
     }
       break;
-
         /// FIXME: decide what to do with these for embedded widgets
     case SLOT_MAIN_MENU:
     case SLOT_MAIN_ICONS:
@@ -1088,9 +1030,9 @@ QWidget*
 qt_tm_embedded_widget_rep::as_qwidget() {
   qwid = new QWidget();
   QVBoxLayout* l = new QVBoxLayout();
-  l->setContentsMargins(0,0,0,0);
-  qwid->setLayout(l);
-  l->addWidget(concrete(main_widget)->as_qwidget());
+  l->setContentsMargins (0,0,0,0);
+  qwid->setLayout (l);
+  l->addWidget (concrete(main_widget)->as_qwidget());
   return qwid;
 }
 

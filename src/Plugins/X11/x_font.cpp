@@ -69,11 +69,13 @@ x_drawable_rep::draw_clipped (Pixmap pm, Pixmap bm, int w, int h, SI x, SI y) {
 void
 x_drawable_rep::draw (int c, font_glyphs fng, SI x, SI y) {
   // get the pixmap
-  x_character xc (c, fng, std_shrinkf, cur_fg, cur_bg);
+  color fgc= pen->get_color ();
+  color bgc= bg_brush->get_color ();
+  x_character xc (c, fng, std_shrinkf, fgc, bgc);
   Pixmap pm= (Pixmap) gui->character_pixmap [xc];
   if (pm == 0) {
-    gui->prepare_color (std_shrinkf, cur_fg, cur_bg);
-    x_character col_entry (0, font_glyphs (), std_shrinkf, cur_fg, cur_bg);
+    gui->prepare_color (std_shrinkf, fgc, bgc);
+    x_character col_entry (0, font_glyphs (), std_shrinkf, fgc, bgc);
     color* cols= (color*) gui->color_scale [col_entry];
     SI xo, yo;
     glyph pre_gl= fng->get (c); if (is_nil (pre_gl)) return;
@@ -271,13 +273,13 @@ x_gui_rep::load_system_font (string family, int size, int dpi,
   name << "-*-" * sz1 * "-" * sz2 * "-*-*-*-*-*-*";
   if (size == 0) name= family;
 
-  if (DEBUG_VERBOSE) cout << "TeXmacs] Loading ps font " << name << "\n";
-  char* temp= as_charp (name);
-  XFontStruct *xfs = XLoadQueryFont (dpy, temp);
-  tm_delete_array (temp);
+  if (DEBUG_VERBOSE) debug_fonts << "Loading X font " << name << "\n";
+  XFontStruct *xfs = NULL;
+  c_string temp (name);
+  xfs = XLoadQueryFont (dpy, temp);
   if (xfs == NULL) {
-    if (DEBUG_VERBOSE) cout << "TeXmacs] Font " << name << " not found\n";
-    if (DEBUG_VERBOSE) cout << "TeXmacs] Using default font instead\n";
+    if (DEBUG_VERBOSE) debug_fonts << "Font " << name << " not found\n";
+    if (DEBUG_VERBOSE) debug_fonts << "Using default font instead\n";
     xfs = XLoadQueryFont (dpy, "*");
     ASSERT (xfs != NULL, "could not load default X font");
   }
@@ -356,6 +358,16 @@ x_font_rep::x_font_rep (string name, string family2, int size2, int dpi2):
   SI italic_spc= (ex->x4-ex->x3)-(ex->x2-ex->x1);
   slope= ((double) italic_spc) / ((double) display_size);
   if (slope<0.15) slope= 0.0;
+}
+
+
+bool
+x_font_rep::supports (string c) {
+  glyph gl;
+  if (c == "<less>") gl= fng->get ('<');
+  else if (c == "<gtr>") gl= fng->get ('>');
+  else if (N(c) == 1) gl= fng->get (c[0]);
+  return !is_nil (gl);
 }
 
 void

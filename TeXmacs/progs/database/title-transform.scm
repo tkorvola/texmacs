@@ -27,10 +27,11 @@
                    (sym* `(number ,(number->string nr) ,num))
                    (sym `(with "font-shape" "italic" ,sym*))
                    (id (string-append "authref-" (number->string nr)))
-                   (nname `(doc-note-ref ,sym ,id ,name)))
+                   (nname `(doc-note-ref ,sym (noteref-sep) ,id ,name)))
               (add-author-refs-to nname author data where (cdr l)))
             (let* ((fields (ahash-ref data where))
-                   (nr (+ (length fields) 1))
+                   (nr (+ 1 (length (ahash-ref data :notes))
+                            (length (ahash-ref data :footnotes))))
                    (num (if (== where :notes) "alpha" "Alpha"))
                    (sym* `(number ,(number->string nr) ,num))
                    (sym `(with "font-shape" "italic" ,sym*))
@@ -39,7 +40,7 @@
                    (lab (if (== where :notes) lab* 'doc-footnote-text))
                    (fld `(,lab ,sym ,id ,(tm-ref item 0)))
                    (nfields (cons fld fields))
-                   (nname `(doc-note-ref ,sym ,id ,name)))
+                   (nname `(doc-note-ref ,sym (noteref-sep) ,id ,name)))
               (ahash-set! data item nr)
               (ahash-set! data where nfields)
               (add-author-refs-to nname author data where (cdr l)))))))
@@ -52,13 +53,14 @@
   (set! name (add-author-refs name author data :notes 'author-affiliation))
   (set! name (add-author-refs name author data :notes 'author-email))
   (set! name (add-author-refs name author data :notes 'author-homepage))
+  (set! name (add-author-refs name author data :notes 'author-misc))
   (set! name (add-author-refs name author data :footnotes 'author-note))
   name)
 
 (define (build-authors-refs l data)
   (if (null? l) l
       (with names (select (car l) '(author-name 0))
-        (if (null? l) (build-authors-refs (cdr l) data)
+        (if (or (null? l) (null? names)) (build-authors-refs (cdr l) data)
             (with name (build-author-refs (car names) (car l) data)
               (cons name (build-authors-refs (cdr l) data)))))))
 
@@ -76,3 +78,56 @@
                    (adata `(author-data (author-name ,uname) ,@notes))
                    (uauthor `(doc-author ,adata)))
               `(,(tm-label t) ,@other ,uauthor ,@fnotes)))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Factor by affiliation
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (assoc-add-to-group t key val)
+  (with old (or (assoc-ref t key) (list))
+    (assoc-set! t key (cons val old))))
+
+(tm-define (list-group l fun)
+  (with t '()
+    (for-each (lambda (x) (set! t (assoc-add-to-group t (fun x) x))) l)
+    (map reverse (map cdr (reverse t)))))
+
+(define (get-affiliations author)
+  (map tm->stree (select author '(author-affiliation))))
+
+(define (remove-affiliations adata)
+  (with fields (select adata '((:exclude author-affiliation)))
+    `(,(tm-label adata) ,@fields)))
+
+(define (rewrite-by-affiliation-bis group data)
+  (ahash-set! data :notes '())
+  (let* ((affs (select (car group) '(author-affiliation)))
+         (clean-authors (map remove-affiliations group))
+         (names (build-authors-refs clean-authors data))
+         (notes (reverse (ahash-ref data :notes)))
+         (uname `(concat ,@(list-intersperse names ", ")))
+         (adata `(author-data (author-name ,uname) ,@affs ,@notes))
+         (uauthor `(doc-author ,adata)))
+    uauthor))
+
+(define ((rewrite-by-affiliation data) group)
+  (if (null? (cdr group))
+      (let* ((f (car group))
+             (l '(author-email author-homepage author-misc))
+             (notes  (select f `((:or ,@l))))
+             (nnotes (select f '((:exclude author-email))))
+             (nf `(,(tm-label f) ,@nnotes))
+             (rewr (rewrite-by-affiliation-bis (list nf) data)))
+        `(doc-author (author-data ,@(cdadr rewr) ,@notes)))
+      (rewrite-by-affiliation-bis group data)))
+
+(tm-define (factor-affiliation t)
+  (with authors (select t '(doc-author author-data))
+    (if (<= (length authors) 1) t
+        (with groups (list-group authors get-affiliations)
+          (with data (make-ahash-table)
+            (ahash-set! data :footnotes '())
+            (let* ((other (select t '((:exclude doc-author))))
+                   (new-authors (map (rewrite-by-affiliation data) groups))
+                   (fnotes (reverse (ahash-ref data :footnotes))))
+              `(,(tm-label t) ,@other ,@new-authors ,@fnotes)))))))

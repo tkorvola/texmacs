@@ -21,7 +21,8 @@ class edit_typeset_rep: virtual public editor_rep {
 protected:
   tree the_style;                         // document style
   hashmap<path,hashmap<string,tree> > cur; // environment at different paths
-  hashmap<string,tree> pre;               // environment after styles
+  hashmap<string,tree> stydef;            // environment after styles
+  hashmap<string,tree> pre;               // environment after styles and init
   hashmap<string,tree> init;              // environment changes w.r.t. style
   hashmap<string,tree> fin ;              // environment changes w.r.t. doc
   edit_env env;                           // the environment for typesetting
@@ -33,10 +34,11 @@ protected:
   void                 set_style (tree t);
   hashmap<string,tree> get_init ();
   hashmap<string,tree> get_fin ();
+  hashmap<string,tree> get_att ();
   void                 set_init (hashmap<string,tree> init= tree ("?"));
   void                 add_init (hashmap<string,tree> init);
   void                 set_fin (hashmap<string,tree> fin);
-  void                 set_master (url name);
+  void                 set_att (hashmap<string,tree> att);
 
 public:
   edit_typeset_rep ();
@@ -55,6 +57,7 @@ public:
 #ifdef EXPERIMENTAL
   void     environment_update ();
 #endif
+  tree     get_full_env ();
   bool     defined_at_cursor (string var_name);
   bool     defined_at_init (string var_name);
   bool     defined_in_init (string var_name);
@@ -82,12 +85,12 @@ public:
   tree     exec_latex (tree t);
   tree     texmacs_exec (tree t);
 
+  void     change_style (tree style);
+  tree     get_init_all ();
   void     init_env (string var, tree by);
   void     init_default (string var);
   void     init_style ();
   void     init_style (string style);
-  void     init_add_package (string package);
-  void     init_remove_package (string package);
 
   void     typeset_style_use_cache (tree style);
   void     typeset_preamble ();
@@ -96,6 +99,7 @@ public:
   void     typeset_exec_until (path p);
   void     typeset_invalidate (path p);
   void     typeset_invalidate_all ();
+  void     typeset_sub (SI& x1, SI& y1, SI& x2, SI& y2);
   void     typeset (SI& x1, SI& y1, SI& x2, SI& y2);
 
   friend class tm_window_rep;

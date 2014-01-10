@@ -11,46 +11,56 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;;(debug-enable 'backtrace 'debug)
+
 (define boot-start (texmacs-time))
+(define remote-list (list))
+
 (define developer-mode?
   (equal? (cpp-get-preference "developer tool" "off") "on"))
 
+(define (%new-read-hook sym) (noop)) ; for autocompletion
+
+(define-public macro-keywords '(define-macro tm-define-macro))
+(define-public def-keywords
+  `(define provide-public
+    tm-define tm-menu menu-bind tm-widget ,@macro-keywords))
+
+(define old-read read)
+(define (new-read port)
+  "A redefined reader which stores line number and file name in symbols."
+  ;; FIXME: handle overloaded definitions
+  (let ((form (old-read port)))
+    (if (and (pair? form) (member (car form) def-keywords))
+        (let* ((l (source-property form 'line))
+               (c (source-property form 'column))
+               (f (source-property form 'filename))
+               (sym  (if (pair? (cadr form)) (caadr form) (cadr form))))
+          (if (symbol? sym) ; Just in case
+              (let ((old (or (symbol-property sym 'defs) '()))
+                    (new `(,f ,l ,c)))
+                (%new-read-hook sym)
+                (if (and (member (car form) macro-keywords)
+                         (not (member sym def-keywords)))
+                    (set! def-keywords (cons sym def-keywords)))
+                (if (not (member new old))
+                    (set-symbol-property! sym 'defs (cons new old)))))))
+    form))
+
+(define old-primitive-load primitive-load)
+(define (new-primitive-load filename)
+  ;; We explicitly circumvent guile's decision to set the current-reader
+  ;; to #f inside ice-9/boot-9.scm, try-module-autoload
+  (with-fluids ((current-reader read))
+               (old-primitive-load filename)))
+
 (if developer-mode?
     (begin
-      (define-public (%new-read-hook sym) (noop)) ; for autocompletion
-      
-      ;; FIXME: how do we update this list dynamically? 
-      (define-public keywords-which-define 
-        '(define define-macro define-public define-public-macro provide-public
-                 tm-define tm-define-macro tm-menu menu-bind tm-widget))
-
-      (define-public old-read read)
-      (define-public (new-read port)
-        "A redefined reader which stores line number and file name in symbols."
-        ;; FIXME: handle overloaded redefinitions
-        (let ((form (old-read port)))
-          (if (and (pair? form) (member (car form) keywords-which-define))
-              (let* ((l (source-property form 'line))
-                     (c (source-property form 'column))
-                     (f (source-property form 'filename))
-                     (sym  (if (pair? (cadr form)) (caadr form) (cadr form))))
-                (if (symbol? sym) ; Just in case
-                    (let ((old (or (symbol-property sym 'defs) '()))
-                          (new `(,f ,l ,c)))
-                      (%new-read-hook sym)
-                      (if (not (member new old))
-                          (set-symbol-property! sym 'defs (cons new old)))))))
-          form))
-
+      (module-export! (current-module)
+                      '(%new-read-hook old-read new-read def-keywords))
       (set! read new-read)
-
-      (define-public old-primitive-load primitive-load)
-      (define-public (new-primitive-load filename)
-        ;; We explicitly circumvent guile's decision to set the current-reader
-        ;; to #f inside ice-9/boot-9.scm, try-module-autoload
-        (with-fluids ((current-reader read))
-                     (old-primitive-load filename)))
-
+      (module-export! (current-module)
+                      '(old-primitive-load new-primitive-load))
       (set! primitive-load new-primitive-load)))
 
 ;; TODO: scheme file caching using (set! primitive-load ...) and
@@ -99,6 +109,8 @@
 
 ;(display "Booting utilities\n")
 (lazy-define (utils cas cas-out) cas->stree)
+(lazy-define (utils plugins plugin-cmd) pre-serialize verbatim-serialize)
+(use-modules (utils plugins plugin-convert))
 (use-modules (utils misc markup-funcs))
 (use-modules (utils handwriting handwriting))
 (define supports-email? (url-exists-in-path? "mmail"))
@@ -121,8 +133,8 @@
 (lazy-menu (texmacs menus edit-menu) edit-menu)
 (lazy-menu (texmacs menus view-menu) view-menu)
 (lazy-menu (texmacs menus tools-menu) tools-menu)
-(lazy-menu (texmacs menus preferences-menu)
-           preferences-menu page-setup-menu open-preferences)
+(lazy-menu (texmacs menus preferences-menu) preferences-menu page-setup-menu)
+(lazy-menu (texmacs menus preferences-widgets) open-preferences)
 (use-modules (texmacs menus main-menu))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
@@ -134,28 +146,40 @@
            transform-menu specific-menu
            vertical-space-menu indentation-menu line-break-menu
            page-header-menu page-footer-menu page-numbering-menu
-           page-break-menu page-insertion-menu
-           insert-page-insertion-menu position-float-menu)
+           page-break-menu)
 (lazy-menu (generic document-menu) document-menu
            project-menu document-style-menu global-language-menu)
 (lazy-menu (generic document-part) document-part-menu project-manage-menu)
 (lazy-menu (generic insert-menu) insert-menu texmacs-insert-icons
            insert-link-menu insert-image-menu insert-animation-menu)
+(lazy-define (generic generic-edit) notify-activated notify-disactivated)
 (lazy-define (generic generic-doc) focus-help)
+(lazy-define (generic generic-widgets) open-search open-replace)
+(lazy-define (generic format-widgets) open-paragraph-format open-page-format)
+(lazy-define (generic document-widgets) open-source-tree-preferences
+             open-document-paragraph-format open-document-page-format
+             open-document-metadata open-document-colors)
+(tm-property (open-search) (:interactive #t))
+(tm-property (open-replace) (:interactive #t))
+(tm-property (open-paragraph-format) (:interactive #t))
+(tm-property (open-page-format) (:interactive #t))
+(tm-property (open-source-tree-preferences) (:interactive #t))
+(tm-property (open-document-paragraph-format) (:interactive #t))
+(tm-property (open-document-page-format) (:interactive #t))
+(tm-property (open-document-metadata) (:interactive #t))
+(tm-property (open-document-colors) (:interactive #t))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting text mode\n")
 (lazy-keyboard (text text-kbd) in-text?)
-(lazy-keyboard (text format-text-kbd) in-text?)
-(lazy-keyboard (text std-text-kbd) in-std-text?)
-(lazy-menu (text format-text-menu) text-format-menu text-format-icons)
-(lazy-menu (text text-menu) text-menu text-icons)
+(lazy-menu (text text-menu) text-format-menu text-format-icons
+	   text-menu text-icons)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting math mode\n")
 (lazy-keyboard (math math-kbd) in-math?)
-(lazy-menu (math format-math-menu) math-format-menu math-format-icons)
-(lazy-menu (math math-menu) math-menu math-icons insert-math-menu
+(lazy-menu (math math-menu) math-format-menu math-format-icons
+	   math-menu math-icons insert-math-menu
            math-correct-menu semantic-math-preferences-menu
            context-preferences-menu)
 (lazy-initialize (math math-menu) (in-math?))
@@ -164,14 +188,17 @@
 
 ;(display "Booting programming modes\n")
 (lazy-keyboard (prog prog-kbd) in-prog?)
-(lazy-menu (prog format-prog-menu) prog-format-menu prog-format-icons)
-(lazy-menu (prog prog-menu) prog-menu prog-icons)
+(lazy-menu (prog prog-menu) prog-format-menu prog-format-icons
+	   prog-menu prog-icons)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting source mode\n")
 (lazy-keyboard (source source-kbd) always?)
-(lazy-menu (source source-menu) source-menu source-icons
+(lazy-menu (source source-menu) source-macros-menu source-menu source-icons
            source-transformational-menu source-executable-menu)
+(lazy-define (source macro-edit) has-macro-source? edit-macro-source)
+(lazy-define (source macro-widgets) editable-macro? open-macro-editor
+	     open-macros-editor)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting table mode\n")
@@ -191,7 +218,7 @@
              graphics-dragging-left graphics-end-drag-left)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
-;(display "Booting formal languages\n")
+;(display "Booting formal and natural languages\n")
 (lazy-language (language minimal) minimal)
 (lazy-language (language std-math) std-math)
 (lazy-define (language natural) replace)
@@ -213,11 +240,14 @@
 
 ;(display "Booting documentation\n")
 (lazy-keyboard (doc tmdoc-kbd) in-manual?)
+(lazy-keyboard (doc apidoc-kbd) developer-mode?)
 (lazy-menu (doc tmdoc-menu) tmdoc-menu tmdoc-icons)
 (lazy-menu (doc help-menu) help-menu)
 (lazy-define (doc tmdoc) tmdoc-expand-help tmdoc-expand-help-manual
              tmdoc-expand-this tmdoc-include)
 (lazy-define (doc docgrep) docgrep-in-doc docgrep-in-src docgrep-in-texts)
+(lazy-define (doc tmdoc-search) tmdoc-search-style tmdoc-search-tag
+             tmdoc-search-parameter tmdoc-search-scheme)
 (lazy-define (doc tmweb) tmweb-convert-dir tmweb-update-dir
              tmweb-convert-dir-keep-texmacs tmweb-update-dir-keep-texmacs
              tmweb-interactive-build tmweb-interactive-update)
@@ -235,6 +265,7 @@
 (lazy-format (convert tmml init-tmml) tmml)
 (lazy-format (convert latex init-latex) latex)
 (lazy-format (convert html init-html) html)
+(lazy-format (convert coqml init-coqml) coqml)
 (lazy-format (convert bibtex init-bibtex) bibtex)
 (lazy-format (convert images init-images)
              postscript pdf xfig xmgrace svg xpm jpeg ppm gif png pnm)
@@ -243,20 +274,14 @@
 (lazy-define (convert rewrite init-rewrite) texmacs->code texmacs->verbatim)
 (lazy-define (convert html tmhtml-expand) tmhtml-env-patch)
 (lazy-define (convert latex latex-drd) latex-arity latex-type)
-(lazy-define (convert latex textm) textm-finalize)
 (lazy-define (convert latex tmtex) tmtex-env-patch)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting remote facilities\n")
-(lazy-define (remote tmfs-remote) remote-load remote-save
-             remote-title remote-permission? remote-project-load-by-name)
-(lazy-menu (remote remote-menu) remote-menu)
-(lazy-menu (remote chat-menu) chat-menu)
-(lazy-menu (remote tmfs-menu) remote-file-menu)
-(tmfs-handler #t 'load remote-load)
-(tmfs-handler #t 'save remote-save)
-(tmfs-handler #t 'title remote-title)
-(tmfs-handler #t 'permission? remote-permission?)
+(lazy-define (server server-resource) resource-create resource-set-user-info)
+(lazy-menu (server server-menu) server-menu)
+(lazy-menu (client client-menu) client-menu remote-menu)
+(lazy-tmfs-handler (client client-tmfs) remote-file)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting linking facilities\n")
@@ -276,8 +301,10 @@
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting debugging and developer facilities\n")
-(lazy-menu (texmacs menus debug-menu) debug-menu)
+(lazy-menu (debug debug-menu) debug-menu)
 (lazy-menu (texmacs menus developer-menu) developer-menu)
+(lazy-define (debug debug-widgets) notify-debug-message
+             open-debug-console open-error-messages)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting plugins\n")
@@ -288,10 +315,23 @@
 (use-modules (fonts fonts-ec) (fonts fonts-adobe) (fonts fonts-x)
              (fonts fonts-math) (fonts fonts-foreign) (fonts fonts-misc)
              (fonts fonts-composite) (fonts fonts-truetype))
-(lazy-define (fonts font-selector) open-font-selector)
+(lazy-define (fonts font-old-menu)
+	     text-font-menu math-font-menu prog-font-menu)
+(lazy-define (fonts font-new-widgets)
+             open-font-selector open-document-font-selector)
+(tm-property (open-font-selector) (:interactive #t))
+(tm-property (open-document-font-selector) (:interactive #t))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "------------------------------------------------------\n")
 (delayed (:idle 10000) (autosave-delayed))
 (texmacs-banner)
 ;(display "Initialization done\n")
+
+;(display "Booting autoupdater\n")
+(if (updater-supported?) 
+  (begin 
+    (use-modules (utils misc updater))
+    (delayed (:idle 2000) (updater-initialize))))
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+

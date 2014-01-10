@@ -48,7 +48,7 @@
     (:menu-wide-label :%1)
     (symbol :string? :*)
     (texmacs-output :%2)
-    (texmacs-input :%4)
+    (texmacs-input :%3)
     (input :%1 :string? :%1 :string?)
     (enum :%3 :string?)
     (choice :%3)
@@ -75,7 +75,8 @@
     (resize :%2 :menu-item-list)
     (hsplit :menu-item :menu-item)
     (vsplit :menu-item :menu-item)
-    (refresh :%1)
+    (refresh :%1 :string?)
+    (refreshable :%1 :menu-item-list)
     (if :%1 :menu-item-list)
     (when :%1 :menu-item-list)
     (mini :%1 :menu-item-list)
@@ -102,18 +103,13 @@
   (object->command (lambda () (exec-delayed cmd))))
 
 (define-macro (make-menu-command cmd)
-  `(delay-command (lambda ()
-                    (menu-before-action)
-                    ,cmd
-                    (menu-after-action))))
+  `(delay-command (lambda () (protected-call (lambda () ,cmd)))))
 
 (define (menu-protect cmd)
   (lambda x
     (exec-delayed
       (lambda ()
-        (menu-before-action)
-        (apply cmd x)
-        (menu-after-action)))))
+	(protected-call (lambda () (apply cmd x)))))))
 
 (define (kbd-system shortcut menu-flag?)
   (cond ((nstring? shortcut) "")
@@ -220,10 +216,9 @@
     (widget-texmacs-output (t) (tmstyle))))
 
 (define (make-texmacs-input p style)
-  "Make @(texmacs-input :%4) item."
-  (with (tag t tmstyle cmd cont?) p
-    (widget-texmacs-input (t) (tmstyle) (object->command (menu-protect cmd))
-                          cont?)))
+  "Make @(texmacs-input :%3) item."
+  (with (tag t tmstyle name) p
+    (widget-texmacs-input (t) (tmstyle) (or (name) (url-none)))))
 
 (define (make-menu-input p style)
   "Make @(input :%1 :string? :%1 :string?) menu item."
@@ -262,13 +257,37 @@
 ;; Menu entries
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (make-menu-entry-button style bar? check label short command)
-  (let* ((l (make-menu-label label style))
+(define (synopsis-substitute synopsis source)
+  (if (string-occurs? "@" synopsis)
+      #f ;; not yet implemented
+      synopsis))
+
+(define (search-balloon-help action)
+  (and-with source (promise-source action)
+    (and (pair? source)
+         (or (and-with prop (property (car source) :balloon)
+               (with txt (apply (car prop) (cdr source))
+                 (and (string? txt) txt)))
+             (and-with prop (property (car source) :synopsis)
+               (and (pair? prop) (string? (car prop))
+                    (with txt (synopsis-substitute (car prop) source)
+                      (and (string? txt) txt))))))))
+
+(define (add-menu-entry-balloon but style action)
+  (with txt (search-balloon-help action)
+    (if (not txt) but
+        (with bal (widget-text txt style (color "black") #t)
+          (widget-balloon but bal)))))
+
+(define (make-menu-entry-button style bar? bal? check label short action)
+  (let* ((command (make-menu-command (if (active? style) (apply action '()))))
+         (l (make-menu-label label style))
          (pressed? (and bar? (!= check "")))
          (new-style (logior style (if pressed? widget-style-pressed 0))))
-    (if bar?
-        (widget-menu-button l command "" "" new-style)
-        (widget-menu-button l command check short style))))
+    (with but (if bar?
+                  (widget-menu-button l command "" "" new-style)
+                  (widget-menu-button l command check short style))
+      (if bal? but (add-menu-entry-balloon but style action)))))
 
 (define-public (promise-source action)
   "Helper routines for menu-widget and kbd-define"
@@ -329,11 +348,11 @@
       (label action opt-key opt-check)
       (make-menu-entry-attrs (car p) (cAr p) #f #f)
     (make-menu-entry-button
-     style bar?
+     style bar? (tuple? (car p) 'balloon 2)
      (make-menu-entry-check opt-check action)
      (make-menu-entry-dots label action)
      (make-menu-entry-shortcut label action opt-key)
-     (make-menu-command (if (active? style) (apply action '()))))))
+     action)))
 
 (define (make-menu-entry p style bar?)
   "Make @:menu-wide-item menu item."
@@ -495,18 +514,19 @@
     (with inner (make-menu-items (list (cons 'vertical items)) style #f)
       (widget-scrollable (car inner) style))))
 
-(define (decode-resize x)
-  (cond ((string? x) (list x x x))
-        ((list-3? x) x)
+(define (decode-resize x default)
+  (cond ((string? x) (list x x x default))
+        ((list-3? x) (append x (list default)))
+        ((list-4? x) x)
         (else (make-menu-error "bad length in " (object->string x)))))
 
 (define (make-resize p style)
   "Make @(resize :%2 :menu-item-list) item."
   (with (tag w h . items) p
     (with inner (make-menu-items (list (cons 'vertical items)) style #f)
-      (with (w1 w2 w3) (decode-resize w)
-        (with (h1 h2 h3) (decode-resize h)
-          (widget-resize (car inner) style w1 h1 w2 h2 w3 h3))))))
+      (with (w1 w2 w3 hpos) (decode-resize w "left")
+        (with (h1 h2 h3 vpos) (decode-resize h "top")
+          (widget-resize (car inner) style w1 h1 w2 h2 w3 h3 hpos vpos))))))
 
 (define (make-hsplit p style)
   "Make @(hsplit :menu-item :menu-item) item."
@@ -566,9 +586,16 @@
         (make-menu-error "promise did not yield a menu: " value))))
 
 (define (make-refresh p style bar?)
-  "Make @(refresh s) widget."
-  (with (tag s) p
-    (list (widget-refresh (if (string? s) s (symbol->string s))))))
+  "Make @(refresh :%1 :string?) widget."
+  (with (tag s kind) p
+    (list (widget-refresh (if (string? s) s (symbol->string s)) kind))))
+
+(define (make-refreshable p style bar?)
+  "Make @(refreshable :%1 :menu-item-list) menu items."
+  (with (tag kind . items) p
+    (list (widget-refreshable
+            (lambda () (widget-vmenu (make-menu-items-list items style bar?)))
+            (kind)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main routines for making menu items
@@ -617,7 +644,7 @@
           ,(lambda (p style bar?) (list (make-menu-symbol p style))))
   (texmacs-output (:%2)
     ,(lambda (p style bar?) (list (make-texmacs-output p style))))
-  (texmacs-input (:%4)
+  (texmacs-input (:%3)
     ,(lambda (p style bar?) (list (make-texmacs-input p style))))
   (input (:%1 :string? :%1 :string?)
          ,(lambda (p style bar?) (list (make-menu-input p style))))
@@ -683,8 +710,10 @@
         ,(lambda (p style bar?) (make-menu-mini p style bar?)))
   (promise (:%1)
            ,(lambda (p style bar?) (make-menu-promise p style bar?)))
-  (refresh (:%1)
-           ,(lambda (p style bar?) (make-refresh p style bar?))))
+  (refresh (:%1 :string?)
+           ,(lambda (p style bar?) (make-refresh p style bar?)))
+  (refreshable (:%1 :*)
+               ,(lambda (p style bar?) (make-refreshable p style bar?))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Menu expansion
@@ -722,8 +751,7 @@
   "Expand texmacs-input item @p."
   `(texmacs-input ,(replace-procedures (cadr p))
                   ,(replace-procedures (caddr p))
-                  ,(replace-procedures (cadddr p))
-                  ,(car (cdddr p))))
+                  ,(replace-procedures (cadddr p))))
 
 (define (menu-expand-texmacs-output p)
   "Expand output menu item @p."
@@ -834,7 +862,8 @@
   (when ,menu-expand-when)
   (mini ,menu-expand-mini)
   (promise ,menu-expand-promise)
-  (refresh ,replace-procedures))
+  (refresh ,replace-procedures)
+  (refreshable ,replace-procedures))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Interface
@@ -853,20 +882,22 @@
   (:argument style "menu style")
   ((wrap-catch make-menu-main) p style))
 
-(tm-define (top-window menu-promise name)
+(tm-define (top-window menu-promise name . opt-quit)
   (:interactive #t)
   (let* ((win (alt-window-handle))
-         (qui (object->command (lambda () (alt-window-delete win))))
+         (qqq (lambda () (if (nnull? opt-quit) ((car opt-quit)))))
+         (qui (object->command (lambda () (qqq) (alt-window-delete win))))
          (men (menu-promise))
          (scm (list 'vertical men))
          (wid (make-menu-widget scm 0)))
     (alt-window-create-quit win wid name qui)
     (alt-window-show win)))
 
-(tm-define (dialogue-window menu-promise cmd name)
+(tm-define (dialogue-window menu-promise cmd name . opt-quit)
   (:interactive #t)
   (let* ((win (alt-window-handle))
-         (qui (object->command (lambda () (alt-window-delete win))))
+         (qqq (lambda () (if (nnull? opt-quit) ((car opt-quit)))))
+         (qui (object->command (lambda () (qqq) (alt-window-delete win))))
          (lbd (lambda x (apply cmd x) (alt-window-delete win)))
          (men (menu-promise lbd))
          (scm (list 'vertical men))

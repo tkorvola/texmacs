@@ -20,6 +20,7 @@
 (define-public == equal?)
 (define-public (!= x y) (not (equal? x y)))
 
+(define-public (nsymbol? x) (not (symbol? x)))
 (define-public (nstring? x) (not (string? x)))
 (define-public (nnull? x) (not (null? x)))
 (define-public (npair? x) (not (pair? x)))
@@ -42,6 +43,7 @@
 
 (define-public (in? x l) (not (not (member x l))))
 (define-public (nin? x l) (not (member x l)))
+(define-public (cons-new x l) (if (in? x l) l (cons x l)))
 
 (define-public (always? . l) #t)
 (define-public (never? . l) #f)
@@ -54,6 +56,7 @@
 
 (provide-public (identity x) x)
 (provide-public (ignore . l) (noop))
+(provide-public (negate pred?) (lambda x (not (apply pred? x))))
 
 (define-public (keyword->string x)
   (symbol->string (keyword->symbol x)))

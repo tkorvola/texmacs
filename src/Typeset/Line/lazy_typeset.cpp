@@ -99,6 +99,10 @@ lazy_document_rep::produce (lazy_type request, format fm) {
 lazy_surround_rep::lazy_surround_rep (edit_env env, tree t, path ip):
   lazy_rep (LAZY_SURROUND, ip)
 {
+  if (N(t) < 3) {
+    par= make_lazy (env, t[N(t)-1], descend (ip, N(t)-1));
+    return;
+  }
   a  = typeset_concat (env, t[0], descend (ip, 0));
   b  = typeset_concat (env, t[1], descend (ip, 1));
   par= make_lazy (env, t[2], descend (ip, 2));
@@ -354,7 +358,7 @@ make_lazy_argument (edit_env env, tree t, path ip) {
 	if (is_accessible (new_valip)) valip= new_valip;
       }
     }
-    else value= tree (ERROR, "arg " * name);
+    else value= compound ("src-unknown", name);
   }
 
   array<line_item> a= typeset_marker (env, descend (ip, 0));
@@ -452,7 +456,7 @@ make_lazy_locus (edit_env env, tree t, path ip) {
   list<string> ids;
   string col;
   if (!build_locus (env, t, ids, col))
-    system_warning ("Ignored unaccessible loci");
+    typeset_warning << "Ignored unaccessible loci\n";
   int last= N(t)-1;
   tree old_col= env->read (COLOR);
   env->write_update (COLOR, col);

@@ -29,7 +29,7 @@
 (tm-define (bib-format-editor x)
   (:mode bib-acm?)
   (let* ((a (bib-field x "editor")))
-    (if (bib-null? a)
+    (if (or (bib-null? a) (nlist? a))
 	""
 	(if (equal? (length a) 2)
 	    `(concat ,(bib-format-names a) ,(bib-translate ", Ed."))
@@ -54,8 +54,7 @@
 	  ,(bib-translate "in ")
 	  (with "font-shape" "italic" ,b) ,cl))))
 
-(tm-define (bib-format-volume-or-number x)
-  (:mode bib-acm?)
+(define (bib-format-volume-or-number x)
   (let* ((v (bib-field x "volume"))
 	 (n (bib-field x "number"))
 	 (s (bib-field x "series")))
@@ -78,7 +77,7 @@
   (:mode bib-acm?)
   (let* ((p (bib-field x "pages")))
     (cond
-      ((bib-null? p) "")
+      ((or (bib-null? p) (nlist? p)) "")
       ((== (length p) 1) "")
       ((== (length p) 2) `(concat ,(bib-translate "p. ") ,(list-ref p 1)))
       (else `(concat ,(bib-translate "p. ")
@@ -91,7 +90,7 @@
     (if (bib-null? c)
 	(bib-format-pages x)
 	(let ((type (if (bib-null? t)
-			,(bib-translate "chapter")
+			(bib-translate "chapter")
 			(bib-locase t)))
 	      (pages `(concat ", " ,(bib-format-pages x))))
 	  `(concat ,type " " ,c ,pages)))))
@@ -106,8 +105,7 @@
     (if (bib-null? n) type
         `(concat ,type ,sep ,number))))
 
-(tm-define (bib-format-edition x)
-  (:mode bib-acm?)
+(define (bib-format-edition x)
   (let* ((e (bib-field x "edition")))
     (if (bib-null? e) "" `(concat ,e " ed."))))
 

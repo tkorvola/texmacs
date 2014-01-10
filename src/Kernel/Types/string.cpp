@@ -196,12 +196,30 @@ hash (string s) {
 
 bool
 as_bool (string s) {
-  return (s == "true");
+  return (s == "true" || s == "#t");
 }
 
 int
 as_int (string s) {
   int i=0, n=N(s), val=0;
+  if (n==0) return 0;
+  if (s[0]=='-') i++;
+  while (i<n) {
+    if (s[i]<'0') break;
+    if (s[i]>'9') break;
+    val *= 10;
+    val += (int) (s[i]-'0');
+    i++;
+  }
+  if (s[0]=='-') val=-val;
+  return val;
+}
+
+
+long int
+as_long_int (string s) {
+  int i=0, n=N(s);
+  long int val=0;
   if (n==0) return 0;
   if (s[0]=='-') i++;
   while (i<n) {
@@ -368,22 +386,7 @@ is_id (string s) {
 * Error messages
 ******************************************************************************/
 
-static void (*the_info_handler) (string, string, int) = NULL;
 static void (*the_wait_handler) (string, string, int) = NULL;
-static void (*the_warning_handler) (string, string, int) = NULL;
-static void (*the_error_handler) (string, string, int) = NULL;
-
-void
-set_info_handler (void (*routine) (string, string, int)) {
-  the_info_handler= routine; }
-
-void
-system_info (string message, string argument, int level) {
-  if (DEBUG_AUTO)
-    cout << "TeXmacs] " << message << " " << argument << LF;
-  if (the_info_handler != NULL)
-    the_info_handler (message, argument, level);
-}
 
 void
 set_wait_handler (void (*routine) (string, string, int)) {
@@ -402,28 +405,4 @@ system_wait (string message, string argument, int level) {
     }
   }
   else the_wait_handler (message, argument, level);
-}
-
-void
-set_warning_handler (void (*routine) (string, string, int)) {
-  the_warning_handler= routine; }
-
-void
-system_warning (string message, string argument, int level) {
-  if (DEBUG_AUTO)
-    cout << "TeXmacs] Warning: " << message << " " << argument << LF;
-  if (the_info_handler != NULL)
-    the_info_handler ("Warning: " * message, argument, level);
-}
-
-void
-set_error_handler (void (*routine) (string, string, int)) {
-  the_error_handler= routine; }
-
-void
-system_error (string message, string argument, int level) {
-  if (DEBUG_AUTO)
-    cout << "TeXmacs] Error: " << message << " " << argument << LF;
-  if (the_info_handler != NULL)
-    the_info_handler ("Error: " * message, argument, level);
 }

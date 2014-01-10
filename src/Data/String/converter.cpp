@@ -137,15 +137,30 @@ converter_rep::load () {
     hashtree_from_dictionary (dic,"t2atounicode", BIT2BIT, UTF8, false);
     ht = dic;
   }  
+  else if (from=="UTF-8" && to=="T2A" ) {
+    hashtree<char,string> dic;
+    hashtree_from_dictionary (dic,"corktounicode", UTF8, BIT2BIT, true);
+    hashtree_from_dictionary (dic,"unicode-cork-oneway", UTF8, BIT2BIT, false);
+    hashtree_from_dictionary (dic,"tmuniversaltounicode", UTF8, BIT2BIT, true);
+    hashtree_from_dictionary (dic,"unicode-symbol-oneway", UTF8, BIT2BIT, true);
+    hashtree_from_dictionary (dic,"t2atounicode", UTF8, BIT2BIT, true);
+    ht = dic;
+  }  
   else if (from=="T2A.CY" && to=="CODEPOINT" ) {
     hashtree<char,string> dic;
     hashtree_from_dictionary (dic,"t2atounicode", BIT2BIT, CHAR_ENTITY, false);
     hashtree_from_dictionary (dic,"t2atounicode", CHAR_ENTITY, CHAR_ENTITY, false);
     ht = dic;
   }
+  else if (from=="CODEPOINT" && to=="T2A.CY" ) {
+    hashtree<char,string> dic;
+    hashtree_from_dictionary (dic,"t2atounicode", CHAR_ENTITY, BIT2BIT, true);
+    hashtree_from_dictionary (dic,"t2atounicode", CHAR_ENTITY, CHAR_ENTITY, true);
+    ht = dic;
+  }
   else if (from=="UTF-8" && to=="LaTeX" ) {
     hashtree<char,string> dic;
-    hashtree_from_dictionary (dic,"utf8tolatex", CHAR_ENTITY, BIT2BIT, false);
+    hashtree_from_dictionary (dic,"utf8tolatex", UTF8, BIT2BIT, false);
     ht = dic;
   }
   else if (from=="Cork" && to=="ASCII") {
@@ -245,13 +260,13 @@ convert_utf8_to_LaTeX (string input) {
     }
     else {
       start = i;
-      string hex_code = '#' * as_hexadecimal (decode_from_utf8 (input, i));
-      r = apply (conv, hex_code);
-      if (r != hex_code) output << r;
-      else {
-	output << input(start, i);
-        cout << "TeXmacs] non ascii character " << hex_code << " on output: "
-          << input(start, i) << "\nLaTeX output may not compile.\n";
+      unsigned int code= decode_from_utf8 (input, i);
+      string unicode= input (start, i);
+      r = apply (conv, unicode);
+      output << r;
+      if (r == unicode) {
+        cout << "TeXmacs] non ascii character <#" << as_hexadecimal (code)
+          << "> on output: " << unicode << "\nLaTeX output may not compile.\n";
       }
     }
   }
@@ -365,6 +380,27 @@ cyrillic_subset_in_t2a_to_code_point (string input) {
 }
 
 string
+code_point_to_cyrillic_subset_in_t2a (string input) {
+  converter conv= load_converter ("CODEPOINT", "T2A.CY");
+  string r, tmp;
+  int i = 0, n = N(input);
+
+  while (i < n) {
+    int start= i;
+    if (input[i] == '<') {
+      i++;
+      while (i < n && input[i] != '>') i++;
+    }
+    i++;
+    string s= apply (conv, input (start, i));
+    if (N(s) == 5 && s[0] == '<' && s[1] == '#' && s[4] == '>')
+      r << string ((char) from_hexadecimal (s (2, 4)));
+    else r << s;
+  }
+  return r;
+}
+
+string
 t2a_to_utf8 (string input) {
   converter conv= load_converter ("T2A", "UTF-8");
   int start= 0, i, n= N(input);
@@ -396,16 +432,6 @@ cork_to_ascii (string input) {
 
 #ifdef USE_ICONV
 
-// auto_array<T> objects ensure that the contained array is deleted when the
-// block where it is defined is exited. No spurious delete[], no memory leak.
-template<class T> class auto_array {
-  T* value;
-public:
-  auto_array (T* x) : value (x) {}
-  ~auto_array () { tm_delete_array (value ); }
-  operator T* () const { return value; }
-};
-
 class iconv_converter {
   string from;
   string to;
@@ -423,17 +449,18 @@ public:
 iconv_converter::iconv_converter (string from2, string to2, bool errors):
   from (from2), to (to2), show_errors (errors), successful (false)
 {
-  auto_array<char> from_cp = as_charp (from);
-  auto_array<char> to_cp = as_charp (to);
-  cd = iconv_open (to_cp, from_cp);
+  c_string from_cp (from);
+  c_string to_cp   (to);
+  cd= iconv_open (to_cp, from_cp);
   if (!is_valid() && show_errors)
-    system_error ("Initialization of iconv from " * from *
-		  " to " * to * " failed!");
+    convert_error << "Initialization of iconv from " << from
+                  << " to " << to << " failed\n";
   successful= true;
 }
 
 iconv_converter::~iconv_converter () {
-  iconv_close(cd);
+  if (is_valid())
+    iconv_close(cd);
 }
 
 // From the standard C++ library (remember, TeXmacs does _not_ use std!)
@@ -449,32 +476,33 @@ iconv_adaptor(size_t(*iconv_func)(iconv_t, T, size_t *, char**, size_t*),
 string apply (iconv_converter &conv, string input) {
   if (! conv.is_valid()) {
     conv.successful= false;
-    return "";
+    convert_error << "Conversion cancelled\n";
+    return input;
   }
   string result;
-  auto_array<char> in_cp= as_charp(input);
+  c_string in_cp (input);
   char* in_cursor= in_cp;
   size_t in_left= N(input);
   double expansion= 1.1;
   size_t out_counter= 0;
   while (in_left > 0) {
-    size_t out_left= max(int(in_left * expansion), 1024);
-    auto_array<char> out_cp= tm_new_array<char> (out_left);
+    size_t out_left= max (int (in_left * expansion), 1024);
+    c_string out_cp (out_left);
     char* out_cursor= out_cp;
     size_t r = iconv_adaptor(iconv, conv.cd,
 			     &in_cursor, &in_left, &out_cursor, &out_left);
     if(r == (size_t)-1 && errno != E2BIG) {
       if (conv.show_errors) {
-	cerr << "\nConverting from " << conv.from << " to " << conv.to << "\n";
-	system_error ("String conversion using iconv failed!");
+	convert_error << "Iconv conversion from " << conv.from
+                      << " to " << conv.to << " failed\n";
       }
       conv.successful= false;
-      return "";
+      return input;
     }
     size_t used_out= out_cursor - out_cp;
     result << string(out_cp, used_out);
     out_counter += used_out;
-    expansion= max((double) out_counter / (in_cursor - in_cp), 1.0) + 0.1;
+    expansion= max ((double) out_counter / (in_cursor - in_cp), 1.0) + 0.1;
   }
   conv.successful= true;
   return result;
@@ -506,7 +534,7 @@ convert_using_iconv (string input, string from, string to) {
   (void) from;
   (void) to;
   FAILED ("iconv not enabled");
-  return "";
+  return input;
 #endif
 }
 
@@ -520,7 +548,7 @@ put_prefix_code (string key, string value, hashtree<char,string> tree) {
   if (DEBUG_STD) {
     hashtree<char,string> ht= find_node (key,tree);
     if (ht->label != "")
-      cout << "overwriting: " << ht->label << " with " << value << '\n';
+      debug_convert << "overwriting " << ht->label << " with " << value << '\n';
   }
   */
   find_node (key,tree)->set_label(value);
@@ -547,16 +575,17 @@ hashtree_from_dictionary (
   hashtree<char,string> dic, string file_name, escape_type key_escape,
   escape_type val_escape, bool reverse)
 {
-  system_info ("Loading",file_name);
+  if (DEBUG_STD) debug_convert << "Loading dictionary " << file_name << LF;
   string key_string, val_string, file;
   file_name = file_name * ".scm";
-  if (load_string (url ("$TEXMACS_PATH/langs/encoding", file_name), file, false)) {
-    system_error ("Couldn't open encoding dictionary", file_name);
+  if (load_string (url ("$TEXMACS_PATH/langs/encoding", file_name),
+                   file, false)) {
+    convert_error << "Couldn't open encoding dictionary " << file_name << LF;
     return;
   }
   tree t = block_to_scheme_tree (file);
   if (!is_tuple (t)) {
-    system_error ("Malformed encoding dictionary", file_name);
+    convert_error << "Malformed encoding dictionary " << file_name << LF;
     return;
   }
   for (int i=0; i<N(t); i++) {
@@ -798,6 +827,19 @@ utf8_to_hex_entities (string s) {
       //cout << "entity: " << hex << " (" << code << ")\n";
       result << "&#x" << hex << ";";
     }
+  }
+  return result;
+}
+
+string
+utf8_to_hex_string (string s) {
+  string result;
+  int i, n= N(s);
+  for (i=0; i<n; ) {
+    unsigned int code= decode_from_utf8 (s, i);
+    string hex= as_hexadecimal (code);
+    while (N(hex) < 4) hex = "0" * hex;
+    result << hex;
   }
   return result;
 }

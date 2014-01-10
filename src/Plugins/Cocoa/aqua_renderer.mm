@@ -111,23 +111,16 @@ aqua_renderer_rep::end () {
 }
 
 void
-aqua_renderer_rep::set_color (color c) {
-  basic_renderer_rep::set_color(c);
-  aqua_set_color(cur_fg);
-}
-
-
-void
-aqua_renderer_rep::set_line_style (SI lw, int type, bool round) { (void) type;
-  if (lw <= pixel)
-  {
+aqua_renderer_rep::set_pencil (pencil p) {
+  basic_renderer_rep::set_pencil (p);
+  aqua_set_color (pen->c);
+  if (pen->w <= pixel) {
     [NSBezierPath setDefaultLineWidth:1.0];
   }
-  else
-  {
-    [NSBezierPath setDefaultLineWidth:(lw+thicken)/(1.0*pixel)];
+  else {
+    [NSBezierPath setDefaultLineWidth: (pen->w+thicken)/(1.0*pixel)];
   }
-  [NSBezierPath setDefaultLineCapStyle:(round ? NSRoundLineCapStyle : NSButtLineCapStyle)];
+  [NSBezierPath setDefaultLineCapStyle: (pen_cap == cap_round ? NSRoundLineCapStyle : NSButtLineCapStyle)];
   [NSBezierPath setDefaultLineJoinStyle: NSRoundLineJoinStyle];
 }
 
@@ -166,9 +159,9 @@ aqua_renderer_rep::clear (SI x1, SI y1, SI x2, SI y2) {
   decode (x2, y2);
 	  if ((x1>=x2) || (y1<=y2)) return;
 	NSRect rect = NSMakeRect(x1,y2,x2-x1,y1-y2);
-  aqua_set_color (cur_bg);
+  aqua_set_color (bg_brush->get_color ());
   [NSBezierPath fillRect:rect];
-  aqua_set_color (cur_fg);
+  aqua_set_color (pen->get_color ());
 }
 
 void
@@ -231,23 +224,13 @@ aqua_renderer_rep::polygon (array<SI> x, array<SI> y, bool convex) {
 /******************************************************************************
  * Image rendering
  ******************************************************************************/
-struct aqua_cache_image_rep: cache_image_element_rep {
-	aqua_cache_image_rep (int w2, int h2, time_t time2, NSImage *ptr2) :
-  cache_image_element_rep(w2,h2,time2,ptr2) {  [(NSImage*)ptr retain]; };
-	virtual ~aqua_cache_image_rep() {   [(NSImage*)ptr release]; };
-};
-
 
 void
-aqua_renderer_rep::image (url u, SI w, SI h, SI x, SI y,
-                          double cx1, double cy1, double cx2, double cy2,
-                          int alpha)
-{
+aqua_renderer_rep::image (url u, SI w, SI h, SI x, SI y, int alpha) {
   // Given an image of original size (W, H),
-  // we display the part (cx1 * W, xy1 * H, cx2 * W, cy2 * H)
-  // at position (x, y) in a rectangle of size (w, h)
+  // we display it at position (x, y) in a rectangle of size (w, h)
   
-  // if (DEBUG_EVENTS) cout << "cg_renderer_rep::image " << as_string(u) << LF;
+  // if (DEBUG_EVENTS) debug_events << "cg_renderer_rep::image " << as_string(u) << LF;
   (void) alpha; // FIXME
   
   w= w/pixel; h= h/pixel;
@@ -257,46 +240,33 @@ aqua_renderer_rep::image (url u, SI w, SI h, SI x, SI y,
   //painter.drawRect (QRect (x, y-h, w, h));
   
   NSImage *pm = NULL;
-  tree lookup= tuple (u->t);
-  lookup << as_string (w ) << as_string (h )
-  << as_string (cx1) << as_string (cy1)
-  << as_string (cx2) << as_string (cy2) << "cg-image" ;
-  cache_image_element ci = get_image_cache(lookup);
-  if (!is_nil(ci)) {
-    pm = static_cast<NSImage*> (ci->ptr);
-  } else {
-	  if (suffix (u) == "png") {
-      // rendering
-      string suu = as_string (u);
-      // cout << suu << LF;
-      pm = [[NSImage alloc] initWithContentsOfFile:to_nsstring(suu)];
-	  } else if (suffix (u) == "ps" ||
-               suffix (u) == "eps" ||
-               suffix (u) == "pdf") {
-      url temp= url_temp (".png");
-      mac_image_to_png (u, temp, w, h);
-//      system ("convert", u, temp);
-      string suu = as_string (temp);
-      pm = [[NSImage alloc] initWithContentsOfFile:to_nsstring(suu)];
-      remove (temp);
-    }
-    
-    if (pm == NULL ) {
-      cout << "TeXmacs] warning: cannot render " << as_string (u) << "\n";
-      return;
-    }
-    // caching
-    ci = tm_new <aqua_cache_image_rep> (w,h, texmacs_time(), pm);
-    set_image_cache(lookup, ci);
-    (ci->nr)++;
+  if (suffix (u) == "png") {
+    // rendering
+    string suu = as_string (u);
+    // debug_events << suu << LF;
+    pm = [[NSImage alloc] initWithContentsOfFile:to_nsstring(suu)];
   }
-  
+  else if (suffix (u) == "ps" ||
+           suffix (u) == "eps" ||
+           suffix (u) == "pdf") {
+    url temp= url_temp (".png");
+    mac_image_to_png (u, temp, w, h);
+//  system ("convert", u, temp);
+    string suu = as_string (temp);
+    pm = [[NSImage alloc] initWithContentsOfFile:to_nsstring(suu)];
+    remove (temp);
+  }
+    
+  if (pm == NULL ) {
+    debug_events << "TeXmacs] warning: cannot render " << as_string (u) << "\n";
+    return;
+  }
+ 
   NSSize isz = [pm size];
   [pm setFlipped:YES];
 //  [pm drawAtPoint:NSMakePoint(x,y) fromRect:NSMakeRect(0,0,w,h) operation:NSCompositeSourceAtop fraction:1.0];
   [pm drawInRect:NSMakeRect(x,y-h,w,h) fromRect:NSMakeRect(0,0,isz.width,isz.height) operation:NSCompositeSourceAtop fraction:1.0];
 }
-
 
 void
 aqua_renderer_rep::draw_clipped (NSImage *im, int w, int h, SI x, SI y) {
@@ -304,8 +274,6 @@ aqua_renderer_rep::draw_clipped (NSImage *im, int w, int h, SI x, SI y) {
   y--; // top-left origin to bottom-left origin conversion
   [im drawAtPoint:NSMakePoint(x,y) fromRect:NSMakeRect(0,0,w,h) operation:NSCompositeSourceAtop fraction:1.0];
 }  
-
-
 
 static CGContextRef 
 MyCreateBitmapContext (int pixelsWide, int pixelsHigh) {
@@ -376,7 +344,7 @@ aqua_renderer_rep::draw (int c, font_glyphs fng, SI x, SI y) {
 		CGRect r = CGRectMake(x1,y1,mi->w,mi->h);
 		CGContextSetShouldAntialias (cgc, true);
 		CGContextSaveGState (cgc);
-		//  cg_set_color (context, cur_fg);
+		//  cg_set_color (context, pen->get_color ());
 		CGContextClipToMask (cgc, r, mi->img); 
 		CGContextFillRect (cgc, r);
 		CGContextRestoreGState (cgc);
@@ -388,7 +356,7 @@ void aqua_renderer_rep::draw (int c, font_glyphs fng, SI x, SI y) {
   basic_character xc (c, fng, std_shrinkf, 0, 0);
   cg_image mi = character_image [xc];
   if (is_nil(mi)) {
-    // cout << "CACHING:" << c << "\n" ;
+    // debug_events << "CACHING:" << c << "\n" ;
     SI xo, yo;
     glyph pre_gl= fng->get (c); if (is_nil (pre_gl)) return;
     glyph gl= shrink (pre_gl, std_shrinkf, std_shrinkf, xo, yo);
@@ -424,7 +392,7 @@ void aqua_renderer_rep::draw (int c, font_glyphs fng, SI x, SI y) {
     CGRect r = CGRectMake(x1,y1,mi->w,mi->h);
     CGContextSetShouldAntialias (cgc, true);
     CGContextSaveGState (cgc);
-    //  aqua_set_color (context, cur_fg);
+    //  aqua_set_color (context, pen->get_color ());
     CGContextClipToMask (cgc, r, (CGImage*)(mi->img)); 
     CGContextFillRect (cgc, r);
     CGContextRestoreGState (cgc);
@@ -457,7 +425,7 @@ NSImage* xpm_init(url file_name)
   skip_spaces (s, i);
   ok= read_int (s, i, b) && ok;
   if ((!ok) || (N(t)<(c+1)) || (c<=0)) {
-    cerr << "File name= " << file_name << "\n";
+    failed_error << "File name= " << file_name << "\n";
     FAILED ("invalid xpm");
   }
   
@@ -515,9 +483,6 @@ NSImage* xpm_init(url file_name)
   return im;
 }
 
-
-extern int char_clip;
-
 NSImage *
 aqua_renderer_rep::xpm_image(url file_name)
 { 
@@ -536,30 +501,6 @@ aqua_renderer_rep::xpm_image(url file_name)
   else image = mi->img;
 	return image;
 }
-
-void aqua_renderer_rep::xpm (url file_name, SI x, SI y) {
-  y -= pixel; // counter balance shift in draw_clipped
-  
- // char *chstr = as_charp(as_string(file_name));
-//  NSString *name = [NSString stringWithCString:chstr];
- // delete [] chstr;
-//  name = [[name stringByDeletingPathExtension] stringByAppendingPathExtension:@"png"];
-  ///name = [name stringByDeletingPathExtension];
-  NSImage *image = xpm_image(file_name);
-  
-  ASSERT (pixel == PIXEL, "pixel and PIXEL should coincide");
-  int w, h;
-  NSSize imgSize = [image size];
-  w = imgSize.width; h = imgSize.height;
-
-//  [(NSImageRep*)[[image representations] objectAtIndex:0]  drawAtPoint:NSMakePoint(x,y)];
-  
-  int old_clip= char_clip;
-  char_clip= true;
-  draw_clipped (image, w, h, x, y);
-  char_clip=old_clip;
-}
-
 
 /******************************************************************************
  * main cocoa renderer

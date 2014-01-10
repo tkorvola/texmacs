@@ -38,26 +38,6 @@ static int CFACTOR= 5;
 static int GREYS  = 16;
 static int CTOTAL = (CFACTOR*CFACTOR*CFACTOR+GREYS+1);
 
-static void
-reverse (int& r, int& g, int& b) {
-  int m= min (r, min (g, b));
-  int M= max (r, max (g, b));
-  int t= (r + g + b) / 3;
-  int tt= 255 - t;
-  double mu= 1.0;
-  // tt= 6 * tt / 7;
-  if (M != m) {
-    double lambda1= max (((double) (t - m)) / t,
-			 ((double) (M - t)) / (255 - t));
-    double lambda2= max (((double) (t - m)) / tt,
-			 ((double) (M - t)) / (255 - tt));
-    mu= lambda1 / lambda2;
-  }
-  r= (int) (tt + mu * (r - t) + 0.5);
-  g= (int) (tt + mu * (g - t) + 0.5);
-  b= (int) (tt + mu * (b - t) + 0.5);
-}
-
 int
 x_alloc_color (int r, int g, int b) {
   if (true_color)
@@ -87,7 +67,7 @@ x_alloc_color (int r, int g, int b) {
   col.green= g;
   col.blue = b;
   if (!XAllocColor (the_gui->dpy, the_gui->cols, &col))
-    cerr << "Warning: can't allocate color\n";
+    widkit_warning << "Can't allocate color\n";
   return col.pixel;
 }
 
@@ -160,17 +140,33 @@ get_rgb_color (color col, int& r, int& g, int& b, int& a) {
 
 static color
 named_color_bis (string s) {
-  if ((N(s) == 4) && (s[0]=='#')) {
-    int r= 17 * from_hexadecimal (s (1, 2));
-    int g= 17 * from_hexadecimal (s (2, 3));
-    int b= 17 * from_hexadecimal (s (3, 4));
-    return rgb_color (r, g, b);
-  }
-  if ((N(s) == 7) && (s[0]=='#')) {
-    int r= from_hexadecimal (s (1, 3));
-    int g= from_hexadecimal (s (3, 5));
-    int b= from_hexadecimal (s (5, 7));
-    return rgb_color (r, g, b);
+  if (N(s) > 0 && s[0] == '#') {
+    if (N(s) == 4) {
+      int r= 17 * from_hexadecimal (s (1, 2));
+      int g= 17 * from_hexadecimal (s (2, 3));
+      int b= 17 * from_hexadecimal (s (3, 4));
+      return rgb_color (r, g, b);
+    }
+    else if (N(s) == 5) {
+      int r= 17 * from_hexadecimal (s (1, 2));
+      int g= 17 * from_hexadecimal (s (2, 3));
+      int b= 17 * from_hexadecimal (s (3, 4));
+      int a= 17 * from_hexadecimal (s (4, 5));
+      return rgb_color (r, g, b, a);
+    }
+    else if (N(s) == 7) {
+      int r= from_hexadecimal (s (1, 3));
+      int g= from_hexadecimal (s (3, 5));
+      int b= from_hexadecimal (s (5, 7));
+      return rgb_color (r, g, b);
+    }
+    else if (N(s) == 9) {
+      int r= from_hexadecimal (s (1, 3));
+      int g= from_hexadecimal (s (3, 5));
+      int b= from_hexadecimal (s (5, 7));
+      int a= from_hexadecimal (s (7, 9));
+      return rgb_color (r, g, b, a);
+    }
   }
   int pastel= (the_gui->depth>=16? 223: 191);
   if (s == "black")          return black;
@@ -212,6 +208,7 @@ named_color_bis (string s) {
 color
 named_color (string s, int a) {
   color c= named_color_bis (s);
+  a= (a * (c >> 24)) / 255;
   return (a << 24) + (c & 0xffffff);
 }
 
@@ -219,10 +216,17 @@ string
 get_named_color (color c) {
   int r, g, b, a;
   get_rgb_color (c, r, g, b, a);
-  return "#" *
-    as_hexadecimal (r, 2) *
-    as_hexadecimal (g, 2) *
-    as_hexadecimal (b, 2);
+  if (a == 255)
+    return "#" *
+      as_hexadecimal (r, 2) *
+      as_hexadecimal (g, 2) *
+      as_hexadecimal (b, 2);
+  else
+    return "#" *
+      as_hexadecimal (r, 2) *
+      as_hexadecimal (g, 2) *
+      as_hexadecimal (b, 2) *
+      as_hexadecimal (a, 2);
 }
 
 color
@@ -272,14 +276,14 @@ void
 x_gui_rep::initialize_input_method () {
   im_ok= false;
   if (setlocale (LC_CTYPE, "") == NULL)
-    cerr << "TeXmacs] Warning: locale could not be set\n";
+    widkit_warning << "Locale could not be set\n";
   else {
     if (!XSetLocaleModifiers (""))
-      cerr << "TeXmacs] Warning: could not set locale modifiers\n";
+      widkit_warning << "Could not set locale modifiers\n";
     if (XSupportsLocale () == False)
-      cerr << "TeXmacs] Warning: locale is not supported\n";
+      widkit_warning << "Locale is not supported\n";
     else if ((im = XOpenIM (dpy, NULL, NULL, NULL)) == NULL)
-      cout << "TeXmacs] Warning: could not open input method\n";
+      widkit_warning << "Could not open input method\n";
     else im_ok= true;
   }
 }
@@ -832,7 +836,6 @@ x_gui_rep::get_max_size (SI& width, SI& height) {
 x_gui_rep::x_gui_rep (int& argc2, char** argv2):
   color_scale ((void*) NULL),
   character_bitmap (NULL), character_pixmap ((pointer) 0),
-  xpm_bitmap (0), xpm_pixmap (0),
   lower_key (""), upper_key (""),
   selection_t ("none"), selection_s (""), selection_w ((Window) 0)
 {

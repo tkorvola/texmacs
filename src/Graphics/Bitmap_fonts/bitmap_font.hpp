@@ -16,7 +16,6 @@
 RESOURCE(font_metric);
 RESOURCE(font_glyphs);
 
-typedef int SI;
 typedef unsigned char QN;
 
 struct metric_struct {
@@ -33,6 +32,7 @@ typedef metric_struct metric[1];
 ******************************************************************************/
 
 struct glyph_rep: concrete_struct {
+  unsigned int index;        // physical index of glyph in font
   short depth;               // number of bits per pixel >= depth
   short width, height;       // width and height in pixels
   short xoff, yoff;          // offset of origin
@@ -84,6 +84,16 @@ glyph ver_flip   (glyph gl);
 glyph pos_rotate (glyph gl);
 glyph hor_extend (glyph gl, int pos, int by);
 glyph ver_extend (glyph gl, int pos, int by);
+
+int pixel_count (glyph g);
+double left_protrusion (glyph g, glyph o);
+double right_protrusion (glyph g, glyph o);
+double fill_rate (glyph g);
+int vertical_stroke_width (glyph g);
+int horizontal_stroke_width (glyph g);
+bool is_sans_serif (glyph g);
+double get_slant (glyph g);
+int italic_a_status (glyph g);
 
 /******************************************************************************
 * Abstract bitmap fonts and font metrics

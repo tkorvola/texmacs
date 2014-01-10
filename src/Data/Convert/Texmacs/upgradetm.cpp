@@ -787,7 +787,8 @@ upgrade_set_begin_document_once (tree doc_t) {
       {
 	tree ins= document_replace (doc_t, doc_1, con_1, doc_2, con_2);
 	if (is_func (ins, EXPAND, 2)) {
-	  if ((ins[0] == "verbatim") || (ins[0] == "code"))
+          if ((ins[0] == "verbatim") || (ins[0] == "code") ||
+              (upgrade_tex_flag && is_verbatim (compound (as_string(ins[0])))))
 	    upgrade_verbatim_expand (doc, con, ins);
 	  else if (ins[0] == "abstract")
 	    upgrade_abstract_expand (doc, con, ins);
@@ -999,7 +1000,7 @@ needs_transfer (tree t) {
 
 static tree
 upgrade_surround (tree t) {
-  if (is_atomic (t)) return t;
+  if (upgrade_tex_flag || is_atomic (t)) return t;
   int i, n= N(t);
   tree r (t, n);
   for (i=0; i<n; i++) {
@@ -1052,11 +1053,28 @@ upgrade_indent (tree t) {
 }
 
 static tree
+upgrade_equations (tree t) {
+  if (!upgrade_tex_flag || is_atomic (t)) return t;
+  else if (needs_transfer (t) && !is_document (t[1])) {
+    t[1]= document (upgrade_equations (t[1]));
+    return t;
+  }
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_equations (t[i]);
+    return r;
+  }
+}
+
+static tree
 upgrade_new_environments (tree t) {
   t= upgrade_set_begin (t);
   t= eliminate_set_begin (t);
   t= upgrade_surround (t);
   t= upgrade_indent (t);
+  t= upgrade_equations (t);
   return t;
 }
 
@@ -1348,6 +1366,19 @@ upgrade_split (tree t, bool eq= false) {
       if (ends (s, "*")) s= s (0, N(s)-1);
       if (s == "eqnarray" || s == "align" || s == "multline" ||
           s == "gather" || s == "eqsplit") {
+        tree arg= t[n-1];
+        if (is_func (arg, DOCUMENT, 1)) arg= arg[0];
+        if (!is_concat (arg)) arg= tree (CONCAT, arg);
+        r= copy (t);
+        r[n-1]= upgrade_split (arg, true);
+        return r;
+      }
+    }
+    else if (upgrade_tex_flag && (n == 2 || is_func (t, EXPAND, 3))) {
+      string s= as_string (L(t));
+      if (is_func (t, EXPAND, 3) && is_atomic (t[0])) s= t[0]->label;
+      if (ends (s, "*")) s= s (0, N(s)-1);
+      if (s == "alignat") {
         tree arg= t[n-1];
         if (is_func (arg, DOCUMENT, 1)) arg= arg[0];
         if (!is_concat (arg)) arg= tree (CONCAT, arg);
@@ -3663,6 +3694,150 @@ upgrade_abstract_data (tree t) {
 }
 
 /******************************************************************************
+* Upgrade unroll
+******************************************************************************/
+
+tree
+upgrade_unroll (tree t) {
+  if (is_atomic (t)) return t;
+  int i, n= N(t);
+  tree r (t, n);
+  for (i=0; i<n; i++) {
+    r[i]= upgrade_unroll (t[i]);
+    if (is_compound (t, "unroll") && is_func (r[i], HIDDEN, 1))
+      r[i]= compound ("hidden*", r[i][0]);
+  }
+  return r;
+}
+
+/******************************************************************************
+* Upgrade style files
+******************************************************************************/
+
+tree
+upgrade_style (tree t, bool flag) {
+  int i;
+  if (is_atomic (t)) return t;
+  else if (is_compound (t, "style") || is_func (t, TUPLE)) {
+    int n= N(t);
+    tree r (t, 0);
+    bool doc= false;
+    for (i=0; i<n; i++)
+      if (!flag) r << upgrade_style (t[i], is_compound (t, "style"));
+      else if (t[i] == "beamer") r << "old-beamer";
+      else if (t[i] == "generic") r << "old-generic";
+      else if (t[i] == "help") r << "old-help";
+      else if (t[i] == "letter") r << "old-letter";
+      else if (t[i] == "seminar") r << "old-seminar";
+      else if (t[i] == "tmdoc-keyboard") { if (!doc) r << "doc"; doc= true; }
+      else if (t[i] == "tmdoc-markup") { if (!doc) r << "doc"; doc= true; }
+      else if (t[i] == "tmdoc-traversal") { if (!doc) r << "doc"; doc= true; }
+      else r << upgrade_style (t[i], flag);
+    return r;
+  }
+  else {
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_style (t[i], flag);
+    return r;
+  }
+}
+
+/******************************************************************************
+* Upgrade document language
+******************************************************************************/
+
+tree
+upgrade_doc_language (tree t) {
+  tree style= extract (t, "style");
+  tree init = extract (t, "initial");
+  if (init == "" || N(init) == 0) return t;
+
+  string lan= "";
+  for (int i=0; i<N(init); i++)
+    if (is_func (init[i], ASSOCIATE, 2) && init[i][0] == LANGUAGE)
+      lan= as_string (init[i][1]);
+
+  tree new_style= copy (style);
+  tree new_init = tree (COLLECTION);
+  for (int i=0; i<N(init); i++)
+    if (is_func (init[i], ASSOCIATE, 2) && init[i][0] == LANGUAGE)
+      new_style << init[i][1];
+    else if (is_func (init[i], ASSOCIATE, 2) && init[i][0] == FONT) {
+      if (init[i][1] == "cyrillic" &&
+          (lan == "bulgarian" || lan == "russian" || lan == "ukrainian"));
+      else if ((init[i][1] == "sys-chinese" || init[i][1] == "fireflysung") &&
+               (lan == "chinese" || lan == "taiwanese"));
+      else if ((init[i][1] == "sys-japanese" || init[i][1] == "ipa") &&
+               lan == "japanese");
+      else if ((init[i][1] == "sys-korean" || init[i][1] == "unbatang") &&
+               lan == "korean");
+      else new_init << init[i];
+    }
+    else new_init << init[i];
+
+  if (new_style != style)
+    t= change_doc_attr (t, "style", new_style);
+  if (new_init != init)
+    t= change_doc_attr (t, "initial", new_init);
+  return t;
+}
+
+/******************************************************************************
+* Rename varsession package
+******************************************************************************/
+
+tree
+upgrade_varsession (tree t) {
+  int i;
+  if (is_atomic (t)) return t;
+  else if (is_compound (t, "style") || is_func (t, TUPLE)) {
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++) {
+      if (t[i] == "varsession") r[i]= "framed-session";
+      else r[i]= upgrade_varsession (t[i]);
+    }
+    return r;
+  }
+  else if (is_func (t, DOCUMENT)) {
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_varsession (t[i]);
+    return r;
+  }
+  else return t;
+}
+
+/******************************************************************************
+* Upgrade subsessions
+******************************************************************************/
+
+tree
+upgrade_subsession (tree t, bool in_session= false) {
+  int i;
+  if (is_atomic (t)) return t;
+  else if (in_session && is_compound (t, "folded", 2))
+    return compound ("folded-subsession", upgrade_subsession (t[0]),
+                     upgrade_subsession (t[1], true));
+  else if (in_session && is_compound (t, "unfolded", 2))
+    return compound ("unfolded-subsession", upgrade_subsession (t[0]),
+                     upgrade_subsession (t[1], true));
+  else {
+    bool flag=
+      (is_func (t, DOCUMENT) && in_session) ||
+      is_compound (t, "session");
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_subsession (t[i], flag);
+    return r;
+  }
+}
+
+/******************************************************************************
 * Upgrade from previous versions
 ******************************************************************************/
 
@@ -3674,7 +3849,6 @@ upgrade_tex (tree t) {
   t= upgrade_items (t);
   t= upgrade_table (t);
   t= upgrade_split (t, false);
-  t= upgrade_title (t);
   t= simplify_correct (upgrade_mod_symbols (t));
   t= upgrade_menus_in_help (t);
   t= upgrade_capitalize_menus (t);
@@ -3689,8 +3863,6 @@ upgrade_tex (tree t) {
   t= upgrade_style_rename (t);
   t= upgrade_item_punct (t);
   t= substitute (t, tree (VALUE, "hrule"), compound ("hrule"));
-  t= upgrade_doc_info (t);
-  t= upgrade_bibliography (t);
   t= upgrade_math (t);
   t= upgrade_resize_clipped (t);
   t= with_correct (t);
@@ -3701,6 +3873,7 @@ upgrade_tex (tree t) {
   t= upgrade_math_ops (t);
   t= clean_spaces (t);
   t= clean_header (t);
+  t= upgrade_doc_language (t);
   upgrade_tex_flag= false;
   return t;
 }
@@ -3835,7 +4008,16 @@ upgrade (tree t, string version) {
     t= upgrade_abstract_data (t);
     t= correct_metadata (t);
   }
-
+  if (version_inf_eq (version, "1.0.7.20")) {
+    t= upgrade_unroll (t);
+    t= upgrade_style (t, false);
+    t= upgrade_doc_language (t);
+  }
+  if (version_inf_eq (version, "1.0.7.21")) {
+    t= upgrade_varsession (t);
+    t= upgrade_subsession (t);
+  }
+    
   if (is_non_style_document (t))
     t= automatic_correct (t, version);
   return t;

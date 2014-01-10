@@ -20,13 +20,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-menu (supported-sessions-menu)
-  (for (name (sorted-supported-sessions))
-    (let* ((menu-name (ahash-ref supported-sessions-table name))
-           (l (ahash-ref connection-varlist name))
-           (fun (lambda (v) (supported-sessions-menu-variant name v))))
-      (assuming (not l)
+  (for (name (session-list))
+    (let* ((menu-name (session-name name))
+           (l (connection-variants name)))
+      (assuming (== l (list "default"))
         ((eval menu-name) (make-session name "default")))
-      (assuming l
+      (assuming (!= l (list "default"))
         (-> (eval menu-name)
             (for (variant l)
               ((eval variant) (make-session name variant))))))))
@@ -75,7 +74,11 @@
 
 (tm-define (focus-session-language)
   (with lan (get-env "prog-language")
-    (or (ahash-ref supported-sessions-table lan) "Scheme")))
+    (or (session-name lan) "Scheme")))
+
+(tm-define (standard-options l)
+  (:require (in? l field-tags))
+  (list "framed-session" "ring-session"))
 
 (tm-menu (focus-tag-menu t)
   (:require (field-context? t))
@@ -83,6 +86,9 @@
   (when (alternate-context? t)
     ((check "Unfolded" "v" (alternate-second? (focus-tree)))
      (alternate-toggle (focus-tree))))
+  (assuming (focus-has-preferences? t)
+    (-> "Preferences"
+        (dynamic (focus-preferences-menu t))))
   ("Describe" (set-message "Not yet implemented" "")))
 
 (tm-menu (focus-move-menu t)
@@ -138,6 +144,9 @@
   (:require (field-context? t))
   (dynamic (focus-toggle-icons t))
   (mini #t (inert ((eval (focus-session-language)) (noop))))
+  (assuming (focus-has-preferences? t)
+    (=> (balloon (icon "tm_focus_prefs.xpm") "Preferences for tag")
+	(dynamic (focus-preferences-menu t))))
   ((balloon (icon "tm_focus_help.xpm") "Describe tag")
    (focus-help)))
 

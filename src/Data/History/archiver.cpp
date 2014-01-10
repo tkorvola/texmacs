@@ -73,7 +73,7 @@ void
 archive_announce (archiver_rep* arch, modification mod) {
   //cout << "Archive " << mod << "\n";
   ////stretched_print (the_et, true);
-  if (DEBUG_HISTORY) cout << "Archive " << mod << "\n";
+  if (DEBUG_HISTORY) debug_history << "Archive " << mod << "\n";
   ASSERT (arch->rp <= mod->p, "invalid modification");
   if (!arch->versioning) {
     arch->add (mod);
@@ -96,6 +96,17 @@ global_confirm () {
   while (it->busy()) {
     archiver_rep* arch= (archiver_rep*) it->next();
     arch->confirm ();
+    arch->simplify ();
+  }
+  pending_archs= hashset<pointer> ();
+}
+
+void
+global_cancel () {
+  iterator<pointer> it = iterate (pending_archs);
+  while (it->busy()) {
+    archiver_rep* arch= (archiver_rep*) it->next();
+    arch->cancel ();
     arch->simplify ();
   }
   pending_archs= hashset<pointer> ();

@@ -1,13 +1,66 @@
-<TeXmacs|1.0.7.17>
+<TeXmacs|1.0.7.21>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english>>
 
 <\body>
   <tmdoc-title|<TeXmacs> changelog>
 
-  <section|Changes from version 1.0.7 to 1.0.7.18>
+  <section|Changes from version 1.0.7 to 1.99.1>
 
   <\itemize>
+    <item>Activate the native Pdf renderer by default (1.99.1).
+
+    <item>Many, many bug fixes (1.99.1).
+
+    <item>Introduction of a debugging console (1.99.1).
+
+    <item>Limited recovery from errors (1.99.1).
+
+    <item>Started implementation of search and replace widget (1.99.1).
+
+    <item>Support for marginal notes (1.99.1).
+
+    <item>Complete reorganization of document styles and package (1.0.7.21).
+
+    <item>Major improvements for upcoming native Pdf renderer (1.0.7.21).
+
+    <item>New focus preferences menu (1.0.7.21).
+
+    <item>New widgets for editing macros (1.0.7.21).
+
+    <item>Improved CJK typesetting and support for Fandol fonts (1.0.7.21).
+
+    <item>Stretchable space between letters (1.0.7.21).
+
+    <item>Implementation of protrusion for the standard <verbatim|ecrm> font
+    (1.0.7.21).
+
+    <item>Improved ornaments and typesetting adjustments (1.0.7.21).
+
+    <item>Improved presentation mode (1.0.7.20).
+
+    <item>Various improvements for <LaTeX> import and export (1.0.7.20).
+
+    <item>Rewritten <name|Scilab> plug-in (1.0.7.20).
+
+    <item>Better portability of various plug-ins (1.0.7.20).
+
+    <item>Various graphical font effects; experimental, not yet in interface
+    (1.0.7.20).
+
+    <item>Profound reorganization of the font system with experimental option
+    for testing (1.0.7.19).
+
+    <item><LaTeX> import and export of metadata for various standard styles
+    (1.0.7.19).
+
+    <item>Running plug-ins over remote SSH connections; experimental
+    (1.0.7.19).
+
+    <item>Started implementation of remote <TeXmacs> file system (1.0.7.19).
+
+    <item>Improved portability of plug-in detection (1.0.7.19).
+
     <item>Implementation of arbitrary zoom factors and ``fit to paragraph
     width'' (1.0.7.18).
 
@@ -1762,9 +1815,3 @@
   Texts. A copy of the license is included in the section entitled "GNU Free
   Documentation License".>
 </body>
-
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>

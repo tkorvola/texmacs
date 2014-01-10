@@ -18,14 +18,37 @@
 * Text boxes
 ******************************************************************************/
 
+struct xkerning_rep: concrete_struct {
+  SI padding;
+  SI left;
+  SI right;
+  xkerning_rep (SI p, SI l, SI r):
+    padding (p), left (l), right (r) {}
+  ~xkerning_rep() {}
+};
+
+class xkerning {
+  CONCRETE_NULL(xkerning);
+  xkerning (SI p, SI l, SI r):
+    rep (tm_new<xkerning_rep> (p, l, r)) {};
+};
+
+CONCRETE_NULL_CODE(xkerning);
+
+/******************************************************************************
+* Text boxes
+******************************************************************************/
+
 struct text_box_rep: public box_rep {
   int       pos;
   string    str;
   font      fn;
-  color     col;
+  pencil    pen;
+  xkerning  xk;
 
-  text_box_rep (path ip, int pos, string s, font fn, color col);
+  text_box_rep (path ip, int pos, string s, font fn, pencil pen, xkerning xk);
   operator tree () { return str; }
+  box adjust_kerning (int mode, double factor);
 
   void      display (renderer ren);
   double    left_slope ();
@@ -51,11 +74,12 @@ struct text_box_rep: public box_rep {
   cursor    find_cursor (path bp);
   selection find_selection (path lbp, path rbp);
 
+  int       get_type ();
   int       get_leaf_left_pos ();
   int       get_leaf_right_pos ();
   string    get_leaf_string ();
   font      get_leaf_font ();
-  color     get_leaf_color ();
+  pencil    get_leaf_pencil ();
   SI        get_leaf_offset (string search);
 };
 
@@ -63,8 +87,9 @@ struct text_box_rep: public box_rep {
 * Routines for text boxes
 ******************************************************************************/
 
-text_box_rep::text_box_rep (path ip, int pos2, string s, font fn2, color col2):
-  box_rep (ip), pos (pos2), str (s), fn (fn2), col (col2)
+text_box_rep::text_box_rep (path ip, int pos2, string s,
+                            font fn2, pencil p2, xkerning xk2):
+  box_rep (ip), pos (pos2), str (s), fn (fn2), pen (p2), xk (xk2)
 {
   metric ex;
   fn->get_extents (str, ex);
@@ -72,12 +97,40 @@ text_box_rep::text_box_rep (path ip, int pos2, string s, font fn2, color col2):
   x2= ex->x2; y2= ex->y2;
   x3= ex->x3; y3= ex->y3;
   x4= ex->x4; y4= ex->y4;
+  if (!is_nil (xk)) {
+    STACK_NEW_ARRAY (xpos, SI, N(str)+1);
+    fn->get_xpositions (str, xpos, xk->padding);
+    x1= 0;
+    x2= xpos[N(str)] + xk->right + xk->left;
+    x3= x3 + xk->left + xk->padding;
+    x4= x4 + (xpos[N(str)] - ex->x2) + xk->left - xk->padding;
+    STACK_DELETE_ARRAY (xpos);
+  }
+}
+
+box
+text_box_rep::adjust_kerning (int mode, double factor) {
+  if (N(str) == 0) return this;
+  SI pad= (SI) tm_round ((factor * fn->wfn) / 2);
+  xkerning nxk (pad, 0, 0);
+  if (!is_nil (xk) && (mode & PROTRUSION_MASK) == 0) {
+    nxk->left = xk->left;
+    nxk->right= xk->right;
+  }
+  if ((mode & PROTRUSION_MASK) != 0) {
+    nxk->left = -fn->get_left_protrusion  (str, mode);
+    nxk->right= -fn->get_right_protrusion (str, mode);
+  }
+  if ((mode & START_OF_LINE) != 0) nxk->left  -= pad;
+  if ((mode & END_OF_LINE  ) != 0) nxk->right -= pad;
+  return tm_new<text_box_rep> (ip, pos, str, fn, pen, nxk);
 }
 
 void
 text_box_rep::display (renderer ren) {
-  ren->set_color (col);
-  fn->draw (ren, str, 0, 0);
+  ren->set_pencil (pen);
+  if (is_nil (xk)) fn->draw (ren, str, 0, 0);
+  else fn->draw (ren, str, xk->left, 0, xk->padding);
 }
 
 double text_box_rep::left_slope () {
@@ -136,7 +189,11 @@ text_box_rep::find_box_path (SI x, SI y, SI delta, bool force) {
   (void) y;
   (void) force;
   STACK_NEW_ARRAY (xpos, SI, N(str)+1);
-  fn->get_xpositions (str, xpos);
+  if (is_nil (xk)) fn->get_xpositions (str, xpos);
+  else {
+    fn->get_xpositions (str, xpos, xk->padding);
+    x += (xk->padding - xk->left);
+  } 
 
   int prev_i, prev_x=0, i=0;
   while (i<N(str)) {
@@ -206,6 +263,15 @@ text_box_rep::find_cursor (path bp) {
   int l= min (bp->item, N(str));
   fn->get_extents (str (0, l), ex);
   cu->ox= ex->x2;
+  if (!is_nil (xk) && N(str) != 0) {
+    STACK_NEW_ARRAY (xpos, SI, N(str)+1);
+    fn->get_xpositions (str, xpos, xk->padding);
+    SI d= xk->padding - xk->left;
+    cu->ox= xpos[l] - d;
+    if (l == 0) cu->ox += d;
+    if (l == N(str)) cu->ox += xk->right;
+    STACK_DELETE_ARRAY (xpos);
+  }
   if (l != 0) {
     int k= l;
     tm_char_backwards (str, k);
@@ -225,6 +291,18 @@ text_box_rep::find_selection (path lbp, path rbp) {
   x1= ex->x2;
   fn->get_extents (str (0, rbp->item), ex);
   x2= ex->x2;
+  if (!is_nil (xk) && N(str) != 0) {
+    STACK_NEW_ARRAY (xpos, SI, N(str)+1);
+    fn->get_xpositions (str, xpos, xk->padding);
+    SI d= xk->padding - xk->left;
+    x1= xpos[lbp->item] - d;
+    x2= xpos[rbp->item] - d;
+    if (lbp->item == 0) x1 += d;
+    if (rbp->item == 0) x2 += d;
+    if (lbp->item == N(str)) x1 += xk->right;
+    if (rbp->item == N(str)) x2 += xk->right;
+    STACK_DELETE_ARRAY (xpos);
+  }
   fn->get_extents (str (lbp->item, rbp->item), ex);
   y1= ex->y1;
   y2= ex->y2;
@@ -235,6 +313,11 @@ text_box_rep::find_selection (path lbp, path rbp) {
 /******************************************************************************
 * Getting information about box
 ******************************************************************************/
+
+int
+text_box_rep::get_type () {
+  return TEXT_BOX;
+}
 
 int
 text_box_rep::get_leaf_left_pos () {
@@ -256,9 +339,9 @@ text_box_rep::get_leaf_font () {
   return fn;
 }
 
-color
-text_box_rep::get_leaf_color () {
-  return col;
+pencil
+text_box_rep::get_leaf_pencil () {
+  return pen;
 }
 
 SI
@@ -340,39 +423,43 @@ get_wide (string s, font fn, SI width) {
 ******************************************************************************/
 
 box
-delimiter_box (path ip, string s, font fn, color col, SI bot, SI top) {
+delimiter_box (path ip, string s, font fn, pencil pen, SI bot, SI top) {
   SI h= top - bot;
   string r= get_delimiter (s, fn, h);
   metric ex;
   fn->get_extents (r, ex);
   SI x= -ex->x1;
   SI y= (top+ bot- ex->y1- ex->y2) >> 1;
-  box mvb= move_box (ip, text_box (ip, 0, r, fn, col), x, y, false, true);
+  //cout << s << ", " << bot/PIXEL << " -- " << top/PIXEL
+  //     << " -> " << r << "; " << x/PIXEL << ", " << y/PIXEL << "\n";
+  //cout << "  extents: " << ex->x1/PIXEL << ", " << ex->y1/PIXEL
+  //     << "; " << ex->x2/PIXEL << ", " << ex->y2/PIXEL << "\n";
+  box mvb= move_box (ip, text_box (ip, 0, r, fn, pen), x, y, false, true);
   return macro_box (ip, mvb, fn);
 }
 
 box
-big_operator_box (path ip, string s, font fn, color col, int n) {
+big_operator_box (path ip, string s, font fn, pencil pen, int n) {
   ASSERT (N(s) >= 2 && s[0] == '<' && s[N(s)-1] == '>',
 	  "invalid rubber character");
   string r= s (0, N(s)-1) * "-" * as_string (n) * ">";
   metric ex;
   fn->get_extents (r, ex);
   SI y= fn->yfrac - ((ex->y1 + ex->y2) >> 1);
-  box mvb= move_box (ip, text_box (ip, 0, r, fn, col), 0, y, false, true);
+  box mvb= move_box (ip, text_box (ip, 0, r, fn, pen), 0, y, false, true);
   return macro_box (ip, mvb, fn);
 }
 
 box
-wide_box (path ip, string s, font fn, color col, SI width) {
+wide_box (path ip, string s, font fn, pencil pen, SI width) {
   string r= get_wide (s, fn, width);
   metric ex;
   fn->get_extents (r, ex);
-  box b= text_box (ip, 0, r, fn, col);
+  box b= text_box (ip, 0, r, fn, pen);
   return macro_box (ip, b, fn);
 }
 
 box
-text_box (path ip, int pos, string s, font fn, color col) {
-  return tm_new<text_box_rep> (ip, pos, s, fn, col);
+text_box (path ip, int pos, string s, font fn, pencil pen) {
+  return tm_new<text_box_rep> (ip, pos, s, fn, pen, xkerning ());
 }

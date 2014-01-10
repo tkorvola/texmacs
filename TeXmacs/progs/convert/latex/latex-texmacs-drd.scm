@@ -40,7 +40,7 @@
   (Longleftarrowlim "\\mathop{\\longleftarrow}\\limits")
   (Longrightarrowlim "\\mathop{\\longrightarrow}\\limits")
   (Longleftrightarrowlim "\\mathop{\\longleftrightarrow}\\limits")
-   
+
   ;; asymptotic relations by Joris
   (nasymp "\\not\\asymp")
   (asympasymp "{\\asymp\\!\\!\\!\\!\\!\\!-}")
@@ -163,15 +163,19 @@
   (TeXmacs "T\\kern-.1667em\\lower.5ex\\hbox{E}\\kern-.125emX\\kern-.1em\\lower.5ex\\hbox{\\textsc{m\\kern-.05ema\\kern-.125emc\\kern-.05ems}}")
   (madebyTeXmacs (footnote (!recurse (withTeXmacstext))))
   (withTeXmacstext
-   (!append (!translate "This document has been produced using") " "
-	    (!recurse (TeXmacs)) " (" (!translate "see") " "
-	    (texttt "http://www.texmacs.org") ")"))
+    (!append (!translate "This document has been produced using the GNU") " "
+             (!group (!recurse (TeXmacs))) " " (!translate "text editor") " ("
+             (!translate "see") " "
+             (url "http://www.texmacs.org") ")"))
   (scheme "{\\sc Scheme}")
+  (tmsep  ", ")
+  (tmSep  "; ")
   (pari "{\\sc Pari}"))
 
 (logic-table latex-texmacs-1%
   (tmrsub (ensuremath (!append "_{" (textrm 1) "}")))
   (tmrsup (textsuperscript 1))
+  (tmverbatim (!group (ttfamily) (!group 1)))
   (tmtextrm (!group (rmfamily) (!group 1)))
   (tmtextsf (!group (sffamily) (!group 1)))
   (tmtexttt (!group (ttfamily) (!group 1)))
@@ -199,24 +203,156 @@
   (tmdef 1)
   (dueto (textup (textbf (!append "(" 1 ") "))))
   (op 1)
-  (email (!group (textit (!translate "Email:")) " " (texttt 1)))
-  (homepage (!group (textit (!translate "Web:")) " "(texttt 1)))
-  (keywords (!group (textbf (!translate "Keywords:")) " " 1))
-  (AMSclass (!group (textbf (!translate "A.M.S. subject classification:"))
-		    " " 1)))
+  (tmoutput 1)
+  (tmerrput (!append (color "red!50!black") 1) no-framed-sessions%)
+  (tmerrput ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={red!15},linecolor={red!50!black}"))
+             (!append (color "red!50!black") 1)) framed-sessions%)
+  (tmtiming (!append (hfill) (footnotesize) (color "black!50") 1 (par)))
+  (tmrunningtitle (!append (!translate "Running title:") " " 1))
+  (tmrunningauthor (!append (!translate "Running author:") " " 1))
+  (tmaffiliation (thanks (!append (textit (!translate "Affiliation:")) " " 1)))
+  (tmemail (thanks (!append (textit (!translate "Email:")) " " (texttt 1))))
+  (tmhomepage (thanks (!append (textit (!translate "Web:")) " " (texttt 1))))
+  (tmsubtitle (thanks (!append (textit (!translate "Subtitle:")) " " 1)))
+  (tmacmhomepage (titlenote (!append (textit (!translate "Web:")) " " 1)))
+  (tmacmmisc (titlenote (!append (textit (!translate "Misc:")) " " 1)))
+  (tmieeeemail (!append (textit (!translate "Email:")) " " 1))
+  (tmnote (thanks (!append (textit (!translate "Note:")) " " 1)))
+  (tmmisc (thanks (!append (textit (!translate "Misc:")) " " 1))))
+
+(logic-table latex-texmacs-1*%
+  (tmcodeinline ((!option "") (!group (ttfamily) (!group 2)))))
 
 (logic-table latex-texmacs-2%
-  (tmhlink (!group "\\color{blue} " 1))
-  (tmaction (!group "\\color{blue} " 1))
+  (tmsummarizeddocumentation (trivlist (!append (item (!option "")) (mbox "") "\\large\\bf" 1)))
+  (tmsummarizedgrouped       (trivlist (!append (item (!option "[")) (mbox "") 1)))
+  (tmsummarizedexplain       (trivlist (!append (item (!option "")) (mbox "") "\\bf" 1)))
+  (tmsummarizedplain         (trivlist (!append (item (!option "")) (mbox "") 1)))
+  (tmsummarizedtiny          (trivlist (!append (item (!option "")) (mbox "") 1)))
+  (tmsummarizedraw           (trivlist (!append (item (!option "")) (mbox "") 1)))
+  (tmsummarizedenv           (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+  (tmsummarizedstd           (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+  (tmsummarized              (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+
+  (tmdetaileddocumentation (trivlist (!append (item (!option "")) (mbox "") "\\large\\bf" 2)))
+  (tmdetailedgrouped       (trivlist (!append (item (!option "[")) (mbox "") 2)))
+  (tmdetailedexplain       (trivlist (!append (item (!option "")) (mbox "") "\\bf" 2)))
+  (tmdetailedplain         (trivlist (!append (item (!option "")) (mbox "") 2)))
+  (tmdetailedtiny          (trivlist (!append (item (!option "")) (mbox "") 2)))
+  (tmdetailedraw           (trivlist (!append (item (!option "")) (mbox "") 2)))
+  (tmdetailedenv           (trivlist (!append (item (!option "$\\circ$")) (mbox "") 2)))
+  (tmdetailedstd           (trivlist (!append (item (!option "$\\circ$")) (mbox "") 2)))
+  (tmdetailed              (trivlist (!append (item (!option "$\\circ$")) (mbox "") 2)))
+
+  (tmfoldeddocumentation   (trivlist (!append (item (!option "")) (mbox "") "\\large\\bf" 1)))
+  (tmunfoldeddocumentation (trivlist
+                             (!append (item (!option "")) (mbox "")
+                                      (!group "\\large\\bf" 1) "\\\\"
+                                      (item (!option "")) (mbox "") 2 )))
+  (tmfoldedsubsession     (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1))
+                          no-framed-sessions%)
+  (tmunfoldedsubsession   (trivlist
+                            (!append (item (!option "$\\circ$"))   (mbox "") 1 "\\\\"
+                                     (item (!option "")) (mbox "") 2 ))
+                          no-framed-sessions%)
+  (tmfoldedsubsession     ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={rgb:white,10;red,9;green,4;yellow,2},linecolor={black!50}"))
+                           (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+                          framed-sessions%)
+  (tmunfoldedsubsession   (!append
+                            ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={rgb:white,10;red,9;green,4;yellow,2},linecolor={black!50}"))
+                             (trivlist (!append (item (!option "$\\circ$")) (mbox "") 1)))
+                            ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={rgb:white,50;red,9;green,4;yellow,2},linecolor={black!50}"))
+                             (trivlist (!append (item (!option "")) (mbox "") 2 ))))
+                          framed-sessions%)
+  (tmfoldedgrouped        (trivlist (!append (item (!option "["))  (mbox "") 1)))
+  (tmunfoldedgrouped      (trivlist
+                            (!append (item (!option "$\\lceil$"))  (mbox "") 1 "\\\\"
+                                     (item (!option "$\\lfloor$")) (mbox "") 2 )))
+  (tmfoldedexplain        (trivlist (!append (item (!option "")) "\\bf" 1)))
+  (tmunfoldedexplain      (trivlist
+                            (!append (item (!option "")) (mbox "")
+                                     (!group "\\bf" 1) "\\\\"
+                                     (item (!option "")) (mbox "") 2 )))
+  (tmfoldedplain          (trivlist (!append (item (!option "")) (mbox "") 1)))
+  (tmunfoldedplain        (trivlist
+                            (!append (item (!option "")) (mbox "") 1 "\\\\"
+                                     (item (!option "")) (mbox "") 2 )))
+  (tmfoldedenv            (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+  (tmunfoldedenv          (trivlist
+                            (!append (item (!option "$\\circ$")) (mbox "") 1 "\\\\"
+                                     (item (!option "")) (mbox "") 2 )))
+  (tmfoldedstd            (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+  (tmunfoldedstd          (trivlist
+                            (!append (item (!option "$\\circ$")) (mbox "") 1 "\\\\"
+                                     (item (!option "")) (mbox "") 2 )))
+  (tmfolded               (trivlist (!append (item (!option "$\\bullet$")) (mbox "") 1)))
+  (tmunfolded             (trivlist
+                            (!append (item (!option "$\\circ$")) (mbox "") 1 "\\\\"
+                                     (item (!option "")) (mbox "") 2 )))
+  (tminput     (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                  (!group (!append (color "blue!50!black") (mbox "") 2))))
+               no-framed-sessions%)
+  (tminputmath (trivlist (!append (item (!option 1)) (ensuremath 2)))
+               no-framed-sessions%)
+  (tminput     ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                   (!group (!append (color "blue!50!black") (mbox "") 2)))))
+               framed-sessions%)
+  (tminputmath ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                (trivlist (!append (item (!option 1)) (mbox "") (ensuremath 2))))
+               framed-sessions%)
+  (tmhlink  (!group (!append (color "blue") 1)))
+  (tmaction (!group (!append (color "blue") 1)))
   (ontop ("{\\genfrac{}{}{0pt}{}{#1}{#2}}"))
   (subindex (index (!append 1 "!" 2))))
 
 (logic-table latex-texmacs-3%
+  (tmsession (!group (!append (tt) 3)))
+  (tmfoldediomath   (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                       (!group (!append (color "blue!50!black") (ensuremath 2)))))
+                    no-framed-sessions%)
+  (tmunfoldediomath (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                       (!group (!append (color "blue!50!black") (ensuremath 2)))
+                                       (item (!option "")) (mbox "") 3))
+                    no-framed-sessions%)
+  (tmfoldedio       (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                       (mbox "") (!group (!append (color "blue!50!black") 2))))
+                    no-framed-sessions%)
+  (tmunfoldedio     (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                       (mbox "") (!group (!append (color "blue!50!black") 2))
+                                       (item (!option "")) (mbox "") 3))
+                    no-framed-sessions%)
+  (tmfoldediomath   ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                     (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                        (mbox "") (!group (!append (color "blue!50!black") (ensuremath 2))))))
+                    framed-sessions%)
+  (tmunfoldediomath (!append
+                      ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                       (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                          (mbox "") (!group (!append (color "blue!50!black") (ensuremath 2))))))
+                      ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor=white,linewidth=0pt"))
+                       (trivlist (!append (item (!option "")) (mbox "") 3))))
+                    framed-sessions%)
+  (tmfoldedio      ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                    (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                       (mbox "") (!group (!append (color "blue!50!black") 2)))))
+                   framed-sessions%)
+  (tmunfoldedio    (!append
+                     ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor={yellow!15},linecolor={black!15}"))
+                      (trivlist (!append (item (!option (!append (color "rgb:black,10;red,9;green,4;yellow,2") 1)))
+                                         (mbox "") (!group (!append (color "blue!50!black") 2)))))
+                     ((!begin "tmframed" (!option "skipabove=0,skipbelow=0,backgroundcolor=white,linewidth=0pt"))
+                      (trivlist (!append (item (!option "")) (mbox "") 3))))
+                   framed-sessions%)
   (subsubindex (index (!append 1 "!" 2 "!" 3)))
   (tmref 1)
   (glossaryentry (!append (item (!option (!append 1 (hfill)))) 2 (dotfill) 3)))
 
 (logic-table latex-texmacs-4%
+  (tmscriptinput (fbox (!append (fbox (!append (sf) 2)) " " (!append (tt) 3))))
+  (tmscriptoutput (!append 4))
+  (tmconverterinput (fbox (!append (fbox (!append (sf) 2)) " " (!append (tt) 3))))
+  (tmconverteroutput (!append 4))
   (subsubsubindex (index (!append 1 "!" 2 "!" 3 "!" 4))))
 
 (logic-rules
@@ -224,6 +360,8 @@
   ((latex-texmacs-arity% 'x 0) (latex-texmacs-0% 'x 'body))
   ((latex-texmacs-macro% 'x 'body) (latex-texmacs-1% 'x 'body))
   ((latex-texmacs-arity% 'x 1) (latex-texmacs-1% 'x 'body))
+  ((latex-texmacs-macro% 'x 'body) (latex-texmacs-1*% 'x 'body))
+  ((latex-texmacs-arity% 'x 1) (latex-texmacs-1*% 'x 'body))
   ((latex-texmacs-macro% 'x 'body) (latex-texmacs-2% 'x 'body))
   ((latex-texmacs-arity% 'x 2) (latex-texmacs-2% 'x 'body))
   ((latex-texmacs-macro% 'x 'body) (latex-texmacs-3% 'x 'body))
@@ -233,9 +371,13 @@
   ;;;
   ((latex-texmacs% 'x) (latex-texmacs-0% 'x 'body))
   ((latex-texmacs% 'x) (latex-texmacs-1% 'x 'body))
+  ((latex-texmacs% 'x) (latex-texmacs-1*% 'x 'body))
   ((latex-texmacs% 'x) (latex-texmacs-2% 'x 'body))
   ((latex-texmacs% 'x) (latex-texmacs-3% 'x 'body))
-  ((latex-texmacs% 'x) (latex-texmacs-4% 'x 'body)))
+  ((latex-texmacs% 'x) (latex-texmacs-4% 'x 'body))
+
+  ((latex-texmacs-option% 'x #t) (latex-texmacs-1*% 'x 'body))
+  ((latex-optional-arg% 'x) (latex-texmacs-option% 'x 'body)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extra TeXmacs environments
@@ -254,6 +396,11 @@
    (!append (!begin "flushleft")
 	    ---
             (!end "flushleft")))
+  ("tmcode"
+   ((!option "")
+    (!append (begin "alltt")
+	    ---
+             (end "alltt"))))
   ("right-aligned"
    (!append (!begin "flushright")
 	    ---
@@ -284,6 +431,7 @@
 (logic-table latex-texmacs-env-arity%
   ("proof" 0)
   ("proof*" 1)
+  ("tmcode" 0)
   ("tmparmod" 3)
   ("tmparsep" 1)
   ("tmindent" 0)
@@ -291,6 +439,9 @@
   ("elsequation" 0)
   ("elsequation*" 0)
   ("theglossary" 1))
+
+(logic-table latex-texmacs-option%
+  ("tmcode" #t))
 
 (logic-group latex-texmacs-tag%
   begin-proof begin-proof* begin-tmparmod begin-tmparsep begin-tmindent
@@ -359,15 +510,63 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (logic-table latex-texmacs-preamble%
+  (newmdenv (!append
+              (mdfsetup (!append "linecolor=black,linewidth=0.5pt,"
+                                 "skipabove=0.5em,skipbelow=0.5em,"
+                                 "hidealllines=true,\ninnerleftmargin=0pt,"
+                                 "innerrightmargin=0pt,innertopmargin=0pt,"
+                                 "innerbottommargin=0pt" )) "\n"))
+  (tmkeywords (!append
+                (newcommand (tmkeywords)
+                            (!append (textbf (!translate "Keywords:")) " "))
+                "\n"))
+  (tmacm (!append
+           (newcommand (tmacm)
+                       (!append
+                         (textbf
+                           (!translate "A.C.M. subject classification:")) " "))
+           "\n"))
+  (tmarxiv (!append
+             (newcommand (tmarxiv)
+                         (!append
+                           (textbf
+                             (!translate "arXiv subject classification:")) " "))
+           "\n"))
+  (tmpacs (!append
+            (newcommand (tmpacs)
+                        (!append
+                          (textbf
+                            (!translate "P.A.C.S. subject classification:"))
+                          " ")) "\n"))
+  (tmmsc (!append
+           (newcommand (tmmsc)
+                       (!append
+                         (textbf
+                           (!translate "A.M.S. subject classification:")) " "))
+           "\n"))
+  (fmtext        (!append "\\newcommand{\\fmtext}[2][]{\\fntext[#1]{"
+                          (!translate "Misc:") " #2}}\n"))
+  (tdatetext     (!append "\\newcommand{\\tdatetext}[2][]{\\tnotetext[#1]{"
+                          (!translate "Date:") " #2}}\n"))
+  (tmisctext     (!append "\\newcommand{\\tmisctext}[2][]{\\tnotetext[#1]{"
+                          (!translate "Misc:") " #2}}\n"))
+  (tsubtitletext (!append "\\newcommand{\\tsubtitletext}[2][]{\\tnotetext[#1]{"
+                          (!translate "Subtitle:") " #2}}\n"))
+  (thankshomepage (!append "\\newcommand{\\thankshomepage}[2][]{\\thanks[#1]{"
+                          (!translate "URL:") " #2}}\n"))
+  (thanksemail    (!append "\\newcommand{\\thanksemail}[2][]{\\thanks[#1]{"
+                          (!translate "Email:") " #2}}\n"))
+  (thanksdate     (!append "\\newcommand{\\thanksdate}[2][]{\\thanks[#1]{"
+                           (!translate "Date:") " #2}}\n"))
+  (thanksamisc    (!append "\\newcommand{\\thanksamisc}[2][]{\\thanks[#1]{"
+                           (!translate "Misc:") " #2}}\n"))
+  (thanksmisc     (!append "\\newcommand{\\thanksmisc}[2][]{\\thanks[#1]{"
+                           (!translate "Misc:") " #2}}\n"))
+  (thankssubtitle (!append "\\newcommand{\\thankssubtitle}[2][]{\\thanks[#1]{"
+                           (!translate "Subtitle:") " #2}}\n"))
   (mho
    (!append
     "\\renewcommand{\\mho}{\\mbox{\\rotatebox[origin=c]{180}{$\\omega$}}}"))
-  (color
-   (!append
-    "\\definecolor{grey}{rgb}{0.75,0.75,0.75}\n"
-    "\\definecolor{orange}{rgb}{1.0,0.5,0.5}\n"
-    "\\definecolor{brown}{rgb}{0.5,0.25,0.0}\n"
-    "\\definecolor{pink}{rgb}{1.0,0.5,0.5}\n"))
   (tmfloat
    (!append
     "\\newcommand{\\tmfloatcontents}{}\n"
@@ -417,6 +616,33 @@
                     "\\Relbar" "\\Relbar" "\\Rightarrow")
 (latex-texmacs-long "\\xLeftrightarrow" "\\Longleftrightarrow"
                     "\\Leftarrow" "\\Relbar" "\\Rightarrow")
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Ornamented environments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(logic-table latex-texmacs-env-preamble%
+  ("tmpadded"     (!append (newmdenv (!option "") "tmpadded") "\n"))
+  ("tmoverlined"  (!append
+                    (newmdenv
+                      (!option "topline=true,innertopmargin=1ex")
+                      "tmoverlined") "\n"))
+  ("tmunderlined" (!append
+                    (newmdenv
+                      (!option "bottomline=true,innerbottommargin=1ex")
+                      "tmunderlined") "\n"))
+  ("tmbothlined"  (!append
+                    (newmdenv
+                      (!option "topline=true,bottomline=true,innertopmargin=1ex,innerbottommargin=1ex")
+                      "tmbothlined") "\n"))
+  ("tmframed"     (!append
+                    (newmdenv
+                      (!option "hidealllines=false,innertopmargin=1ex,innerbottommargin=1ex,innerleftmargin=1ex,innerrightmargin=1ex")
+                      "tmframed") "\n"))
+  ("tmornamented" (!append
+                    (newmdenv
+                      (!option "hidealllines=false,innertopmargin=1ex,innerbottommargin=1ex,innerleftmargin=1ex,innerrightmargin=1ex")
+                      "tmornamented") "\n")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Plain style theorems
@@ -571,6 +797,17 @@
 ;; Page size settings
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(logic-table latex-paper-opts%
+  ("page-top"         "top")
+  ("page-bot"         "bottom")
+  ("page-odd"         "left")
+  ("page-even"        "left")
+  ("page-right"       "right")
+  ("page-height"      "paperheight")
+  ("page-width"       "paperwidth")
+  ("page-type"        "page-type")
+  ("page-orientation" "page-orientation"))
+
 (logic-table latex-paper-type%
   ("a0" "a0paper")
   ("a1" "a1paper")
@@ -620,3 +857,13 @@
   ("quarto" "papersize={215mm,275mm}")
   ("statement" "papersize={140mm,216mm}")
   ("tabloid" "papersize={279mm,432mm}"))
+
+;; cpp interface with reversed access
+
+(tm-define (latex-paper-opts s)
+  (with r (query `(latex-paper-opts% 'x ,s))
+    (if (nnull? r) (cdaar r) "undefined")))
+
+(tm-define (latex-paper-type s)
+  (with r (query `(latex-paper-type% 'x ,s))
+    (if (nnull? r) (cdaar r) "undefined")))

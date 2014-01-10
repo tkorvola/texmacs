@@ -15,6 +15,7 @@
 #include "hashset.hpp"
 #include "analyze.hpp"
 #include "scheme.hpp"
+#include "matrix.hpp"
 
 #define BEGIN_MAGNIFY                                           \
   tree new_mag= as_string (env->magn * env->mgfy);              \
@@ -128,15 +129,51 @@ concater_rep::typeset_superpose (tree t, path ip) {
   print (superpose_box (ip, bs));
 }
 
+bool
+is_transformation (tree t) {
+  if (is_tuple (t, "rotation", 1) &&
+      is_double (t[1]))
+    return true;
+  if (is_tuple (t, "rotation", 2) &&
+      is_func (t[1], _POINT, 2) &&
+      is_double (t[1][0]) &&
+      is_double (t[1][1]) &&
+      is_double (t[2]))
+    return true;
+  return false;
+}
+
+frame
+get_transformation (tree t) {
+  if (is_tuple (t, "rotation", 1))
+    return rotation_2D (point (0.0, 0.0), as_double (t[1]));
+  if (is_tuple (t, "rotation", 2))
+    return rotation_2D (as_point (t[1]), as_double (t[2]));
+  failed_error << "t= " << t << LF;
+  FAILED ("transformation expected");
+  return frame ();
+}
+
 void
-concater_rep::typeset_gr_linear_transform (tree t, path ip) {
-  if (N(t) != 2 || !is_tuple (t[1])) { typeset_error (t, ip); }
-  frame f= affine_2D (as_matrix<double> (t[1]));
-  box   b= typeset_as_concat (env, t[0], descend (ip, 0));
-        /* The call should be performed with 'typeset_as_atomic()',
-	   but we should re-test transform() under these circumstances.
-         */
-  print (b->transform (env->fr * (f * invert (env->fr))));
+concater_rep::typeset_gr_transform (tree t, path ip) {
+  if (N(t) != 2) typeset_error (t, ip);
+  tree tr= env->exec (t[1]);
+  if (!is_transformation (tr)) typeset_error (t, ip);
+  else {
+    frame f= get_transformation (tr);
+    box   b= typeset_as_atomic (env, t[0], descend (ip, 0));
+    print (transformed_box (ip, b, f));
+  }
+}
+
+void
+concater_rep::typeset_gr_effect (tree t, path ip) {
+  if (N(t) < 2) typeset_error (t, ip);
+  array<box> bs (N(t)-1);
+  for (int i=0; i<N(t)-1; i++)
+    bs[i]= typeset_as_atomic (env, t[i], descend (ip, i));
+  tree eff= env->exec (t[N(t)-1]);
+  print (effect_box (ip, bs, eff));
 }
 
 void
@@ -211,9 +248,8 @@ BEGIN_MAGNIFY
     for (i=0; i<n; i++)
       u[i]= env->exec (t[i]);
     point p= env->fr (env->as_point (u));
-    print (point_box (ip, p, 20*PIXEL, env->col,
-                      env->fill_mode, env->fill_color,
-                      env->point_style));
+    print (point_box (ip, p, 20*PIXEL, env->pen,
+                      env->fill_brush, env->point_style));
   }
 END_MAGNIFY
 }
@@ -259,10 +295,9 @@ BEGIN_MAGNIFY
       cip << cip[0];
     }
     curve c= env->fr (poly_segment (a, cip));
-    print (curve_box (ip, c, env->lw, env->col,
+    print (curve_box (ip, c, env->pen,
                       env->dash_style, env->dash_style_unit,
-                      env->fill_mode, env->fill_color,
-                      typeset_line_arrows (ip)));
+                      env->fill_brush, typeset_line_arrows (ip)));
   }
 END_MAGNIFY
 }
@@ -285,10 +320,9 @@ BEGIN_MAGNIFY
       typeset_line (t, ip, close);
     else {
       curve c= env->fr (arc (a, cip, close));
-      print (curve_box (ip, c, env->lw, env->col,
+      print (curve_box (ip, c, env->pen,
                         env->dash_style, env->dash_style_unit,
-                        env->fill_mode, env->fill_color,
-                        typeset_line_arrows (ip)));
+                        env->fill_brush, typeset_line_arrows (ip)));
     }
   }
 END_MAGNIFY
@@ -311,10 +345,9 @@ BEGIN_MAGNIFY
       cip << cip[0];
     }
     curve c= env->fr (N(a)>=3 ? spline (a, cip, close): poly_segment (a, cip));
-    print (curve_box (ip, c, env->lw, env->col,
+    print (curve_box (ip, c, env->pen,
                       env->dash_style, env->dash_style_unit,
-                      env->fill_mode, env->fill_color,
-                      typeset_line_arrows (ip)));
+                      env->fill_brush, typeset_line_arrows (ip)));
   }
 END_MAGNIFY
 }
@@ -430,4 +463,88 @@ concater_rep::typeset_graphical (array<box>& bs, tree t, path ip) {
   for (i=0; i<n; i++)
     if (the_drd->get_type (t[i]) != TYPE_CONSTRAINT && !is_atomic (t[i]))
       bs << typeset_as_atomic (env, t[i], descend (ip, i));
+}
+
+/******************************************************************************
+* 3D graphics
+******************************************************************************/
+
+static point
+as_point_3d (tree t) {
+  if (is_func (t, _POINT, 3) && is_point (t)) return as_point (t);
+  else return point ();
+}
+
+static triangle
+as_triangle_3d (tree t, color& col) {
+  if (is_func (t, TRIANGLE_3D, 4)) {
+    point p1= as_point_3d (t[0]);
+    point p2= as_point_3d (t[1]);
+    point p3= as_point_3d (t[2]);
+    if (N(p1) == 0 || N(p2) == 0 || N(p3) == 0) return triangle ();
+    col= named_color (as_string (t[3]));
+    return triangle (p1, p2, p3);
+  }
+  else return triangle ();
+}
+
+static spacial
+as_spacial (tree t) {
+  if (is_func (t, TRANSFORM_3D, 2)) {
+    spacial obj= as_spacial (t[0]);
+    matrix<double> m= as_matrix<double> (t[1]);
+    return transformed (obj, m);
+  }
+  else if (is_func (t, LIGHT_3D, 2)) {
+    spacial obj= as_spacial (t[0]);
+    return enlightened (obj, t[1]);
+  }
+  else if (is_func (t, OBJECT_3D)) {
+    array<triangle> ts;
+    array<color> cs;
+    for (int i=0; i<N(t); i++) {
+      color col;
+      triangle tri= as_triangle_3d (t[i], col);
+      if (N(tri) == 0) return spacial ();
+      ts << tri;
+      cs << col;
+    }
+    return triangulated (ts, cs);
+  }
+  else if (is_func (t, TRIANGLE_3D, 4)) {
+    color col;
+    triangle tri= as_triangle_3d (t, col);
+    if (N(tri) == 0) return spacial ();
+    array<triangle> ts;
+    array<color> cs;
+    ts << tri;
+    cs << col;
+    return triangulated (ts, cs);
+  }
+  else return spacial ();
+}
+
+void
+concater_rep::typeset_graphics_3d (tree t, path ip) {
+BEGIN_MAGNIFY
+  point o = env->fr (point (0.0, 0.0));
+  point ux= env->fr (point (1.0, 0.0));
+  point uy= env->fr (point (0.0, 1.0));
+  matrix<double> vt (0.0, 4, 4);
+  vt (0, 0)= ux[0] - o[0];
+  vt (0, 1)= ux[1] - o[1];
+  vt (1, 0)= uy[0] - o[0];
+  vt (1, 1)= uy[1] - o[1];
+  vt (2, 2)= 1.0;
+  vt (3, 3)= 1.0;
+  vt (0, 3)= o[0];
+  vt (1, 3)= o[1];
+  vt= vt * as_matrix<double> (env->read (GR_TRANSFORMATION));
+  tree u= env->exec (t);
+  spacial obj= as_spacial (u);
+  if (is_nil (obj))
+    typeset_dynamic (tree (ERROR, "bad spacial object"), ip);
+  else
+    print (spacial_box (ip, transformed (obj, vt)));
+END_MAGNIFY
 }

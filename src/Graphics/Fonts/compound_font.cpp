@@ -33,9 +33,13 @@ struct compound_font_rep: font_rep {
   double       zf;
 
   compound_font_rep (string name, scheme_tree def, array<font> fn, double zf);
+  bool   supports (string c);
   void   advance (string s, int& pos, string& r, int& ch);
   void   get_extents (string s, metric& ex);
+  void   get_xpositions (string s, SI* xpos);
+  void   get_xpositions (string s, SI* xpos, SI xk);
   void   draw_fixed (renderer ren, string s, SI x, SI y);
+  void   draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
   font   magnify (double zoom);
   glyph  get_glyph (string s);
   double get_left_slope  (string s);
@@ -50,6 +54,14 @@ compound_font_rep::compound_font_rep (
     def (def2), fn (fn2), cm (load_charmap (map_car (def))),
     zf (zf2)
 {}
+
+bool
+compound_font_rep::supports (string c) {
+  int pos= 0, ch;
+  string r;
+  advance (c, pos, r, ch);
+  return pos > 0;
+}
 
 void
 compound_font_rep::advance (string s, int& pos, string& r, int& ch) {
@@ -96,6 +108,44 @@ compound_font_rep::get_extents (string s, metric& ex) {
 }
 
 void
+compound_font_rep::get_xpositions (string s, SI* xpos) {
+  SI x= 0;
+  int i=0, n= N(s);
+  while (i < n) {
+    int nr;
+    string r= s;
+    int start= i;
+    advance (s, i, r, nr);
+    if (nr >= 0) {
+      fn[nr]->get_xpositions (r, xpos+start);
+      for (int j=0; j<=N(r); j++) xpos[start+j] += x;
+      x= xpos[i];
+    }
+    else
+      for (int j=0; j<=N(r); j++) xpos[start+j]= x;
+  }
+}
+
+void
+compound_font_rep::get_xpositions (string s, SI* xpos, SI xk) {
+  SI x= 0;
+  int i=0, n= N(s);
+  while (i < n) {
+    int nr;
+    string r= s;
+    int start= i;
+    advance (s, i, r, nr);
+    if (nr >= 0) {
+      fn[nr]->get_xpositions (r, xpos+start, xk);
+      for (int j=0; j<=N(r); j++) xpos[start+j] += x;
+      x= xpos[i];
+    }
+    else
+      for (int j=0; j<=N(r); j++) xpos[start+j]= x;
+  }
+}
+
+void
 compound_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
   int i=0, n= N(s);
   while (i < n) {
@@ -107,6 +157,24 @@ compound_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
       fn[nr]->draw_fixed (ren, r, x, y);
       if (i < n) {
 	fn[nr]->get_extents (r, ey);
+	x += ey->x2;
+      }
+    }
+  }
+}
+
+void
+compound_font_rep::draw_fixed (renderer ren, string s, SI x, SI y, SI xk) {
+  int i=0, n= N(s);
+  while (i < n) {
+    int nr;
+    string r= s;
+    metric ey;
+    advance (s, i, r, nr);
+    if (nr >= 0) {
+      fn[nr]->draw_fixed (ren, r, x, y, xk);
+      if (i < n) {
+	fn[nr]->get_extents (r, ey, xk);
 	x += ey->x2;
       }
     }

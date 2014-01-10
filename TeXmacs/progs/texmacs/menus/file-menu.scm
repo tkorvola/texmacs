@@ -144,8 +144,10 @@
 (menu-bind print-menu
   ("Preview" (preview-buffer))
   ---
-  ("Print all" (print-buffer))
-  ("Print page selection" (interactive print-pages))
+  (if (os-mingw?) ("Print" (print-buffer)))
+  (if (not (os-mingw?)) 
+     ("Print all" (print-buffer))
+     ("Print page selection" (interactive print-pages)))
   ("Print all to file"
    (choose-file print-to-file "Print all to file" "postscript"))
   ("Print page selection to file"
@@ -178,7 +180,7 @@
        ("Print" (interactive-print-buffer)))
   (if (not (experimental-qt-gui?))
       (-> "Print" (link print-menu)))
-  (-> "Page setup" (link page-setup-menu))
+  (if (not (os-mingw?)) (-> "Page setup" (link page-setup-menu)))
   (-> "Import"
       (link import-import-menu))
   (-> "Export"

@@ -388,6 +388,7 @@
   ("std u" (toggle-underlined))
   ("std v" (clipboard-paste "primary"))
   ("std w" (safely-kill-buffer))
+  ("std W" (safely-kill-window))
   ("std x" (clipboard-cut "primary"))
   ("std z" (undo 0))
   ("std Z" (redo 0))
@@ -440,6 +441,9 @@
   ("C-insert" (clipboard-copy "primary"))
   ("S-insert" (clipboard-paste "primary"))
   ("S-delete" (clipboard-cut "primary"))
+  ("gnome c" (clipboard-copy "primary"))
+  ("gnome v" (clipboard-paste "primary"))
+  ("gnome x" (clipboard-cut "primary"))
   ("A-left" (cursor-history-backward))
   ("A-right" (cursor-history-forward))
 
@@ -546,7 +550,6 @@
   (:profile macos)
 
   ;; standard Mac OS keyboard shortcuts
-  ("macos F4" (safely-kill-buffer))
   ("macos ;" (spell-start))
   ("macos ?" (interactive docgrep-in-doc))
   ("macos ," (interactive open-preferences))
@@ -591,13 +594,14 @@
   ;;("macos C-v" (paste-style))
   ;;("macos C-V" (paste-match-style))
   ;;("macos A-v" (paste-formatting))
-  ;;("macos W" (safely-kill-buffer-windows))
   ;;("macos A-w" (safely-kill-all-windows))
   ;;("macos C-x" (cut-style))       ;; TeXmacs addition
   ;;("macos A-x" (cut-formatting))  ;; TeXmacs addition
 
   ;; further shortcuts for MacOS look and feel
   ("macos r" (interactive replace-start-forward))
+  ("macos F" (toggle-full-screen-mode))
+  ("macos C-f" (toggle-full-screen-edit-mode))
 
   ("altcmd x" (interactive footer-eval))
   ("altcmd X" (interactive exec-interactive-command))

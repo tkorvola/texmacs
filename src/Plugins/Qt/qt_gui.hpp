@@ -12,8 +12,7 @@
 #ifndef QT_GUI_HPP
 #define QT_GUI_HPP
 
-#include <QPixmap>
-#include <QApplication>
+#include <QTranslator>
 #include <QTimer>
 #include <QLabel>
 #include <QList>
@@ -73,12 +72,11 @@ public:
 
   /* interclient communication */
   virtual bool get_selection (string key, tree& t, string& s, string format);
-  virtual bool set_selection (string key, tree t, string s, string format);
+  virtual bool set_selection (string key, tree t, string s, string sv, string sh, string format);
   virtual void clear_selection (string key);
   bool put_graphics_on_clipboard (url file);
 
   /* miscellaneous */
-  void image_gc (string name= "*");
   void set_mouse_pointer (string name);
   void set_mouse_pointer (string curs_name, string mask_name);
   void show_wait_indicator (widget w, string message, string arg);

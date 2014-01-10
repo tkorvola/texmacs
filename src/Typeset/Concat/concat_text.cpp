@@ -21,13 +21,13 @@ lazy make_lazy_vstream (edit_env env, tree t, path ip, tree channel);
 
 void
 concater_rep::typeset_substring (string s, path ip, int pos) {
-  box b= text_box (ip, pos, s, env->fn, env->col);
+  box b= text_box (ip, pos, s, env->fn, env->pen);
   a << line_item (STRING_ITEM, OP_TEXT, b, HYPH_INVALID, env->lan);
 }
 
 void
 concater_rep::typeset_math_substring (string s, path ip, int pos, int otype) {
-  box b= text_box (ip, pos, s, env->fn, env->col);
+  box b= text_box (ip, pos, s, env->fn, env->pen);
   a << line_item (STRING_ITEM, otype, b, HYPH_INVALID, env->lan);
 }
 
@@ -35,7 +35,7 @@ void
 concater_rep::typeset_colored_substring
   (string s, path ip, int pos, string col)
 {
-  color c= (col == ""? env->col: named_color (col));
+  color c= (col == ""? env->pen->get_color (): named_color (col));
   if (env->alpha != 255) {
     int r, g, b, a;
     get_rgb_color (c, r, g, b, a);
@@ -69,6 +69,12 @@ concater_rep::typeset_colored_substring
     break; \
   case SPC_BIGOP: \
     break; \
+  case SPC_CJK_NORMAL: \
+    print (space (-(spc->min>>5), 0, spc->max>>5)); \
+    break; \
+  case SPC_CJK_PERIOD: \
+    print (space (-(spc->min>>2), 0, spc->max>>1)); \
+    break; \
   }
 
 #define PRINT_CONDENSED_SPACE(spc_type) \
@@ -92,6 +98,12 @@ concater_rep::typeset_colored_substring
     break; \
   case SPC_BIGOP: \
     print (space (spc->min>>2, spc->def>>2, spc->max>>2)); \
+    break; \
+  case SPC_CJK_NORMAL: \
+    print (space (-(spc->min>>5), 0, spc->max>>5)); \
+    break; \
+  case SPC_CJK_PERIOD: \
+    print (space (-(spc->min>>2), 0, spc->max>>1)); \
     break; \
   }
 
@@ -165,7 +177,7 @@ concater_rep::typeset_math_string (tree t, path ip, int pos, int end) {
       if (pos > start && s[start] == '*' && env->info_level >= INFO_SHORT) {
         color c = rgb_color (160, 160, 255);
         box   tb= text_box (decorate (ip), 0, "<cdot>", env->fn, c);
-        box   sb= specific_box (decorate (ip), tb, false, env->fn);
+        box   sb= specific_box (decorate (ip), tb, "screen", env->fn);
         box   mb= move_box (decorate (ip), sb, -tb->w()>>1, 0);
         box   rb= resize_box (decorate (ip), mb, 0, tb->y1, 0, tb->y2);
         a << line_item (STD_ITEM, OP_SKIP, rb, HYPH_INVALID);
@@ -444,4 +456,34 @@ concater_rep::typeset_decorated_box (tree t, path ip) {
     print (env->decorated_boxes [n-1]);
     env->decorated_boxes [n-1]= box ();
   }
+}
+
+/******************************************************************************
+* Marginal notes and page notes
+******************************************************************************/
+
+void
+concater_rep::typeset_line_note (tree t, path ip) {
+  box  b= typeset_as_concat (env, t[0], decorate (ip));
+  box  c= control_box (decorate_middle (ip), b, env->fn);
+  SI   x= env->as_length (env->exec (t[1]));
+  SI   y= env->as_length (env->exec (t[2]));
+  tree p= tuple (as_string (x), as_string (y));
+  marker (descend (ip, 0));
+  a << line_item (NOTE_LINE_ITEM, OP_SKIP, c, HYPH_INVALID, p);
+  flag ("line note", ip, brown);
+  marker (descend (ip, 1));
+}
+
+void
+concater_rep::typeset_page_note (tree t, path ip) {
+  box  b= typeset_as_concat (env, t[0], decorate (ip));
+  box  c= control_box (decorate_middle (ip), b, env->fn);
+  SI   x= env->as_length (env->exec (t[1]));
+  SI   y= env->as_length (env->exec (t[2]));
+  tree p= tuple (as_string (x), as_string (y));
+  marker (descend (ip, 0));
+  a << line_item (NOTE_PAGE_ITEM, OP_SKIP, c, HYPH_INVALID, p);
+  flag ("page note", ip, brown);
+  marker (descend (ip, 1));
 }

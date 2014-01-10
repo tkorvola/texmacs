@@ -13,7 +13,7 @@
 -    s = "maketfm --dest-dir \"" * get_env("$TEXMACS_HOME_PATH")
 -      * "\\fonts\\tfm\" " * name;
 +    s = "maketfm "* name;
-     if (DEBUG_VERBOSE) cout << "TeXmacs] Executing " << s << "\n";
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
      r= system (s);
    }
 @@ -158,12 +157,10 @@

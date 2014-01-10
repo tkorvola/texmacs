@@ -1,4 +1,4 @@
-
+for
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; MODULE      : text-menu.scm
@@ -12,10 +12,60 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (text text-menu)
-  (:use (text format-text-edit)
-        (text std-text-edit)
-        (text tm-structure)
+  (:use (text text-edit)
+        (text text-structure)
         (generic document-menu)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; The Format menu in text mode
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind full-text-format-menu
+  (group "Font")
+  (if (new-fonts?)
+      ;;(link new-text-font-menu))
+      (link text-font-menu))
+  (if (not (new-fonts?))
+      (link text-font-menu))
+  (if (simple-menus?)
+      (-> "Color" (link color-menu)))
+  (if (detailed-menus?)
+      ---
+      (group "Text")
+      (link text-properties-menu))
+  ---
+  (group "Paragraph")
+  (link paragraph-menu)
+  ---
+  (group "Page")
+  (link page-menu))
+
+(menu-bind compressed-text-format-menu
+  (if (new-fonts?)
+      ("Font" (interactive open-font-selector)))
+  (if (not (new-fonts?))
+      (-> "Font" (link text-font-menu)))
+  ("Paragraph" (open-paragraph-format))
+  ("Page" (open-page-format))
+  ---
+  (-> "Whitespace" (link space-menu))
+  (-> "Indentation" (link indentation-menu))
+  (-> "Break" (link break-menu))
+  ---
+  (-> "Color"
+      (if (== (get-preference "experimental alpha") "on")
+	  (-> "Opacity" (link opacity-menu))
+	  ---)
+      (link color-menu))
+  (-> "Adjust" (link adjust-menu))
+  (-> "Specific" (link specific-menu))
+  (-> "Special" (link format-special-menu)))
+
+(menu-bind text-format-menu
+  (if (use-menus?)
+      (link full-text-format-menu))
+  (if (use-popups?)
+      (link compressed-text-format-menu)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Document headers
@@ -102,11 +152,6 @@
   ("Quotation" (make 'quotation))
   ("Verse" (make 'verse))
   ---
-  ("Padded" (make 'padded))
-  ("Underlined" (make 'underlined))
-  ("Lines around" (make 'bothlined))
-  ("Framed" (make 'framed))
-  ---
   ("Indent" (make 'indent))
   ("Jump in" (make 'jump-in))
   ("Compact" (make 'compact))
@@ -114,6 +159,13 @@
   ("Centered" (make 'center))
   ("Left aligned" (make 'left-aligned))
   ("Right aligned" (make 'right-aligned))
+  ---
+  ("Padded" (make 'padded))
+  ("Overlined" (make 'overlined))
+  ("Underlined" (make 'underlined))
+  ("Lines around" (make 'bothlined))
+  ("Framed" (make 'framed))
+  ("Ornamented" (make 'ornamented))
   (if (style-has? "ornaments-dtd")
       ---
       ("Manila paper" (make 'manila-paper))
@@ -135,13 +187,93 @@
       ("Mathemagix" (make 'mmx))
       ("Scheme" (make 'scm))
       ("Shell" (make 'shell))
+      ("Scilab" (make 'scilab))
       ("Verbatim" (make 'verbatim)))
   (-> "Block of code"
       ("C++" (make 'cpp-code))
       ("Mathemagix" (make 'mmx-code))
       ("Scheme" (make 'scm-code))
       ("Shell" (make 'shell-code))
+      ("Scilab" (make 'scilab-code))
       ("Verbatim" (make 'verbatim-code))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Notes and floating objects
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind note-menu
+  (when (not (or (inside? 'float) (inside? 'footnote)))
+    ("Footnote" (make 'footnote))
+    ("Marginal note" (make-marginal-note))
+    ;;("Balloon" (make-balloon))
+    ---
+    ("Floating object" (make-insertion "float"))
+    ("Floating figure" (begin (make-insertion "float") (make 'big-figure)))
+    ("Floating table" (begin (make-insertion "float") (make 'big-table)))
+    ("Floating algorithm" (begin (make-insertion "float") (make 'algorithm)))))
+
+(menu-bind position-marginal-note-menu
+  (group "Horizontal position")
+  ("Automatic" (set-marginal-note-hpos "normal"))
+  ("Left" (set-marginal-note-hpos "left"))
+  ("Right" (set-marginal-note-hpos "right"))
+  ("Left on even pages" (set-marginal-note-hpos "even-left"))
+  ("Right on even pages" (set-marginal-note-hpos "even-right"))
+  ---
+  (group "Vertical alignment")
+  ("Top" (set-marginal-note-valign "t"))
+  ("Center" (set-marginal-note-valign "c"))
+  ("Bottom" (set-marginal-note-valign "b")))
+
+(tm-define (marginal-note-context? t)
+  (tree-is? t 'marginal-note))
+
+(tm-menu (focus-position-float-menu t)
+  (:require (marginal-note-context? t))
+  ---
+  (link position-marginal-note-menu)
+  ---)
+
+(menu-bind position-float-menu
+  ("Top" (toggle-insertion-positioning "t"))
+  ("Here" (toggle-insertion-positioning "h"))
+  ("Bottom" (toggle-insertion-positioning "b"))
+  ("Other pages" (toggle-insertion-positioning-not "f")))
+
+(tm-define (float-context? t)
+  (cond ((tree-is? t 'float) #t)
+        ((tree-in? t '(big-figure big-figure*
+                       big-table big-table*
+                       algorithm algorithm*
+                       document concat))
+         (and (tree-up t) (float-context? (tree-up t))))
+        (else #f)))
+
+(tm-menu (focus-position-float-menu t)
+  (:require (float-context? t))
+  (-> "Allowed positions"
+      (link position-float-menu)))
+
+(menu-bind position-balloon-menu
+  (group "Horizontal alignment")
+  ("Outer left" (set-balloon-halign "Left"))
+  ("Inner left" (set-balloon-halign "left"))
+  ("Center" (set-balloon-halign "center"))
+  ("Inner right" (set-balloon-halign "right"))
+  ("Outer right" (set-balloon-halign "Right"))
+  ---
+  (group "Vertical alignment")
+  ("Outer bottom" (set-balloon-valign "Bottom"))
+  ("Inner bottom" (set-balloon-valign "bottom"))
+  ("Center" (set-balloon-valign "center"))
+  ("Inner top" (set-balloon-valign "top"))
+  ("Outer top" (set-balloon-valign "Top")))
+
+(tm-menu (focus-position-float-menu t)
+  (:require (balloon-context? t))
+  ---
+  (link position-balloon-menu)
+  ---)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tags
@@ -162,12 +294,18 @@
   ("Verbatim" (make 'verbatim))
   ("Keyboard" (make 'kbd))
   ("Code" (make 'code*))
-  ("Variable" (make 'var)))
+  ("Variable" (make 'var))
+  ---
+  ("Deleted" (make 'deleted))
+  ("Fill out" (make 'fill-out))
+  ("Marked" (make 'marked)))
 
 (menu-bind presentation-tag-menu
   (if (style-has? "std-markup-dtd")
       ("Underline" (make 'underline))
-      ("Overline" (make 'overline)))
+      ("Overline" (make 'overline))
+      ("Strike through" (make 'strike-through))
+      ---)
   ("Subscript" (make-script #f #t))
   ("Superscript" (make-script #t #t))
   (if (and (style-has? "std-markup-dtd")
@@ -187,6 +325,19 @@
   ("Very large" (make 'very-large))
   ("Huge" (make 'huge))
   ("Really huge" (make 'really-huge)))
+
+(menu-bind text-language-menu
+  (for (lan supported-languages)
+    (when (supported-language? lan)
+      ((check (eval (upcase-first lan)) "v" (test-env? "language" lan))
+       (make (string->symbol lan))))))
+
+(tm-menu (local-supported-scripts-menu)
+  (let* ((dummy (lazy-plugin-force))
+         (l (scripts-list)))
+    (for (name l)
+      ((eval (scripts-name name))
+       (make-with "prog-scripts" name)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enumerations
@@ -277,6 +428,8 @@
       (-> "Prominent" (link prominent-menu)))
   (if (style-has? "std-markup-dtd")
       (-> "Program" (link code-menu)))
+  (if (and (style-has? "env-float-dtd") (detailed-menus?))
+      (-> "Note" (link note-menu)))
   (if (style-has? "section-base-dtd")
       (-> "Automatic" (link automatic-menu)))
   (if (style-has? "std-list-dtd")
@@ -289,6 +442,9 @@
       (-> "Content tag" (link content-tag-menu))
       (-> "Size tag" (link size-tag-menu)))
   (-> "Presentation tag" (link presentation-tag-menu))
+  (if (style-has? "std-markup-dtd")
+      (-> "Language" (link text-language-menu)))
+  (-> "Scripts" (link local-supported-scripts-menu))
   ---
   (-> "Mathematics" (link insert-math-menu))
   (-> "Table" (link insert-table-menu))
@@ -300,6 +456,55 @@
       (-> "Animation" (link insert-animation-menu)))
   (if (and (style-has? "session-dtd") (detailed-menus?))
       (-> "Session" (link insert-session-menu))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Icons for modifying text properties
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind text-format-icons
+  (if (not (style-has? "std-markup-dtd"))
+      (=> (balloon (icon "tm_parstyle.xpm") "Set paragraph mode")
+          ((balloon (icon "tm_left.xpm") "Align text to the left")
+           (make-line-with "par-mode" "left"))
+          ((balloon (icon "tm_center.xpm") "Center text")
+           (make-line-with "par-mode" "center"))
+          ((balloon (icon "tm_right.xpm") "Align text to the right")
+           (make-line-with "par-mode" "right"))
+          ((balloon (icon "tm_justify.xpm") "Justify text")
+           (make-line-with "par-mode" "justify")))
+      (=> (balloon (icon "tm_parindent.xpm") "Set paragraph margins")
+          ("Left margin" (make-interactive-line-with "par-left"))
+          ("Right margin" (make-interactive-line-with "par-right"))
+          ("First indentation" (make-interactive-line-with "par-first")))
+      /)
+  (if (and (style-has? "std-markup-dtd") (not (in-source?)))
+      ;;((balloon
+      ;;(text (roman rm bold right 12 600) "S")
+      ;;"Write bold text")
+      ;;(make-with "font-series" "bold"))
+      ((balloon (icon "tm_emphasize.xpm") "Emphasize text")
+       (make 'em))
+      ((balloon (icon "tm_strong.xpm") "Write strong text")
+       (make 'strong))
+      ((balloon (icon "tm_verbatim.xpm") "Write verbatim text")
+       (make 'verbatim))
+      ((balloon (icon "tm_sansserif.xpm") "Write sample text")
+       (make 'samp))
+      ((balloon (icon "tm_name.xpm") "Write a name")
+       (make 'name)))
+  (if (or (not (style-has? "std-markup-dtd")) (in-source?))
+      ((balloon (icon "tm_italic.xpm") "Write italic text")
+       (make-with "font-shape" "italic"))
+      ((balloon (icon "tm_bold.xpm") "Write bold text")
+       (make-with "font-series" "bold"))
+      ((balloon (icon "tm_typewriter.xpm") "Use a typewriter font")
+       (make-with "font-family" "tt"))
+      ((balloon (icon "tm_sansserif.xpm") "Use a sans serif font")
+       (make-with "font-family" "ss"))
+      ((balloon (icon "tm_smallcaps.xpm") "Use small capitals")
+       (make-with "font-shape" "small-caps")))
+  (=> (balloon (icon "tm_color.xpm") "Select a foreground color")
+      (link color-menu)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Icons for text mode
@@ -339,12 +544,8 @@
       ;;((balloon (icon "tm_margin.xpm") "Insert a marginal note") ())
       ;;((balloon (icon "tm_floating.xpm") "Insert a floating object") ())
       ;;((balloon (icon "tm_multicol.xpm") "Start multicolumn context") ())
-      (if (not (inside? 'float))
-	  (=> (balloon (icon "tm_pageins.xpm") "Make a page insertion")
-	      (link insert-page-insertion-menu)))
-      (if (inside? 'float)
-	  (=> (balloon (icon "tm_floatpos.xpm") "Position floating object")
-	      (link position-float-menu))))
+      (=> (balloon (icon "tm_pageins.xpm") "Insert a note or a floating object")
+          (link note-menu)))
   (if (style-has? "section-base-dtd")
       (=> (balloon (icon "tm_index.xpm")
 		   "Insert automatically generated content")
@@ -396,16 +597,26 @@
   ("Running title" (make-doc-data-element 'doc-running-title))
   ("Running author" (make-doc-data-element 'doc-running-author)))
 
+(tm-menu (focus-title-option-menu)
+  ("No clustering"
+   (set-doc-title-clustering #f))
+  ("Cluster by affiliation"
+   (set-doc-title-clustering "cluster-by-affiliation"))
+  ("Maximal clustering"
+   (set-doc-title-clustering "cluster-all")))
+
 (tm-menu (focus-title-icons)
   (assuming (doc-data-has-hidden?)
     ((check (balloon (icon "tm_show_hidden.xpm") "Show hidden") "v"
-	    (doc-data-disactivated?))
+	    (doc-data-deactivated?))
      (doc-data-activate-toggle)))
   (mini #t
     (inert ("Title" (noop))))
   (=> (balloon (icon "tm_add.xpm") "Add title information")
       (link focus-title-menu)
-      (-> "Hidden" (link focus-title-hidden-menu))))
+      (-> "Hidden" (link focus-title-hidden-menu)))
+  (=> (balloon (icon "tm_focus_prefs.xpm") "Title presentation options")
+      (link focus-title-option-menu)))
 
 (tm-menu (focus-ancestor-menu t)
   (:require (doc-title-context? t))
@@ -420,6 +631,17 @@
   (:require (doc-title-context? t))
   (minibar (dynamic (focus-title-icons)))
   //)
+
+(tm-define (focus-has-preferences? t)
+  (:require (tree-in? t '(doc-note author-note)))
+  #f)
+
+(tm-menu (focus-tag-edit-menu l)
+  (:require (and (in? l '(author-email author-homepage author-misc))
+		 (or (test-doc-title-clustering? "cluster-all")
+		     (test-doc-title-clustering? "cluster-by-affiliation"))))
+  (with l* (symbol-append l '-note)
+    (dynamic (focus-tag-edit-menu l*))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Focus menus for entering authors
@@ -470,8 +692,11 @@
   #f)
 
 (tm-menu (focus-abstract-menu)
-  ("Keywords" (make-abstract-data-element 'abstract-keywords))
-  ("M.S.C." (make-abstract-data-element 'abstract-msc)))
+  ("Arxiv category" (make-abstract-data-element 'abstract-arxiv))
+  ("A.C.M. computing class" (make-abstract-data-element 'abstract-acm))
+  ("A.M.S. subject class" (make-abstract-data-element 'abstract-msc))
+  ("Physics and astronomy class" (make-abstract-data-element 'abstract-pacs))
+  ("Keywords" (make-abstract-data-element 'abstract-keywords)))
 
 (tm-define (focus-tag-name l)
   (:require (== l 'abstract))
@@ -497,6 +722,16 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Focus menus for sections
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (parameter-show-in-menu? l)
+  (:require (and (string-ends? l "-numbered")
+                 (in? (string->symbol (string-drop-right l 9))
+                      (section-tag-list))))
+  #f)
+
+(tm-define (parameter-show-in-menu? l)
+  (:require (== l "appendix-prefix"))
+  #f)
 
 (tm-menu (focus-section-menu)
   (for (s (tree-search-sections (buffer-tree)))
@@ -526,6 +761,38 @@
   (mini #t
     (=> (eval (tm/section-get-title-string t))
 	(link focus-section-menu))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Focus menu for lists
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (standard-options l)
+  (:require (in? l (list-tag-list)))
+  (list "compact-list"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Focus menu for theorems and proofs
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (standard-options l)
+  (:require (or (in? l (enunciation-tag-list))
+                (in? l (render-enunciation-tag-list))
+                (in? l '(proof render-proof))))
+  (list "number-europe" ;; "number-us"
+        "number-long-article"
+        "framed-theorems" "hanging-theorems"))
+
+(tm-menu (focus-extra-menu t)
+  (:require (dueto-supporting-context? t))
+  ---
+  (when (not (dueto-added? t))
+    ("Due to" (dueto-add t))))
+
+(tm-menu (focus-extra-icons t)
+  (:require (dueto-supporting-context? t))
+  //
+  (when (not (dueto-added? t))
+    ("Due to" (dueto-add t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Focus menus for algorithms
@@ -559,3 +826,63 @@
   ((check (balloon (icon "tm_specified.xpm") "Toggle specification") "v"
 	  (algorithm-specified? (focus-tree)))
    (algorithm-toggle-specification t)))
+
+(tm-define (standard-options l)
+  (:require (in? l (algorithm-tag-list)))
+  (list "centered-program" "framed-program"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Focus menus for floating objects
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-menu (focus-position-float-icons t)
+  (:require (marginal-note-context? t))
+  (=> (balloon (icon "tm_position_float.xpm")
+               "Position of marginal note")
+      (link position-marginal-note-menu)))
+
+(tm-menu (focus-position-float-icons t)
+  (:require (float-context? t))
+  (=> (balloon (icon "tm_position_float.xpm")
+               "Allowed positions of floating object")
+      (link position-float-menu)))
+
+(tm-menu (focus-position-float-icons t)
+  (:require (balloon-context? t))
+  (=> (balloon (icon "tm_position_float.xpm")
+               "Alignment of balloon")
+      (link position-balloon-menu)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Possibility to rename titled environments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-menu (focus-toggle-menu t)
+  (:require (titled-context? t))
+  ((check "Named" "v" (titled-named? (focus-tree)))
+   (titled-toggle-name t))
+  (dynamic (former t)))
+
+(tm-menu (focus-toggle-icons t)
+  (:require (titled-context? t))
+  ((check (balloon (icon "tm_small_textual.xpm") "Toggle name") "v"
+	  (titled-named? (focus-tree)))
+   (titled-toggle-name t))
+  (dynamic (former t)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Framed environments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-menu (focus-toggle-menu t)
+  (:require (or (frame-context? t) (frame-titled-context? t)))
+  ((check "Named" "v" (frame-titled? (focus-tree)))
+   (frame-toggle-title t))
+  (dynamic (former t)))
+
+(tm-menu (focus-toggle-icons t)
+  (:require (or (frame-context? t) (frame-titled-context? t)))
+  ((check (balloon (icon "tm_small_textual.xpm") "Toggle name") "v"
+	  (frame-titled? (focus-tree)))
+   (frame-toggle-title t))
+  (dynamic (former t)))

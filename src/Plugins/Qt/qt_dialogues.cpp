@@ -15,15 +15,26 @@
 #include "qt_utilities.hpp"
 #include "qt_tm_widget.hpp"
 #include "qt_chooser_widget.hpp"
-#include "qt_printer_widget.hpp"
 #include "qt_color_picker_widget.hpp"
 #include "url.hpp"
 #include "analyze.hpp"
 #include "converter.hpp"
 #include "QTMMenuHelper.hpp"
 #include "QTMGuiHelper.hpp"
+#include "QTMApplication.hpp"
 
-#include <QtGui>
+#include <QMessageBox>
+#include <QLabel>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QLineEdit>
+#include <QCompleter>
+#include <QFileSystemModel>
+#include <QDir>
+#include <QVector>
+#include <QPushButton>
+#include <QDialogButtonBox>
+
 #include "string.hpp"
 #include "scheme.hpp"
 
@@ -40,8 +51,8 @@ qt_field_widget_rep::qt_field_widget_rep (qt_inputs_list_widget_rep* _parent,
 
 void
 qt_field_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_QT)
-    cout << "qt_field_widget_rep::send " << slot_name(s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_field_widget_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
     check_type<string>(val, s);
@@ -65,8 +76,8 @@ qt_field_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_field_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_QT)
-    cout << "qt_field_widget_rep::query " << slot_name(s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_field_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
     check_type_id<string> (type_id, s);
@@ -135,15 +146,15 @@ qt_inputs_list_widget_rep::qt_inputs_list_widget_rep (command _cmd, array<string
 widget
 qt_inputs_list_widget_rep::plain_window_widget (string s, command q)
 {
+  (void) q; // The widget already has a command (dialogue_command)
   win_title = s;
-  (void) q;  // FIXME? ignore ok?
   return this;
 }
 
 void
 qt_inputs_list_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_QT)
-    cout << "qt_inputs_list_widget_rep::send " << slot_name(s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_inputs_list_widget_rep::send " << slot_name(s) << LF;
 
   switch (s) {
   case SLOT_VISIBILITY:
@@ -151,7 +162,7 @@ qt_inputs_list_widget_rep::send (slot s, blackbox val) {
       check_type<bool> (val, s);
       bool flag = open_box<bool> (val);
       (void) flag;
-      NOT_IMPLEMENTED
+      NOT_IMPLEMENTED("qt_inputs_list_widget::SLOT_VISIBILITY")
     }   
     break;
   case SLOT_SIZE:
@@ -173,8 +184,8 @@ qt_inputs_list_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_inputs_list_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_QT)
-    cout << "qt_inputs_list_widget_rep::query " << slot_name(s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_inputs_list_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
   case SLOT_POSITION:
     {
@@ -195,8 +206,8 @@ qt_inputs_list_widget_rep::query (slot s, int type_id) {
 
 widget
 qt_inputs_list_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_QT)
-    cout << "qt_inputs_list_widget_rep::read " << slot_name(s) << LF;
+  if (DEBUG_QT_WIDGETS)
+    debug_widgets << "qt_inputs_list_widget_rep::read " << slot_name(s) << LF;
   switch (s) {
   case SLOT_WINDOW:
     check_type_void (index, s);
@@ -274,7 +285,7 @@ qt_inputs_list_widget_rep::perform_dialog() {
         fields[i]->input = "#f";
   }
 
-  cmd ();
+  if (!is_nil(cmd)) cmd ();
 }
 
 

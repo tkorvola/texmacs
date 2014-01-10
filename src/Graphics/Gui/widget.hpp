@@ -20,7 +20,6 @@
 
 class window_rep;
 typedef window_rep* window;
-typedef unsigned int color;
 class url;
 class widget;
 class slot;
@@ -217,9 +216,11 @@ widget user_canvas_widget (widget wid, int style= 0);
   // a widget whose contents can be scrolled
   // if the size of the inner contents exceed the specified size
 widget resize_widget (widget w, int style, string w1, string h1,
-                      string w2, string h2, string w3, string h3);
+                      string w2, string h2, string w3, string h3,
+                      string hpos, string vpos);
   // resize the widget w to be of minimal size (w1, h1),
-  // of default size (w2, h2) and of maximal size (w3, h3)
+  // of default size (w2, h2), of maximal size (w3, h3),
+  // and initial scrolling position (hpos, vpos)
 widget hsplit_widget (widget l, widget r);
   // two horizontally juxtaposed widgets l and r with an ajustable border
 widget vsplit_widget (widget t, widget b);
@@ -236,17 +237,24 @@ widget ink_widget (command cb);
   // widget for inking a sketch. The input may later be passed to
   // an external program for handwriting recognition,
   // using the callback routine
-widget refresh_widget (string tmwid);
+widget refresh_widget (string tmwid, string kind= "any");
   // a widget which is automatically constructed from the a dynamic
   // scheme widget tmwid. When receiving the send_refresh event,
   // the contents should also be updated dynamically by reevaluating
-  // the scheme widget
+  // the scheme widget (in case of matching kind)
+widget refreshable_widget (object prom, string kind= "any");
+  // a widget which is automatically constructed from the a dynamic
+  // scheme widget promise. When receiving the send_refresh event,
+  // the contents should also be updated dynamically by reevaluating
+  // the scheme widget promise (in case of matching kind)
 
 /******************************************************************************
 * Besides the widget constructors, any GUI implementation should also provide
 * a simple_widget_rep class with the following virtual methods:
 ******************************************************************************/
 
+// bool simple_widget_rep::is_editor_widget ();
+//   should return true for editor widgets only
 // void simple_widget_rep::handle_get_size_hint (SI& w, SI& h);
 //   propose a size for the widget
 // void simple_widget_rep::handle_notify_resize (SI w, SI h);

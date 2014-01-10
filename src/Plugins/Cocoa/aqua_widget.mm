@@ -32,7 +32,7 @@
 
 #define TYPE_CHECK(b) ASSERT (b, "type mismatch")
 #define NOT_IMPLEMENTED \
-  { if (DEBUG_EVENTS) cout << "STILL NOT IMPLEMENTED\n"; }
+  { if (DEBUG_EVENTS) debug_events << "STILL NOT IMPLEMENTED\n"; }
 
 widget the_keyboard_focus(NULL);
 
@@ -133,7 +133,7 @@ aqua_view_widget_rep::send (slot s, blackbox val) {
     break;
 	
   default:
-    cout << "slot type= " << slot_name (s) << "\n";
+    debug_failed << "slot type= " << slot_name (s) << "\n";
     FAILED ("cannot handle slot type");
   }
 }
@@ -417,7 +417,7 @@ aqua_tm_widget_rep::send (slot s, blackbox val) {
       [[sv documentView] setFrameSize: sz];
     }
     break;
-  case SLOT_HEADER_VISIBILITY:
+ case SLOT_HEADER_VISIBILITY:
     {
       TYPE_CHECK (type_box (val) == type_helper<bool>::id);
       bool f= open_box<bool> (val);
@@ -481,7 +481,7 @@ aqua_tm_widget_rep::send (slot s, blackbox val) {
       coord2 p= open_box<coord2> (val);
       NSPoint pt = to_nspoint(p);
       NSSize sz = [[sv contentView] bounds].size;
-      if (DEBUG_EVENTS) cout << "Scroll position :" << pt.x << "," << pt.y << LF;
+      if (DEBUG_EVENTS) debug_events << "Scroll position :" << pt.x << "," << pt.y << LF;
       [[sv documentView] scrollPoint:pt];
  //     [[sv documentView] scrollRectToVisible:NSMakeRect(pt.x,pt.y,1.0,1.0)];
     }
@@ -508,7 +508,7 @@ aqua_tm_widget_rep::send (slot s, blackbox val) {
       simple_widget_rep *w = (simple_widget_rep *)[(TMView*)[sv documentView] widget];
       if (w) {
         double new_zoom = open_box<double> (val);
-        if (DEBUG_EVENTS) cout << "New zoom factor :" << new_zoom << LF;
+        if (DEBUG_EVENTS) debug_events << "New zoom factor :" << new_zoom << LF;
         w->handle_set_zoom_factor (new_zoom);
       }
       break;
@@ -518,7 +518,7 @@ aqua_tm_widget_rep::send (slot s, blackbox val) {
     {
       TYPE_CHECK (type_box (val) == type_helper<string>::id);
       string file = open_box<string> (val);
-      if (DEBUG_EVENTS) cout << "File: " << file << LF;
+      if (DEBUG_EVENTS) debug_events << "File: " << file << LF;
 //      view->window()->setWindowFilePath(to_qstring(file));
     }
       break;
@@ -537,7 +537,7 @@ aqua_tm_widget_rep::query (slot s, int type_id) {
       TYPE_CHECK (type_id == type_helper<coord2>::id);
       NSPoint pt = [[sv documentView] frame].origin;
       if (DEBUG_EVENTS)
-        cout << "Position (" << pt.x << "," << pt.y << ")\n"; 
+        debug_events << "Position (" << pt.x << "," << pt.y << ")\n"; 
       return close_box<coord2> (from_nspoint(pt));
     }
         
@@ -546,7 +546,7 @@ aqua_tm_widget_rep::query (slot s, int type_id) {
       TYPE_CHECK (type_id == type_helper<coord4>::id);
       NSRect rect= [[sv documentView] frame];
       coord4 c= from_nsrect (rect);
-      if (DEBUG_EVENTS) cout << "Canvas geometry (" << rect.origin.x 
+      if (DEBUG_EVENTS) debug_events << "Canvas geometry (" << rect.origin.x 
         << "," << rect.origin.y
         << "," << rect.size.width
         << "," << rect.size.height
@@ -560,7 +560,7 @@ aqua_tm_widget_rep::query (slot s, int type_id) {
       TYPE_CHECK (type_id == type_helper<coord4>::id);
       NSRect rect= [sv documentVisibleRect];
       coord4 c= from_nsrect (rect);
-      if (DEBUG_EVENTS) cout << "Visible region (" << rect.origin.x 
+      if (DEBUG_EVENTS) debug_events << "Visible region (" << rect.origin.x 
         << "," << rect.origin.y
         << "," << rect.size.width
         << "," << rect.size.height
@@ -939,17 +939,16 @@ simple_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2) {
   (void) x1; (void) y1; (void) x2; (void) y2;
 }
 
-
 void
 simple_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_QT) cout << "aqua_simple_widget_rep::send " << slot_name(s) << LF;
+  if (DEBUG_AQUA) debug_aqua << "aqua_simple_widget_rep::send " << slot_name(s) << LF;
   switch (s) {
     case SLOT_INVALIDATE:
     {
       TYPE_CHECK (type_box (val) == type_helper<coord4>::id);
       coord4 p= open_box<coord4> (val);
-      if (DEBUG_QT)
-        cout << "Invalidating rect " << rectangle(p.x1,p.x2,p.x3,p.x4) << LF;
+      if (DEBUG_AQUA)
+        debug_aqua << "Invalidating rect " << rectangle(p.x1,p.x2,p.x3,p.x4) << LF;
       aqua_renderer_rep* ren = (aqua_renderer_rep*)get_renderer (this);
       if (ren) {
         SI x1 = p.x1, y1 = p.x2, x2 = p.x3, y2 = p.x4;    
@@ -963,8 +962,8 @@ simple_widget_rep::send (slot s, blackbox val) {
     case SLOT_INVALIDATE_ALL:
     {
       ASSERT (is_nil (val), "type mismatch");
-      if (DEBUG_QT)
-        cout << "Invalidating all"<<  LF;
+      if (DEBUG_AQUA)
+        debug_aqua << "Invalidating all"<<  LF;
       //tm_canvas()->invalidate_all ();
     }
       break;
@@ -978,14 +977,11 @@ simple_widget_rep::send (slot s, blackbox val) {
       break;
       
     default:
-      if (DEBUG_QT) cout << "[aqua_simple_widget_rep] ";
+      if (DEBUG_AQUA) debug_aqua << "[aqua_simple_widget_rep] ";
       aqua_view_widget_rep::send (s, val);
       //      FAILED ("unhandled slot type");
   }
-  
 }
-
-
 
 blackbox
 simple_widget_rep::query (slot s, int type_id) {
@@ -1021,7 +1017,7 @@ simple_widget_rep::write (slot s, blackbox index, widget w) {
 #pragma mark Widget interface
 
 
-widget plain_window_widget (widget w, string s) 
+widget plain_window_widget (widget w, string s, command c)
 // creates a decorated window with name s and contents w
 {
   return concrete(w)->plain_window_widget(s);
@@ -1108,3 +1104,60 @@ wait_widget (SI width, SI height, string message) {
   (void) width; (void) height; (void) message;
   return widget(); 
 }
+
+
+
+/******************************************************************************
+ * TeXmacs interface for the creation of widgets.
+ * See Graphics/Gui/widget.hpp for comments.
+ ******************************************************************************/
+
+//widget horizontal_menu (array<widget> arr) { return widget(); }
+//widget vertical_menu (array<widget> arr) { return widget(); }
+//widget horizontal_list (array<widget> arr) { return widget(); }
+//widget vertical_list (array<widget> arr)  { return widget(); }
+widget aligned_widget (array<widget> lhs, array<widget> rhs, SI hsep, SI vsep, SI lpad, SI rpad)  { return widget(); }
+widget tabs_widget (array<widget> tabs, array<widget> bodies)  { return widget(); }
+widget icon_tabs_widget (array<url> us, array<widget> ts, array<widget> bs)  { return widget(); }
+widget wrapped_widget (widget w, command cmd) { return widget(); }
+//widget tile_menu (array<widget> a, int cols)  { return widget(); }
+//widget minibar_menu (array<widget> arr)  { return widget(); }
+//widget menu_separator (bool vertical)  { return widget(); }
+//widget menu_group (string name, int style)  { return widget(); }
+//widget pulldown_button (widget w, promise<widget> pw)  { return widget(); }
+//widget pullright_button (widget w, promise<widget> pw)  { return widget(); }
+//widget menu_button (widget w, command cmd, string pre, string ks, int style)  { return widget(); }
+//widget balloon_widget (widget w, widget help)  { return widget(); }
+//widget text_widget (string s, int style, color col, bool tsp)  { return widget(); }
+//widget xpm_widget (url file_name)  { return widget(); }
+widget toggle_widget (command cmd, bool on, int style)  { return widget(); }
+widget enum_widget (command cmd, array<string> vals, string val, int style, string width)  { return widget(); }
+widget choice_widget (command cmd, array<string> vals, array<string> chosen) { return widget(); }
+widget choice_widget (command cmd, array<string> vals, string cur) { return widget(); }
+widget choice_widget (command cmd, array<string> vals, string cur, string filter)  { return widget(); }
+widget user_canvas_widget (widget wid, int style)  { return widget(); }
+widget resize_widget (widget w, int style, string w1, string h1,
+                      string w2, string h2, string w3, string h3,
+                      string hpos, string vpos)  { return widget(); }
+widget hsplit_widget (widget l, widget r)  { return widget(); }
+widget vsplit_widget (widget t, widget b)  { return widget(); }
+widget refresh_widget (string tmwid, string kind)  { return widget(); }
+widget refreshable_widget (object promise, string kind)  { return widget(); }
+//widget glue_widget (bool hx, bool vx, SI w, SI h)  { return widget(); }
+//widget glue_widget (tree col, bool hx, bool vx, SI w, SI h)  { return widget(); }
+//widget inputs_list_widget (command call_back, array<string> prompts)  { return widget(); }
+//widget input_text_widget (command call_back, string type, array<string> def,
+//                          int style, string width)  { return widget(); }
+//widget color_picker_widget (command call_back, bool bg, array<tree> proposals)  { return widget(); }
+//widget file_chooser_widget (command cmd, string type, bool save)  { return widget(); }
+//widget printer_widget (command cmd, url ps_pdf_file)  { return widget(); }
+//widget texmacs_widget (int mask, command quit)  { return widget(); }
+widget ink_widget (command cb)  { return widget(); }
+
+//// Widgets which are not strictly required by TeXmacs have void implementations
+
+//widget empty_widget () { NOT_IMPLEMENTED; return widget(); }
+//widget extend (widget w, array<widget> a) { (void) a; return w; }
+//widget wait_widget (SI width, SI height, string message) {
+//  (void) width; (void) height; (void) message; return widget();
+//}

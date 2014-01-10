@@ -48,9 +48,25 @@
 ;; Inserting foldable and switchable tags
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (get-extern-converters)
+  (let* ((l1 (converters-from "texmacs-snippet"))
+         (l2 (filter
+               (lambda (x) (and (string? x)
+                                (string-ends? x "-snippet")
+                                (not (string-contains? x "texmacs")))) l1))
+         (l3 (map (cut string-replace <> "-snippet" "") l2))
+         (l4 (sort l3 (lambda (x y) (string<? (format-get-name x)
+                                              (format-get-name y))))))
+    l4))
+
+(tm-menu (supported-convertible-menu)
+  (for (name (get-extern-converters))
+       ((eval (format-get-name name))
+        (insert-go-to `(converter-input ,name "" "") '(1 0)))))
+
 (tm-menu (supported-executable-menu)
-  (for (name (sorted-supported-sessions))
-    (with menu-name (ahash-ref supported-sessions-table name)
+  (for (name (session-list))
+    (with menu-name (session-name name)
       ((eval menu-name)
        (insert-go-to `(script-input ,name "default" "" "") '(2 0))))))
 
@@ -62,10 +78,7 @@
       ("Standard" (make-toggle 'folded-std))
       ("Environment" (make-toggle 'folded-env))
       ("Documentation" (make-toggle 'folded-documentation))
-      ("Grouped" (make-toggle 'folded-grouped))
-      ;;---
-      ;;(link fold-menu)
-      )
+      ("Grouped" (make-toggle 'folded-grouped)))
   (-> "Summarized"
       ("Default" (make-toggle 'summarized))
       ---
@@ -73,32 +86,51 @@
       ("Standard" (make-toggle 'summarized-std))
       ("Environment" (make-toggle 'summarized-env))
       ("Documentation" (make-toggle 'summarized-documentation))
-      ("Grouped" (make-toggle 'summarized-grouped))
-      ;;---
-      ;;(link fold-menu)
-      )
+      ("Grouped" (make-toggle 'summarized-grouped)))
   (-> "Switch"
       ("Standard" (make-switch 'switch))
       (when (not (screens-buffer?))
         ("Screens" (make-screens)))
-      ("Tiny" (make-switch 'tiny-switch))
-      ;;---
-      ;;(link switch-menu)
-      )
+      ("Tiny" (make-switch 'tiny-switch)))
   (-> "Unroll"
-      ("Standard" (make-switch 'unroll))
-      ;;---
-      ;;(link switch-menu)
-      )
+      ("Default" (make-switch 'unroll))
+      ("Compressed" (make-switch 'unroll-compressed)) 
+      ("Phantoms" (make-switch 'unroll-phantoms))
+      ("Greyed" (make-switch 'unroll-greyed))
+      ---
+      ("Itemize" (make-switch-list 'unroll 'itemize))
+      ("Enumerate" (make-switch-list 'unroll 'enumerate))
+      ("Description" (make-switch-list 'unroll 'description)))
   (-> "Expanded"
       ("Standard" (make-switch 'expanded))
-      ("Slides" (make-switch 'slides))
-      ;;---
-      ;;(link switch-menu)
-      )
-  (if (!= (sorted-supported-sessions) '())
+      ("Slides" (make-switch 'slides)))
+  (if (not (tree-innermost overlays-context?))
+      (-> "Overlays"
+          ("Standard" (make-overlays 'overlays))
+          ("Compressed" (make-overlays 'overlays-compressed))
+          ("Phantoms" (make-overlays 'overlays-phantoms))
+          ("Greyed" (make-overlays 'overlays-greyed))))
+  (if (tree-innermost overlays-context?)
+      (-> "Overlay"
+          ("Specify color alternation" (make-alter-colors))
+          ---
+          ("Visible from here on" (make-overlay 'overlay-from))
+          ("Visible until here" (make-overlay 'overlay-until))
+          ("Visible only here" (make-overlay 'overlay-this))
+          ("Visible except here" (make-overlay 'overlay-other))
+          ---
+          ("Alternate from here on" (make-overlay 'alternate-from))
+          ("Alternate until here" (make-overlay 'alternate-until))
+          ("Alternate only here" (make-overlay 'alternate-this))
+          ("Alternate except here" (make-overlay 'alternate-other))))
+  (-> "Convertible" (link supported-convertible-menu))
+  (if (!= (session-list) '())
       (-> "Executable"
           (link supported-executable-menu)))
+  ;;(-> "Hidden content"
+  ;;    ("Deleted" (make 'hidden-deleted))
+  ;;    ("Invisible" (make 'hidden-invisible))
+  ;;    ("Greyed" (make 'hidden-greyed)))
   (-> "Traversal"
       ("Fold back" (make 'fold-back))
       ("Keep unfolded" (make 'keep-unfolded))
@@ -180,6 +212,31 @@
    (dynamic-operate-on-buffer :last)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Beamer themes
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind document-style-extra-menu
+  (:require (style-has? "beamer-style"))
+  (=> "Beamer theme"
+      (for (theme (beamer-themes))
+        ((check (eval (upcase-first theme)) "v" (has-style-package? theme))
+         (add-style-package theme)))))
+
+(tm-menu (focus-style-extra-menu t)
+  (:require (style-has? "beamer-style"))
+  (=> "Beamer theme"
+      (for (theme (beamer-themes))
+        ((check (eval (upcase-first theme)) "v" (has-style-package? theme))
+         (add-style-package theme)))))
+
+(tm-menu (focus-style-extra-icons t)
+  (:require (style-has? "beamer-style"))
+  (=> (balloon (eval (upcase-first (current-beamer-theme))) "Beamer theme")
+      (for (theme (beamer-themes))
+        ((check (eval (upcase-first theme)) "v" (has-style-package? theme))
+         (add-style-package theme)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Propose insertion of 'screens' tag in beamer style
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -220,6 +277,14 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Slide titles
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (standard-options l)
+  (:require (== l 'tit))
+  (list "framed-title" "title-bar"))
+
+(tm-define (parameter-show-in-menu? l)
+  (:require (== l "title-theme"))
+  #f)
 
 (tm-define (slide-propose-title? t)
   (and-with u (tree-ref t :down :down)
@@ -285,3 +350,68 @@
     //
     (minibar
      ((balloon "Title" "Insert title") (slide-insert-title t)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Menu customizations for overlays
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (focus-can-insert-remove? t)
+  (:require (overlays-context? t))
+  #t)
+
+(tm-define (focus-can-insert? t)
+  (:require (overlays-context? t))
+  #t)
+
+(tm-define (focus-can-remove? t)
+  (:require (overlays-context? t))
+  #t)
+
+(tm-define (parameter-show-in-menu? l)
+  (:require (== l "overlay-nr"))
+  #f)
+
+(define (get-overlays-menu-name t)
+  (let* ((cur (overlays-current t))
+         (tot (overlays-arity t)))
+    (set! cur (if cur (number->string cur) "?"))
+    (set! tot (if tot (number->string tot) "?"))
+    (string-append "Overlay " cur "/" tot)))
+
+(tm-menu (focus-overlays-menu t)
+  (for (i (.. 1 (or (+ (overlays-arity t) 1) 2)))
+    ((eval (string-append "Overlay " (number->string i)))
+     (overlays-switch-to t i))))
+
+(tm-menu (focus-hidden-menu t)
+  (:require (overlays-context? t))
+  ---
+  (dynamic (focus-overlays-menu t)))
+
+(tm-menu (focus-hidden-icons t)
+  (:require (overlays-context? t))
+  //
+  (=> (eval (get-overlays-menu-name t))
+      (dynamic (focus-overlays-menu t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Menu customizations for overlay filters
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-menu (focus-overlay-icon t i here?)
+  ((eval (if here?
+             (string-append "[" (number->string i) "]")
+             (number->string i)))
+   (tree-set t 0 (number->string i))))
+
+(tm-menu (focus-overlay-icons t)
+  (for (i (.. 1 (or (+ (overlay-arity t) 1) 2)))
+    (if (overlay-visible? t i)
+        (bold (dynamic (focus-overlay-icon t i (== i (overlay-current t))))))
+    (if (not (overlay-visible? t i))
+        (grey (dynamic (focus-overlay-icon t i (== i (overlay-current t))))))))
+
+(tm-menu (focus-hidden-icons t)
+  (:require (overlay-context? t))
+  //
+  (dynamic (focus-overlay-icons t)))

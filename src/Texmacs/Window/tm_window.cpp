@@ -42,15 +42,38 @@ unique_window_name (string name) {
   }
 }
 
+static bool
+move_accept (int old_x, int old_y, int x, int y) {
+  if (old_x == x && old_y == y) return false;
+  return true;
+}
+
 void
 notify_window_move (string name, SI xx, SI yy) {
   int x=  xx / PIXEL;
   int y= -yy / PIXEL;
   if (name != "popup") {
     //cout << "Move " << name << " to " << x << ", " << y << "\n";
-    set_user_preference ("abscissa " * name, as_string (x));
-    set_user_preference ("ordinate " * name, as_string (y));
+    string old_x= get_user_preference ("abscissa " * name, "");
+    string old_y= get_user_preference ("ordinate " * name, "");
+    //cout << "Move " << name << ": " << old_x << ", " << old_y
+    //<< " --> " << x << ", " << y << "\n";
+    if (old_x == "" || old_y == "" ||
+        move_accept (as_int (old_x), as_int (old_y), x, y)) {
+      set_user_preference ("abscissa " * name, as_string (x));
+      set_user_preference ("ordinate " * name, as_string (y));
+    }
   }
+}
+
+static bool
+resize_accept (int old_w, int old_h, int w, int h) {
+  if (old_w == w && old_h == h) return false;
+#ifdef QTTEXMACS
+  if (old_w == w && old_h == h + 16) return false;
+  if (old_w == w && old_h == h - 40) return false;
+#endif
+  return true;
 }
 
 void
@@ -59,8 +82,15 @@ notify_window_resize (string name, SI ww, SI hh) {
   int h= hh / PIXEL;
   if (name != "popup") {
     //cout << "Resize " << name << " to " << ww << ", " << hh << "\n";
-    set_user_preference ("width " * name, as_string (w));
-    set_user_preference ("height " * name, as_string (h));
+    string old_w= get_user_preference ("width " * name, "");
+    string old_h= get_user_preference ("height " * name, "");
+    //cout << "Resize " << name << ": " << old_w << ", " << old_h
+    //<< " --> " << w << ", " << h << "\n";
+    if (old_w == "" || old_h == "" ||
+        resize_accept (as_int (old_w), as_int (old_h), w, h)) {
+      set_user_preference ("width " * name, as_string (w));
+      set_user_preference ("height " * name, as_string (h));
+    }
   }
 }
 
@@ -191,8 +221,9 @@ close_embedded_command (tm_view vw) {
 ******************************************************************************/
 
 url
-embedded_name () {
+embedded_name (url name) {
   static int nr= 0;
+  if (!is_none (name)) return name;
   nr++;
   return url (string ("tmfs://aux/TeXmacs-input-" * as_string (nr)));
 }
@@ -209,7 +240,7 @@ enrich_embedded_document (tree body, tree style) {
   initial (PAGE_SCREEN_TOP)= "2px";
   initial (PAGE_SCREEN_BOT)= "2px";
   if (is_func (orig, WITH))
-    for (int i=0; i+2<N(orig); i++)
+    for (int i=0; i+2<N(orig); i+=2)
       if (is_atomic (orig[i]))
         initial (orig[i]->label)= orig[i+1];
   tree doc (DOCUMENT);
@@ -221,12 +252,11 @@ enrich_embedded_document (tree body, tree style) {
 }
 
 widget
-texmacs_input_widget (tree doc, tree style, command cmd, bool continuous) {
-  (void) cmd; (void) continuous;
+texmacs_input_widget (tree doc, tree style, url wname) {
   doc= enrich_embedded_document (doc, style);
   url       base = get_master_buffer (get_current_buffer ());
   tm_view   curvw= concrete_view (get_current_view ());
-  url       name = embedded_name (); create_buffer (name, doc);
+  url       name = embedded_name (wname); create_buffer (name, doc);
   tm_view   vw   = concrete_view (get_passive_view (name));
   tm_window win  = tm_new<tm_window_rep> (doc, command ());
   set_master_buffer (name, base);
@@ -247,6 +277,11 @@ tm_window_rep::set_window_name (string s) {
     cur_title= s;
     set_name (wid, s);
   }
+}
+
+void
+tm_window_rep::set_modified (bool flag) {
+  ::set_modified (wid, flag);
 }
 
 void
@@ -504,12 +539,34 @@ window_create (int win, widget wid, string name, command quit) {
   window_table (win)= pww;
 }
 
+/*
+FIXME: this old implementation does not work in the presence
+of texmacs_input widgets.  The current hack remedies this situation
+by explicitly signalling the widget destruction slot before
+the actual destruction of the widget.  This is still not sufficient
+in the case of Qt though and also might cause the desruction slot
+to be signalled twice.
+
 void
 window_delete (int win) {
   ASSERT (window_table->contains (win), "window does not exist");
   widget pww= window_table [win];
   window_table->reset (win);
   destroy_window_widget (pww);
+}
+*/
+
+void
+window_delete (int win) {
+  static hashmap<int,bool> busy (false);
+  if (busy->contains (win)) return;
+  busy (win)= true;
+  ASSERT (window_table->contains (win), "window does not exist");
+  widget pww= window_table [win];
+  window_table->reset (win);
+  send_destroy (pww);
+  destroy_window_widget (pww);
+  busy (win)= false;
 }
 
 void
@@ -564,15 +621,15 @@ windows_delayed_refresh (int ms) {
 }
 
 void
-windows_refresh () {
-  if (texmacs_time () < refresh_time) return;
+windows_refresh (string kind) {
+  if (kind == "auto" && texmacs_time () < refresh_time) return;
   iterator<int> it= iterate (window_table);
   while (it->busy ()) {
     int id= it->next ();
-    send_refresh (window_table[id]);
-#ifndef QTTEXMACS
-    refresh_size (window_table[id], false);
+    send_refresh (window_table[id], kind);
+#ifdef X11TEXMACS
+    if (kind == "auto") refresh_size (window_table[id], false);
 #endif
   }
-  windows_delayed_refresh (1000000000);
+  if (kind == "auto") windows_delayed_refresh (1000000000);
 }

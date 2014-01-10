@@ -59,8 +59,17 @@
     `(cond ,@(map fun (cdr x)))))
 
 (define (gui-make-refresh x)
-  (require-format x '(refresh :%1))
-  `($refresh ,(cadr x)))
+  (require-format x '(refresh :%1 :*))
+  (with opts (cddr x)
+    (when (and (null? opts) (symbol? (cadr x)))
+      (set! opts (list (cadr x))))
+    (when (not (symbol? (car opts)))
+      (texmacs-error "gui-make-refresh" "invalid menu item ~S" x))
+    `($refresh ,(cadr x) ,(symbol->string (car opts)))))
+
+(define (gui-make-refreshable x)
+  (require-format x '(refreshable :%1 :*))
+  `($refreshable ,(cadr x) ,@(map gui-make (cddr x))))
 
 (define (gui-make-group x)
   (require-format x '(group :%1))
@@ -83,7 +92,7 @@
   `($texmacs-output ,@(cdr x)))
 
 (define (gui-make-texmacs-input x)
-  (require-format x '(texmacs-input :%4))
+  (require-format x '(texmacs-input :%3))
   `($texmacs-input ,@(cdr x)))
 
 (define (gui-make-input x)
@@ -197,6 +206,10 @@
 (define (gui-make-bold x)
   (require-format x '(bold :*))
   `($widget-style ,widget-style-bold ,@(map gui-make (cdr x))))
+
+(define (gui-make-grey x)
+  (require-format x '(grey :*))
+  `($widget-style ,widget-style-grey ,@(map gui-make (cdr x))))
 
 (define (gui-make-tile x)
   (require-format x '(tile :integer? :*))
@@ -322,6 +335,7 @@
   (for ,gui-make-for)
   (cond ,gui-make-cond)
   (refresh ,gui-make-refresh)
+  (refreshable ,gui-make-refreshable)
   (group ,gui-make-group)
   (text ,gui-make-text)
   (glue ,gui-make-glue)
@@ -356,6 +370,7 @@
   (inert ,gui-make-inert)
   (explicit-buttons ,gui-make-explicit-buttons)
   (bold ,gui-make-bold)
+  (grey ,gui-make-grey)
   (tile ,gui-make-tile)
   (scrollable ,gui-make-scrollable)
   (resize ,gui-make-resize)
@@ -461,7 +476,12 @@
     (for (col (standard-grey-list))
       (explicit-buttons
         ((color col #f #f 32 24)
-         (cmd col))))))
+         (cmd col))))
+    (for (i (.. 0 2))
+      (when #f
+        (explicit-buttons
+          ((color "#fff0" #f #f 32 24)
+           (noop)))))))
 
 (define (gui-make-pick-color x)
   `(menu-dynamic
@@ -474,25 +494,28 @@
 ;; Basic pattern picker
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (standard-pattern-list)
+(define (standard-pattern-list scale)
   (with d (url-read-directory "$TEXMACS_PATH/misc/patterns" "*.png")
-    (map (lambda (x) `(pattern ,(url->unix x) "" "")) d)))
+    (map (lambda (x) `(pattern ,(url->unix x) ,scale "")) d)))
 
-(tm-menu (standard-pattern-menu cmd)
+(tm-menu (standard-pattern-menu cmd scale)
   (tile 8
-    (for (col (standard-pattern-list))
+    (for (col (standard-pattern-list scale))
       (explicit-buttons
         ((color col #f #f 32 24)
          (cmd col))))))
 
 (define (gui-make-pick-background x)
   `(menu-dynamic
-     (dynamic (standard-color-menu (lambda (answer) ,@(cdr x))))
+     (dynamic (standard-color-menu (lambda (answer) ,@(cddr x))))
      (glue #f #f 0 5)
-     (dynamic (standard-pattern-menu (lambda (answer) ,@(cdr x))))))
+     (dynamic (standard-pattern-menu (lambda (answer) ,@(cddr x)) ,(cadr x)))))
 
 (extend-table gui-make-table
   (pick-background ,gui-make-pick-background))
+
+(tm-define (allow-pattern-colors?)
+  (qt-gui?))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extra RGB color picker

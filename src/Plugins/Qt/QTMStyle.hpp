@@ -14,6 +14,9 @@
 
 #include <QStyle>
 
+#define QTM_MINI_FONTSIZE 12 // also see uses of preference "gui:mini-fontsize"
+                             // toolbar creation and config should be in scheme
+
 #ifdef Q_WS_MAC
 #define UNIFIED_TOOLBAR
   // enable the unified toolbar style on the mac. To work properly this requires
@@ -24,6 +27,7 @@
   // frame around widgets in the status bar
 
 class QTMProxyStyle: public QStyle {
+  Q_OBJECT
   
 protected:
   QStyle* base;
@@ -63,7 +67,7 @@ public:
 };
 
 class QTMStyle: public QTMProxyStyle {
-  
+  Q_OBJECT
   
 public:
   inline QTMStyle (QStyle* _style = NULL): QTMProxyStyle (_style) {}

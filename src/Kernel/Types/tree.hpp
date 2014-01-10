@@ -131,12 +131,12 @@ typedef tree scheme_tree;
 #ifdef debug_trees
 #define CHECK_ATOMIC(t) \
   if (((t).rep)->op != STRING) { \
-    cerr << "\nThe tree : " << (t) << "\n"; \
+    failed_error << "The tree : " << (t) << "\n"; \
     FAILED ("atomic tree expected"); \
   }
 #define CHECK_COMPOUND(t) \
   if (((t).rep)->op == STRING) { \
-    cerr << "\nThe tree : " << (t) << "\n"; \
+    failed_error << "The tree : " << (t) << "\n"; \
     FAILED ("compound tree expected"); \
   }
 #else
@@ -231,6 +231,9 @@ inline bool as_bool (tree t) {
 inline int as_int (tree t) {
   if (is_atomic (t)) return as_int (t->label);
   else return 0; }
+inline long int as_long_int (tree t) {
+  if (is_atomic (t)) return as_long_int (t->label);
+  else return 0; }
 inline double as_double (tree t) {
   if (is_atomic (t)) return as_double (t->label);
   else return 0.0; }
@@ -238,10 +241,12 @@ inline string as_string (tree t) {
   if (is_atomic (t)) return t->label;
   else return ""; }
 string tree_as_string (tree t);
-template<class T> inline tree as_tree(T x) { return (tree) x; }
-template<> inline tree as_tree(int x) { return as_string (x); }
-template<> inline tree as_tree(double x) { return as_string (x); }
-template<> inline tree as_tree(pointer x) { (void) x; return "pointer"; }
+tree replace (tree t, tree w, tree b);
+template<class T> inline tree as_tree (T x) { return (tree) x; }
+template<> inline tree as_tree (int x) { return as_string (x); }
+template<> inline tree as_tree (long int x) { return as_string (x); }
+template<> inline tree as_tree (double x) { return as_string (x); }
+template<> inline tree as_tree (pointer x) { (void) x; return "pointer"; }
 inline tree bool_as_tree (bool f) {
   return (f? tree ("true"): tree ("false")); }
 
@@ -304,6 +309,8 @@ inline tree tuple (tree t1, tree t2, tree t3) {
   return tree (TUPLE, t1, t2, t3); }
 inline tree tuple (tree t1, tree t2, tree t3, tree t4) {
   return tree (TUPLE, t1, t2, t3, t4); }
+inline tree tuple (tree t1, tree t2, tree t3, tree t4, tree t5) {
+  return tree (TUPLE, t1, t2, t3, t4, t5); }
 
 inline bool is_tuple (tree t) {
   return (L(t) == TUPLE); }
@@ -364,5 +371,12 @@ array<T>::operator tree () {
     t[i]= as_tree(rep->a[i]);
   return t;
 }
+
+class formatted {
+public:
+  tree rep;
+  inline formatted (tree t): rep (t) {}
+  inline formatted (const formatted& f): rep (f.rep) {}
+};
 
 #endif // defined TREE_H

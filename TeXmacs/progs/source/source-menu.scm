@@ -12,7 +12,8 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (source source-menu))
+(texmacs-module (source source-menu)
+  (:use (source source-edit)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Transformational markup for the macro language
@@ -113,8 +114,8 @@
   ("Activate" (make-mod-active 'active*))
   ("Activate once" (make-mod-active 'active))
   (when (not (in-source?))
-	("Disactivate" (make-mod-active 'inactive*))
-	("Disactivate once" (make-mod-active 'inactive))))
+	("Deactivate" (make-mod-active 'inactive*))
+	("Deactivate once" (make-mod-active 'inactive))))
 
 (menu-bind source-layout-menu
   ("Compact" (make-style-with "src-compact" "all"))
@@ -131,12 +132,21 @@
 ;; The main menu for editing source files
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(menu-bind source-macros-menu
+  ("New macro" (open-macro-editor (string->symbol "")))
+  ("Edit macros" (open-macros-editor))
+  ("Edit preamble" (toggle-preamble))
+  ("Extract style file" (extract-style-file #t))
+  ("Extract style package" (extract-style-file #f)))
+
 (menu-bind source-menu
   (link source-transformational-menu)
   ---
   (link source-executable-menu)
   ---
-  (link source-presentation-menu))
+  (link source-presentation-menu)
+  ---
+  (link source-macros-menu))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The icon bar for editing source files

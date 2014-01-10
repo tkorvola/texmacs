@@ -72,41 +72,46 @@ class qt_widget;
  exceptions. Creation from the TeXmacs side is done using the global functions
  declared in Graphics/Gui/widget.hpp.
  */
+class qt_widget;
+
 class qt_widget_rep : public widget_rep {
+  array<widget> children;
 public:
-  long id;
-  QWidget* qwid;
-  
+  long                id;
+  QWidget*          qwid;
   /*! A list of all supported widget types.
    FIXME: This enum breaks the basic inheritance rules, since we have to 
    update the base class each time we implement a new subclass. It's also some
    sort of bastardic and lame RTTI, which might be proof of bad design...
    But it comes handy in a few places right now ;)
+   NOTE: please modify qt_widget_type_strings[] in type_as_string() accordingly!
    */
   enum types {
     none = 0,
-    input_widget,    file_chooser,       window_widget,    view_widget,
-    horizontal_menu, vertical_menu,      horizontal_list,  vertical_list,
-    tile_menu,       minibar_menu,       menu_separator,   menu_group, 
-    pulldown_button, pullright_button,   menu_button,      balloon_widget,
-    text_widget,     xpm_widget,         toggle_widget,    enum_widget,
-    choice_widget,   scrollable_widget,  hsplit_widget,    vsplit_widget,
-    aligned_widget,  tabs_widget,        icon_tabs_widget, wrapped_widget,
-    refresh_widget,  glue_widget,        resize_widget,    texmacs_widget,
-    simple_widget,   embedded_tm_widget, popup_widget,     field_widget,
-    filtered_choice_widget
+    input_widget,    file_chooser,       window_widget,      view_widget,
+    horizontal_menu, vertical_menu,      horizontal_list,    vertical_list,
+    tile_menu,       minibar_menu,       menu_separator,     menu_group, 
+    pulldown_button, pullright_button,   menu_button,        balloon_widget,
+    text_widget,     xpm_widget,         toggle_widget,      enum_widget,
+    choice_widget,   scrollable_widget,  hsplit_widget,      vsplit_widget,
+    aligned_widget,  tabs_widget,        icon_tabs_widget,   wrapped_widget,
+    refresh_widget,  refreshable_widget, glue_widget,        resize_widget,
+    texmacs_widget,  simple_widget,      embedded_tm_widget, popup_widget,
+    field_widget,    filtered_choice_widget
   } ;
   
   types type;
   
-  qt_widget_rep(types _type=none, QWidget* _qwid=0);
+  qt_widget_rep (types _type=none, QWidget* _qwid=0);
   virtual ~qt_widget_rep ();
   virtual inline string get_nickname () { return "popup"; }
   
-  virtual widget plain_window_widget (string title, command quit);
+  virtual widget plain_window_widget (string name, command quit);
   virtual widget make_popup_widget ();
   virtual widget popup_window_widget (string s);
 
+  void add_child (widget a);
+  void add_children (array<widget> a);
   
   ////////////////////// Qt semantics of abstract texmacs widgets  
   
@@ -117,93 +122,71 @@ public:
   
 
   ////////////////////// Debugging
+  
   string type_as_string() { 
     static const char* qt_widget_type_strings[] = {
       "none",
-      "input_widget",       "file_chooser",     "window_widget",
-      "view_widget",        "horizontal_menu",  "vertical_menu",
-      "horizontal_list",    "vertical_list",    "tile_menu",
-      "minibar_menu",       "menu_separator",   "menu_group", 
-      "pulldown_button",    "pullright_button", "menu_button",
-      "balloon_widget",     "text_widget",      "xpm_widget",
-      "toggle_widget",      "enum_widget",      "choice_widget",
-      "scrollable_widget",  "hsplit_widget",    "vsplit_widget", 
-      "aligned_widget",     "tabs_widget",      "icon_tabs_widget",
-      "wrapped_widget",     "refresh_widget",   "glue_widget",
-      "resize_widget",      "texmacs_widget",   "simple_widget",
-      "embedded_tm_widget", "popup_widget",     "field_widget",
-      "filtered_choice_widget"
+      "input_widget",       "file_chooser",       "window_widget",
+      "view_widget",        "horizontal_menu",    "vertical_menu",
+      "horizontal_list",    "vertical_list",      "tile_menu",
+      "minibar_menu",       "menu_separator",     "menu_group",
+      "pulldown_button",    "pullright_button",   "menu_button",
+      "balloon_widget",     "text_widget",        "xpm_widget",
+      "toggle_widget",      "enum_widget",        "choice_widget",
+      "scrollable_widget",  "hsplit_widget",      "vsplit_widget",
+      "aligned_widget",     "tabs_widget",        "icon_tabs_widget",
+      "wrapped_widget",     "refresh_widget",     "refreshable_widget",
+      "glue_widget",        "resize_widget",      "texmacs_widget",
+      "simple_widget",      "embedded_tm_widget", "popup_widget",
+      "field_widget",       "filtered_choice_widget"
     };
-    return string(qt_widget_type_strings[type]) * "\t id: " * as_string(id);
+    return string (qt_widget_type_strings[type]) * "\t id: " * as_string (id);
   }
   
   ////////////////////// Handling of TeXmacs' messages
-  
-    /// Storage of sent messages (used by qt_simple_widget_rep)
-    /// FIXME: don't burden every widget with the construction of sent_slots
-  
-  typedef struct t_slot_entry {
-    int seq;
-    slot_id id;
-    blackbox val;
-    t_slot_entry() : seq(-1), id(slot_id__LAST), val(blackbox()) {}
-    t_slot_entry(const t_slot_entry& other) : seq(other.seq), id(other.id), val(other.val) { }; 
-    bool operator< (const t_slot_entry& b) const { return this->seq < b.seq; }
-  } t_slot_entry;
-  
-  t_slot_entry sent_slots[slot_id__LAST];
-  
-  int sequencer;
-  
-  virtual void save_send_slot (slot s, blackbox val);
-  virtual void reapply_sent_slots();
 
     /// See widkit_wrapper.cpp for the reference list of slots. Based on the
     /// handlers invoked by wk_widget_rep::send(), query() etc. we can decide
     /// what slots must implement each qt_widget.
-  virtual void send (slot s, blackbox val) {
-    (void) val;
-    if (DEBUG_QT)
-      cout << "qt_widget_rep::send(), unhandled " << slot_name (s) 
-           << " for widget of type: " << type_as_string() << LF;
-  }
+  virtual void send (slot s, blackbox val);
   
   virtual blackbox query (slot s, int type_id) {
-		(void) type_id;
+    (void) type_id;
     if (DEBUG_QT)
-      cout << "qt_widget_rep::query(), unhandled " << slot_name (s) 
-           << " for widget of type: " << type_as_string() << LF;
-		return blackbox ();
-	}
+      debug_qt << "qt_widget_rep::query(), unhandled " << slot_name (s) 
+               << " for widget of type: " << type_as_string() << LF;
+    return blackbox ();
+  }
   
   virtual widget read (slot s, blackbox index) {
-		(void) index;
+    (void) index;
     if (DEBUG_QT)
-      cout << "qt_widget_rep::read(), unhandled " << slot_name (s) 
-           << " for widget of type: " << type_as_string() << LF;
-		return widget ();
-	}	
+      debug_qt << "qt_widget_rep::read(), unhandled " << slot_name (s) 
+               << " for widget of type: " << type_as_string() << LF;
+    return widget ();
+  }
   
   virtual void write (slot s, blackbox index, widget w) {
-		(void) index; (void) w;
+    (void) index; (void) w;
     if (DEBUG_QT)
-      cout << "qt_widget_rep::write(), unhandled " << slot_name (s) 
-           << " for widget of type: " << type_as_string() << LF;
-	}	
+      debug_qt << "qt_widget_rep::write(), unhandled " << slot_name (s) 
+               << " for widget of type: " << type_as_string() << LF;
+  }
   
   virtual void notify (slot s, blackbox new_val) {
-		(void) new_val;
+    (void) new_val;
     if (DEBUG_QT)
-      cout << "qt_widget_rep::notify(), unhandled " << slot_name (s) 
-           << " for widget of type: " << type_as_string() << LF;
-	}
+      debug_qt << "qt_widget_rep::notify(), unhandled " << slot_name (s)
+               << " for widget of type: " << type_as_string() << LF;
+  }
 };
 
 
 /*! Reference counting mechanism.
 
- Like elsewhere in TeXmacs, this is a wrapper around its corresponding qt_widget_rep 
- which implements reference counting. Please src/Kernel/Abstractions/basic.hpp
+ Like elsewhere in TeXmacs, this is a wrapper around its corresponding 
+ qt_widget_rep which implements reference counting.
+ See src/Kernel/Abstractions/basic.hpp
 */
 class qt_widget {
 public:
@@ -220,11 +203,12 @@ ABSTRACT_NULL_CODE(qt_widget);
   // Needed for the ntuples (see ntuple.h)
 tm_ostream& operator << (tm_ostream& out, qt_widget w);
 
-
-/*! casting form qt_widget to widget */
+/*! Casting form qt_widget to widget */
 inline widget abstract (qt_widget w) { return widget (w.rep); }
 
-/*! casting from widget to qt_widget */
-inline qt_widget concrete (widget w) { return qt_widget (static_cast<qt_widget_rep*>(w.rep)); }
+/*! Casting from widget to qt_widget */
+inline qt_widget concrete (widget w) {
+  return qt_widget (static_cast<qt_widget_rep*> (w.rep));
+}
 
 #endif // defined QT_WIDGET_HPP

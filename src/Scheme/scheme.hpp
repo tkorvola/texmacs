@@ -27,7 +27,8 @@ class object_rep : concrete_struct {
 
 class tmscm_object_rep;
 
-struct object {
+class object {
+public:
 	CONCRETE(object);
 	object ();
     object (tmscm_object_rep* o);
@@ -79,6 +80,7 @@ bool is_symbol (object obj);
 bool is_tree (object obj);
 bool is_path (object obj);
 bool is_url (object obj);
+bool is_widget (object obj);
 
 bool as_bool (object obj);
 int as_int (object obj);
@@ -122,6 +124,7 @@ void   exec_delayed (object cmd);
 void   exec_delayed_pause (object cmd);
 void   exec_pending_commands ();
 void   clear_pending_commands ();
+void   protected_call (object cmd);
 
 object call (const char* fun);
 object call (const char* fun, object a1);

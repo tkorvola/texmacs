@@ -28,7 +28,8 @@ font_rep::font_rep (string s):
   spc       (0),
   extra     (0),
   last_zoom (0.0),
-  zoomed_fn (NULL)
+  zoomed_fn (NULL),
+  protrusion_maps (-1)
 {
 }
 
@@ -43,7 +44,8 @@ font_rep::font_rep (string s, font fn):
   extra        (fn->extra),
   sep          (fn->sep),
   last_zoom    (0.0),
-  zoomed_fn    (NULL)
+  zoomed_fn    (NULL),
+  protrusion_maps (-1)
 {
   copy_math_pars (fn);
 }
@@ -67,13 +69,15 @@ font_rep::copy_math_pars (font fn) {
 }
 
 void
-font_rep::draw (renderer ren, string s, SI x, SI y) {
-  if (ren->zoomf == 1.0 || !ren->is_screen)
-    draw_fixed (ren, s, x, y);
+font_rep::draw (renderer ren, string s, SI x, SI y, SI xk, bool ext) {
+  if (ren->zoomf == 1.0 || !ren->is_screen) {
+    if (ext) draw_fixed (ren, s, x, y, xk);
+    else draw_fixed (ren, s, x, y);
+  }
   else if (ren->zoomf != last_zoom) {
     last_zoom= ren->zoomf;
     zoomed_fn= magnify (ren->zoomf);
-    draw (ren, s, x, y);
+    draw (ren, s, x, y, xk, ext);
   }
   else {
     // FIXME: low level rendering hack
@@ -100,12 +104,17 @@ font_rep::draw (renderer ren, string s, SI x, SI y) {
     ren->cy2    = (SI) tm_round (old_cy2 * old_zoomf);
     ren->zoomf  = 1.0;
     ren->shrinkf= std_shrinkf;
+    ren->brushpx= ren->pixel;
     ren->pixel  = std_shrinkf * PIXEL;
     ren->thicken= (std_shrinkf >> 1) * PIXEL;
 
     SI xx= (SI) tm_round (x * old_zoomf);
     SI yy= (SI) tm_round (y * old_zoomf);
-    zoomed_fn->draw_fixed (ren, s, xx, yy);
+    if (ext) {
+      SI kk= (SI) tm_round (xk * old_zoomf);
+      zoomed_fn->draw_fixed (ren, s, xx, yy, kk);
+    }
+    else zoomed_fn->draw_fixed (ren, s, xx, yy);
 
     ren->ox     = old_ox;
     ren->oy     = old_oy;
@@ -115,15 +124,62 @@ font_rep::draw (renderer ren, string s, SI x, SI y) {
     ren->cy2    = old_cy2;
     ren->zoomf  = old_zoomf;
     ren->shrinkf= old_shrinkf;
+    ren->brushpx= -1;
     ren->pixel  = old_pixel;
     ren->thicken= old_thicken;
   }
+}
+
+void
+font_rep::draw (renderer ren, string s, SI x, SI y) {
+  draw (ren, s, x, y, 0, false);
+}
+
+void
+font_rep::draw (renderer ren, string s, SI x, SI y, SI xk) {
+  draw (ren, s, x, y, xk, true);
+}
+
+void
+font_rep::draw_fixed (renderer ren, string s, SI x, SI y, bool ligf) {
+  (void) ligf;
+  draw_fixed (ren, s, x, y);
+}
+
+void
+font_rep::draw_fixed (renderer ren, string s, SI x, SI y, SI xk) {
+  STACK_NEW_ARRAY (xpos, SI, N(s)+1);
+  get_xpositions (s, xpos, xk);
+  int i= 0;
+  while (i<N(s)) {
+    int old= i;
+    tm_char_forwards (s, i);
+    draw_fixed (ren, s (old, i), x + xpos[old], y, false);
+  }
+  STACK_DELETE_ARRAY (xpos);  
 }
 
 double font_rep::get_left_slope  (string s) { (void) s; return slope; }
 double font_rep::get_right_slope (string s) { (void) s; return slope; }
 SI     font_rep::get_left_correction  (string s) { (void) s; return 0; }
 SI     font_rep::get_right_correction (string s) { (void) s; return 0; }
+
+void
+font_rep::get_extents (string s, metric& ex, bool ligf) {
+  if (ligf) get_extents (s, ex);
+  else get_extents (s, ex, 0);
+}
+
+void
+font_rep::get_extents (string s, metric& ex, SI xk) {
+  get_extents (s, ex);
+  STACK_NEW_ARRAY (xpos, SI, N(s)+1);
+  get_xpositions (s, xpos, xk);
+  SI d= xpos[N(s)] - ex->x2;
+  ex->x2 += d;
+  ex->x4 += d - xk;
+  STACK_DELETE_ARRAY (xpos);
+}
 
 void
 font_rep::get_xpositions (string s, SI* xpos) {
@@ -140,6 +196,34 @@ font_rep::get_xpositions (string s, SI* xpos) {
     get_extents (s (0, i), ex);
     x= ex->x2;
     xpos[i]= x;
+  }
+}
+
+void
+font_rep::get_xpositions (string s, SI* xpos, bool ligf) {
+  (void) ligf;
+  get_xpositions (s, xpos);
+}
+
+void
+font_rep::get_xpositions (string s, SI* xpos, SI xk) {
+  get_xpositions (s, xpos, false);
+  int n= tm_string_length (s);
+  if (n == 0) return;
+  int i= 0, count= 0;
+  xpos[0]= xk;
+  while (i < N(s)) {
+    SI dx= (2*count + 1) * xk;
+    if (s[i] == '<')
+      while ((i < N(s)) && (s[i] != '>')) {
+	i++;
+	xpos[i] += dx;
+      }
+    i++;
+    count++;
+    if (i == N(s)) dx= 2 * count * xk;
+    else dx= (2*count + 1) * xk;
+    xpos[i] += dx;
   }
 }
 
@@ -195,11 +279,17 @@ font_rep::var_draw (renderer ren, string s, SI x, SI y) {
   }
 }
 
+//bool get_glyph_fatal= true;
+bool get_glyph_fatal= false;
+
 glyph
 font_rep::get_glyph (string s) {
-  cerr << "glyph name: " << s << "\n";
-  FAILED ("no bitmap available");
-  return glyph ();
+  if (get_glyph_fatal) {
+    failed_error << "glyph name: " << s << "\n";
+    FAILED ("no bitmap available");
+  }
+  else cout << "  no bitmap available for " << s << "\n";
+  return glyph (0, 0, 0, 0);
 }
 
 /******************************************************************************
@@ -209,6 +299,7 @@ font_rep::get_glyph (string s) {
 struct error_font_rep: font_rep {
   font fn;
   error_font_rep (string name, font fn);
+  bool supports (string c);
   void get_extents (string s, metric& ex);
   void get_xpositions (string s, SI* xpos);
   void draw_fixed (renderer ren, string s, SI x, SI y);
@@ -217,6 +308,11 @@ struct error_font_rep: font_rep {
 
 error_font_rep::error_font_rep (string name, font fnb):
   font_rep (name, fnb), fn (fnb) {}
+
+bool
+error_font_rep::supports (string c) {
+  return true;
+}
 
 void
 error_font_rep::get_extents (string s, metric& ex) {
@@ -230,7 +326,7 @@ error_font_rep::get_xpositions (string s, SI* xpos) {
 
 void
 error_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
-  ren->set_color (red);
+  ren->set_pencil (red);
   fn->draw_fixed (ren, s, x, y);
 }
 
@@ -284,18 +380,19 @@ script (int sz, int level) {
 
 string
 default_chinese_font_name () {
+  if (tt_font_exists ("FandolSong-Regular")) return "FandolSong";
+  if (tt_font_exists ("simsun")) return "simsun";
   if (tt_font_exists ("fireflysung")) return "fireflysung";
   if (tt_font_exists ("uming")) return "uming";
   if (tt_font_exists ("儷黑 Pro")) return "lihei";
   if (tt_font_exists ("华文细黑")) return "heiti";
-  if (tt_font_exists ("simsun")) return "simsun";
   if (tt_font_exists ("SimSun")) return "apple-simsun";
   return "roman";
 }
 
 string
 default_japanese_font_name () {
-  if (tt_font_exists ("ipam")) return "modern";
+  if (tt_font_exists ("ipam")) return (new_fonts? "IPAMincho": "modern");
   if (tt_font_exists ("sazanami")) return "sazanami";
   if (tt_font_exists ("ttf-japanese-gothic")) return "ttf-japanese";
   if (tt_font_exists ("ヒラギノ明朝 ProN W6")) return "kaku";
@@ -306,8 +403,8 @@ default_japanese_font_name () {
 
 string
 default_korean_font_name () {
-  if (tt_font_exists ("unbatang")) return "modern";
-  if (tt_font_exists ("UnBatang")) return "modern";
+  if (tt_font_exists ("unbatang")) return (new_fonts? "UnBatang": "modern");
+  if (tt_font_exists ("UnBatang")) return (new_fonts? "UnBatang": "modern");
   if (tt_font_exists ("AppleGothic")) return "apple-gothic";
   if (tt_font_exists ("Gulim")) return "gulim";
   return "roman";

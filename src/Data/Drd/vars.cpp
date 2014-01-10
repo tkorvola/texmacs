@@ -28,6 +28,9 @@ string TABULAR ("tabular");
 string THE_LABEL ("the-label");
 string THE_TAGS ("the-tags");
 string THE_MODULES ("the-modules");
+string GLOBAL_TITLE ("global-title");
+string GLOBAL_AUTHOR ("global-author");
+string GLOBAL_SUBJECT ("global-subject");
 
 /******************************************************************************
 * Text properties for tex, math and prog modes
@@ -45,6 +48,7 @@ string OPACITY ("opacity");
 string BG_COLOR ("bg-color");
 string LOCUS_COLOR ("locus-color");
 string VISITED_COLOR ("visited-color");
+string NO_PATTERNS ("no-patterns");
 string LANGUAGE ("language");
 string ATOM_DECORATIONS ("atom-decorations");
 string LINE_DECORATIONS ("line-decorations");
@@ -79,6 +83,9 @@ string PROG_SESSION ("prog-session");
 string PAR_MODE ("par-mode");
 string PAR_FLEXIBILITY ("par-flexibility");
 string PAR_HYPHEN ("par-hyphen");
+string PAR_SPACING ("par-spacing");
+string PAR_KERNING_STRETCH ("par-kerning-stretch");
+string PAR_KERNING_MARGIN ("par-kerning-margin");
 string PAR_WIDTH ("par-width");
 string PAR_LEFT ("par-left");
 string PAR_RIGHT ("par-right");
@@ -212,6 +219,7 @@ string GR_GRID ("gr-grid");
 string GR_GRID_ASPECT ("gr-grid-aspect");
 string GR_EDIT_GRID ("gr-edit-grid");
 string GR_EDIT_GRID_ASPECT ("gr-edit-grid-aspect");
+string GR_TRANSFORMATION ("gr-transformation");
 
 string GR_MAGNIFY ("gr-magnify");
 string GR_OPACITY ("gr-opacity");
@@ -273,9 +281,12 @@ string CANVAS_BAR_WIDTH ("canvas-bar-width");
 string CANVAS_BAR_PADDING ("canvas-bar-padding");
 string CANVAS_BAR_COLOR ("canvas-bar-color");
 string ORNAMENT_SHAPE ("ornament-shape");
+string ORNAMENT_TITLE_STYLE ("ornament-title-style");
 string ORNAMENT_BORDER ("ornament-border");
+string ORNAMENT_SWELL ("ornament-swell");
 string ORNAMENT_HPADDING ("ornament-hpadding");
 string ORNAMENT_VPADDING ("ornament-vpadding");
 string ORNAMENT_COLOR ("ornament-color");
+string ORNAMENT_EXTRA_COLOR ("ornament-extra-color");
 string ORNAMENT_SUNNY_COLOR ("ornament-sunny-color");
 string ORNAMENT_SHADOW_COLOR ("ornament-shadow-color");

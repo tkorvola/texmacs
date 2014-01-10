@@ -1,4 +1,3 @@
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; MODULE      : latex-drd.scm
@@ -52,15 +51,14 @@
   Loop)
 
 (logic-group latex-command-1%
-  part part* chapter chapter*
-  section section* subsection subsection* subsubsection subsubsection*
-  paragraph paragraph* subparagraph subparagraph* nextbib
-  footnote overline underline <sub> <sup> not left right
+  part* chapter* section* subsection* subsubsection* paragraph* subparagraph*
+  nextbib geometry
+  footnote overline underline <sub> <sup> not left middle right
   big Big bigg Bigg bigl Bigl biggl Biggl
   bigm Bigm biggm Biggm bigr Bigr biggr Biggr
-  bar hat tilde widehat widetilde vec bm
-  grave acute check breve invbreve abovering mathring
-  dot ddot dddot ddddot mod pod pmod
+  bar Bar hat Hat tilde Tilde widehat widetilde vec Vec bm
+  grave Grave acute Acute check Check breve Breve invbreve abovering mathring
+  dot Dot ddot Ddot dddot ddddot mod pod pmod
   label ref pageref index hspace hspace* vspace vspace*
   mbox hbox textnormal text not substack
   ,(string->symbol "'") ,(string->symbol "`") ,(string->symbol "\"")
@@ -68,10 +66,9 @@
   thispagestyle ensuremath
   mathord mathbin mathopen mathpunct mathop mathrel mathclose mathalpha
   arabic alph Alph roman Roman fnsymbol displaylines cases underbrace overbrace
-  title author date thanks terms
-  phantom hphantom vphantom smash
+  phantom hphantom vphantom smash date terms
   newcounter stepcounter refstepcounter value
-  citet citep citet* citep* citealt citealp citealt* citealp*
+  citealt citealt* citealp*
   citetext citeauthor citeauthor* citeyear onlinecite
   epsfig url penalty centerline fbox framebox cline cmidrule
   enlargethispage
@@ -86,7 +83,7 @@
   binom tbinom dbinom cfrac tfrac equal href
   sideset stackrel citeauthoryear
   setcounter addtocounter setlength addtolength
-  scalebox
+  scalebox texorpdfstring
   Call Function Procedure SetKw SetKwData SetKwFunction SetKwInOut)
 
 (logic-group latex-command-3%
@@ -96,7 +93,7 @@
   mathchoice)
 
 (logic-group latex-command-6%
-  @startsection)
+  genfrac @startsection)
 
 (logic-rules
   ((latex-command% 'x) (latex-command-0% 'x))
@@ -122,11 +119,13 @@
 
 (logic-group latex-command-1*%
   usepackage documentclass documentstyle sqrt bibitem cite caption  
+  title author thanks marginpar
+  part chapter section subsection subsubsection paragraph subparagraph
   includegraphics includegraphics*
   subjclass declaretheorem footnotetext
   xleftarrow xrightarrow xleftrightarrow xminus
   xLeftarrow xRightarrow xLeftrightarrow xequal
-  xmapsto xmapsfrom
+  xmapsto xmapsfrom citealp citet citep citet* citep*
   Begin ELSIF FORALL FOR IF WHILE tcp tcp* tcc tcc*)
 
 (logic-group latex-command-2*%
@@ -165,7 +164,7 @@
   begin-tabbing begin-thebibliography begin-multicols)
 
 (logic-group latex-environment-1*%
-  begin-array begin-tabular)
+  begin-array begin-tabular begin-minipage)
 
 (logic-group latex-environment-2*%
   begin-tabular* begin-tabularx)
@@ -187,6 +186,20 @@
   ((latex-optional-arg% 'x) (latex-environment-2*% 'x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Enunciations
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(logic-group latex-enunciation%
+  begin-theorem begin-proposition begin-lemma begin-corollary begin-proof
+  begin-axiom begin-definition begin-notation begin-conjecture begin-remark
+  begin-note begin-example begin-exercise begin-problem begin-warning
+  begin-convention begin-quote-begin-env begin-quotation begin-verse
+  begin-solution begin-question begin-answer begin-acknowledgments)
+
+(logic-rules
+  ((latex-environment-0*% 'x) (latex-enunciation% 'x)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Modifiers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -203,7 +216,7 @@
   textrm texttt textsf textmd textbf textup textit textsl textsc emph
   mathrm mathtt mathsf mathmd mathbf mathup mathit mathsl mathnormal
   mathcal mathfrak mathbb mathbbm mathscr operatorname boldsymbol
-  lowercase MakeLowercase uppercase MakeUppercase)
+  lowercase MakeLowercase uppercase MakeUppercase selectlanguage)
 
 (logic-rules
   ((latex-modifier% 'x) (latex-modifier-0% 'x))
@@ -231,16 +244,22 @@
   begin-formula begin-equation*
   begin-math begin-displaymath begin-equation
   begin-eqnarray begin-eqnarray*
+  begin-flalign begin-flalign*
   begin-align begin-align*
   begin-multline begin-multline*
   begin-gather begin-gather*
   begin-eqsplit begin-eqsplit*)
+
+(logic-group latex-math-environment-1%
+  begin-alignat begin-alignat*)
 
 (logic-rules
   ((latex-arity% 'x 0) (latex-control% 'x))
   ((latex-arity% 'x 0) (latex-operator% 'x))
   ((latex-environment-0*% 'x) (latex-list% 'x))
   ((latex-math-environment% 'x) (latex-math-environment-0% 'x))
+  ((latex-math-environment% 'x) (latex-math-environment-1% 'x))
+  ((latex-environment-1% 'x) (latex-math-environment-1% 'x))
   ((latex-environment-0% 'x) (latex-math-environment-0% 'x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -384,26 +403,48 @@
   ((latex-arity% 'x 0) (latex-length% 'x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; To be imported as pictures
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(logic-group latex-as-pic-0%
+  begin-pspicture begin-pspicture* begin-tikzpicture)
+
+(logic-group latex-as-pic-1%
+  xymatrix)
+
+(logic-rules
+  ((latex-as-pic% 'x)       (latex-as-pic-0% 'x))
+  ((latex-as-pic% 'x)       (latex-as-pic-1% 'x))
+  ((latex-arity%  'x 0)     (latex-as-pic-0% 'x))
+  ((latex-arity%  'x 1)     (latex-as-pic-1% 'x)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; To be ignored
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (logic-group latex-ignore-0%
   allowbreak notag xspace break sloppy makeatother makeatletter relax
+  qedhere
   ignorespacesafterend ignorespaces balancecolumns)
 
 (logic-group latex-ignore-0*%
-	displaybreak allowdisplaybreaks)
+  displaybreak allowdisplaybreaks)
 
 (logic-group latex-ignore-1%
-	tag hyphenation)
+  tag hyphenation)
+
+(logic-group latex-ignore-2%
+  newdir)
 
 (logic-rules
 	((latex-ignore% 'x)       (latex-ignore-0% 'x))
 	((latex-ignore% 'x)       (latex-ignore-0*% 'x))
 	((latex-ignore% 'x)       (latex-ignore-1% 'x))
+	((latex-ignore% 'x)       (latex-ignore-2% 'x))
   ((latex-arity% 'x 0)      (latex-ignore-0% 'x))
   ((latex-arity% 'x 0)      (latex-ignore-0*% 'x))
   ((latex-arity% 'x 1)      (latex-ignore-1% 'x))
+  ((latex-arity% 'x 2)      (latex-ignore-2% 'x))
   ((latex-optional-arg% 'x) (latex-ignore-1*% 'x)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -428,6 +469,8 @@
 
 (logic-table latex-needs%
   (!verbatim "alltt")
+  (!verbatim* "alltt")
+  ("alltt" "alltt")
 
   (geometry "geometry")
   (epsfig "epsfig")
@@ -456,8 +499,8 @@
   (pod "amsmath")
   (overset "amsmath")
   (underset "amsmath")
-  (tmop "amsmath")
-  (tmmathbf "amsmath")
+  (operatorname "amsmath")
+  (boldsymbol "amsmath")
   (lleq "amsmath")
   (llleq "amsmath")
   (ggeq "amsmath")
@@ -475,6 +518,8 @@
   (xRightarrow "amsmath")
   (xLeftrightarrow "amsmath")
 
+  (proof "amsmath")
+
   (bigbox "stmaryrd")
   (bigcurlyvee "stmaryrd")
   (bigcurlywedge "stmaryrd")
@@ -489,13 +534,13 @@
   (mho "graphicx")
   (upequal "graphicx")
 
-  (tmfloat "ifthen")
-  (tmfloat "capt-of")
-  (tmfloat "calc")
+  (ifthenelse "ifthen")
+  (captionof "capt-of")
+  (widthof "calc")
   
-  (color "color")
-  (tmhlink "color")
-  (tmaction "color")
+  (color "xcolor")
+
+  (mdfsetup ("tikz" "mdframed"))
 
   (omicron "pslatex")
   (multicols "multicol")
@@ -553,6 +598,7 @@
           ((logic-in? s latex-command%) "command")
           ((logic-in? s latex-length%) "length")
           ((logic-in? s latex-ignore%) "ignore")
+          ((logic-in? s latex-as-pic%) "as-picture")
           ((logic-in? s latex-name%) "name")
           ((logic-in? s latex-counter%) "counter")
 	  ((logic-in? s latex-modifier%) "modifier")
@@ -560,6 +606,7 @@
 	  ((logic-in? s latex-operator%) "operator")
 	  ((logic-in? s latex-list%) "list")
 	  ((logic-in? s latex-math-environment%) "math-environment")
+	  ((logic-in? s latex-enunciation%) "enunciation")
 	  ((logic-in? s latex-environment%) "environment")
 	  ((logic-in? s latex-texmacs%) "texmacs")
 	  ((logic-in? s latex-symbol%) "symbol")

@@ -21,12 +21,12 @@ diff -urNad /home/rt/debian/own/texmacs/texmacs-1.0.3/plugins/axiom/src/tm_axiom
        axin=fdopen(p2[1],"w"); axout=fdopen(p1[0],"r");
 --- texmacs-1.0.7.3/plugins/axiom/progs/init-axiom.scm~	2009-11-27 03:55:20.000000000 +0900
 +++ texmacs-1.0.7.3/plugins/axiom/progs/init-axiom.scm	2010-02-17 07:35:44.000000000 +0900
-@@ -16,7 +16,7 @@
-   (lazy-input-converter (axiom-input) axiom))
+@@ -12,7 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
  
  (plugin-configure axiom
 -  (:require (url-exists-in-path? "AXIOMsys"))
 +  (:require (url-exists-in-path? "axiom"))
-   (:initialize (axiom-initialize))
    (:launch "tm_axiom")
    (:session "Axiom"))
+ 

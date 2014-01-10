@@ -87,6 +87,41 @@
       (and (compound-tree? x) (in? (tree-label x) l))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Searching for certain subtrees
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-public (tm-find t pred?)
+  "Find first subtree which matches predicate."
+  (cond ((pred? t) t)
+        ((tm-atomic? t) #f)
+        (else (list-find (tm-children t) (cut tm-find <> pred?)))))
+
+(define-public (tm-search t pred?)
+  "Search list of subtrees which match a predicate."
+  (cond ((pred? t) (list t))
+        ((tm-atomic? t) (list))
+        (else (append-map (cut tm-search <> pred?) (tm-children t)))))
+
+(define-public (tm-find-tag t tag)
+  (tm-find t (cut tm-is? <> tag)))
+
+(define-public (tm-search-tag t tag)
+  (tm-search t (cut tm-is? <> tag)))
+
+(define (tm-replace-sub t what? by)
+  (cond ((what? t) (by t))
+        ((tm-atomic? t) t)
+        (else `(,(tm-car t)
+                ,@(map (cut tm-replace-sub <> what? by) (tm-cdr t))))))
+
+(define-public (tm-replace t what by)
+  (cond ((not (procedure? what))
+         (tm-replace t (lambda (x) (tm-equal? x what)) by))
+        ((not (procedure? by))
+         (tm-replace t what (lambda (x) by)))
+        (else (tm-replace-sub t what by))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; TeXmacs lengths
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

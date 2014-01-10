@@ -33,7 +33,7 @@
 (define (notify-language var val)
   (set-output-language val)
   (if (and (current-view) (== (buffer-tree) (stree->tree '(document ""))))
-      (init-language val))
+      (set-document-language val))
   (cond ((or (== val "bulgarian") (== val "russian") (== val "ukrainian"))
          (notify-preference "cyrillic input method"))))
 
@@ -48,6 +48,9 @@
         ((== val "prompt on scripts") (set-script-status 1))
         ((== val "accept all scripts") (set-script-status 2))))
 
+(define (notify-latex-command var val)
+  (set-latex-command val))
+
 (define (notify-bibtex-command var val)
   (set-bibtex-command val))
 
@@ -56,6 +59,9 @@
   ;; but the fix below does not work
   (if (current-view) (notify-change 1)))
 
+(define (notify-new-fonts var val)
+  (set-new-fonts (== val "on")))
+
 (define (notify-fast-environments var val)
   (set-fast-environments (== val "on")))
 
@@ -63,6 +69,7 @@
   ("profile" "beginner" (lambda args (noop)))
   ("look and feel" "default" notify-look-and-feel)
   ("detailed menus" "detailed" noop)
+  ("complex actions" "popups" noop)
   ("interactive questions" (get-default-interactive-questions) noop)
   ("language" (get-locale-language) notify-language)
   ("fast environments" "on" notify-fast-environments)
@@ -81,6 +88,7 @@
   ("manual zealous invisible correct" "off" (lambda args (noop)))
   ("manual homoglyph correct" "on" (lambda args (noop)))
   ("security" "prompt on scripts" notify-security)
+  ("latex command" "pdflatex" notify-latex-command)
   ("bibtex command" "bibtex" notify-bibtex-command)
   ("scripting language" "none" notify-scripting-language)
   ("debugging tool" "off" notify-tool)
@@ -89,8 +97,8 @@
   ("presentation tool" "off" notify-tool)
   ("source tool" "off" notify-tool)
   ("versioning tool" "off" notify-tool)
-  ("remote connections" "off" notify-tool)
-  ("experimental alpha" "off" notify-tool))
+  ("experimental alpha" "on" notify-tool)
+  ("new style fonts" "off" notify-new-fonts))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Properties of some built-in routines
@@ -133,10 +141,11 @@
         (lambda (answ)
           (when answ (buffer-close (current-buffer)))))))
 
-(tm-define (safely-kill-window)
-  (if (<= (windows-number) 1)
-      (safely-quit-TeXmacs)
-      (kill-window)))
+(tm-define (safely-kill-window . opt-name)
+  (with name (if (null? opt-name) (current-window) (car opt-name))
+    (if (<= (windows-number) 1)
+        (safely-quit-TeXmacs)
+        (kill-window name))))
 
 (tm-define (safely-quit-TeXmacs)
   (if (not (buffers-modified?)) (quit-TeXmacs)

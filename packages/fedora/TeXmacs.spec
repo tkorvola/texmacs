@@ -1,5 +1,5 @@
 Name: TeXmacs
-Version: 1.0.7.18
+Version: 1.99.1
 Release: 1%{?dist}
 Summary: A structured wysiwyg scientific text editor
 

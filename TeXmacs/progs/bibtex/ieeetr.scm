@@ -28,7 +28,7 @@
 (tm-define (bib-format-editor x)
   (:mode bib-ieeetr?)
   (with a (bib-field x "editor")
-    (if (bib-null? a) ""
+    (if (or (bib-null? a) (nlist? a)) ""
 	(if (equal? (length a) 2)
 	    `(concat ,(bib-format-names a) ", ed.")
 	    `(concat ,(bib-format-names a) ", eds.")))))
@@ -58,8 +58,7 @@
 	      `(concat "no." ,sep ,n ,series)))
 	"")))
 
-(tm-define (bib-format-edition x)
-  (:mode bib-ieeetr?)
+(define (bib-format-edition x)
   (with e (bib-field x "edition")
     (if (bib-null? e) ""
 	`(concat ,e " ed."))))
@@ -74,8 +73,7 @@
 	    `(concat ,(bib-translate "in ") (with "font-shape" "italic" ,b)
 		     " (" ,(bib-format-editor x) ")")))))
 
-(tm-define (bib-format-address-publisher x)
-  (:mode bib-ieeetr?)
+(define (bib-format-address-publisher x)
   (let* ((a (bib-field x "address"))
 	 (p (bib-field x "publisher")))
     (if (bib-null? a) p
@@ -86,7 +84,7 @@
   (:mode bib-ieeetr?)
   (with p (bib-field x "pages")
     (cond
-      ((bib-null? p) "")
+      ((or (bib-null? p) (nlist? p)) "")
       ((== (length p) 1) "")
       ((== (length p) 2) `(concat "p. " ,(list-ref p 1)))
       (else `(concat "p. " ,(list-ref p 1) "--" ,(list-ref p 2))))))

@@ -24,10 +24,10 @@
 enum slot_id {
   SLOT_IDENTIFIER,
   SLOT_WINDOW,
-  SLOT_RENDERER,
   SLOT_VISIBILITY,
   SLOT_FULL_SCREEN,
   SLOT_NAME,
+  SLOT_MODIFIED,
   SLOT_SIZE,
   SLOT_POSITION,
   SLOT_UPDATE,
@@ -39,6 +39,7 @@ enum slot_id {
   SLOT_MOUSE_POINTER,
   SLOT_INVALIDATE,
   SLOT_INVALIDATE_ALL,
+  SLOT_INVALID,
   SLOT_REPAINT,
   SLOT_DELAYED_MESSAGE,
   SLOT_DESTROY,
@@ -248,12 +249,6 @@ get_window (widget w) {
   return read (w, SLOT_WINDOW);
 }
 
-inline renderer
-get_renderer (widget w) {
-  // get renderer associated to widget (or NULL if the widget is not attached)
-  return query<renderer> (w, SLOT_RENDERER);
-}
-
 inline void
 set_visibility (widget w, bool flag) {
   // map or unmap a window widget
@@ -270,6 +265,12 @@ inline void
 set_name (widget w, string s) {
   // set the name of a widget (usually a window)
   send<string> (w, SLOT_NAME, s);
+}
+
+inline void
+set_modified (widget w, bool flag) {
+  // set the modified flag for a widget (usually a window)
+  send<bool> (w, SLOT_MODIFIED, flag);
 }
 
 inline void
@@ -319,11 +320,11 @@ send_update (widget w) {
 }
 
 inline void
-send_refresh (widget w) {
+send_refresh (widget w, string kind) {
   // this message is issued if the contents of one of the dynamic
   // subwidgets (as constructed using refresh_widget) of w
   // may have changed and needs to be recomputed
-  send (w, SLOT_REFRESH);
+  send<string> (w, SLOT_REFRESH, kind);
 }
 
 inline void
@@ -395,11 +396,18 @@ send_invalidate (widget w, SI x1, SI y1, SI x2, SI y2) {
   send<SI,SI,SI,SI> (w, SLOT_INVALIDATE, x1, y1, x2, y2);
 }
 
+inline bool
+query_invalid (widget w) {
+  // does this widget has invalid regions
+  return query<bool> (w, SLOT_INVALID);
+}
+
+
 inline void
-send_repaint (widget w, SI x1, SI y1, SI x2, SI y2) {
+send_repaint (widget w, renderer ren, SI x1, SI y1, SI x2, SI y2) {
   // request widget to repaint a region;
   // the region is specified w.r.t. the top left corner of w
-  send<SI,SI,SI,SI> (w, SLOT_REPAINT, x1, y1, x2, y2);
+  send<renderer,SI,SI,SI,SI> (w, SLOT_REPAINT, ren, x1, y1, x2, y2);
 }
 
 inline void

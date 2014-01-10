@@ -1,3 +1,13 @@
+texmacs (1:1.99.1-1) experimental; urgency=low
+
+  * New upstream release
+  * Stopped to apply 01_american.patch, 05_fixRd.patch and 09_ipa.patch
+  * Updated control file (migrated to guile-1.8 even on ia64).
+    (Closes: #731787)
+  * Removed fonts which would be non-distributable.  (Closes: #711383)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Fri, 10 Jan 2014 12:23:58 +0900
+
 texmacs (1:1.0.7.18-1) unstable; urgency=low
 
   * New Upstream Release.

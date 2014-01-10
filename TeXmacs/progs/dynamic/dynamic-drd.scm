@@ -34,6 +34,9 @@
      (define-group unfolded-tag ,unfolded)
      (define-alternate ,folded ,unfolded)))
 
+(define-toggle picture-mixed source-mixed)
+(define-toggle folded-subsession unfolded-subsession)
+
 (define-fold folded unfolded)
 (define-fold folded-plain unfolded-plain)
 (define-fold folded-std unfolded-std)
@@ -69,6 +72,9 @@
 
 ;; switches
 
+(define-group variant-tag (unroll-tag))
+(define-group similar-tag (unroll-tag))
+
 (define-group switch-tag
   (alternative-tag) (unroll-tag) (expanded-tag))
 
@@ -82,15 +88,35 @@
   switch screens)
 
 (define-group unroll-tag
-  unroll)
+  unroll unroll-compressed unroll-phantoms unroll-greyed)
 
 (define-group expanded-tag
   expanded slides)
 
-;; ornaments
+;; overlays
 
-(define-group ornament-tag
-  manila-paper rough-paper ridged-paper pine granite metal)
+(define-group variant-tag
+  (overlays-tag) (unary-overlay-tag) (binary-overlay-tag))
 
-(define-group variant-tag (ornament-tag))
-(define-group similar-tag (ornament-tag))
+(define-group similar-tag
+  (overlays-tag) (unary-overlay-tag) (binary-overlay-tag))
+
+(define-group overlays-tag
+  overlays overlays-compressed overlays-phantoms overlays-greyed)
+
+(define-group overlay-tag
+  (unary-overlay-tag) (binary-overlay-tag))
+
+(define-group unary-overlay-tag
+  overlay-from overlay-until overlay-this overlay-other)
+
+(define-group binary-overlay-tag
+  alternate-from alternate-until alternate-this alternate-other)
+
+;; hidden content
+
+(define-group variant-tag (hidden-tag))
+(define-group similar-tag (hidden-tag))
+
+(define-group hidden-tag
+  hidden-deleted hidden-invisible hidden-greyed)

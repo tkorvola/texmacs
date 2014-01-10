@@ -17,6 +17,8 @@
 #include "font.hpp" // for the definition of font
 #include "rgb_colors.hpp"
 #include "iterator.hpp"
+#include "convert.hpp"
+#include "file.hpp"
 #include <string.h>
 
 /******************************************************************************
@@ -140,30 +142,104 @@ color	light_grey = rgb_color (208, 208, 208);
 color	grey       = rgb_color (184, 184, 184);
 color	dark_grey  = rgb_color (112, 112, 112);
 
+/******************************************************************************
+* Named colors
+******************************************************************************/
+
+color
+cmyk_color (unsigned int c, unsigned int m, unsigned int y, unsigned int k) {
+  double c_= c, m_= m, y_= y, k_= k;
+  unsigned int r, g, b;
+  c_= k_ + c_*(1 - k_/255);
+  m_= k_ + m_*(1 - k_/255);
+  y_= k_ + y_*(1 - k_/255);
+
+  r= round (255 - c_);
+  g= round (255 - m_);
+  b= round (255 - y_);
+  return rgb_color (r, g, b);
+}
+
+static void
+populates_colorhash_from_dictionary (string file_name, colorhash ch) {
+  if (DEBUG_STD) debug_convert << "Loading colors " << file_name << LF;
+  string file, name;
+  color col;
+  file_name = file_name * ".scm";
+  if (load_string (url ("$TEXMACS_PATH/langs/colors", file_name),
+        file, false)) {
+    convert_error << "Couldn't open encoding dictionary " << file_name << LF;
+    return;
+  }
+  tree t = block_to_scheme_tree (file);
+  if (!is_tuple (t)) {
+    convert_error << "Malformed encoding dictionary " << file_name << LF;
+    return;
+  }
+  for (int i=0; i<N(t); i++) {
+    if (is_func (t[i], TUPLE, 2) && is_atomic (t[i][0])
+        && is_func (t[i][1], TUPLE, 3)
+        && is_atomic (t[i][1][0])
+        && is_atomic (t[i][1][1])
+        && is_atomic (t[i][1][2])) {
+      col= rgb_color (as_int (t[i][1][0]),
+                      as_int (t[i][1][1]),
+                      as_int (t[i][1][2]));
+    }
+    else if (is_func (t[i], TUPLE, 2) && is_atomic (t[i][0])
+        && is_func (t[i][1], TUPLE, 4)
+        && is_atomic (t[i][1][0])
+        && is_atomic (t[i][1][1])
+        && is_atomic (t[i][1][2])
+        && is_atomic (t[i][1][3])) {
+      col= cmyk_color (as_int (t[i][1][0]),
+                       as_int (t[i][1][1]),
+                       as_int (t[i][1][2]),
+                       as_int (t[i][1][3]));
+    }
+    else continue;
+    name= as_string (t[i][0]);
+    if (name[0] == '"')         name= name (1, N(name));
+    if (name[N(name)-1] == '"') name= name (0, N(name)-1);
+    if (DEBUG_STD && ch->contains (name) && ch [name] != col) {
+      debug_convert << "Redefined color " << name << LF
+                    << get_named_color (ch [name]) << " replaced by "
+                    << get_named_color (col) << LF;
+    }
+    ch (name)= col;
+  }
+}
+
 static color
 named_color_bis (string s) {
-  if ((N(s) == 4) && (s[0]=='#')) {
-    int r= 17 * from_hexadecimal (s (1, 2));
-    int g= 17 * from_hexadecimal (s (2, 3));
-    int b= 17 * from_hexadecimal (s (3, 4));
-    return rgb_color (r, g, b);
+  if (N(s) > 0 && s[0] == '#') {
+    if (N(s) == 4) {
+      int r= 17 * from_hexadecimal (s (1, 2));
+      int g= 17 * from_hexadecimal (s (2, 3));
+      int b= 17 * from_hexadecimal (s (3, 4));
+      return rgb_color (r, g, b);
+    }
+    else if (N(s) == 5) {
+      int r= 17 * from_hexadecimal (s (1, 2));
+      int g= 17 * from_hexadecimal (s (2, 3));
+      int b= 17 * from_hexadecimal (s (3, 4));
+      int a= 17 * from_hexadecimal (s (4, 5));
+      return rgb_color (r, g, b, a);
+    }
+    else if (N(s) == 7) {
+      int r= from_hexadecimal (s (1, 3));
+      int g= from_hexadecimal (s (3, 5));
+      int b= from_hexadecimal (s (5, 7));
+      return rgb_color (r, g, b);
+    }
+    else if (N(s) == 9) {
+      int r= from_hexadecimal (s (1, 3));
+      int g= from_hexadecimal (s (3, 5));
+      int b= from_hexadecimal (s (5, 7));
+      int a= from_hexadecimal (s (7, 9));
+      return rgb_color (r, g, b, a);
+    }
   }
-  if ((N(s) == 7) && (s[0]=='#')) {
-    int r= from_hexadecimal (s (1, 3));
-    int g= from_hexadecimal (s (3, 5));
-    int b= from_hexadecimal (s (5, 7));
-    return rgb_color (r, g, b);
-  }
-#ifdef REDUCED_COLORMAP
-  unsigned int depth= 8;
-#else
-#ifdef MEDIUM_COLORMAP
-  unsigned int depth= 16;
-#else
-  unsigned int depth= 24;
-#endif
-#endif
-  int pastel= (depth>=16? 223: 191);
   
   if ((N(s) > 4) && (s (1,4) == "gray") && (is_numeric (s (5, N(s))))) {
     int level, i=5;
@@ -173,45 +249,28 @@ named_color_bis (string s) {
     }
   }
 	
-  if (s == "black")          return black;
-  if (s == "white")          return white;
-  if (s == "grey")           return grey;
-  if (s == "red")            return red;
-  if (s == "blue")           return blue;
-  if (s == "yellow")         return yellow;
-  if (s == "green")          return green;
-  if (s == "magenta")        return magenta;
-  if (s == "cyan")           return rgb_color (0, 255, 255);
-  if (s == "orange")         return orange;
-  if (s == "brown")          return brown;
-  if (s == "pink")           return pink;
-  if (s == "broken white")   return rgb_color (255, 255, pastel);
-  if (s == "light grey")     return light_grey;
-  if (s == "darker grey")    return rgb_color (64, 64, 64);
-  if (s == "dark grey")      return dark_grey;
-  if (s == "dark red")       return rgb_color (128, 0, 0);
-  if (s == "dark blue")      return rgb_color (0, 0, 128);
-  if (s == "dark yellow")    return rgb_color (128, 128, 0);
-  if (s == "dark green")     return rgb_color (0, 128, 0);
-  if (s == "dark magenta")   return rgb_color (128, 0, 128);
-  if (s == "dark cyan")      return rgb_color (0, 128, 128);
-  if (s == "dark orange")    return rgb_color (128, 64, 0);
-  if (s == "dark brown")     return rgb_color (64, 16, 0);
-  if (s == "pastel grey")    return rgb_color (pastel, pastel, pastel);
-  if (s == "pastel red")     return rgb_color (255, pastel, pastel);
-  if (s == "pastel blue")    return rgb_color (pastel, pastel, 255);
-  if (s == "pastel yellow")  return rgb_color (255, 255, pastel);
-  if (s == "pastel green")   return rgb_color (pastel, 255, pastel);
-  if (s == "pastel magenta") return rgb_color (255, pastel, 255);
-  if (s == "pastel cyan")    return rgb_color (pastel, 255, 255);
-  if (s == "pastel orange")  return rgb_color (255, pastel, 2*pastel-255);
-  if (s == "pastel brown")   return rgb_color (pastel, 2*pastel-255, 2*pastel-255);
+  if (N(base_ch) == 0)
+    populates_colorhash_from_dictionary ("base", base_ch);
+  if (N(dvips_ch) == 0)
+    populates_colorhash_from_dictionary ("dvips-named", dvips_ch);
+  if (N(x11_ch) == 0)
+    populates_colorhash_from_dictionary ("x11-named", x11_ch);
+  if (N(html_ch) == 0)
+    populates_colorhash_from_dictionary ("html-named", html_ch);
+
+  if (base_ch ->contains (s)) return base_color  (s);
+  if (html_ch ->contains (s)) return html_color  (s);
+  if (x11_ch  ->contains (s)) return x11_color   (s);
+  if (dvips_ch->contains (s)) return dvips_color (s);
+
   return black;
 }
 
 color
 named_color (string s, int a) {
+  //cout << "Get " << s << ", " << a << "\n";
   color c= named_color_bis (s);
+  a= (a * (c >> 24)) / 255;
   return (a << 24) + (c & 0xffffff);
 }
 
@@ -219,17 +278,24 @@ string
 get_named_color (color c) {
   int r, g, b, a;
   get_rgb_color (c, r, g, b, a);
-  return "#" *
-    as_hexadecimal (r, 2) *
-    as_hexadecimal (g, 2) *
-    as_hexadecimal (b, 2);
+  if (a == 255)
+    return "#" *
+      as_hexadecimal (r, 2) *
+      as_hexadecimal (g, 2) *
+      as_hexadecimal (b, 2);
+  else
+    return "#" *
+      as_hexadecimal (r, 2) *
+      as_hexadecimal (g, 2) *
+      as_hexadecimal (b, 2) *
+      as_hexadecimal (a, 2);
 }
 
 #define RGBCOLOR(r,g,b) rgb_color(r,g,b)
 
 color
 xpm_to_color (string s) {
-  if (s == "none") return RGBCOLOR(100,100,100);
+  if (s == "none") return rgb_color (100, 100, 100, 0);
   if ((N(s) == 4) && (s[0]=='#')) {
     int r= 17 * from_hexadecimal (s (1, 2));
     int g= 17 * from_hexadecimal (s (2, 3));
@@ -248,50 +314,27 @@ xpm_to_color (string s) {
     int b= from_hexadecimal (s (9, 13));
     return RGBCOLOR(r,g,b);
   }
-  char *name = as_charp(s);
-  for(int i = 0; i<RGBColorsSize; i++) {
-    if (strcmp(name,RGBColors[i].name)==0) {
-      tm_delete_array (name);
-      return RGBCOLOR(RGBColors[i].r,RGBColors[i].g,RGBColors[i].b);
+  {
+    c_string name (s);
+    for(int i=0; i<RGBColorsSize; i++) {
+      if (strcmp(name,RGBColors[i].name)==0) {
+        return RGBCOLOR(RGBColors[i].r,RGBColors[i].g,RGBColors[i].b);
+      }
     }
   }
-  tm_delete_array (name);
   return RGBCOLOR (0, 0, 0);
 }
 
 #undef RGBCOLOR
-
-
 
 /******************************************************************************
 * Conversion between window and postscript coordinates
 ******************************************************************************/
 
 void
-basic_renderer_rep::encode (SI& x, SI& y) {
-	x= (x*pixel) - ox;
-	y= ((-y)*pixel) - oy;
-}
-
-void
-basic_renderer_rep::decode (SI& x, SI& y) {
-	x += ox; y += oy;
-	if (x>=0) x= x/pixel; else x= (x-pixel+1)/pixel;
-	if (y>=0) y= -(y/pixel); else y= -((y-pixel+1)/pixel);
-}
-
-/*****************************************************************************/
-
-void
 basic_renderer_rep::get_extents (int& w2, int& h2) {
-	w2 = w; h2 = h;
+  w2 = w; h2 = h;
 }
-
-bool
-basic_renderer_rep::interrupted (bool check) {
-	return check_event (check? INTERRUPT_EVENT: INTERRUPTED_EVENT);
-}
-
 
 void basic_renderer_rep::begin (void* handle) { 
   (void) handle; 
@@ -313,31 +356,38 @@ basic_renderer_rep::get_rgb (color col, int& r, int& g, int& b, int& a) {
   get_rgb_color (col, r, g, b, a);
 }
 
-color
-basic_renderer_rep::get_color () {
-  return cur_fg;
+pencil
+basic_renderer_rep::get_pencil () {
+  return pen;
 }
 
-#if 0
-color
-basic_renderer_rep::get_color (string s) {
-  return named_color (s);
+brush
+basic_renderer_rep::get_brush () {
+  return fg_brush;
 }
-#endif
 
-color
+brush
 basic_renderer_rep::get_background () {
-  return cur_bg;
+  return bg_brush;
 }
 
 void
-basic_renderer_rep::set_color (color c) {
-  cur_fg= c;
+basic_renderer_rep::set_pencil (pencil p) {
+  ASSERT (!is_nil (p), "concrete pencil expected");
+  pen= p;
 }
 
 void
-basic_renderer_rep::set_background (color c) {
-  cur_bg= c;
+basic_renderer_rep::set_brush (brush b) {
+  ASSERT (!is_nil (b), "concrete brush expected");
+  fg_brush= b;
+  pen= pencil (b);
+}
+
+void
+basic_renderer_rep::set_background (brush b) {
+  ASSERT (!is_nil (b), "concrete brush expected");
+  bg_brush= b;
 }
 
 
@@ -356,112 +406,48 @@ basic_renderer_rep::fetch (SI x1, SI y1, SI x2, SI y2,
 {
   (void) x1; (void) y1; (void) x2; (void) y2; (void) dev; (void) x; (void) y; 
   if (DEBUG_EVENTS)
-    cout << "REN fetch (" << x1 << "," << x2 << "," << y1 << "," << y2
-	 << ", dev ," << x << "," << y << ")\n";
+    debug_events << "REN fetch (" << x1 << "," << x2 << "," << y1 << "," << y2
+                 << ", dev ," << x << "," << y << ")\n";
 }
 
 void
 basic_renderer_rep::new_shadow (renderer& dev) {
   dev = this; 
-  if (DEBUG_EVENTS) cout << "REN new_shadow\n";
+  if (DEBUG_EVENTS) debug_events << "REN new_shadow\n";
 }
 
 void
 basic_renderer_rep::delete_shadow (renderer& dev) { dev= NULL; 
-  if (DEBUG_EVENTS) cout << "REN delete_shadow\n";
+  if (DEBUG_EVENTS) debug_events << "REN delete_shadow\n";
 }
 
 void
 basic_renderer_rep::get_shadow (renderer dev, SI x1, SI y1, SI x2, SI y2) {
   (void) x1; (void) y1; (void) x2; (void) y2; (void) dev; 
   if (DEBUG_EVENTS)
-    cout << "REN get_shadow (" << x1 << "," << x2
-	 << "," << y1 << "," << y2 << ", dev )\n";
+    debug_events << "REN get_shadow (" << x1 << "," << x2
+                 << "," << y1 << "," << y2 << ", dev )\n";
 }
 
 void
 basic_renderer_rep::put_shadow (renderer dev, SI x1, SI y1, SI x2, SI y2) {
   (void) x1; (void) y1; (void) x2; (void) y2; (void) dev; 
   if (DEBUG_EVENTS)
-    cout << "REN put_shadow (dev, " << x1 << "," << x2
-	 << "," << y1 << "," << y2 << ")\n";
+    debug_events << "REN put_shadow (dev, " << x1 << "," << x2
+                 << "," << y1 << "," << y2 << ")\n";
 }
 
 void
 basic_renderer_rep::apply_shadow (SI x1, SI y1, SI x2, SI y2) {
   (void) x1; (void) y1; (void) x2; (void) y2; 
   if (DEBUG_EVENTS)
-    cout << "REN apply_shadow (" << x1 << "," << x2
-	 << "," << y1 << "," << y2 << ")\n";
+    debug_events << "REN apply_shadow (" << x1 << "," << x2
+                 << "," << y1 << "," << y2 << ")\n";
 }
 
-/******************************************************************************
-* Image cache
-******************************************************************************/
-
-static time_t cache_image_last_gc = 0;
-static int    cache_image_tot_size= 0;
-static int    cache_image_max_size= 10000;
-static hashmap<tree,cache_image_element> cache_image;
-
-// to inform texmacs about image sizes we need to fill this structure
-// see System/Files/image_files.cpp
-
-extern hashmap<tree,string> ps_bbox; 
-
-void basic_renderer_rep::image_auto_gc () {
-  time_t time= texmacs_time ();
-  if (time-cache_image_last_gc <= 300000) return;
-  cache_image_last_gc= time;
-  if (DEBUG_AUTO)
-    cout << "TeXmacs] Launching garbage collection for unused pictures\n";
-  
-  iterator<tree> it= iterate (cache_image);
-  while (it->busy()) {
-    tree lookup= it->next();
-    cache_image_element ci = cache_image [lookup];
-    time_t diff= time- ci->time;
-    int fact= ci->nr;
-    fact= fact * fact * fact;
-    if ((ci->w * ci->h) < 400) fact= fact * 5;
-    if ((ci->w * ci->h)  < 6400) fact= fact * 5;
-    if (diff > 60000*fact) {
-      cache_image->reset (lookup);
-      ps_bbox->reset (lookup[0]);
-    }
-  }
+bool
+gui_interrupted (bool check) {
+  return check_event (check? INTERRUPT_EVENT: INTERRUPTED_EVENT);
 }
 
-void basic_renderer_rep::image_gc (string name) {
-  (void) name;
-  cache_image_last_gc= texmacs_time ();
-  iterator<tree> it= iterate (cache_image);
-  while (it->busy()) {
-    tree lookup= it->next();
-    if (!is_ramdisc (as_url (lookup[0]))) {
-      cache_image_element ci = cache_image [lookup];
-      cache_image->reset (lookup);
-      ps_bbox->reset (lookup[0]);
-    }
-  }
-}
-
-cache_image_element 
-basic_renderer_rep::get_image_cache (tree lookup) {
-  if (cache_image->contains (lookup)) return cache_image [lookup];
-  return cache_image_element();
-}
-
-void 
-basic_renderer_rep::set_image_cache (tree lookup, cache_image_element ci)  {
-  if (N(cache_image) == 0) cache_image_last_gc= texmacs_time ();
-
-  cache_image      (lookup)= ci;
-  cache_image_tot_size += (ci->w)*(ci->h);
-  if (cache_image_tot_size > cache_image_max_size) {
-    image_auto_gc ();
-    if (cache_image_tot_size > cache_image_max_size)
-      cache_image_max_size= cache_image_tot_size << 1;
-  }
-}
 #endif

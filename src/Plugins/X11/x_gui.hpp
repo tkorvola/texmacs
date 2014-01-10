@@ -120,8 +120,6 @@ public:
   hashmap<x_character,pointer> color_scale;       // for anti-aliasing
   hashmap<x_character,pointer> character_bitmap;  // bitmaps of all characters
   hashmap<x_character,pointer> character_pixmap;  // pixmaps of all characters
-  hashmap<string,int>          xpm_bitmap;        // bitmaps of all xpms
-  hashmap<string,int>          xpm_pixmap;        // pixmaps of all xpms
   hashmap<int,string>          lower_key;
   hashmap<int,string>          upper_key;
 
@@ -180,8 +178,6 @@ public:
   void   show_help_balloon (widget wid, SI x, SI y);
   void   map_balloon ();
   void   unmap_balloon ();
-  void   image_auto_gc ();
-  void   image_gc (string name);
   void   set_mouse_pointer (widget w, string name);
   void   set_mouse_pointer (widget w, string curs_name, string mask_name);
   void   show_wait_indicator (widget w, string message, string arg);

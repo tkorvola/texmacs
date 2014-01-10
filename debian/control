@@ -3,7 +3,7 @@ Section: editors
 Priority: optional
 Maintainer: Atsuhito KOHDA <kohda@debian.org>
 Homepage: http://www.texmacs.org
-Build-Depends: debhelper (>= 7.0), cdbs (>= 0.4), quilt, guile-1.8-dev [!ia64], guile-1.6-dev [ia64], libxt-dev, libx11-dev, x11proto-core-dev, libltdl-dev | libltdl7-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick, ghostscript, libqt4-dev
+Build-Depends: debhelper (>= 7.0), cdbs (>= 0.4), quilt, guile-1.8-dev, libxt-dev, libx11-dev, x11proto-core-dev, libltdl-dev | libltdl7-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick, ghostscript, libqt4-dev
 Standards-Version: 3.9.1
 
 Package: texmacs
@@ -32,7 +32,7 @@ Description: WYSIWYG mathematical text editor using TeX fonts
 
 Package: texmacs-common
 Architecture: all
-Depends: ${misc:Depends}, gnome-icon-theme
+Depends: ${misc:Depends}, gnome-icon-theme, texlive-base, texlive-fonts-recommended, texlive-math-extra, texlive-fonts-extra
 Recommends: texmacs (= ${source:Version})
 Replaces: texmacs (<= 1.0.3-4), texmacs-extra-fonts
 Conflicts: texmacs-extra-fonts

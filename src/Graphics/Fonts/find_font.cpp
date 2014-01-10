@@ -218,18 +218,30 @@ find_magnified_font (tree t, double zoom) {
 ******************************************************************************/
 
 font
-find_font (string family, string fn_class,
+find_font (string family, string variant,
 	   string series, string shape, int sz, int dpi)
 {
   string s=
-    family * "-" * fn_class * "-" *
+    family * "-" * variant * "-" *
     series * "-" * shape * "-" *
     as_string (sz) * "-" * as_string (dpi);
   if (font::instances->contains (s)) return font (s);
 
+  string family2= family;
+  if (family == "sys-chinese") family2= default_chinese_font_name ();
+  if (family == "sys-japanese") family2= default_japanese_font_name ();
+  if (family == "sys-korean") family2= default_korean_font_name ();
+  if (family2 != family) {
+    font fn= find_font (family2, variant, series, shape, sz, dpi);
+    if (!is_nil (fn)) {
+      font::instances (s)= (pointer) fn.rep;
+      return fn;
+    }
+  }
+
   tree t1 (TUPLE, 6);
   t1[0]= family;
-  t1[1]= fn_class;
+  t1[1]= variant;
   t1[2]= series; t1[3]= shape;
   t1[4]= as_string (sz); t1[5]= as_string (dpi);
   font fn= find_font (t1);
@@ -240,7 +252,7 @@ find_font (string family, string fn_class,
 
   tree t2 (TUPLE, 5);
   t2[0]= family;
-  t2[1]= fn_class; t2[2]= series;
+  t2[1]= variant; t2[2]= series;
   t2[3]= as_string (sz); t2[4]= as_string (dpi);
   fn= find_font (t2);
   if (!is_nil (fn)) {
@@ -250,7 +262,7 @@ find_font (string family, string fn_class,
 
   tree t3 (TUPLE, 4);
   t3[0]= family;
-  t3[1]= fn_class; t3[2]= as_string (sz); t3[3]= as_string (dpi);
+  t3[1]= variant; t3[2]= as_string (sz); t3[3]= as_string (dpi);
   fn= find_font (t3);
   if (!is_nil (fn)) {
     font::instances (s)= (pointer) fn.rep;

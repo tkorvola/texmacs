@@ -73,7 +73,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
    ("Finnish"
     (begin
       (init-language "finnish")
-@@ -472,6 +472,7 @@
+@@ -475,6 +475,7 @@
        (-> "Language"
  	  ("Default" (init-default "language"))
  	  ---
@@ -81,7 +81,7 @@ diff -ru texmacs-1.0.6.14~/TeXmacs/progs/generic/document-menu.scm texmacs-1.0.6
  	  ("British" (init-language "british"))
  	  ("Bulgarian" (init-language "bulgarian"))
  	  (when (supports-chinese?)
-@@ -479,7 +480,6 @@
+@@ -482,7 +483,6 @@
  	  ("Czech" (init-language "czech"))
  	  ("Danish" (init-language "danish"))
  	  ("Dutch" (init-language "dutch"))

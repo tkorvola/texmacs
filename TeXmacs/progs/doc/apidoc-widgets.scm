@@ -1,3 +1,4 @@
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; MODULE      : apidoc-widgets.scm
@@ -81,15 +82,13 @@
   (cond ((== where "scheme")
          (menu-dynamic
            (resize ("300px" "600px" "9999px") ("200px" "300px" "9999px")
-             (texmacs-input ($doc-explain-scm key) 
-                            '(style "tmdoc") (noop) #f))))
+             (texmacs-input ($doc-explain-scm key) '(style "tmdoc") #f))))
         ((== where "macros")
          (menu-dynamic
            (resize ("300px" "600px" "9999px") ("200px" "300px" "9999px")
-             (texmacs-input ($doc-explain-macro key)
-                            '(style "tmdoc") (noop) #f))))
+             (texmacs-input ($doc-explain-macro key) '(style "tmdoc") #f))))
         (else
-          (menu-dynamic ("ERROR: unknow documentation set" (help-win-hide))))))
+          (menu-dynamic ("ERROR: unknown documentation set" (help-win-hide))))))
 
 (tm-define (help-window where key)
   (:synopsis "Display the help window for @key in the @where documentation")
@@ -141,7 +140,7 @@
 
 (tm-widget (symbol-doc-widget)
   (resize ("200px" "400px" "9000px") ("100px" "200px" "3000px")
-    (texmacs-input ($doc-explain-scm mw-symbol) '(style "tmdoc") (noop) #f)))
+    (texmacs-input ($doc-explain-scm mw-symbol) '(style "tmdoc") #f)))
 
 (tm-widget (symbol-doc-buttons)
  (explicit-buttons >>
@@ -174,7 +173,7 @@
      ;        (vertical size is still set to min!)
      (resize ("200px" "300px" "4000px") ("300px" "500px" "4000px")
        (link module-list-widget))
-       (refresh module-symbols-widget))))
+       (refresh module-symbols-widget auto))))
 
 (tm-define (open-module-browser)
   (set! mw-module "")
@@ -200,8 +199,7 @@
                       clw-string
                       clw-string-filter))
    (explicit-buttons
-    ("See documentation" 
-     (doc-check-cache-do (lambda () (help-window "scheme" clw-string)))))))
+    ("See documentation" (help-window "scheme" clw-string)))))
 
 (tm-define (open-symbol-browser)
   (set! clw-string "")

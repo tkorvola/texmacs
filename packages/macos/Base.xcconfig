@@ -2,7 +2,7 @@
 
 TM_CXXWARNING = -Wall -Wno-return-type
 TM_CXXTEMPLATE = 
-TM_CXXOPTIMIZE =  -fno-rtti -fno-exceptions
+TM_CXXOPTIMIZE = -O3 -fexpensive-optimizations -fno-rtti
 TM_CXXDEBUG =  
 TM_CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG)  
 TM_CPPFLAGS =  
@@ -16,6 +16,9 @@ TM_CXXIMLIB2 =
 TM_CXXFREETYPE =  -I/home/vdhoeven/local/include/freetype2 -I/home/vdhoeven/local/include
 TM_CXXICONV = 
 TM_CXXGUILE = -I/usr/local/guile-1.6.4/include
+TM_CXXSPARKLE = 
+TM_CXXPDF = 
+
 TM_LD = g++
 TM_LDFLAGS =  
 TM_LDSTATIC = -Wl,-Bstatic
@@ -32,6 +35,8 @@ TM_LDIMLIB2 =
 TM_LDFREETYPE =  -L/home/vdhoeven/local/lib -lfreetype -lz -lbz2
 TM_LDICONV = 
 TM_LDGUILE = -L/usr/local/guile-1.6.4/lib -lguile -lguile-ltdl -lcrypt -lm -lltdl -ldl
+TM_LDSQLITE3 = 
+TM_LDSPARKLE = 
 
 TM_MOC = 
 TM_MOCFLAGS = 
