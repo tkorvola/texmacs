@@ -1,3 +1,20 @@
+texmacs (1:1.99.1-3) experimental; urgency=medium
+
+  * Add an override of lintian error.  Thanks Jakub Wilk <jwilk AT debian.org>.
+   - I noticed typos for an override file of texmacs-common so fixed them.
+   - Also I noticed typo in texmacs-common.dirs so fixed it.
+  * Fix fails to build with clang.  Thanks Alexander <sanek23994 AT gmail.com>
+    Because the former version was rejected, close this again. (Closes: #756333)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Mon, 04 Aug 2014 10:26:19 +0900
+
+texmacs (1:1.99.1-2) experimental; urgency=medium
+
+  * Fix fails to build with clang.  Thanks Alexander <sanek23994 AT gmail.com>
+    (Closes: #756333)
+
+ -- Atsuhito KOHDA <kohda@debian.org>  Thu, 31 Jul 2014 14:59:49 +0900
+
 texmacs (1:1.99.1-1) experimental; urgency=low
 
   * New upstream release

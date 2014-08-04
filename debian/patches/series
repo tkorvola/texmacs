@@ -10,3 +10,4 @@
 11_desktop-file.patch
 13_rsvg.patch
 #14_maxima.patch
+15_clang.patch

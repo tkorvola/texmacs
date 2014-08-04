@@ -1,0 +1,45 @@
+#! /bin/sh
+## 15_clang.patch by Alexander <sanek23994 AT gmail.com>
+##
+## DP: fix fails to build with clang
+
+--- texmacs-1.0.7.18/src/Kernel/Types/tree.hpp	2013-02-13 21:47:47.000000000 +0400
++++ texmacs-1.0.7.18-my/./src/Kernel/Types/tree.hpp	2014-07-29 00:54:20.688006689 +0400
+@@ -27,6 +27,8 @@
+ class blackbox;
+ tree copy (tree t);
+ 
++void print_tree (tree t, int tab=0);
++
+ class tree {
+   tree_rep* rep; // can be atomic or compound or generic
+   inline tree (tree_rep* rep2);
+@@ -84,7 +86,7 @@
+   friend tree& operator << (tree& t, array<tree> a);
+   friend tm_ostream& operator << (tm_ostream& out, tree t);
+   friend tree operator * (tree t1, tree t2);
+-  friend void print_tree (tree t, int tab=0);
++  friend void print_tree (tree t, int tab);
+   friend list<tree> as_trees (list<pointer> l);
+   friend class tree_pointer_rep;
+   friend class tree_position_rep;
+--- texmacs-1.0.7.18/src/Typeset/boxes.hpp	2013-02-13 21:48:02.000000000 +0400
++++ texmacs-1.0.7.18-my/./src/Typeset/boxes.hpp	2014-07-29 00:55:07.907082181 +0400
+@@ -113,6 +113,8 @@
+   friend inline int N (box b);
+ };
+ 
++void make_eps (url dest, box b, int dpi= 600);
++
+ class box_rep: public abstract_struct {
+ private:
+   SI x0, y0;    // offset w.r.t. parent box
+@@ -255,7 +257,7 @@
+   friend class  phrase_box_rep;
+   friend class  remember_box_rep;
+   friend class  effect_box_rep;
+-  friend void make_eps (url dest, box b, int dpi= 600);
++  friend void make_eps (url dest, box b, int dpi);
+ };
+ ABSTRACT_NULL_CODE(box);
+ 

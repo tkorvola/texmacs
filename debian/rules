@@ -55,6 +55,7 @@ binary-post-install/texmacs-common::
 	$(DTC)$(UST)/TeXmacs/fonts/type1/public/txfonts
 #	rm -rf $(DTC)$(UST)/TeXmacs/fonts/truetype/stix/
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
+	install -m 644 debian/texmacs.lintian-override debian/texmacs/usr/share/lintian/overrides/texmacs
 
 	ln -s ../../../pixmaps/texmacs $(DTC)$(UST)/TeXmacs/misc/pixmaps
 	ln -s ../../common-licenses/GPL $(DTC)$(UST)/TeXmacs/LICENSE 
