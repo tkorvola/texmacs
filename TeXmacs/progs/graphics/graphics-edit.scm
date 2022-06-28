@@ -15,37 +15,33 @@
 
 (texmacs-module (graphics graphics-edit)
   (:use (utils library cursor) (utils library tree)
+	(kernel texmacs tm-states)
         (graphics graphics-utils) (graphics graphics-main)
         (graphics graphics-object) (graphics graphics-env)
         (graphics graphics-kbd) (graphics graphics-group)))
 
-;; TODO: Oui, ca serait bien de commencer par une reorganisation grossiere.
-;; Tu peux systematiser l'utilisation de l'API des arbres (tree-assign, etc.)
-;; et rajouter systematiquement des "synopsis" pour les tm-define.
-;; Aussi la separation en plusieurs fichiers graphics-edit, graphics-env,
-;; graphics-object, etc. serait bienvenue.
+;; TODO:
+;;   -> systematiser l'utilisation de l'API des arbres (tree-assign, etc.)
+;;   -> rajouter systematiquement des "synopsis" pour les tm-define.
 ;;
-;; Ensuite, il faudrait chercher scrupuleusement a factoriser et simplifier
-;; le code. Par exemple, des macros comme foreach et foreach-number, etc.,
-;; devraient etre dans kernel/boot/abbrevs ou kernel/library (et chercher
-;; des noms plus elegants). De maniere plus generale, je pense que
-;; des "grosses routines" sont un mauvais style de programmation
-;; dans Scheme.
-;; En general, ca indique qu'il existe une solution plus elegante.
+;;   -> chercher scrupuleusement a factoriser et simplifier le code.
+;;   -> des macros comme foreach et foreach-number, etc., devraient
+;;      etre dans kernel/boot/abbrevs ou kernel/library (et chercher
+;;      des noms plus elegants).
 ;;
-;; On en discutera davantage apres un premier passage en revue.
+;;   -> On en discutera davantage apres un premier passage en revue.
+;;
+;;   -> Remove all the (stree-at), (tree->stree), etc.
+;;   -> Replace the remaining (tree->stree) by (tm->stree) or (t2o)
+;;   -> Except in simple cases, remove all the (tree->stree) which
+;;      slow the code, and operate everywhere and all the time on trees.
+;;
+;;   -> Remove the synchro-unsafe (get-env) & (get-env-tree) everywhere.
+;;
+;;   -> Use systematically (first), (second), etc., instead
+;;      of (car), (cadr), etc.
 
-;; TODO : Remove all the (stree-at), (tree->stree), etc.
-;; TODO : Replace the remaining (tree->stree) by (tm->stree) or (t2o)
-;; TODO : Except in simple cases, remove all the (tree->stree) which
-;;   slow the code, and operate everywhere and all the time on trees.
-
-;; TODO: Remove the synchro-unsafe (get-env) & (get-env-tree) everywhere.
-
-;; TODO: Use systematically (first), (second), etc., instead
-;;   of (car), (cadr), etc.
-
-;; TODO : Dans la doc, preciser **exactement** les conditions d'evaluation
+;; NOTE: Dans la doc, preciser **exactement** les conditions d'evaluation
 ;;   des differentes fonctions (par exemple (stree->tree #f) == #f,
 ;;   mais (stree->tree 1) == <tree 1>.
 
@@ -53,92 +49,214 @@
 ;; Edit mode
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+;; Basic operations
+(define moveclick-tolerance "5px")
+(define previous-leftclick #f)
+(define (points-dist< p1 p2 eps)
+  (set! p1 (frame-direct `(tuple ,(cadr p1) ,(caddr p1))))
+  (set! p2 (frame-direct `(tuple ,(cadr p2) ,(caddr p2))))
+  (set! eps (length-decode eps))
+  (let* ((x1 (s2f (cadr p1)))
+	 (y1 (s2f (caddr p1)))
+	 (x2 (s2f (cadr p2)))
+	 (y2 (s2f (caddr p2)))
+     )
+     (< (+ (* (- x2 x1) (- x2 x1)) (* (- y2 y1) (- y2 y1))) (* eps eps))))
+
+;; Basic operations (create)
+(tm-define (create x y mode)
+  (:require (eq? mode 'point))
+  (graphics-group-enrich-insert `(point ,x ,y)))
+
+(tm-define (create x y mode)
+  (:require (in? mode gr-tags-curves))
+  (with o `(,mode (point ,x ,y) (point ,x ,y))
+    (graphics-store-state 'start-create)
+    (set! graphics-undo-enabled #f)
+    (create-graphical-object o 'new 'object-and-points #f)
+    (set! current-point-no 1)
+    (set! sticky-point #t)
+    (graphics-store-state #f)))
+
+(tm-define (create x y mode)
+  (:require (eq? mode 'text-at))
+  (graphics-group-enrich-insert
+    `(text-at "" (point ,x ,y))))
+
+;; Basic operations (add point)
+(define (object_set-point xcur ycur obj no)
+ ;(display* "obj=" obj "\n")
+  (if (not (and (in? (car obj) '(arc carc)) (> (length obj) 3)))
+      (with l (list-tail (cdr obj) no)
+	(set-car! l `(point ,xcur ,ycur)))))
+
+(define (object_add-point xcur ycur x y obj no dirn)
+  ;;(display* "obj=" obj "\n")
+  (if (not (and (in? (car obj) '(arc carc)) (> (length obj) 3)))
+      (with l (list-tail (cdr obj) no)
+  	(graphics-store-state #f)
+ 	(if dirn
+ 	    (begin
+ 	      (set-cdr! l (cons `(point ,x ,y) (cdr l)))
+ 	      (if (and xcur ycur)
+ 		  (set-car! l `(point ,xcur ,ycur)))
+ 	      (create-graphical-object obj 'active 'object-and-points (+ no 1))
+ 	      (set! current-point-no (+ no 1)))
+  	    (begin
+  	      (set-cdr! l (cons (car l) (cdr l)))
+  	      (set-car! l `(point ,x ,y))
+ 	      (if (and xcur ycur)
+ 		  (set-car! (cdr l) `(point ,xcur ,ycur)))
+  	      (create-graphical-object obj 'active 'object-and-points no)
+ 	      (set! current-point-no no)))
+  	(set! current-edge-sel? #t)
+  	(set! sticky-point #t))))
+
+;; Basic operations (commit)
+(define (object_commit x y obj)
+  (if (not (and (in? (car obj) '(arc carc)) (<= (length obj) 3)))
+  (begin
+     (create-graphical-object obj 'active 'points #f)
+     (graphics-group-enrich-insert-bis
+      obj graphical-color graphical-pstyle
+      graphical-lwidth
+      (local-magnification graphical-magnification)
+      graphical-lstyle
+      graphical-lstyle-unit
+      graphical-larrows
+      graphical-fcolor
+      graphical-textat-halign
+      graphical-textat-valign #f)
+     (if (== (state-ref graphics-first-state 'graphics-action)
+	     'start-move)
+	 (remove-undo-mark))
+     (set! sticky-point #f)
+     (set! leftclick-waiting #f)
+     (set! current-edge-sel? #f)
+     (set! graphics-undo-enabled #t)
+     (graphics-forget-states))))
+
 ;; Left button
-(define (point_left-button x y p obj no edge)
+(define (any_left-button x y p obj no edge)
   (if sticky-point
       ;;Last
-      (if (not (and (in? (car obj) '(arc carc)) (<= (length obj) 3)))
       (begin
-	(create-graphical-object obj 'active 'points #f)
-	(graphics-group-enrich-insert-bis
-	 obj graphical-color graphical-pstyle
-	 graphical-lwidth
-	 (local-magnification graphical-magnification)
-	 graphical-lstyle
-	 graphical-lstyle-unit
-	 graphical-larrows
-	 graphical-fcolor
-	 graphical-textat-halign
-	 graphical-textat-valign #f)
-	(if (== (state-ref graphics-first-state 'graphics-action)
-		'start-move)
-	    (remove-undo-mark))
-	(set! sticky-point #f)
-	(set! current-edge-sel? #f)
-	(set! graphics-undo-enabled #t)
-	(graphics-forget-states)))
+	(if (and leftclick-waiting
+		 (points-dist<
+		   previous-leftclick `(point ,x ,y) moveclick-tolerance))
+	    (begin
+	       (object_set-point
+		  (cadr previous-leftclick) (caddr previous-leftclick) obj no)
+	       (object_commit x y obj))
+	    (begin
+              (if (and (not leftclick-waiting)
+                       previous-leftclick
+                       (points-dist<
+			previous-leftclick `(point ,x ,y) moveclick-tolerance))
+                  (undo)
+		  (begin
+		    (set-message "Left click: finish" "")
+		    (set! leftclick-waiting #t)))))
+	;(display* "prev-leftc=" previous-leftclick "\n")
+	;(display* "x=" x "\n")
+	;(display* "y=" y "\n\n")
+        (set! previous-leftclick `(point ,x ,y)))
       ;;Start move
       (begin
+	(set-message "Left click: add point; Middle click: undo" "")
 	(graphics-store-state 'start-move)
 	(create-graphical-object obj p 'object-and-points #f)
 	(graphics-remove p 'memoize-layer)
 	(graphics-group-start)
 	(set! sticky-point #t)
+	(set! leftclick-waiting #f)
 	(set! current-point-no no)
 	(set! current-edge-sel? #t)
 	(set! graphics-undo-enabled #f)
+        (set! previous-leftclick  `(point ,x ,y))
 	(if (and edge (not (and (in? (car obj) '(arc carc))
 				(> (length obj) 3))))
-	  (point_sticky-right-button x y p
-	    (cadr (graphical-object #t)) no edge))
-	  (graphics-store-state #f))))
+	  (object_add-point #f #f x y
+	    (cadr (graphical-object #t)) no #t))
+	(graphics-store-state #f))))
 
-(define (text-at_left-button x y p obj no edge)
+(tm-define (left-button x y p obj no edge)
+  (:require (in? (car obj) gr-tags-point-curves))
+  (any_left-button x y p obj no edge))
+
+(tm-define (left-button x y p obj no edge)
+  (:require (eq? (car obj) 'text-at))
   (if sticky-point
-      (point_left-button x y p obj 1 edge)
+      (object_commit x y obj)
       (if (on-graphical-embedding-box? x y obj "1mm")
 	  (begin
 	     (set-texmacs-pointer 'graphics-cross)
-	     (point_left-button x y p obj 1 edge))
-	  (go-to (car (select-first (s2f x) (s2f y)))))))
+	     (any_left-button x y p obj 1 edge))
+	  (begin
+	     (set-texmacs-pointer 'text-arrow)
+	     (go-to (car (select-first (s2f x) (s2f y))))))))
 
-(define (other_left-button x y p obj no edge)
-  (point_left-button x y p obj no edge))
+(tm-define (left-button x y p obj no edge)
+  (:require (not (in? (car obj) gr-tags-all)))
+  (any_left-button x y p obj no edge))
 
 ;; Move
-(define (point_move x y p obj no edge)
+(define (any_move x y p obj no edge)
+ ;(display* "obj[move<" sticky-point ">]=")(write obj)(display "\n")
   (if sticky-point
+      (if (and leftclick-waiting
+	       (not (points-dist<
+		      previous-leftclick `(point ,x ,y) moveclick-tolerance)))
+          (begin
+	     ;(display* "prev-leftc(2)=" previous-leftclick "\n")
+	     ;(display* "x(2)=" x "\n")
+	     ;(display* "y(2)=" y "\n\n")
+	     (set! leftclick-waiting #f)
+	     (object_add-point
+	       (cadr previous-leftclick) (caddr previous-leftclick)
+	       x y obj no (== (logand (get-keyboard-modifiers) ShiftMask) 0)))
+	  (begin
+	     (if leftclick-waiting
+		 (set-message "Left click: finish" "")
+		 (set-message "Left click: add point; Middle click: undo" ""))
+	     (if (== (car obj) 'point)
+	         (set! obj `(point ,x ,y))
+	         (set-car! (list-tail (cdr obj) no) `(point ,x ,y)))
+	     (create-graphical-object obj 'active 'object-and-points
+	       (if edge no `(,edge ,no)))))
       (begin
-	(if (== (car obj) 'point)
-	    (set! obj `(point ,x ,y))
-	    (set-car! (list-tail (cdr obj) no) `(point ,x ,y)))
-	(create-graphical-object obj 'active 'object-and-points
-	  (if edge no `(,edge ,no))))
-      (begin
+	(set-message "Left click: add or edit object; Middle click: remove object" "")
 	(create-graphical-object obj p 'points (if edge no `(,edge ,no)))
 	(if p
 	    (with p2 (tm-upwards-path p '(text-at) '(graphics))
 	       (if (not p2) (go-to (rcons p 0))))))))
 
-(define (text-at_move x y p obj no edge)
+(tm-define (move x y p obj no edge)
+  (:require (in? (car obj) gr-tags-point-curves))
+  (any_move x y p obj no edge))
+
+(tm-define (move x y p obj no edge)
+  (:require (eq? (car obj) 'text-at))
   (if (and (not sticky-point)
 	   (on-graphical-embedding-box? x y obj "1mm"))
       (set-texmacs-pointer 'graphics-cross-arrows)
       (set-texmacs-pointer 'graphics-cross)
   )
-  (point_move x y p obj 1 edge))
+  (any_move x y p obj 1 edge))
 
-(define (gr-group_move x y p obj no edge)
+(tm-define (move x y p obj no edge)
+  (:require (eq? (car obj) 'gr-group))
   (if sticky-point
       (display* "Sticky move(gr-group) !yet implemented\n")
       (begin
 	(create-graphical-object obj p 'points #f))))
 
-(define (other_move x y p obj no edge)
-  (point_move x y p obj no edge))
+(tm-define (move x y p obj no edge)
+  (:require (not (in? (car obj) gr-tags-all)))
+  (any_move x y p obj no edge))
 
 ;; Middle button
-(define (point_middle-button x y p obj no)
+(tm-define (any_middle-button x y p obj no)
   (if sticky-point
       ;;Back
       (begin
@@ -159,93 +277,97 @@
 	      (graphics-active-assign obj)))
 	(set! sticky-point #f))))
 
-(define (other_middle-button x y p obj no)
-  (point_middle-button x y p obj no))
-
-;; Right button (add point)
-(define (point_sticky-right-button x y p obj no edge)
-  (if (not (and (in? (car obj) '(arc carc)) (> (length obj) 3)))
-      (with l (list-tail (cdr obj) no)
-	(graphics-store-state #f)
-	(if (!= (logand (get-keyboard-modifiers) ShiftMask) 0)
-	    (begin
-	      (set-cdr! l (cons (car l) (cdr l)))
-	      (set-car! l `(point ,x ,y))
-	      (create-graphical-object obj 'active 'object-and-points no)
-	      (set! current-point-no no))
-	    (begin
-	      (set-cdr! l (cons `(point ,x ,y) (cdr l)))
-	      (create-graphical-object obj 'active 'object-and-points (+ no 1))
-	      (set! current-point-no (+ no 1))))
-	(set! current-edge-sel? #t)
-	(set! sticky-point #t))))
-
-;; Right button (create)
-(define (point_nonsticky-right-button x y mode)
-  (graphics-group-enrich-insert `(point ,x ,y)))
-
-(define (line_nonsticky-right-button x y mode)
-  (with o `(,mode (point ,x ,y) (point ,x ,y))
-    (graphics-store-state 'start-create)
-    (set! graphics-undo-enabled #f)
-    (create-graphical-object o 'new 'object-and-points #f)
-    (set! current-point-no 1)
-    (set! sticky-point #t)
-    (graphics-store-state #f)))
-
-(define (text-at_nonsticky-right-button x y mode)
-  (graphics-group-enrich-insert
-    `(text-at "" (point ,x ,y))))
+(tm-define (middle-button x y p obj no)
+  (any_middle-button x y p obj no))
 
 ;; Dispatch
-(define (edit_left-button x y)
-  (with-graphics-context
-   "insert" x y p obj no edge
-   (dispatch (car obj) ((point line cline spline cspline arc carc)
-			(text-at))
-	     left-button (x y p obj no edge) do-tick handle-other)))
+(define (edit-insert x y)
+  (with mode (cadr (graphics-mode))
+    (if just-started-dragging
+	(set! disable-drag #t))
+    (set! layer-of-last-removed-object #f)
+    (create x y mode)))
 
-(define (edit_move x y)
-  (with-graphics-context
-   ";:move" x y p obj no edge
-   (if obj
-       (dispatch (car obj) ((point line cline spline cspline arc carc)
-			    (text-at)
-			    (gr-group))
-		 move (x y p obj no edge) do-tick handle-other
-       )
-       (begin
-	  (set-texmacs-pointer 'graphics-cross)
-	  (create-graphical-object '(nothing) #f 'points #f)))))
-
-(define (edit_middle-button x y)
-  (with-graphics-context
-   "remove" x y p obj no edge
-   (dispatch (car obj) ((point line cline spline cspline arc carc
-			 text-at gr-group))
-	     middle-button (x y p obj no) do-tick handle-other)))
-
-(define (edit_right-button x y)
+(tm-define (edit_left-button mode x y)
+  (:require (eq? mode 'edit))
+  (:state graphics-state)
+  (set-texmacs-pointer 'graphics-cross)
+ ;(display "obj[left-button]=")(write current-obj)(display "\n")
   (if sticky-point
-      (with-graphics-context
-       "last" x y p obj no edge
-       (dispatch (car obj) ((point line cline spline cspline arc carc text-at))
-		 sticky-right-button (x y p obj no edge) do-tick))
-      (with mode (cadr (graphics-mode))
-	(set! layer-of-last-removed-object #f)
-	(dispatch mode ((point)
-			(line cline spline cspline arc carc)
-			(text-at))
-		  nonsticky-right-button (x y mode) do-tick))))
+      (begin
+	(if just-started-dragging
+	    (set! disable-drag #t))
+	(left-button
+	  x y current-path current-obj current-point-no current-edge-sel?))
+      (if current-obj
+	  (begin
+	    (edit_tab-key 'edit
+			  (if (graphics-states-void?)
+			      #f
+			      (state-ref (graphics-pop-state) 'choosing)))
+	    (graphics-store-state #f)
+	    (set! choosing #t))
+	  (edit-insert x y))))
 
-(tm-define (edit_tab-key)
+(tm-define (edit_move mode x y)
+  (:require (eq? mode 'edit))
+  (:state graphics-state)
+ ;(display "obj[move]=")(write current-obj)(display "\n")
+  (set-texmacs-pointer 'graphics-cross #t)
+  (if choosing
+   ;; Start moving point/object or inserting a new point
+      (with first #f
+	 (graphics-state-set (graphics-pop-state))
+      ;; Restores the state when choosing has been set
+	 (set! first (not choosing))
+	 (set! choosing #f)
+	 (graphics-forget-states)
+	 (if (and first
+		  (not just-started-dragging)
+		  (not (eq? (car current-obj) 'text-at)))
+	     (edit-insert current-x current-y)
+	     (left-button current-x current-y
+		current-path current-obj current-point-no current-edge-sel?)))
+   ;; Moving
+      (begin
+       (if current-obj
+	   (move
+	     x y current-path current-obj current-point-no current-edge-sel?)
+	   (create-graphical-object '(nothing) #f 'points #f)))))
+
+(tm-define (edit_middle-button mode x y)
+  (:require (eq? mode 'edit))
+  (:state graphics-state)
+  (set-texmacs-pointer 'graphics-cross)
+  (if current-obj
+      (middle-button x y current-path current-obj current-point-no)))
+
+(tm-define (edit_right-button mode x y)
+  (:require (eq? mode 'edit))
+  (display* "Right button(edit) currently unused\n"))
+
+(tm-define (edit_tab-key mode next)
+  (:require (eq? mode 'edit))
+  (:state graphics-state)
  ;(display* "Graphics] Edit(Tab)\n")
   (if (and current-x current-y)
       (begin
-	(select-next)
+	(if next
+	    (select-next))
 	(invalidate-graphical-object)
-	(edit_move current-x current-y)
-	(invalidate-graphical-object))))
+	(if current-obj
+	    (create-graphical-object
+	       current-obj current-path 'points
+	       (with tag (car current-obj)
+		  (if (== tag 'text-at)
+		      (set! current-point-no 1))
+		  (cond ((== tag 'gr-group)
+			 #f)
+			(else
+		         (if current-edge-sel?
+			     current-point-no
+			    `(,current-edge-sel? ,current-point-no))))))))
+      (invalidate-graphical-object)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Edit properties (implemented as a group mode, see below)
@@ -406,10 +528,11 @@
 	 (graphics-remove-property "gr-text-at-valign"))))
 
 (tm-define (current-is-textat?)
-  (and current-path-under-mouse
-       (== (tree-label (path->tree current-path-under-mouse)) 'text-at)))
+  (and current-path
+       (== (tree-label (path->tree current-path)) 'text-at)))
 
 (tm-define (text-at-change-halign p dirn)
+  (:state graphics-state)
   (let* ((obj (stree-at p))
 	 (mag (get-graphical-prop p "magnification"))
 	 (halign (get-graphical-prop p "text-at-halign"))
@@ -425,13 +548,14 @@
 			    (else "left"))))
      )
      (graphics-remove p 'memoize-layer)
-     (set! current-path-under-mouse
+     (set! current-path
 	(graphics-group-enrich-insert-bis
 	   obj #f #f #f mag #f #f #f #f halign2 valign #f))
      (create-graphical-object obj '() 'points 'no-group)
      (graphics-group-start)))
 
 (tm-define (text-at-change-valign p dirn)
+  (:state graphics-state)
   (let* ((obj (stree-at p))
 	 (mag (get-graphical-prop p "magnification"))
 	 (halign (get-graphical-prop p "text-at-halign"))
@@ -449,7 +573,7 @@
 			    (else "base"))))
      )
      (graphics-remove p 'memoize-layer)
-     (set! current-path-under-mouse
+     (set! current-path
 	(graphics-group-enrich-insert-bis
 	   obj #f #f #f mag #f #f #f #f halign valign2 #f))
      (create-graphical-object obj '() 'points 'no-group)
@@ -460,22 +584,25 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (when-inside-text-at func x y)
-  (define (uncaptured)
-     (if (!= func 'move)
-     (begin
-	(graphics-group-start)
-	(graphics-move-point x y)))
-  )
- ;(display* "Inside text-at=" func "; x=" x "; y=" y "\n")
-  (with res (with-graphics-context
-	       ";insert" x y p obj no edge
-		(if (and (pair? obj) (eq? (car obj) 'text-at))
-		    (cond
-		      ((== func 'left-button)
-		       (text-at_left-button x y p "" no edge)))
-		    (uncaptured))
-	    )
-	    (if (not res) (uncaptured))))
+  (:state graphics-state)
+  (let* ((res #t)
+	 (uncaptured (lambda ()
+		       (if (!= func 'move)
+			   (begin
+			     (graphics-group-start)
+			     (graphics-move-point x y))))))
+    ;;(display* "Inside text-at=" func "; x=" x "; y=" y "\n")
+    (if (and (not sticky-point)
+	     (tm-upwards-path (cDr (cursor-path)) '(text-at) '(graphics)))
+	(if (and (pair? current-obj) (eq? (car current-obj) 'text-at))
+	    (cond
+	      ((== func 'left-button)
+	       (left-button current-x current-y
+		 current-path current-obj current-point-no current-edge-sel?)))
+	    (uncaptured))
+	(set! res #f))
+    ;;(display* "res=" res "\n")
+    res))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dealing with superpositions
@@ -508,9 +635,9 @@
 
 (tm-define (graphics-zmove dirn)
  ;(display* "dirn(graphics-zmove)=" dirn "\n")
- ;(display* "current-path-under-mouse=" current-path-under-mouse "\n")
-  (if current-path-under-mouse
-  (let* ((p (graphics-object-root-path current-path-under-mouse))
+ ;(display* "current-path" current-path "\n")
+  (if current-path
+  (let* ((p (graphics-object-root-path current-path))
 	 (t (if p (path->tree p) #f))
 	 (t0 (if t (path->tree (cDr p)) #f))
      )
@@ -523,7 +650,7 @@
 	       )
 	       (path-remove p 1)
 	       (path-insert p-1 `(tuple ,(tree->stree t)))
-	       (set! current-path-under-mouse p-1)
+	       (set! current-path p-1)
 	    ))
 	   )
 	   ((eq? dirn 'foreground)
@@ -533,7 +660,7 @@
 	       )
 	       (path-remove p 1)
 	       (path-insert p+1 `(tuple ,(tree->stree t)))
-	       (set! current-path-under-mouse p+1)
+	       (set! current-path p+1)
 	    ))
 	   )
 	   ((eq? dirn 'farther)
@@ -546,7 +673,7 @@
 	       (begin
 		  (path-remove p 1)
 		  (path-insert p-1 `(tuple ,(tree->stree t)))
-		  (set! current-path-under-mouse p-1)))
+		  (set! current-path p-1)))
 	    ))
 	   )
 	   ((eq? dirn 'closer)
@@ -559,7 +686,7 @@
 	       (begin
 		  (path-remove p 1)
 		  (path-insert p+1 `(tuple ,(tree->stree t)))
-		  (set! current-path-under-mouse p+1)))
+		  (set! current-path p+1)))
 	    ))
 	   )
 	   (else #t)
@@ -573,35 +700,35 @@
 
 (tm-define (graphics-insert-point x y)
   ;(display* "Graphics] Insert " x ", " y "\n")
-  (dispatch (car (graphics-mode))
-	    ((edit)
-	     (group-edit))
-	    left-button (x y)))
+  (if (not (when-inside-text-at 'left-button x y))
+      (edit_left-button (car (graphics-mode)) x y)))
 
 (tm-define (graphics-move-point x y)
-  ;(display* "Graphics] Move " x ", " y "\n")
-  (dispatch (car (graphics-mode))
-	    ((edit)
-	     (group-edit))
-	    move (x y)))
+ ;(display* "Graphics] Move " x ", " y "\n")
+  (if (not (when-inside-text-at 'move x y))
+      (edit_move (car (graphics-mode)) x y)))
 
 (tm-define (graphics-remove-point x y)
   ;(display* "Graphics] Remove " x ", " y "\n")
-  (dispatch (car (graphics-mode))
-	    ((edit)
-	     (group-edit))
-	    middle-button (x y)))
+  (if (not (when-inside-text-at 'middle-button x y))
+      (edit_middle-button (car (graphics-mode)) x y)))
 
 (tm-define (graphics-last-point x y)
   ;(display* "Graphics] Last " x ", " y "\n")
-  (dispatch (car (graphics-mode))
-	    ((edit)
-	     (group-edit))
-	    right-button (x y)))
+  (if (not (when-inside-text-at 'right-button x y))
+      (edit_right-button (car (graphics-mode)) x y)))
+
+(define just-started-dragging #f)
+(define disable-drag #f)
+;; FIXME : put these 2 variables inside the state.
 
 (tm-define (graphics-start-drag x y)
   ;(display* "Graphics] Start-drag " x ", " y "\n")
-  (graphics-insert-point x y))
+  (if (when-inside-text-at 'start-drag x y)
+      (set! disable-drag #t)
+      (begin
+        (set! just-started-dragging #t)
+        (graphics-insert-point x y))))
 
 (tm-define (graphics-dragging x y)
   ;(display* "Graphics] dragging " x ", " y "\n")
@@ -609,7 +736,15 @@
 
 (tm-define (graphics-end-drag x y)
   ;(display* "Graphics] End-drag " x ", " y "\n")
-  (graphics-insert-point x y))
+  (if (not (when-inside-text-at 'end-drag x y))
+  (begin
+    (set! just-started-dragging #f)
+    (if disable-drag
+        (set! disable-drag #f)
+        (begin
+	  (graphics-insert-point x y)
+	  (if (eq? (car (graphics-mode)) 'edit)
+	      (graphics-insert-point x y)))))))
 
 (tm-define (graphics-start-right-drag x y)
   ;(display* "Graphics] Start-right-drag " x ", " y "\n")
@@ -620,19 +755,18 @@
   (graphics-move-point x y))
 
 (tm-define (graphics-end-right-drag x y)
+  (:state graphics-state)
   ;(display* "Graphics] End-right-drag " x ", " y "\n")
-; FIXME : test due to timing problems in detecting the drag
   (if (not sticky-point)
+; FIXME : test due to timing problems in detecting the drag
       (graphics-last-point x y)))
 
 (tm-define (graphics-choose-point)
   ;(display* "Graphics] Choose\n")
-  (dispatch (car (graphics-mode))
-	    ((edit)
-	     (group-edit))
-	    tab-key ()))
+  (edit_tab-key (car (graphics-mode)) #t))
 
 (tm-define (graphics-enter-mode old-mode new-mode)
+  (:state graphics-state)
   (if (and (graphics-group-mode? old-mode)
 	   (not (graphics-group-mode? new-mode))
       )

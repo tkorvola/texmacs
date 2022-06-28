@@ -17,6 +17,7 @@
 #include "tm_buffer.hpp"
 #include "Metafont/tex_files.hpp"
 #include "data_cache.hpp"
+#include "drd_mode.hpp"
 #ifdef EXPERIMENTAL
 #include "../../Style/Memorizer/clean_copy.hpp"
 #include "../../Style/Evaluate/evaluate_main.hpp"
@@ -51,7 +52,8 @@ edit_interface_rep::edit_interface_rep ():
   pixel (sfactor*PIXEL), copy_always (),
   last_click (0), last_x (0), last_y (0), dragging (false),
   made_selection (false), table_selection (false),
-  oc (0, 0), shadow (NULL), stored (NULL),
+  oc (0, 0), temp_invalid_cursor (false),
+  shadow (NULL), stored (NULL),
   cur_sb (2), cur_wb (2)
 {
   input_mode= INPUT_NORMAL;
@@ -168,17 +170,67 @@ edit_interface_rep::set_extents (SI x1, SI y1, SI x2, SI y2) {
 
 void
 edit_interface_rep::cursor_visible () {
+  path sp= find_innermost_scroll (eb, tp);
   cursor cu= get_cursor ();
-  cu->y1 -= 2*pixel; cu->y2 += 2*pixel;
-  update_visible ();
-  if ((cu->ox+ ((SI) (cu->y1 * cu->slope)) <  vx1) ||
-      (cu->ox+ ((SI) (cu->y2 * cu->slope)) >= vx2) ||
-      (cu->oy+ cu->y1 <  vy1) ||
-      (cu->oy+ cu->y2 >= vy2))
-    {
-      scroll_to (cu->ox- ((vx2-vx1)>>1), cu->oy+ ((vy2-vy1)>>1));
-      this << emit_invalidate_all ();
-    }
+  if (nil (sp)) {
+    update_visible ();
+    cu->y1 -= 2*pixel; cu->y2 += 2*pixel;
+    if ((cu->ox+ ((SI) (cu->y1 * cu->slope)) <  vx1) ||
+	(cu->ox+ ((SI) (cu->y2 * cu->slope)) >= vx2) ||
+	(cu->oy+ cu->y1 <  vy1) ||
+	(cu->oy+ cu->y2 >= vy2))
+      {
+	scroll_to (cu->ox- ((vx2-vx1)>>1), cu->oy+ ((vy2-vy1)>>1));
+	this << emit_invalidate_all ();
+      }
+  }
+  else {
+    SI x, y, sx, sy;
+    rectangle outer, inner;
+    find_canvas_info (eb, sp, x, y, sx, sy, outer, inner);
+    if ((cu->ox+ ((SI) (cu->y1 * cu->slope)) < x + outer->x1) ||
+	(cu->ox+ ((SI) (cu->y2 * cu->slope)) > x + outer->x2))
+      {
+	SI tx= inner->x2 - inner->x1;
+	SI cx= outer->x2 - outer->x1;
+	if (tx > cx) {
+	  SI outer_cx= cu->ox - x;
+	  SI inner_cx= outer_cx - sx;
+	  SI dx= inner_cx - inner->x1;
+	  double p= 100.0 * ((double) (dx - (cx>>1))) / ((double) (tx-cx));
+	  p= max (min (p, 100.0), 0.0);
+	  tree old_xt= eb[path_up (sp)]->get_info ("scroll-x");
+	  tree new_xt= as_string (p) * "%";
+	  if (new_xt != old_xt && is_accessible (obtain_ip (old_xt))) {
+	    object fun= symbol_object ("tree-set");
+	    object cmd= list_object (fun, old_xt, new_xt);
+	    eval_delayed (cmd);
+	    temp_invalid_cursor= true;
+	  }
+	}
+      }
+    if ((cu->oy+ cu->y1 < y + outer->y1) ||
+	(cu->oy+ cu->y2 > y + outer->y2))
+      {
+	SI ty= inner->y2 - inner->y1;
+	SI cy= outer->y2 - outer->y1;
+	if (ty > cy) {
+	  SI outer_cy= cu->oy + ((cu->y1 + cu->y2) >> 1) - y;
+	  SI inner_cy= outer_cy - sy;
+	  SI dy= inner_cy - inner->y1;
+	  double p= 100.0 * ((double) (dy - (cy>>1))) / ((double) (ty-cy));
+	  p= max (min (p, 100.0), 0.0);
+	  tree old_yt= eb[path_up (sp)]->get_info ("scroll-y");
+	  tree new_yt= as_string (p) * "%";
+	  if (new_yt != old_yt && is_accessible (obtain_ip (old_yt))) {
+	    object fun= symbol_object ("tree-set");
+	    object cmd= list_object (fun, old_yt, new_yt);
+	    eval_delayed (cmd);
+	    temp_invalid_cursor= true;
+	  }
+	}
+      }
+  }
 }
 
 void
@@ -234,16 +286,23 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
        is_compound (subtree (et, path_up (p)), "input")))
     compute_env_rects (p, rs, recurse);
   else {
-    bool right;
-    path p1= p * 0, p2= p * 1, q1, q2;
-    if (is_script (subtree (et, p), right)) {
-      p1= start (et, p * 0);
-      p2= end   (et, p * 0);
+    int new_mode= DRD_ACCESS_NORMAL;
+    if (get_init_string (MODE) == "src") new_mode= DRD_ACCESS_SOURCE;
+    int old_mode= set_access_mode (new_mode);
+    tree st= subtree (et, p);
+    if (is_accessible_cursor (et, p * right_index (st)) || in_source ()) {
+      bool right;
+      path p1= p * 0, p2= p * 1, q1, q2;
+      if (is_script (subtree (et, p), right)) {
+	p1= start (et, p * 0);
+	p2= end   (et, p * 0);
+      }
+      if (is_func (st, CELL)) { q1= p1; q2= p2; }
+      else selection_correct (et, p1, p2, q1, q2);
+      selection sel= eb->find_check_selection (q1, q2);
+      rs << outline (sel->rs, pixel);
     }
-    if (is_func (st, CELL)) { q1= p1; q2= p2; }
-    else selection_correct (et, p1, p2, q1, q2);
-    selection sel= eb->find_check_selection (q1, q2);
-    rs << outline (sel->rs, pixel);
+    set_access_mode (old_mode);
     if (recurse) compute_env_rects (p, rs, recurse);
   }
 }
@@ -387,6 +446,7 @@ edit_interface_rep::apply_changes () {
     set_extents (eb->x1, eb->y1, eb->x2, eb->y2);
 
   // cout << "Cursor\n";
+  temp_invalid_cursor= false;
   if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS+
 		    THE_CURSOR+THE_FOCUS)) {
     SI /*P1= pixel,*/ P2= 2*pixel, P3= 3*pixel;

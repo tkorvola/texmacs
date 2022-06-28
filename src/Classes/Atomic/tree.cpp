@@ -259,6 +259,7 @@ is_multi_paragraph (tree t) {
   case INCLUDE:
     return true;
   case LOCUS:
+  case CANVAS:
     return is_multi_paragraph (t[N(t)-1]);
   default:
     if (L(t) < START_EXTENSIONS) return false;

@@ -20,7 +20,7 @@
 ;; Basic scheme processing
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;;NOTE: Except for the (define-export-macro) problem, this section is OK.
+;;NOTE: This section is OK.
 (define-macro (define-export-macro head . body)
  `(begin
      (define-macro ,(car head)
@@ -28,19 +28,11 @@
      )
      (export ,(car head))))
      (export define-export-macro)
-  ;; NOTE: It appears that (define-public-macro) is *NOT* equivalent
-  ;;   to (define-macro) + (export). The appropriate macro declaration
-  ;;   function is the current one, otherwise, strange bugs happen, namely,
-  ;;   crashing when accessing unbound variables inside complex macros,
-  ;;   and errors during accessing the Scheme namespace, too (i.e. : the
-  ;;   same variable gives one value at one point in the code, and a little
-  ;;   bit later, something else).
-  ;;   It seems that as soon as macros become a little bit complex (c.f.
-  ;;   for example (with-graphics-context) or (dispatch)), the Guile
-  ;;   macroexpander interacts poorly with the memoizing stuff in
-  ;;   (define-public-macro), and then it becomes unstable.
-  ;;
-  ;; TODO: Solve this problem.
+  ;; NOTE: Deprecated. It seems that as soon as macros become a little bit
+  ;;   complex, the Guile macroexpander interacts poorly with the memoizing
+  ;;   stuff in (define-public-macro), and then it becomes unstable. This
+  ;;   is the reason why (define-export-macro) exists : it is *strictly*
+  ;;   equivalent to (define-macro) + (export), and never raises problems.
 
 ;; Conversions
 (tm-define (tree->object t)
@@ -79,7 +71,7 @@
 ;; Iterators
 (define-public foreach for)
 
-(define-export-macro (foreach-number what . body)
+(define-public-macro (foreach-number what . body)
   (let ((n (length what)))
     (cond ((== n 3)
          ;;(foreach-number (i i0 iN) body[i])
@@ -102,7 +94,7 @@
 		     ,(- 0 (car (cddddr what))) ,(caddr what)) ,@body)))
           (else '(noop)))))
 
-(define-export-macro (foreach-cons i . b)
+(define-public-macro (foreach-cons i . b)
 ;;(foreach-cons (e l) i   body[elt]) -> for each cons e of the list l
 ;;(foreach-cons (e l1 l2) body[elt]) -> for each cons e in [l1...l2]
   (if (null? (cddr i))
@@ -120,6 +112,23 @@
          )
         ,(cons 'begin b))))
 ;;TODO: Extend (foreach-cons) for recursively traversing tree nodes.
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Other utility routines
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (string-number=? s1 s2)
+  (and (string? s1) (string? s2)
+       (let* ((i1 (string->float s1))
+	      (i2 (string->float s2)))
+	 (and i1 i2 (== i1 i2)))))
+
+(tm-define (string-symbol=? s1 s2)
+  (if (symbol? s1)
+      (set! s1 (symbol->string s1)))
+  (if (symbol? s2)
+      (set! s2 (symbol->string s2)))
+  (== s1 s2))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for accessing trees & managing listprops
@@ -226,9 +235,10 @@
 			 arc carc
 			 text-at
 			 gr-group))
-(tm-define gr-tags-curves    '(line cline spline cspline arc carc))
-(tm-define gr-tags-noncurves '(point text-at gr-group))
-(tm-define gr-tags-oneshot   '(point arc carc text-at gr-group))
+(tm-define gr-tags-curves       '(line cline spline cspline arc carc))
+(tm-define gr-tags-point-curves `(point . ,gr-tags-curves))
+(tm-define gr-tags-noncurves    '(point text-at gr-group))
+(tm-define gr-tags-oneshot      '(point arc carc text-at gr-group))
 
 (tm-define (stree-at p)
   (tree->stree (path->tree p)))
@@ -327,9 +337,21 @@
 (tm-define (graphics-eval-magnification-at path)
   (tree->stree (get-env-tree-at "magnification" path)))
 
+(define (convert-magn m)
+  (if (== m "default")
+      (set! m 1.0))
+  (if (string? m)
+      (set! m (s2f m)))
+  m)
+  ;; FIXME: Using this function is crappy ; it would be
+  ;;   much better to be sure that a magnification equal
+  ;;   to "default" never enters the functions below.
+  ;;   But this seems to depend on some realtime-dependent
+  ;;   behaviour, thus testing this has not (yet) been
+  ;;   done correctly.
+
 (tm-define (multiply-magnification magn h)
-  (if (string? h)
-      (set! h (s2f h)))
+  (set! h (convert-magn h))
   (cond ((equal? h 1.0)
          #t
         )
@@ -337,8 +359,7 @@
          (set! h (* h (s2f (cadr magn))))
         )
         ((or (string? magn) (number? magn))
-         (if (string? magn)
-             (set! magn (s2f magn)))
+	 (set! magn (convert-magn magn))
          (set! h (* h magn))
         )
         (else
@@ -349,8 +370,7 @@
      `(times ,(f2s h) (value "magnification"))))
 
 (tm-define (local-magnification amagn)
-  (if (string? amagn)
-      (set! amagn (s2f amagn)))
+  (set! amagn (convert-magn amagn))
  `(times ,(f2s (/ amagn (s2f (graphics-eval-magnification))))
 	  (value "magnification")))
 
@@ -446,9 +466,6 @@
 ;; Subroutines for modifying the innermost group of graphics
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;;NOTE: layer-of-last-removed-object is part of the environment.
-;;TODO: Look at this when the appropriate stuff for environments
-;;  will have been implemented.
 (tm-define (graphics-group-insert-bis t go-into)
  ;(display* "t=" t "\n")
   (let* ((p (graphics-group-path))
@@ -583,7 +600,6 @@
 	       )))
 	path))
     
-;;NOTE: layer-of-last-removed-object is part of the environment.
 (tm-define (graphics-remove p . parms)
   (with p0 (graphics-object-root-path p)
      (set! layer-of-last-removed-object

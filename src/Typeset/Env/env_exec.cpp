@@ -13,6 +13,7 @@
 #include "env.hpp"
 #include "convert.hpp"
 #include "file.hpp"
+#include "image_files.hpp"
 #include "scheme.hpp"
 #include "PsDevice/page_type.hpp"
 #include "typesetter.hpp"
@@ -339,6 +340,10 @@ edit_env_rep::exec (tree t) {
     return exec_fns_length ();
   case BLS_LENGTH:
     return exec_bls_length ();
+  case FNBOT_LENGTH:
+    return exec_fnbot_length ();
+  case FNTOP_LENGTH:
+    return exec_fntop_length ();
   case SPC_LENGTH:
     return exec_spc_length ();
   case XSPC_LENGTH:
@@ -388,6 +393,9 @@ edit_env_rep::exec (tree t) {
     return exec_set_binding (t);
   case GET_BINDING:
     return exec_get_binding (t);
+
+  case PATTERN:
+    return exec_pattern (t);
 
   case _POINT:
     return exec_point (t);
@@ -553,21 +561,41 @@ edit_env_rep::exec_drd_props (tree t) {
 	if (val == "no") drd->set_no_border (l, true);
 	drd->freeze_no_border (l);
       }
-      if (prop == "unaccessible" || prop == "hidden" || prop == "accessible") {
-	int prop_code= ACCESSIBLE_NEVER;
-	if (prop == "hidden") prop_code= ACCESSIBLE_HIDDEN;
-	if (prop == "accessible") prop_code= ACCESSIBLE_ALWAYS;
-	if (val == "none") prop_code= ACCESSIBLE_NEVER;
-	if (is_int (val))
-	  drd->set_accessible (l, as_int (val), prop_code);
-	else if (val == "none" || val == "all") {
-	  int i, n= drd->get_nr_indices (l);
-	  for (i=0; i<n; i++) {
-	    drd->set_accessible (l, i, prop_code);
-	    drd->freeze_accessible (l, i);
+      if (prop == "unaccessible" ||
+	  prop == "hidden" ||
+	  prop == "accessible")
+	{
+	  int prop_code= ACCESSIBLE_NEVER;
+	  if (prop == "hidden") prop_code= ACCESSIBLE_HIDDEN;
+	  if (prop == "accessible") prop_code= ACCESSIBLE_ALWAYS;
+	  if (val == "none") prop_code= ACCESSIBLE_NEVER;
+	  if (is_int (val))
+	    drd->set_accessible (l, as_int (val), prop_code);
+	  else if (val == "none" || val == "all") {
+	    int i, n= drd->get_nr_indices (l);
+	    for (i=0; i<n; i++) {
+	      drd->set_accessible (l, i, prop_code);
+	      drd->freeze_accessible (l, i);
+	    }
 	  }
 	}
-      }
+      if (prop == "normal-writability" ||
+	  prop == "disable-writability" ||
+	  prop == "enable-writability")
+	{
+	  int prop_code= WRITABILITY_NORMAL;
+	  if (prop == "disable-writability") prop_code= WRITABILITY_DISABLE;
+	  if (prop == "enable-writability") prop_code= WRITABILITY_ENABLE;
+	  if (is_int (val))
+	    drd->set_writability (l, as_int (val), prop_code);
+	  else if (val == "all") {
+	    int i, n= drd->get_nr_indices (l);
+	    for (i=0; i<n; i++) {
+	      drd->set_writability (l, i, prop_code);
+	      drd->freeze_writability (l, i);
+	    }
+	  }
+	}
     }
   return t;
 }
@@ -901,6 +929,19 @@ edit_env_rep::exec_plus_minus (tree t) {
   else return tree (ERROR, "bad plus/minus");
 }
 
+bool
+is_percentage (tree t, string s= "%") {
+  return
+    is_atomic (t) &&
+    ends (t->label, s) &&
+    is_double (t->label (0, N (t->label) - 1));
+}
+
+double
+as_percentage (tree t) {
+  return as_double (t->label (0, N (t->label) - 1)) / 100.0;
+}
+
 tree
 edit_env_rep::exec_times_over (tree t) {
   int i, n= N(t);
@@ -908,6 +949,7 @@ edit_env_rep::exec_times_over (tree t) {
   tree prod= exec (t[0]);
   if (is_double (prod));
   else if (is_anylen (prod)) prod= as_tmlen (prod);
+  else if (is_percentage (prod)) prod= as_tree (as_percentage (prod));
   else return tree (ERROR, "bad times/over");
   if ((n==1) && is_func (t, OVER)) {
     if (is_double (prod)) return as_string (1 / as_double (prod));
@@ -935,6 +977,12 @@ edit_env_rep::exec_times_over (tree t) {
       if (is_double (prod))
 	prod= tmlen_times (as_double (prod), mul);
       else return tree (ERROR, "bad times/over");
+    }
+    else if (is_percentage (mul)) {
+      double _mul= as_percentage (mul);
+      if (is_double (prod))
+	prod= as_string (_mul * as_double (prod));
+      else prod= tmlen_times (_mul, prod);
     }
     else return tree (ERROR, "bad times/over");
     // cout << "  " << i << "\t" << prod << "\n";
@@ -1401,6 +1449,56 @@ edit_env_rep::exec_get_binding (tree t) {
   if (complete && value == tree (UNINIT))
     system_warning ("Undefined reference", key);
   return value;
+}
+
+bool is_magnification (string s);
+double get_magnification (string s);
+
+tree
+edit_env_rep::exec_pattern (tree t) {
+  url im= exec_string (t[0]);
+  url image= resolve (relative (base_file_name, im));
+  if (is_none (image))
+    image= resolve (url ("$TEXMACS_PATTERN_PATH") * im);
+  if (is_none (image)) return "white";
+  int imw_pt, imh_pt;
+  image_size (image, imw_pt, imh_pt);
+  double pt= ((double) dpi*PIXEL) / 72.0;
+  SI imw= (SI) (((double) imw_pt) * pt);
+  SI imh= (SI) (((double) imh_pt) * pt);
+  if (imw <= 0 || imh <= 0) return "white";
+  string w= exec_string (t[1]);
+  string h= exec_string (t[2]);
+  if (is_length (w))
+    w= as_string (as_length (w));
+  else if (is_magnification (w))
+    w= as_string ((SI) (get_magnification (w) * ((double) imw)));
+  if (is_length (h))
+    h= as_string (as_length (h));
+  else if (is_magnification (h))
+    h= as_string ((SI) (get_magnification (h) * ((double) imh)));
+  if (w == "" && h != "") {
+    if (is_int (h)) w= as_string ((SI) ((as_double (h) * imw) / imh));
+    else if (is_percentage (h))
+      w= as_string (100.0 * (as_percentage (h) * imw) / imh) * "@";
+    else return "white";
+  }
+  else if (h == "" && w != "") {
+    if (is_int (w)) h= as_string ((SI) ((as_double (w) * imh) / imw));
+    else if (is_percentage (w))
+      h= as_string (100.0 * (as_percentage (w) * imh) / imw) * "@";
+    else return "white";
+  }
+  else if (w == "" && h == "") {
+    w= as_string (imw);
+    h= as_string (imh);
+  }
+  else if ((!is_int (w) && !is_percentage (w)) ||
+	   (!is_int (h) && !is_percentage (h)))
+    return "white";
+  tree r (PATTERN, as_string (image), w, h);
+  if (N(t) == 4) r << exec (t[3]);
+  return r;
 }
 
 tree

@@ -44,13 +44,14 @@
 	 define-format converter with-aux define-group
 	 dialogue delayed on-entry on-exit
 	 tm-build tm-build-macro tm-build-widget widget-delayed widget-with
-	 aspect bar block-input button concat
-	 dense-bar dense-raster document
+	 aspect association-tile
+	 bar block-input button canvas-input concat
+	 dense-bar dense-tile document
 	 form form-cancel form-done form-next form-previous
 	 header-bar hidden-input input internal
-	 pagelet radio radio-button raster
-	 sequence short-bar short-input short-raster suggestions
-	 toggle toggle-button) "\\|")
+	 pagelet radio radio-button
+	 sequence short-bar short-input short-tile suggestions
+	 tile toggle toggle-button) "\\|")
       "\\)\\>")
      'font-lock-keyword-face)
     (cons
@@ -59,7 +60,7 @@
        '(texmacs-module provide-public
 	 define-macro define-public-macro define-table
 	 tm-define tm-define-macro tm-property request-handler define-group
-	 tm-build tm-build-macro
+	 tm-build tm-build-macro tm-build-widget
 	 menu-bind menu-extend plugin-configure
 	 plugin-input-converters define-format) "\\|")
       "\\)\\>[ 	]*\\((?\\)\\(\\sw+\\)\\>")
@@ -71,7 +72,7 @@
       "\\)\\>[ 	]*\\((?\\)\\(\\sw+ \\sw+\\)\\>")
      '(3 font-lock-function-name-face))
     '("\\<\\(\\sw+%\\)\\>" . font-lock-type-face)))
-  (dolist (s '(ahash-with))
+  (dolist (s '(ahash-with canvas-input))
     (put s 'scheme-indent-function 3))
   (dolist (s '(with with-global and-with with-innermost receive
 	       with-environment with-environment* converter
@@ -81,7 +82,7 @@
 	       and-let* setup-append-if define-group
 	       define-macro define-public-macro while for repeat when
 	       tm-define tm-define-macro tm-property request-handler
-	       tm-build tm-build-macro
+	       tm-build tm-build-macro tm-build-widget
 	       drd-group drd-table drd-dispatcher menu-bind
 	       menu-extend plugin-configure plugin-input-converters
 	       with-cc format with-aux with-mutator
@@ -94,7 +95,7 @@
 	       case-lambda kbd-map kbd-wildcards kbd-commands kbd-symbols
 	       define-grammar drd-rule drd-rules assume texmacs-modes
 	       delayed dialogue on-entry on-exit widget-delayed
-	       bar concat dense-bar dense-raster document
-	       header-bar raster sequence short-bar short-raster
+	       association-tile bar concat dense-bar dense-tile document
+	       header-bar sequence short-bar short-tile tile
 	       :use :inherit))
     (put s 'scheme-indent-function 0)))

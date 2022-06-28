@@ -27,6 +27,8 @@ bridge bridge_expand_as (typesetter, tree, path);
 bridge bridge_eval (typesetter, tree, path);
 bridge bridge_auto (typesetter, tree, path, tree, bool);
 bridge bridge_locus (typesetter, tree, path);
+bridge bridge_ornament (typesetter, tree, path);
+bridge bridge_canvas (typesetter, tree, path);
 
 bridge nil_bridge;
 
@@ -110,6 +112,10 @@ make_bridge (typesetter ttt, tree st, path ip) {
   case HLINK:
   case ACTION:
     return bridge_compound (ttt, st, ip);
+  case CANVAS:
+    return bridge_canvas (ttt, st, ip);
+  case ORNAMENT:
+    return bridge_ornament (ttt, st, ip);
   default:
     if (L(st) < START_EXTENSIONS) return bridge_default (ttt, st, ip);
     else return bridge_compound (ttt, st, ip);

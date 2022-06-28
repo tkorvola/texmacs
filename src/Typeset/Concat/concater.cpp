@@ -227,6 +227,9 @@ concater_rep::typeset (tree t, path ip) {
   case RESIZE:
     typeset_resize (t, ip);
     break;
+  case CLIPPED:
+    typeset_clipped (t, ip);
+    break;
   case REPEAT:
     typeset_repeat (t, ip);
     break;
@@ -594,6 +597,12 @@ concater_rep::typeset (tree t, path ip) {
   case BACKUP:
     typeset_inactive (t, ip);
     break;
+  case PATTERN:
+  case GRADIENT:
+    marker (descend (ip, 0));
+    typeset_inactive (env->exec (t), decorate (ip));
+    marker (descend (ip, 1));
+    break;
   case SPECIFIC:
     typeset_specific (t, ip);
     break;
@@ -668,6 +677,14 @@ concater_rep::typeset (tree t, path ip) {
   case POSTSCRIPT:
     typeset_postscript (t, ip);
     break;
+
+  case CANVAS:
+    typeset_canvas (t, ip);
+    break;
+  case ORNAMENT:
+    typeset_ornament (t, ip);
+    break;
+
   default:
     if (L(t) < START_EXTENSIONS) print (STD_ITEM, test_box (ip));
     else typeset_compound (t, ip);

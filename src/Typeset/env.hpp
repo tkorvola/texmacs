@@ -273,6 +273,8 @@ private:
   tree exec_fn_length ();
   tree exec_fns_length ();
   tree exec_bls_length ();
+  tree exec_fnbot_length ();
+  tree exec_fntop_length ();
   tree exec_spc_length ();
   tree exec_xspc_length ();
   tree exec_par_length ();
@@ -290,6 +292,8 @@ private:
   tree exec_script (tree t);
   tree exec_set_binding (tree t);
   tree exec_get_binding (tree t);
+
+  tree exec_pattern (tree t);
 
   tree exec_point (tree t);
   tree exec_box_info (tree t);
@@ -422,6 +426,9 @@ public:
   inline space get_vspace (string var) {
     tree t= env [var];
     return as_vspace (t); }
+  inline color get_color (string var) {
+    tree t= env [var];
+    return dis->get_color (as_string (t)); }
 
   friend class edit_env;
   friend ostream& operator << (ostream& out, edit_env env);

@@ -24,6 +24,8 @@
 
 int box_rep::subnr () { return 0; }
 box box_rep::subbox (int i) { (void) i; return box (); }
+box box::operator [] (path p) {
+  if (nil (p)) return *this; else return rep->subbox(p->item)[p->next]; }
 double box_rep::left_slope () { return 0.0; }
 double box_rep::right_slope () { return 0.0; }
 SI box_rep::left_correction () { return (SI) (-min (0, y1) * left_slope ()); }
@@ -116,6 +118,10 @@ box_rep::find_right_box_path () {
 
 path
 box_rep::find_box_path (path p, bool& found) {
+  // cout << "Find box path " << box (this) << ", " << p
+  //      << "; " << reverse (ip)
+  //      << ", " << reverse (find_lip ())
+  //      << " -- " << reverse (find_rip ()) << "\n";
   found= (!nil(p)) && is_accessible (ip);
   if (last_item (p) == 0) return path (0);
   else return path (1);
@@ -187,6 +193,76 @@ box
 box_rep::transform (frame fr) {
   (void) fr;
   return box ();
+}
+
+/******************************************************************************
+* Modified cursor routines in presence of scrolled boxes
+******************************************************************************/
+
+path
+find_innermost_scroll (box b, path p) {
+  // Given a box b and a logical path p, this routine returns 
+  // the longest box path sp such that b[sp] is a scroll node
+  path bp;
+  while (true) {
+    bool found= false;
+    bp= b->find_box_path (p, found);
+    if (found) break;
+    p= path_up (p);
+    if (nil (p)) return path ();
+  }
+  bp= path_up (bp);
+  path cp, sp;
+  while (!nil (bp)) {
+    if (b->get_type () == SCROLL_BOX) sp= reverse (cp);
+    b = b[bp->item];
+    cp= path (bp->item, cp);
+    bp= bp->next;
+  }
+  if (nil (sp)) return sp;
+  else return sp * 0;
+}
+
+path
+find_scrolled_box_path (box b, path sp, SI x, SI y, SI delta) {
+  if (nil (sp)) return b->find_box_path (x, y, delta, false);
+  else {
+    int m= sp->item;
+    SI xx= x - b->sx (m), yy= y - b->sy (m);
+    SI dd= delta + get_delta (xx, b[m]->x1, b[m]->x2);
+    return path (m, find_scrolled_box_path (b[m], sp->next, xx, yy, dd));
+  }
+}
+
+path
+find_scrolled_tree_path (box b, path sp, SI x, SI y, SI delta) {
+  path bp= find_scrolled_box_path (b, sp, x, y, delta);
+  //cout << "Find " << x << ", " << y << "; " << delta;
+  //cout << " -> " << bp << "\n";
+  return b->find_tree_path (bp);
+}
+
+void
+find_canvas_info (box b, path sp, SI& x, SI& y, SI& sx, SI& sy,
+		  rectangle& outer, rectangle& inner)
+{
+  if (nil (sp)) {
+    x= y= sx= sy= 0;
+    outer= inner= rectangle (0, 0, 0, 0);
+  }
+  else if (atom (sp)) {
+    x    = 0;
+    y    = 0;
+    sx   = b->sx (0);
+    sy   = b->sy (0);
+    outer= rectangle (b->x1, b->y1, b->x2, b->y2);
+    inner= rectangle (b[0]->x1, b[0]->y1, b[0]->x2, b[0]->y2);
+  }
+  else {
+    find_canvas_info (b[sp->item], sp->next, x, y, sx, sy, outer, inner);
+    x += b->sx (sp->item);
+    y += b->sy (sp->item);
+  }
 }
 
 /******************************************************************************
@@ -311,7 +387,8 @@ box_rep::get_type () {
 }
 
 tree
-box_rep::get_info () {
+box_rep::get_info (tree in) {
+  (void) in;
   return "";
 }
 
@@ -384,11 +461,11 @@ box_rep::get_leaf_offset (string search) {
 int nr_painted= 0;
 
 void
-clear_rectangles (ps_device dev, rectangles l) {
+clear_pattern_rectangles (ps_device dev, rectangles l) {
   while (!nil (l)) {
     rectangle r (l->item);
-    dev->clear (r->x1- dev->ox, r->y1- dev->oy,
-		r->x2- dev->ox, r->y2- dev->oy);
+    dev->clear_pattern (r->x1- dev->ox, r->y1- dev->oy,
+			r->x2- dev->ox, r->y2- dev->oy);
     l= l->next;
   }
 }
@@ -519,13 +596,13 @@ operator << (ostream& out, cursor cu) {
 * Selections
 ******************************************************************************/
 
-selection::selection (rectangles rs, path start, path end):
+selection::selection (rectangles rs, path start, path end, bool valid):
   rep (new selection_rep)
 {
   rep->rs   = rs;
   rep->start= start;
   rep->end  = end;
-  rep->valid= true;
+  rep->valid= valid;
 }
 
 bool
