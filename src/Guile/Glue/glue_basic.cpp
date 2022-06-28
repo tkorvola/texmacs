@@ -75,39 +75,12 @@ tmg_plugin_list () {
 }
 
 SCM
-tmg_support_ec_fontsP () {
+tmg_get_font_type () {
   // SCM_DEFER_INTS;
-  bool out= support_ec_fonts ();
+  int out= get_font_type ();
   // SCM_ALLOW_INTS;
 
-  return bool_to_scm (out);
-}
-
-SCM
-tmg_support_tt_fontsP () {
-  // SCM_DEFER_INTS;
-  bool out= ft_present ();
-  // SCM_ALLOW_INTS;
-
-  return bool_to_scm (out);
-}
-
-SCM
-tmg_use_ec_fontsP () {
-  // SCM_DEFER_INTS;
-  bool out= use_ec_fonts ();
-  // SCM_ALLOW_INTS;
-
-  return bool_to_scm (out);
-}
-
-SCM
-tmg_use_tt_fontsP () {
-  // SCM_DEFER_INTS;
-  bool out= use_tt_fonts ();
-  // SCM_ALLOW_INTS;
-
-  return bool_to_scm (out);
+  return int_to_scm (out);
 }
 
 SCM
@@ -228,6 +201,32 @@ tmg_set_bibtex_command (SCM arg1) {
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_math_symbol_group (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "math-symbol-group");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= math_symbol_group (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_math_group_members (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "math-group-members");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  array_string out= math_group_members (in1);
+  // SCM_ALLOW_INTS;
+
+  return array_string_to_scm (out);
 }
 
 SCM
@@ -850,32 +849,6 @@ tmg_string_replace (SCM arg1, SCM arg2, SCM arg3) {
 }
 
 SCM
-tmg_string_slash (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-slash");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  string out= slash (in1);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
-tmg_string_unslash (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-unslash");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  string out= unslash (in1);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
 tmg_string_locase_alphaP (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-locase-alpha?");
 
@@ -965,19 +938,6 @@ tmg_string_minus (SCM arg1, SCM arg2) {
 
   // SCM_DEFER_INTS;
   string out= string_minus (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return string_to_scm (out);
-}
-
-SCM
-tmg_escape_quotes (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "escape-quotes");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  string out= escape_quotes (in1);
   // SCM_ALLOW_INTS;
 
   return string_to_scm (out);
@@ -1929,6 +1889,21 @@ tmg_system_mkdir (SCM arg1) {
 }
 
 SCM
+tmg_system_search_score (SCM arg1, SCM arg2) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "system-search-score");
+  SCM_ASSERT_ARRAY_STRING (arg2, SCM_ARG2, "system-search-score");
+
+  url in1= scm_to_url (arg1);
+  array_string in2= scm_to_array_string (arg2);
+
+  // SCM_DEFER_INTS;
+  int out= search_score (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
 tmg_connection_declaredP (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-declared?");
 
@@ -2512,10 +2487,7 @@ initialize_glue_basic () {
   gh_new_procedure ("scheme-dialect", (FN) tmg_scheme_dialect, 0, 0, 0);
   gh_new_procedure ("get-texmacs-path", (FN) tmg_get_texmacs_path, 0, 0, 0);
   gh_new_procedure ("plugin-list", (FN) tmg_plugin_list, 0, 0, 0);
-  gh_new_procedure ("support-ec-fonts?", (FN) tmg_support_ec_fontsP, 0, 0, 0);
-  gh_new_procedure ("support-tt-fonts?", (FN) tmg_support_tt_fontsP, 0, 0, 0);
-  gh_new_procedure ("use-ec-fonts?", (FN) tmg_use_ec_fontsP, 0, 0, 0);
-  gh_new_procedure ("use-tt-fonts?", (FN) tmg_use_tt_fontsP, 0, 0, 0);
+  gh_new_procedure ("get-font-type", (FN) tmg_get_font_type, 0, 0, 0);
   gh_new_procedure ("set-font-type", (FN) tmg_set_font_type, 1, 0, 0);
   gh_new_procedure ("font-exists-in-tt?", (FN) tmg_font_exists_in_ttP, 1, 0, 0);
   gh_new_procedure ("eval-system", (FN) tmg_eval_system, 1, 0, 0);
@@ -2526,6 +2498,8 @@ initialize_glue_basic () {
   gh_new_procedure ("bench-print-all", (FN) tmg_bench_print_all, 0, 0, 0);
   gh_new_procedure ("system-wait", (FN) tmg_system_wait, 2, 0, 0);
   gh_new_procedure ("set-bibtex-command", (FN) tmg_set_bibtex_command, 1, 0, 0);
+  gh_new_procedure ("math-symbol-group", (FN) tmg_math_symbol_group, 1, 0, 0);
+  gh_new_procedure ("math-group-members", (FN) tmg_math_group_members, 1, 0, 0);
   gh_new_procedure ("math-symbol-type", (FN) tmg_math_symbol_type, 1, 0, 0);
   gh_new_procedure ("object->command", (FN) tmg_object_2command, 1, 0, 0);
   gh_new_procedure ("tree->stree", (FN) tmg_tree_2stree, 1, 0, 0);
@@ -2569,8 +2543,6 @@ initialize_glue_basic () {
   gh_new_procedure ("string-search-forwards", (FN) tmg_string_search_forwards, 3, 0, 0);
   gh_new_procedure ("string-search-backwards", (FN) tmg_string_search_backwards, 3, 0, 0);
   gh_new_procedure ("string-replace", (FN) tmg_string_replace, 3, 0, 0);
-  gh_new_procedure ("string-slash", (FN) tmg_string_slash, 1, 0, 0);
-  gh_new_procedure ("string-unslash", (FN) tmg_string_unslash, 1, 0, 0);
   gh_new_procedure ("string-locase-alpha?", (FN) tmg_string_locase_alphaP, 1, 0, 0);
   gh_new_procedure ("upcase-first", (FN) tmg_upcase_first, 1, 0, 0);
   gh_new_procedure ("locase-first", (FN) tmg_locase_first, 1, 0, 0);
@@ -2578,7 +2550,6 @@ initialize_glue_basic () {
   gh_new_procedure ("locase-all", (FN) tmg_locase_all, 1, 0, 0);
   gh_new_procedure ("string-union", (FN) tmg_string_union, 2, 0, 0);
   gh_new_procedure ("string-minus", (FN) tmg_string_minus, 2, 0, 0);
-  gh_new_procedure ("escape-quotes", (FN) tmg_escape_quotes, 1, 0, 0);
   gh_new_procedure ("escape-generic", (FN) tmg_escape_generic, 1, 0, 0);
   gh_new_procedure ("escape-verbatim", (FN) tmg_escape_verbatim, 1, 0, 0);
   gh_new_procedure ("utf8->cork", (FN) tmg_utf8_2cork, 1, 0, 0);
@@ -2650,6 +2621,7 @@ initialize_glue_basic () {
   gh_new_procedure ("system-append", (FN) tmg_system_append, 2, 0, 0);
   gh_new_procedure ("system-remove", (FN) tmg_system_remove, 1, 0, 0);
   gh_new_procedure ("system-mkdir", (FN) tmg_system_mkdir, 1, 0, 0);
+  gh_new_procedure ("system-search-score", (FN) tmg_system_search_score, 2, 0, 0);
   gh_new_procedure ("connection-declared?", (FN) tmg_connection_declaredP, 1, 0, 0);
   gh_new_procedure ("connection-status", (FN) tmg_connection_status, 2, 0, 0);
   gh_new_procedure ("connection-start", (FN) tmg_connection_start, 3, 0, 0);

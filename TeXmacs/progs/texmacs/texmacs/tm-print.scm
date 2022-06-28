@@ -35,11 +35,6 @@
 	       size)))
 	 "a4"))))
 
-(define (get-default-font-setting)
-  (cond ((support-ec-fonts?) "EC bitmap")
-        ((os-win32?) "Type 1")
-        (else "CM bitmap")))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Printing preferences
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -60,11 +55,11 @@
 
 (define (notify-font-type var val)
   (with type
-      (cond ((in? val '("EC bitmap" "EC fonts")) 0)
-	    ((in? val '("CM bitmap" "CM fonts")) 1)
-	    ((== val "Bitmap") (if (support-ec-fonts?) 0 1))
-	    ((in? val '("True Type" "Type 1")) 2)
-	    (else 1))
+      (cond ((== val "Metafont only") 0)
+	    ((== val "Metafont + Type 1") 1)
+	    ((== val "Type 1 + Metafont") 2)
+	    ((== val "Type 1 only") 3)
+	    (else 2))
     (set-font-type type)))
 
 (define-preferences
@@ -72,7 +67,7 @@
   ("printing command" "lpr" notify-printing-command)
   ("paper type" (get-default-paper-size) notify-paper-type)
   ("printer dpi" "600" notify-printer-dpi)
-  ("font type" (get-default-font-setting) notify-font-type))
+  ("font type" "Type 1 + Metafont" notify-font-type))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Printing commands

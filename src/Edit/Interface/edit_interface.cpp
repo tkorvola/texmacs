@@ -16,6 +16,7 @@
 #include "server.hpp"
 #include "tm_buffer.hpp"
 #include "Metafont/tex_files.hpp"
+#include "data_cache.hpp"
 
 extern void (*env_next_prog)(void);
 extern void selection_correct (tree t, path i1, path i2, path& o1, path& o2);
@@ -225,6 +226,7 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
       is_func (st, ROW) || is_func (st, TFORMAT) ||
       is_graphical (st) ||
       (is_func (st, WITH) && is_graphical (st[N(st)-1])) ||
+      (is_func (st, WITH) && is_func (st[N(st)-1], TEXT_AT)) ||
       (is_compound (st, "math", 1) &&
        is_compound (subtree (et, path_up (p)), "input")))
     compute_env_rects (p, rs, recurse);
@@ -289,7 +291,7 @@ edit_interface_rep::apply_changes () {
 	SERVER (menu_icons (2, "(horizontal (link texmacs-extra-icons))"));
 	set_footer ();
 	if (!win->interrupted ()) drd_update ();
-	tex_autosave_cache ();
+	cache_memorize ();
 	last_update= last_change;
       }
     return;
