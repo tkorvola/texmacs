@@ -19,6 +19,9 @@
 #include "../../Style/Memorizer/clean_copy.hpp"
 #include "../../Style/Environment/environment.hpp"
 #endif
+#ifdef AQUATEXMACS
+void mac_fix_paths ();
+#endif
 
 extern bool   char_clip;
 extern bool   reverse_colors;
@@ -150,6 +153,7 @@ TeXmacs_main (int argc, char** argv) {
 	       (s == "-delete-cache") || (s == "-delete-font-cache") ||
 	       (s == "-delete-style-cache") || (s == "-delete-file-cache") ||
 	       (s == "-delete-doc-cache"));
+      else if (starts (s, "-psn"));
       else {
 	cout << "\n";
 	cout << "Options for TeXmacs:\n\n";
@@ -182,10 +186,10 @@ TeXmacs_main (int argc, char** argv) {
   init_plugins ();
   bench_cumul ("initialize plugins");
   if (DEBUG_STD) cout << "TeXmacs] Opening display...\n";
-  display dis= open_display (argc, argv);
-  dis->set_default_font (the_default_font);
+  gui_open (argc, argv);
+  set_default_font (the_default_font);
   if (DEBUG_STD) cout << "TeXmacs] Starting server...\n";
-  server sv (dis);
+  server sv;
 
   for (i=1; i<argc; i++) {
     string s= argv[i];
@@ -223,10 +227,10 @@ TeXmacs_main (int argc, char** argv) {
 
   if (DEBUG_STD) cout << "TeXmacs] Starting event loop...\n";
   texmacs_started= true;
-  dis->event_loop ();
+  gui_start_loop ();
 
   if (DEBUG_STD) cout << "TeXmacs] Closing display...\n";
-  close_display (dis);
+  gui_close ();
   if (DEBUG_STD) cout << "TeXmacs] Good bye...\n";
 }
 
@@ -270,6 +274,9 @@ immediate_options (int argc, char** argv) {
 
 int
 main (int argc, char** argv) {
+#ifdef AQUATEXMACS
+  mac_fix_paths ();
+#endif
   //cout << "Bench  ] Started TeXmacs\n";
   the_et     = tuple ();
   the_et->obs= ip_observer (path ());

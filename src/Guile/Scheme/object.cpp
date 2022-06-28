@@ -16,6 +16,8 @@
 #include "Scheme/object.hpp"
 #include "list.hpp"
 #include "array.hpp"
+#include "promise.hpp"
+#include "widget.hpp"
 
 /******************************************************************************
 * The object representation class
@@ -24,7 +26,7 @@
 static list<SCM> destroy_list;
 
 object_rep::object_rep (SCM obj) {
-  while (!nil (destroy_list)) {
+  while (!is_nil (destroy_list)) {
     SCM handle= destroy_list->item;
     SCM_SETCAR (handle, scm_listify (SCM_UNDEFINED));
     while (scm_is_pair (SCM_CDR (handle)) && scm_is_null (SCM_CADR (handle)))
@@ -125,7 +127,8 @@ bool is_url (object obj) { return scm_is_url (obj->lookup()); }
 object::object (): rep (new object_rep (SCM_NULL)) {}
 object::object (bool b): rep (new object_rep (bool_to_scm (b))) {}
 object::object (int i): rep (new object_rep (int_to_scm (i))) {}
-object::object (char* s): rep (new object_rep (string_to_scm (string (s)))) {}
+object::object (const char* s):
+  rep (new object_rep (string_to_scm (string (s)))) {}
 object::object (string s): rep (new object_rep (string_to_scm (s))) {}
 object::object (tree t): rep (new object_rep (tree_to_scm (t))) {}
 object::object (list<string> l): rep (new object_rep(list_string_to_scm(l))) {}
@@ -236,7 +239,7 @@ object_to_string (object obj) {
 }
 
 object
-scheme_cmd (char* s) {
+scheme_cmd (const char* s) {
   return eval ("(lambda () " * string (s) * ")");
 }
 
@@ -270,12 +273,12 @@ as_command (object obj) {
   return new object_command_rep (obj);
 }
 
-class object_make_widget_rep: public make_widget_rep {
+class object_promise_widget_rep: public promise_rep<widget> {
   object obj;
 public:
-  object_make_widget_rep (object obj2): obj (obj2) {}
+  object_promise_widget_rep (object obj2): obj (obj2) {}
   ostream& print (ostream& out) { return out << obj; }
-  widget get_widget (display dis) { (void) dis;
+  widget eval () {
     SCM result= call_scheme (obj->lookup ());
     if (scm_is_widget (result)) return scm_to_widget (result);
     else {
@@ -285,16 +288,16 @@ public:
   }
 };
 
-make_widget
-as_make_widget (object obj) {
-  return new object_make_widget_rep (obj);
+promise<widget>
+as_promise_widget (object obj) {
+  return new object_promise_widget_rep (obj);
 }
 
 /******************************************************************************
 * Evaluation and function calls
 ******************************************************************************/
 
-object eval (char* expr) {
+object eval (const char* expr) {
   return object (eval_scheme (expr)); }
 object eval (string expr) {
   return object (eval_scheme (expr)); }
@@ -304,10 +307,9 @@ object eval_secure (string expr) {
   return eval ("(wrap-eval-secure " * expr * ")"); }
 object eval_file (string name) {
   return object (eval_scheme_file (name)); }
-void eval_delayed (string expr) {
-  (void) call ("exec-delayed", scheme_cmd (expr)); }
-void eval_delayed (object expr) {
-  (void) call ("exec-delayed", scheme_cmd (expr)); }
+bool exec_file (url u) {
+  object ret= eval_file (materialize (u));
+  return ret != object ("#<unspecified>"); }
 
 static inline array<SCM>
 array_lookup (array<object> a) {
@@ -318,16 +320,16 @@ array_lookup (array<object> a) {
   return scm;
 }
 
-object call (char* fun) {
+object call (const char* fun) {
   return object (call_scheme (eval_scheme(fun))); }
-object call (char* fun, object a1) {
+object call (const char* fun, object a1) {
   return object (call_scheme (eval_scheme(fun), a1->lookup())); }
-object call (char* fun, object a1, object a2) {
+object call (const char* fun, object a1, object a2) {
   return object (call_scheme (eval_scheme(fun), a1->lookup(), a2->lookup())); }
-object call (char* fun, object a1, object a2, object a3) {
+object call (const char* fun, object a1, object a2, object a3) {
   return object (call_scheme (eval_scheme(fun), a1->lookup(),
 			      a2->lookup(), a3->lookup())); }
-object call (char* fun, array<object> a) {
+object call (const char* fun, array<object> a) {
   return object (call_scheme (eval_scheme(fun), array_lookup(a))); }
 
 object call (string fun) {
@@ -353,3 +355,36 @@ object call (object fun, object a1, object a2, object a3) {
 			      a2->lookup(), a3->lookup())); }
 object call (object fun, array<object> a) {
   return object (call_scheme (fun->lookup(), array_lookup(a))); }
+
+/******************************************************************************
+* Delayed evaluation
+******************************************************************************/
+
+static array<object> delayed_queue;
+
+void
+eval_delayed (string expr) {
+  delayed_queue << scheme_cmd (expr);
+}
+
+void
+eval_delayed (object expr) {
+  delayed_queue << scheme_cmd (expr);
+}
+
+void
+exec_delayed (object cmd) {
+  delayed_queue << cmd;
+}
+
+void
+exec_pending_commands () {
+  array<object> a= delayed_queue;
+  delayed_queue= array<object> (0);
+  int i, n= N(a);
+  for (i=0; i<n; i++) {
+    object obj= call (a[i]);
+    if (is_bool (obj) && !as_bool (obj))
+      delayed_queue << a[i];
+  }
+}
