@@ -257,19 +257,35 @@ is_of_type (url name, string filter) {
       if (!S_ISDIR (buf.st_mode)) return false;
       break;
     case 'l':
+#ifdef __MINGW32__
+      return false;
+#else
       if (!S_ISLNK (buf.st_mode)) return false;
+#endif
       break;
     case 'r':
+#ifndef __MINGW32__
       if ((buf.st_mode & (S_IRUSR | S_IRGRP | S_IROTH)) == 0) return false;
+#else
+      if ((buf.st_mode & 292) == 0) return false;
+#endif
       break;
     case 'w':
+#ifndef __MINGW32__
       if ((buf.st_mode & (S_IWUSR | S_IWGRP | S_IWOTH)) == 0) return false;
+#else
+      if ((buf.st_mode & 146) == 0) return false;
+#endif
       break;
     case 'x':
 #ifdef OS_WIN32
       if (suffix(name) == "bat") break;
 #endif
+#ifndef __MINGW32__
       if ((buf.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) == 0) return false;
+#else
+      if ((buf.st_mode & 73) == 0) return false;
+#endif
       break;
     }
   return true;
@@ -301,13 +317,16 @@ is_newer (url which, url than) {
 
 url
 url_temp (string suffix) {
+#ifdef __MINGW32__
+  int rnd= texmacs_time ();
+#else
   static bool initialized= false;
   if (!initialized) {
     srandom ((int) texmacs_time ());
     initialized= true;
   }
-
   int rnd= random ();
+#endif
   string name= "tmp_" * as_string (rnd) * suffix;
   url u ("$TEXMACS_HOME_PATH/system/tmp", name);
   if (exists (u)) return url_temp (suffix);
