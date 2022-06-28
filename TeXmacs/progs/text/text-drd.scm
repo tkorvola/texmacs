@@ -18,18 +18,28 @@
 
 (define-group variant-tag
   (section-tag) (list-tag) (figure-tag)
-  (enunciation-tag) (prominent-tag) (frame-tag) (frame-titled-tag)
-  (textual-tag) (code-tag) (ornament-tag) (balloon-tag))
+  (enunciation-tag) (prominent-tag) (alignment-tag) (compression-tag)
+  (frame-tag) (frame-titled-tag)
+  (textual-tag) (code-tag)
+  (ornament-tag) (art-frame-tag) (shadow-tag)
+  (balloon-tag))
 
 (define-group similar-tag
   (section-tag) (list-tag) (figure-tag)
-  (enunciation-tag) (prominent-tag) (frame-tag) (frame-titled-tag)
-  (textual-tag) (code-tag) (equation-tag) (ornament-tag) (balloon-tag))
+  (enunciation-tag) (prominent-tag) (alignment-tag) (compression-tag)
+  (frame-tag) (frame-titled-tag)
+  (textual-tag) (code-tag) (equation-tag)
+  (ornament-tag) (art-frame-tag) (shadow-tag)
+  (balloon-tag))
 
 (define-group numbered-tag
   (section-tag)
-  (theorem-tag) (definition-tag) (remark-tag) (exercise-tag)
+  (theorem-tag) (definition-tag) (remark-tag) (exercise-tag) (solution-tag)
   (figure-tag) (equation-tag))
+
+(define-group mini-flow-tag
+  (frame-tag) (frame-titled-tag)
+  (ornament-tag) (art-frame-tag) (shadow-tag))
 
 ;; Environments with titles
 
@@ -82,7 +92,7 @@
 
 (define-group description-tag
   description description-compact description-aligned
-  description-dash description-long)
+  description-dash description-long description-paragraphs)
 
 ;; Document titles
 
@@ -134,6 +144,12 @@
 (define-group prominent-tag
   quote-env quotation verse)
 
+(define-group compression-tag
+  ultra-compact compact compressed amplified)
+
+(define-group alignment-tag
+  padded-center padded-left-aligned padded-right-aligned)
+
 (define-group frame-tag
   padded overlined underlined bothlined framed ornamented)
 
@@ -144,7 +160,8 @@
 ;; Textual markup tags
 
 (define-group textual-tag
-  (strong-tag) (name-tag) (monospaced-tag) (size-tag) (opacity-tag))
+  (strong-tag) (name-tag) (monospaced-tag) (size-tag)
+  (opacity-tag) (decorated-tag))
 
 (define-group strong-tag
   strong em dfn underline)
@@ -161,6 +178,9 @@
 
 (define-group opacity-tag
   pastel greyed light)
+
+(define-group decorated-tag
+  deleted marked stressed fill-out fill-out*)
 
 ;; Figures and tables
 
@@ -193,17 +213,41 @@
   (inline-code-tag) (block-code-tag))
 
 (define-group inline-code-tag
-  verbatim scm mmx cpp shell)
+  verbatim scm cpp mmx r fortran octave
+  python julia java javascript json scala scilab shell)
 
 (define-group block-code-tag
-  verbatim-code scm-code mmx-code cpp-code shell-code)
+  verbatim-code scm-code cpp-code dot-code mmx-code r-code fortran-code
+  octave-code python-code julia-code java-code javascript-code json-code scala-code
+  scilab-code shell-code)
 
 ;; ornaments
 
 (define-group ornament-tag
   manila-paper rough-paper ridged-paper pine granite metal)
 
+(define-group art-frame-tag
+  carved-wood-frame decorated-wood-frame
+  black-floral1-frame black-floral2-frame)
+
+(define-group shadow-tag
+  drop-contour bend-in-contour bend-out-contour diagonal-bend-in-contour
+  drop-shadow bend-in-shadow bend-out-shadow
+  half-bend-in-shadow quarter-bend-in-shadow
+  drop-down half-bend-in-down)
+
 ;; balloons
 
 (define-group balloon-tag
   mouse-over-balloon mouse-over-balloon* focus-balloon help-balloon)
+
+;; detached notes
+
+(define-group detached-note-tag
+  (auto-note-tag) (custom-note-tag))
+
+(define-group auto-note-tag
+  note-ref note-inline note-wide note-footnote)
+
+(define-group custom-note-tag
+  note-ref* note-inline* note-wide* note-footnote*)

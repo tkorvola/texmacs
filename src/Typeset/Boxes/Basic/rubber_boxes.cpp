@@ -40,6 +40,16 @@ struct empty_box_rep: public box_rep {
   void display (renderer ren) { (void) ren; }
 };
 
+struct dummy_box_rep: public box_rep {
+  dummy_box_rep (path ip, int x1b, int y1b, int x2b, int y2b): box_rep (ip) {
+    x3=x4=y3=y4=0; x1= x1b; y1=y1b; x2=x2b; y2=y2b; }
+  operator tree () { return "dummy"; }
+  void display (renderer ren) { (void) ren; }
+  path find_box_path (SI x, SI y, SI delta, bool force, bool& found) {
+    bool dummy; found= false;
+    return box_rep::find_box_path (x, y, delta, force, dummy); }
+};
+
 struct marker_box_rep: public box_rep {
   int pos;
   box ref;
@@ -49,8 +59,10 @@ struct marker_box_rep: public box_rep {
       x3= x4= y3= y4= 0; x1= x1b; y1= y1b; x2= x2b; y2= y2b; }
   operator tree () { return "marker"; }
   void display (renderer ren) { (void) ren; }
-  path find_box_path (SI x, SI y, SI delta, bool force) {
-    (void) x; (void) y; (void) delta; (void) force; return path (0); }
+  path find_box_path (SI x, SI y, SI delta, bool force, bool& found) {
+    (void) x; (void) y; (void) delta; (void) force;
+    found= true;
+    return path (0); }
   path find_lip () {
     return is_accessible (ip)? descend (ip, pos): ip; }
   path find_rip () {
@@ -61,6 +73,7 @@ struct marker_box_rep: public box_rep {
     found= !is_nil (p) && is_accessible (ip);
     return path (0); }
   path find_tree_path (path bp) {
+    (void) bp;
     if (is_accessible (ip)) return reverse (descend (ip, pos));
     else return reverse (descend_decode (ip, 0)); }
   cursor find_cursor (path bp) {
@@ -68,11 +81,15 @@ struct marker_box_rep: public box_rep {
   selection find_selection (path lbp, path rbp) {
     return selection (rectangles (),
 		      find_tree_path (lbp), find_tree_path (rbp)); }
-  SI sub_lo_base (int level) { return min (y1, ref->sub_lo_base (level)); }
+  SI sub_lo_base (int level) { return ref->sub_lo_base (level); }
+  //SI sub_lo_base (int level) { return min (y1, ref->sub_lo_base (level)); }
   SI sub_hi_lim (int level) { return ref->sub_hi_lim (level); }
   SI sup_lo_lim (int level) { return ref->sup_lo_lim (level); }
   SI sup_lo_base (int level) { return ref->sup_lo_base (level); }
-  SI sup_hi_lim (int level) { return max (y2, ref->sup_hi_lim (level)); }
+  SI sup_hi_lim (int level) { return ref->sup_hi_lim (level); }
+  //SI sup_hi_lim (int level) { return max (y2, ref->sup_hi_lim (level)); }
+  void get_bracket_extents (SI& lo, SI& hi) {
+    ref->get_bracket_extents (lo, hi); }
 };
 
 /*****************************************************************************/
@@ -215,6 +232,11 @@ bracket_box_rep::display (renderer ren) {
 box
 empty_box (path ip, int x1, int y1, int x2, int y2) {
   return tm_new<empty_box_rep> (ip, x1, y1, x2, y2);
+}
+
+box
+dummy_box (path ip, int x1, int y1, int x2, int y2) {
+  return tm_new<dummy_box_rep> (ip, x1, y1, x2, y2);
 }
 
 box

@@ -73,7 +73,7 @@ concrete (promise<widget> pw) {
 ******************************************************************************/
 
 widget
-extend (widget w, array<widget> a) {
+extend_widget (widget w, array<widget> a) {
   return abstract (extend (concrete (w), concrete (a)));
 }
 
@@ -85,6 +85,12 @@ horizontal_list (array<widget> a) {
 widget
 vertical_list (array<widget> a) {
   return abstract (vertical_list (concrete (a)));
+}
+
+widget
+division_widget (string name, widget w) {
+  (void) name;
+  return w;
 }
 
 widget
@@ -300,7 +306,14 @@ choice_widget (command cb, array<string> vals, string v, string f) {
 }
 
 widget
-file_chooser_widget (command cmd, string type, bool save) {
+tree_view_widget (command cmd, tree data, tree data_roles) {
+    // FIXME: not implemented
+  return text_widget ("Not implemented", WIDGET_STYLE_BOLD, black);
+}
+
+widget
+file_chooser_widget (command cmd, string type, string prompt) {
+  (void) prompt;
   return abstract (file_chooser_wk_widget (cmd, type));
 }
 
@@ -351,6 +364,11 @@ plain_window_widget (widget wid, string s, command quit) {
 
 widget
 popup_window_widget (widget wid, string s) {
+  return abstract (popup_window_widget (concrete (wid), s));
+}
+
+widget
+tooltip_window_widget (widget wid, string s) {
   return abstract (popup_window_widget (concrete (wid), s));
 }
 
@@ -544,6 +562,14 @@ send_keyboard_focus (wk_widget w, blackbox val) {
 }
 
 void
+send_keyboard_focus_on (wk_widget w, blackbox val) {
+  ASSERT (type_box (val) == type_helper<string>::id, "type mismatch");
+  bool done= false;
+  //w->win->set_keyboard_focus (abstract (w), true);
+  w << emit_keyboard_focus_on (open_box<string> (val), done);
+}
+
+void
 send_mouse (wk_widget w, blackbox val) {
   typedef quintuple<string,SI,SI,int,time_t> mouse;
   ASSERT (type_box (val) == type_helper<mouse>::id, "type mismatch");
@@ -645,6 +671,9 @@ wk_widget_rep::send (slot s, blackbox val) {
   case SLOT_KEYBOARD_FOCUS:
     send_keyboard_focus (THIS, val);
     break;
+  case SLOT_KEYBOARD_FOCUS_ON:
+    send_keyboard_focus_on (THIS, val);
+    break;
   case SLOT_MOUSE:
     send_mouse (THIS, val);
     break;
@@ -704,6 +733,9 @@ wk_widget_rep::send (slot s, blackbox val) {
     break;
   case SLOT_SIDE_TOOLS_VISIBILITY:
     send_bool (THIS, "side tools", val);
+    break;
+  case SLOT_BOTTOM_TOOLS_VISIBILITY:
+    send_bool (THIS, "bottom tools", val);
     break;
   case SLOT_FOOTER_VISIBILITY:
     send_bool (THIS, "footer flag", val);
@@ -857,6 +889,8 @@ wk_widget_rep::query (slot s, int type_id) {
     return query_bool (THIS, "user icons", type_id);
   case SLOT_SIDE_TOOLS_VISIBILITY:
     return query_bool (THIS, "side tools", type_id);
+  case SLOT_BOTTOM_TOOLS_VISIBILITY:
+    return query_bool (THIS, "bottom tools", type_id);
   case SLOT_FOOTER_VISIBILITY:
     return query_bool (THIS, "footer flag", type_id);
   case SLOT_INTERACTIVE_MODE:
@@ -967,6 +1001,10 @@ wk_widget_rep::write (slot s, blackbox index, widget w) {
   case SLOT_SIDE_TOOLS:
     check_type_void (index, "SLOT_SIDE_TOOLS");
     THIS << set_widget ("side tools", concrete (w));
+    break;
+  case SLOT_BOTTOM_TOOLS:
+    check_type_void (index, "SLOT_BOTTOM_TOOLS");
+    THIS << set_widget ("bottom tools", concrete (w));
     break;
   case SLOT_SCROLLABLE:
     check_type_void (index, "SLOT_SCROLLABLE");

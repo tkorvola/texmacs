@@ -15,6 +15,7 @@
   (:use (utils library tree)
 	(utils library cursor)
 	(utils edit variants)
+        (utils misc tooltip)
         (bibtex bib-complete)
 	(source macro-search)))
 
@@ -82,15 +83,31 @@
   (r)
   (select-from-cursor))
 
+(tm-define (kbd-select-if-active r)
+  (r)
+  (select-from-cursor-if-active))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Basic editing via the keyboard
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (insert-return) (insert-raw-return))
 
+(tm-define (kbd-space-bar t shift?)
+  (and-with p (tree-outer t)
+    (kbd-space-bar p shift?)))
+
 (tm-define (kbd-enter t shift?)
   (and-with p (tree-outer t)
     (kbd-enter p shift?)))
+
+(tm-define (kbd-control-enter t shift?)
+  (and-with p (tree-outer t)
+    (kbd-control-enter p shift?)))
+
+(tm-define (kbd-alternate-enter t shift?)
+  (and-with p (tree-outer t)
+    (kbd-alternate-enter p shift?)))
 
 (tm-define (kbd-remove t forwards?)
   (and-with p (tree-outer t)
@@ -100,9 +117,21 @@
   (and-with p (tree-outer t)
     (kbd-variant p forwards?)))
 
+(tm-define (kbd-space-bar t shift?)
+  (:require (tree-is-buffer? t))
+  (insert " "))
+
 (tm-define (kbd-enter t shift?)
   (:require (tree-is-buffer? t))
   (insert-return))
+
+(tm-define (kbd-control-enter t shift?)
+  (:require (tree-is-buffer? t))
+  (noop))
+
+(tm-define (kbd-alternate-enter t shift?)
+  (:require (tree-is-buffer? t))
+  (noop))
 
 (tm-define (kbd-remove t forwards?)
   (:require (tree-is-buffer? t))
@@ -116,27 +145,51 @@
 (tm-define (kbd-variant t forwards?)
   (:require (tree-is-buffer? t))
   (if (and (not (complete-try?)) forwards?)
-      (with sh (kbd-system-rewrite (kbd-find-inv-binding '(make-htab "5mm")))
+      (with sh (kbd-system-rewrite (kbd-find-inv-binding '(kbd-alternate-tab)))
         (set-message `(concat "Use " ,sh " in order to insert a tab")
                      "tab"))))
 
 (tm-define (kbd-variant t forwards?)
-  (:require (and (tree-in? t '(label reference pageref))
+  (:require (and (tree-in? t '(label reference pageref eqref smart-ref))
                  (cursor-inside? t)))
   (if (complete-try?) (noop)))
 
+(tm-define (bib-cite-context? t)
+  (and (tree-in? t '(cite nocite cite-detail cite-TeXmacs))
+       (cursor-inside? t)))
+
 (tm-define (kbd-variant t forwards?)
-  (:require (and (tree-in? t '(cite nocite cite-detail)) (cursor-inside? t)))
-  (with u (current-bib-file)
+  (:require (and (not (supports-db?)) (bib-cite-context? t)))
+  (with u (current-bib-file #t)
     (with ttxt (tree-ref t (cADr (cursor-path)))
       (if (or (url-none? u) (not ttxt))
           (set-message "No completions" "You must add a bibliography file")
           (custom-complete (tm->tree (citekey-completions u ttxt)))))))
 
+(tm-define (kbd-alternate-variant t forwards?)
+  (and-with p (tree-outer t)
+    (kbd-alternate-variant p forwards?)))
+
+(tm-define (kbd-alternate-variant t forwards?)
+  (:require (tree-is-buffer? t))
+  (make-htab "5mm"))
+
+(tm-define (kbd-space)
+  (kbd-space-bar (focus-tree) #f))
+(tm-define (kbd-shift-space)
+  (kbd-space-bar (focus-tree) #t))
 (tm-define (kbd-return)
   (kbd-enter (focus-tree) #f))
 (tm-define (kbd-shift-return)
   (kbd-enter (focus-tree) #t))
+(tm-define (kbd-control-return)
+  (kbd-control-enter (focus-tree) #f))
+(tm-define (kbd-shift-control-return)
+  (kbd-control-enter (focus-tree) #t))
+(tm-define (kbd-alternate-return)
+  (kbd-alternate-enter (focus-tree) #f))
+(tm-define (kbd-shift-alternate-return)
+  (kbd-alternate-enter (focus-tree) #t))
 (tm-define (kbd-backspace)
   (kbd-remove (focus-tree) #f))
 (tm-define (kbd-delete)
@@ -145,6 +198,18 @@
   (kbd-variant (focus-tree) #t))
 (tm-define (kbd-shift-tab)
   (kbd-variant (focus-tree) #f))
+(tm-define (kbd-alternate-tab)
+  (kbd-alternate-variant (focus-tree) #t))
+(tm-define (kbd-shift-alternate-tab)
+  (kbd-alternate-variant (focus-tree) #f))
+(tm-define (kbd-copy)
+  (clipboard-copy "primary"))
+(tm-define (kbd-cut)
+  (clipboard-cut "primary"))
+(tm-define (kbd-paste)
+  (clipboard-paste "primary"))
+(tm-define (kbd-cancel)
+  (clipboard-clear "primary"))
 
 (tm-define (notify-activated t) (noop))
 (tm-define (notify-disactivated t) (noop))
@@ -182,6 +247,47 @@
 (tm-define (structured-vertical? t)
   (or (tree-in? t '(tree))
       (table-markup-context? t)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Focus predicates
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (focus-has-variants? t)
+  (> (length (focus-variants-of t)) 1))
+
+(tm-define (focus-has-toggles? t)
+  (or (numbered-context? t)
+      (alternate-context? t)))
+
+(tm-define (focus-can-move? t)
+  #t)
+
+(tm-define (focus-can-insert-remove? t)
+  (and (or (structured-horizontal? t) (structured-vertical? t))
+       (cursor-inside? t)))
+
+(tm-define (focus-can-insert? t)
+  (< (tree-arity t) (tree-maximal-arity t)))
+
+(tm-define (focus-can-remove? t)
+  (> (tree-arity t) (tree-minimal-arity t)))
+
+(tm-define (focus-has-geometry? t)
+  #f)
+
+(tm-define (focus-has-preferences? t)
+  (and (tree-compound? t) (tree-label-extension? (tree-label t))))
+
+(tm-define (focus-has-preferences? t)
+  (:require (tree-in? t '(reference pageref eqref smart-ref
+                          hlink locus ornament)))
+  #t)
+
+(tm-define (focus-has-parameters? t)
+  (focus-has-preferences? t))
+
+(tm-define (focus-can-search? t) #f)
+(tm-define (focus-has-search-menu? t) #f)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree traversal
@@ -318,9 +424,10 @@
 (tm-define (structured-horizontal t forwards?)
   (:require (structured-horizontal? t))
   (with-focus-after t
-    (with move (if forwards? path-next-argument path-previous-argument)
-      (with p (move (root-tree) (tree->path (tree-down t)))
-        (if (nnull? p) (go-to p))))))
+    (when (tree-down t)
+      (with move (if forwards? path-next-argument path-previous-argument)
+        (with p (move (root-tree) (tree->path (tree-down t)))
+          (if (nnull? p) (go-to p)))))))
 
 (tm-define (structured-vertical t downwards?)
   (and-with p (tree-outer t)
@@ -424,6 +531,55 @@
   (geometry-incremental (focus-tree) #f))
 (tm-define (geometry-bottom)
   (geometry-incremental (focus-tree) #t))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Special structured editing
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (special-navigate t direction)
+  (and-with p (tree-outer t)
+    (special-navigate p direction)))
+
+(tm-define (special-horizontal t forwards?)
+  (and-with p (tree-outer t)
+    (special-horizontal p forwards?)))
+
+(tm-define (special-vertical t down?)
+  (and-with p (tree-outer t)
+    (special-vertical p down?)))
+
+(tm-define (special-extremal t forwards?)
+  (and-with p (tree-outer t)
+    (special-extremal p forwards?)))
+
+(tm-define (special-incremental t down?)
+  (and-with p (tree-outer t)
+    (special-incremental p down?)))
+
+(tm-define (special-back)
+  (special-navigate (focus-tree) :previous))
+(tm-define (special-forward)
+  (special-navigate (focus-tree) :next))
+(tm-define (special-return)
+  (special-navigate (focus-tree) :first))
+(tm-define (special-shift-return)
+  (special-navigate (focus-tree) :last))
+(tm-define (special-left)
+  (special-horizontal (focus-tree) #f))
+(tm-define (special-right)
+  (special-horizontal (focus-tree) #t))
+(tm-define (special-up)
+  (special-vertical (focus-tree) #f))
+(tm-define (special-down)
+  (special-vertical (focus-tree) #t))
+(tm-define (special-first)
+  (special-extremal (focus-tree) #f))
+(tm-define (special-last)
+  (special-extremal (focus-tree) #t))
+(tm-define (special-previous)
+  (special-incremental (focus-tree) #f))
+(tm-define (special-next)
+  (special-incremental (focus-tree) #t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree editing
@@ -545,7 +701,7 @@
   (:synopsis "Selects word @w in tree @t, more or less around column @col.")
   (let* ((st (tree->string t))
          (pos (- col (string-length w)))
-         (beg (string-contains st w (max 0 pos))))
+         (beg (string-contains st w (max 0 pos)))) ; returns index of w in st
     (if beg
         (with p (tree->path t)
           (go-to (rcons p beg))
@@ -568,18 +724,19 @@
 
 (tm-define (standard-parameters l)
   (:require (== l "ornament"))
-  (list "ornament-shape" "ornament-title-style" "ornament-border"
+  (list "ornament-shape" "ornament-title-style"
+        "ornament-border" "ornament-corner"
 	"ornament-hpadding" "ornament-vpadding"
 	"ornament-color" "ornament-extra-color"
 	"ornament-sunny-color" "ornament-shadow-color"))
 
 (tm-define (standard-parameters l)
-  (:require (in? l '("reference" "pageref" "label" "tag")))
+  (:require (in? l '("reference" "pageref" "eqref" "smart-ref" "label" "tag")))
   (list))
 
 (tm-define (search-parameters l)
   (:require (in? (if (string? l) l (symbol->string l))
-                 '("reference" "pageref" "hlink")))
+                 '("reference" "pageref" "eqref" "smart-ref" "hlink")))
   (standard-parameters "locus"))
 
 (tm-define (parameter-choice-list l)
@@ -614,10 +771,6 @@
       (insert-go-to `(specific ,s "") '(1 0))
       (insert-go-to `(inactive (specific ,s "")) '(0 1 0))))
 
-(define (url->delta-unix u)
-  (if (url-rooted? u) (set! u (url-delta (current-buffer) u)))
-  (url->unix u))
-
 (tm-define (make-include u)
   (insert `(include ,(url->delta-unix u))))
 
@@ -628,11 +781,67 @@
   (apply make-image (cons* (url->delta-unix (car l)) #t (cdr l))))
 
 (tm-define (make-graphics-over-selection)
-  (if (selection-active-any?)
-  (with selection (selection-tree)
-    (clipboard-cut "graphics background")
-    (insert-go-to `(draw-over ,selection (graphics)) '(1 1)))))
+  (when (selection-active-any?)
+    (with selection (selection-tree)
+      (clipboard-cut "graphics background")
+      (insert-go-to `(draw-over ,selection (graphics) "0cm") '(1 1)))))
 
+(tm-define (make-graphics-over)
+  (if (selection-active-any?)
+      (with g `(with "gr-mode" (tuple "hand-edit" "line") (graphics))
+        (with selection (selection-tree)
+          (clipboard-cut "graphics background")
+          (insert-go-to `(draw-over ,selection ,g "2cm") '(1 2 1))))
+      (with g `(with "gr-mode" (tuple "hand-edit" "line") (graphics))
+        (insert-go-to `(draw-over "" ,g "2cm") '(1 2 1)))))
+
+(tm-define (make-anim l)
+  (with duration "1s"
+    (if (selection-active?)
+        (let* ((selection (selection-tree))
+	       (p (path-end selection (list))))
+	  (when (selection-active-large?)
+	    (set! selection `(par-block ,selection))
+	    (set! p (cons 0 p)))
+          (clipboard-cut "graphics background")
+          (insert-go-to `(,l ,selection ,duration) (cons 0 p)))
+        (insert-go-to `(,l "" ,duration) (list 0 0)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Detached notes
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (propose-note-id ref?)
+  (let* ((buf (buffer-tree))
+         (is-ref? (cut tree-in? <> '(note-ref note-ref*)))
+         (is-text? (cut tree-in? <> '(note-inline note-inline*
+                                      note-wide note-wide*
+                                      note-footnote note-footnote*)))
+         (ref-l (tree-search buf is-ref?))
+         (text-l (tree-search buf is-text?))
+         (ref-id (lambda (t) (tree->stree (tm-ref t 0))))
+         (text-id (lambda (t) (tree->stree (tm-ref t 1))))
+         (refs (map ref-id ref-l))
+         (texts (map text-id text-l))
+         (diff (if ref?
+                   (list-difference texts refs)
+                   (list-difference refs texts))))
+    (if (null? diff)
+        (create-unique-id)
+        (cAr diff))))
+
+(tm-define (make-note-ref)
+  (insert `(note-ref ,(propose-note-id #t))))
+
+(tm-define (make-note-inline)
+  (insert-go-to `(note-inline "" ,(propose-note-id #f)) '(0 0)))
+
+(tm-define (make-note-wide)
+  (insert-go-to `(note-wide (document "") ,(propose-note-id #f)) '(0 0 0)))
+
+(tm-define (make-note-footnote)
+  (insert-go-to `(note-footnote (document "") ,(propose-note-id #f)) '(0 0 0)))
+                                      
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Thumbnails facility
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -652,29 +861,39 @@
       (cons (list-head l nr) (make-rows (list-tail l nr) nr))
       (list (fill-row l nr))))
 
-(define (make-thumbnails-sub l)
-  (define (mapper x)
-    `(image ,(url->delta-unix x) "0.22par" "" "" ""))
-  (let* ((l1 (map mapper l))
-         (l2 (make-rows l1 4))
+(define (make-thumbnails-sub l nr)
+  (let* ((w (string-append (number->string (- (/ 1.0 nr) 0.02)) "par"))
+         (mapper (lambda (x) `(image ,(url->delta-unix x) ,w "" "" "")))       
+         (l1 (map mapper l))
+         (l2 (make-rows l1 nr))
          (l3 (map (lambda (r) `(row ,@(map (lambda (c) `(cell ,c)) r))) l2)))
     (insert `(tabular* (tformat (twith "table-width" "1par")
                                 (twith "table-hyphen" "yes")
                                 (table ,@l3))))))
 
-(tm-define (make-thumbnails)
-  (:interactive #t)
+(tm-define (make-thumbnails nr)
+  (:argument nr "Number of pictures per row")
+  (if (string? nr) (set! nr (min (string->number nr) 32)))
   (user-url "Picture directory" "directory" 
    (lambda (dir) 
      (let* ((find (url-append dir (thumbnail-suffixes)))
                   (files (url->list (url-expand (url-complete find "r"))))
                   (base (buffer-master))
                   (rel-files (map (lambda (x) (url-delta base x)) files)))
-           (if (nnull? rel-files) (make-thumbnails-sub rel-files))))))
+           (if (nnull? rel-files) (make-thumbnails-sub rel-files nr))))))
    
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Routines for floats
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (mini-flow-context? t)
+  (tree-in? t (mini-flow-tag-list)))
+
+(tm-define (in-main-flow?)
+  (:synopsis "Are we inside the main document flow?")
+  ;; FIXME: this routine can be improved quite a lot
+  ;; we might make this property part of the DRD
+  (not (tree-innermost mini-flow-context?)))
 
 (tm-define (make-marginal-note)
   (:synopsis "Insert a marginal note.")
@@ -701,19 +920,23 @@
 
 (tm-define (make-insertion s)
   (:synopsis "Make an insertion of type @s.")
+  (:applicable (in-main-flow?))
   (with pos (if (== s "float") "tbh" "")
     (insert-go-to (list 'float s pos (list 'document ""))
                   (list 2 0 0))))
 
+(define (any-float? t)
+  (tree-in? t '(float wide-float phantom-float)))
+
 (tm-define (insertion-positioning what flag)
   (:synopsis "Allow/disallow the position @what for innermost float.")
-  (with-innermost t 'float
+  (and-with t (tree-innermost any-float? #t)
     (let ((op (if flag string-union string-minus))
           (st (tree-ref t 1)))
       (tree-set! st (op (tree->string st) what)))))
 
 (define (test-insertion-positioning? what)
-  (with-innermost t 'float
+  (and-with t (tree-innermost any-float? #t)
     (with c (string-ref what 0)
       (char-in-string? c (tree->string (tree-ref t 1))))))
 
@@ -738,52 +961,13 @@
 (define (integer-floor x)
   (inexact->exact (floor x)))
 
-(tm-define (display-balloon body balloon halign valign extents)
+(tm-define (display-balloon body balloon halign valign type)
   (:secure #t)
-  (with (x1 y1 x2 y2) (tree-bounding-rectangle body)
-    (let* ((zf (get-window-zoom-factor))
-           (sf (/ 5.0 zf))
-           (balloon* `(with "magnification" ,(number->string zf) ,balloon))
-           (w (widget-texmacs-output balloon* '(style "generic")))
-           (ww (integer-floor (/ (tree->number (tree-ref extents 0)) sf)))
-           (wh (integer-floor (/ (tree->number (tree-ref extents 1)) sf)))
-           (ha (tree->stree halign))
-           (va (tree->stree valign))
-           (x (cond ((== ha "Left") (- (- x1 ww) (* 3 256)))
-                    ((== ha "left") x1)
-                    ((== ha "center") (quotient (+ x1 x2 (- ww)) 2))
-                    ((== ha "right") (- (- x2 ww) (* 3 256)))
-                    ((== ha "Right") x2)
-                    (else x1)))
-           (y (cond ((== va "Bottom") (- y1 (* 5 256)))
-                    ((== va "bottom") (+ y1 wh))
-                    ((== va "center") (quotient (+ y1 y2 wh) 2))
-                    ((== va "top") y2)
-                    ((== va "Top") (+ y2 wh (* 5 256)))
-                    (else (- y1 (* 5 256))))))
-      ;;(display* "size= " (widget-size w) "\n")
-      (show-balloon w x y))))
-
-(tm-define (display-balloon* body balloon halign valign extents)
-  (:secure #t)
-  (with (mx my) (get-mouse-position)
-    (let* ((zf (get-window-zoom-factor))
-           (sf (/ 5.0 zf))
-           (balloon* `(with "magnification" ,(number->string zf) ,balloon))
-           (w (widget-texmacs-output balloon* '(style "generic")))
-           (ww (integer-floor (/ (tree->number (tree-ref extents 0)) sf)))
-           (wh (integer-floor (/ (tree->number (tree-ref extents 1)) sf)))
-           (ha (tree->stree halign))
-           (va (tree->stree valign))
-           (x (cond ((in? ha (list "Left" "left")) (- (- mx ww) (* 3 256)))
-                    ((== ha "center") (+ (- mx (quotient ww 2)) (* 5 256)))
-                    ((in? ha (list "right" "Right")) (+ mx (* 10 256)))
-                    (else (+ mx (* 3 256)))))
-           (y (cond ((in? va (list "Bottom" "bottom")) (- my (* 16 256)))
-                    ((== va "center") (- (+ my (quotient wh 2)) (* 8 256)))
-                    ((in? va (list "top" "Top")) (+ my wh (* 5 256)))
-                    (else (- my (* 5 256))))))
-      (show-balloon w x y))))
+  (let* ((kind (or (tm->string type) "default"))
+         (ha (or (tm->string halign) (if (== kind "mouse") "right" "left")))
+         (va (or (tm->string valign) "Bottom")))
+    (show-tooltip (or (tree->path body) (tree->stree body))
+                  body balloon ha va kind 0.833333)))
 
 (tm-define (make-balloon)
   (:synopsis "Insert a balloon.")
@@ -823,6 +1007,83 @@
         (if (== rep "no") (set! rep "false"))
         (insert `(video ,(url->delta-unix u) ,w ,h ,len ,rep)))
     "Width" "Height" "Length" "Repeat?"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Labels attached to markup
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (focus-label t) #f)
+
+(tm-define (focus-get-label t)
+  (and-with l (focus-label t)
+    (tm->string (tm-ref l 0))))
+
+(tm-define (focus-set-label t val)
+  (and-with l (focus-label t)
+    (tree-set l 0 val)))
+
+(tm-define (focus-list-search-label l)
+  (and (nnull? l)
+       (or (focus-search-label (car l))
+           (focus-list-search-label (cdr l)))))
+
+(tm-define (focus-search-label t)
+  (cond ((tm-func? t 'label 1) t)
+        ((tm-in? t '(document concat table row cell))
+         (focus-list-search-label (tm-children t)))
+        ((tm-in? t '(tformat with surround))
+         (focus-search-label (cAr (tm-children t))))
+        (else #f)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Special keyboard behaviour when entering hybrid commands
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (hybrid-kbd-space)
+  (activate-hybrid #f)
+  (insert " "))
+
+(tm-define (hybrid-kbd-curly-left)
+  (with-innermost t 'hybrid
+    (with cmd (tm->string (tm-ref t 0))
+      (cond ((or (not cmd) (== cmd "begin"))
+             (insert "{"))
+            ((in? cmd '("left\\" "right\\"))
+             (insert "{")
+             (activate-hybrid #f))
+            (else
+             (activate-hybrid #f))))))
+
+(tm-define (hybrid-kbd-curly-right)
+  (with-innermost t 'hybrid
+    (with cmd (tm->string (tm-ref t 0))
+      (cond ((not cmd)
+             (activate-hybrid #f))
+            ((string-starts? (tm->string cmd) "begin{")
+             (tree-remove (tm-ref t 0) 0 6)
+             (activate-hybrid #f))
+            ((in? cmd '("left\\" "right\\"))
+             (insert "}")
+             (activate-hybrid #f))
+            (else
+             (activate-hybrid #f))))))
+
+(tm-define (hybrid-kbd-backslash)
+  (with-innermost t 'hybrid
+    (with cmd (tm->string (tm-ref t 0))
+      (cond ((in? cmd '("left" "right"))
+             (insert "\\"))
+            (else
+             (activate-hybrid #f)
+             (make-hybrid))))))
+
+(tm-define (hybrid-kbd-sub)
+  (activate-hybrid #f)
+  (make-script #f #t))
+
+(tm-define (hybrid-kbd-sup)
+  (activate-hybrid #f)
+  (make-script #t #t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Search, replace, spell and tab-completion
@@ -878,3 +1139,7 @@
         ;;(display* "Remap " (ahash-ref remote-control-remap key) "\n")
         (key-press (ahash-ref remote-control-remap key)))
       (key-press key)))
+
+(tm-define (focus-open-search-tool t)
+  (:interactive #t)
+  (noop))

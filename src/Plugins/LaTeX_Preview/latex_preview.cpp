@@ -18,7 +18,7 @@
 
 static inline void
 dbg (string s) {
-  if (DEBUG_AUTO) debug_convert << s << LF;
+  if (DEBUG_CONVERT) debug_convert << s << LF;
 }
 
 static string latex_command= "pdflatex";
@@ -149,11 +149,11 @@ latex_load_preview (url wdir, bool dvips= false) {
   string cmdln= "cd \"" * as_string (wdir) * "\"; ";
   if (dvips) {
     cmdln << "dvips temp.dvi && "
-      << "gs -sDEVICE=epswrite -dSAFER -q -dNOPAUSE -dBATCH "
+      << gs_prefix()* " -sDEVICE="*eps_device()*" -dSAFER -q -dNOPAUSE -dBATCH "
       << "-dLanguageLevel=3 -sOutputFile=temp%d.eps temp.ps";
   }
   else {
-    cmdln << "gs -sDEVICE=epswrite -dSAFER -q -dNOPAUSE -dBATCH "
+    cmdln << gs_prefix()* " -sDEVICE="*eps_device()*" -dSAFER -q -dNOPAUSE -dBATCH "
       << "-dLanguageLevel=3 -sOutputFile=temp%d.eps temp.pdf";
   }
   dbg ("GS command: " * cmdln);

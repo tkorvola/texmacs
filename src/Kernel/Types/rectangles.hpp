@@ -42,6 +42,7 @@ rectangle operator / (rectangle r, int d);
 rectangle operator * (rectangle r, double x);
 rectangle operator / (rectangle r, double x);
 rectangle thicken (rectangle r, SI width, SI height);
+rectangle least_upper_bound (rectangle r1, rectangle r2);
 double area (rectangle r);
 
 typedef list<rectangle> rectangles;
@@ -53,7 +54,7 @@ rectangles operator * (rectangles l, int d);
 rectangles operator / (rectangles l, int d);
 rectangles translate (rectangles l, SI x, SI y);
 rectangles thicken (rectangles l, SI width, SI height);
-rectangles outline (rectangles l, SI pixel);
+rectangles outlines (rectangles l, SI pixel);
 rectangles correct (rectangles l);
 rectangles simplify (rectangles l);
 rectangle  least_upper_bound (rectangles l);

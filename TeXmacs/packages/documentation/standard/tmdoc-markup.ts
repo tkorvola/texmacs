@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.20>
+<TeXmacs|1.99.13>
 
-<style|source>
+<style|<tuple|source|english>>
 
 <\body>
   <active*|<\src-title>
@@ -31,11 +31,11 @@
 
   <assign|markup|<macro|body|<src-macro|<arg|body>>>>
 
-  <assign|tmstyle|<macro|body|<indexed|<with|font-family|tt|color|brown|<arg|body>>>>>
+  <assign|tmstyle|<macro|body|<indexed|<with|font-family|tt|language|verbatim|color|brown|<arg|body>>>>>
 
-  <assign|tmpackage|<macro|body|<indexed|<with|font-family|tt|color|brown|<arg|body>>>>>
+  <assign|tmpackage|<macro|body|<indexed|<with|font-family|tt|language|verbatim|color|brown|<arg|body>>>>>
 
-  <assign|tmdtd|<macro|body|<indexed|<with|font-family|tt|color|dark
+  <assign|tmdtd|<macro|body|<indexed|<with|font-family|tt|language|verbatim|color|dark
   magenta|<arg|body>>>>>
 
   <\active*>
@@ -91,6 +91,34 @@
     </src-comment>
   </active*>
 
+  <assign|if-ref|<macro|lab|body|<with|warn-missing|false|<if|<unequal|<get-binding|<arg|lab>>|<uninit>>|<arg|body>>>>>
+
+  <assign|if-ref*|<macro|lab|body|<with|warn-missing|false|<if|<unequal|<get-binding|<arg|lab>>|<uninit>>|<arg|body>|<greyed|<arg|body>>>>>>
+
+  <assign|if-nref|<macro|lab|body|<with|warn-missing|false|<if|<equal|<get-binding|<arg|lab>>|<uninit>>|<arg|body>>>>>
+
+  <assign|if-nref*|<macro|lab|body|<with|warn-missing|false|<if|<equal|<get-binding|<arg|lab>>|<uninit>>|<arg|body>|<greyed|<arg|body>>>>>>
+
+  <drd-props|if-ref|arity|3|identifier|0|accessible|1>
+
+  <drd-props|if-ref*|arity|3|identifier|0|accessible|1>
+
+  <drd-props|if-nref|arity|3|identifier|0|accessible|1>
+
+  <drd-props|if-nref*|arity|3|identifier|0|accessible|1>
+
+  <assign|tmdoc-file|<macro|name|<or|<find-file|<arg|name>>|<find-file-upwards|<merge|<arg|name>|.|<language-suffix>|.tm>|doc|web|texmacs>|<find-file-upwards|<merge|<arg|name>|.en.tm>|doc|web|texmacs>|<arg|name>>>>
+
+  <assign|tmdoc-image|<macro|name|<find-file|$TEXMACS_IMAGE_PATH|<arg|name>>>>
+
+  <assign|tmdoc-link|<macro|body|destination|<with|file|<tmdoc-file|<arg|destination>>|<if|<unequal|<value|file>|false>|<hlink|<arg|body>|<value|file>>|<arg|body>>>>>
+
+  <assign|tmdoc-link*|<macro|body|destination|<with|file|<tmdoc-file|<arg|destination>>|<if|<unequal|<value|file>|false>|<hlink|<arg|body>|<value|file>>|<with|color|red|<arg|body>>>>>>
+
+  <assign|help-link|<macro|body|name|<hlink|<arg|body>|<merge|tmfs://help/article/tm/doc/|<arg|name>|.|<language-suffix>|.tm>>>>
+
+  <drd-props|help-link|arity|2|accessible|0|url|1>
+
   <assign|simple-link|<macro|destination|<hlink|<with|font-family|tt|<arg|destination>>|<arg|destination>>>>
 
   <assign|hyper-link*|<macro|body|destination|<hlink|<arg|body>|<arg|destination>>>>
@@ -105,14 +133,18 @@
 
   <assign|example-plugin-link|<macro|plugin|<style-with|src-compact|none|<hlink|<with|font-family|tt|<arg|plugin>>|<merge|$TEXMACS_PATH/examples/plugins/|<arg|plugin>>>>>>
 
+  <assign|tmdoc-length-unit|<macro|unit|<with|font-family|tt|<src-length|<arg|unit>>>>>
+
+  <assign|tmdoc-length|<macro|val|unit|<with|font-family|tt|<src-length|<arg|val><space|0.2spc><arg|unit>>>>>
+
   <\active*>
     <\src-comment>
       Tabular environments.
     </src-comment>
   </active*>
 
-  <assign|descriptive-table|<macro|body|<tformat|<cwith|1|-1|1|-1|cell-rborder|0.5ln>|<cwith|1|-1|1|-1|cell-bborder|0.5ln>|<cwith|1|-1|1|1|cell-lborder|0.5ln>|<cwith|1|1|1|-1|cell-tborder|0.5ln>|<cwith|1|1|1|-1|cell-background|pastel
-  blue>|<twith|table-min-rows|2>|<twith|table-lborder|1ln>|<twith|table-rborder|1ln>|<twith|table-bborder|1ln>|<twith|table-tborder|1ln>|<cwith|1|1|1|-1|cell-bborder|1ln>|<twith|table-min-cols|2>|<arg|body>>>>
+  <assign|descriptive-table|<macro|body|<tformat|<cwith|1|-1|1|-1|cell-rborder|0.5ln>|<cwith|1|-1|1|-1|cell-bborder|0.5ln>|<cwith|1|-1|1|1|cell-lborder|0.5ln>|<cwith|1|1|1|-1|cell-tborder|0.5ln>|<cwith|1|-1|1|1|cell-lborder|1ln>|<cwith|1|-1|-1|-1|cell-rborder|1ln>|<cwith|1|1|1|-1|cell-tborder|1ln>|<cwith|1|1|1|-1|cell-bborder|1ln>|<cwith|-1|-1|1|-1|cell-bborder|1ln>|<cwith|1|1|1|-1|cell-background|pastel
+  blue>|<twith|table-min-rows|2>|<twith|table-min-cols|2>|<arg|body>>>>
 
   <\active*>
     <\src-comment>
@@ -120,19 +152,51 @@
     </src-comment>
   </active*>
 
+  <assign|via|<macro|<em|via>>>
+
+  <assign|emacs|<macro|<name|Emacs>>>
+
+  <assign|name*|<macro|body|<with|font-shape|small-caps|<arg|body>><index|<with|font-shape|small-caps|<arg|body>>>>>
+
   <new-theorem|question|Question>
 
   <assign|answer|<macro|body|<quotation|<surround|<theorem-name|<localize|Answer><theorem-sep>>||<arg|body>>>>>
 
-  <assign|todo|<macro|body|<block|<tformat|<cwith|1|1|1|1|cell-background|pastel
-  red>|<cwith|1|1|1|1|cell-lborder|0.5ln>|<cwith|1|1|1|1|cell-rborder|0.5ln>|<cwith|1|1|1|1|cell-bborder|0.5ln>|<cwith|1|1|1|1|cell-tborder|0.5ln>|<table|<row|<cell|To
-  do: <arg|body>>>>>>>>
+  <assign|fake-sections|<\macro|body>
+    <\with|sectional-short-style|<macro|true>|chapter-nr|0|section-nr|0|subsection-nr|0|subsubsection-nr|0|chapter-prefix||section-prefix||subsection-prefix||subsubsection-prefix||chapter-toc|<macro|body|>|section-toc|<macro|body|>|subsection-toc|<macro|body|>|subsubsection-toc|<macro|body|>>
+      <arg|body>
+    </with>
+  </macro>>
+
+  <assign|wide-fragment|<macro|body|<with|wpar-length|<plus|1par|0cm>|<arg|body>>>>
+
+  <assign|wide-quote-env|<\macro|body>
+    <\quote-env>
+      <arg|body>
+    </quote-env>
+  </macro>>
+
+  <assign|left-quote-env|<\macro|body>
+    <\padded>
+      <\indent-both|<value|quote-left-indentation>|0fn>
+        <with|par-first|0fn|par-par-sep|<value|quote-interparagraph>|<arg|body>>
+      </indent-both>
+    </padded>
+  </macro>>
+
+  <assign|padded-indent|<\macro|body>
+    <\padded>
+      <\with|par-first|0fn|par-par-sep|<value|quote-interparagraph>>
+        <\indent>
+          <arg|body>
+        </indent>
+      </with>
+    </padded>
+  </macro>>
 </body>
 
 <\initial>
   <\collection>
-    <associate|language|english>
-    <associate|par-par-sep|0fn>
     <associate|preamble|true>
     <associate|sfactor|3>
   </collection>

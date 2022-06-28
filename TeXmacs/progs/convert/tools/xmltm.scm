@@ -35,8 +35,8 @@
 ;;   m  --  MathML - http://www.w3.org/1998/Math/MathML
 ;;
 ;;Non-Normalized namespace prefixes are:
-;;   v  --  Vernacular CoqML.
-;;   c  --  Coqtop XML format (CoqTopML).
+;;   g  --  Gallina language.
+;;   c  --  Coq XML format (we named it CoqML).
 ;;
 ;; Since the parser is designed to be used for conversion to STM data format,
 ;; no provisions are made to preserve the namespace prefixes used in the
@@ -45,8 +45,8 @@
 (define xmlns-uri-xml "http://www.w3.org/XML/1998/namespace")
 (define xmlns-uri-xhtml "http://www.w3.org/1999/xhtml")
 (define xmlns-uri-mathml "http://www.w3.org/1998/Math/MathML")
+(define xmlns-uri-gallina "Gallina")
 (define xmlns-uri-coqml "CoqML")
-(define xmlns-uri-coqtopml "CoqTopML")
 
 ;;; Building the namespace bindings environment
 
@@ -76,11 +76,11 @@
 
 ;;; Converting nodes
 
-(tm-define (coqtopml-parse s)
-  (xmltm-parse xmlns-uri-coqtopml parse-xml s))
-
-(tm-define (coqmltm-parse s)
+(tm-define (coqml-parse s)
   (xmltm-parse xmlns-uri-coqml parse-xml s))
+
+(tm-define (gallinatm-parse s)
+  (xmltm-parse xmlns-uri-gallina parse-xml s))
 
 (tm-define (htmltm-parse s)
   (xmltm-parse xmlns-uri-xhtml parse-html s))
@@ -123,8 +123,8 @@
        ;; FIXME: user namespace prefix list should be extensible
        (cond ((== ns-uri xmlns-uri-xhtml) "h:")
 	     ((== ns-uri xmlns-uri-mathml) "m:")
-	     ((== ns-uri xmlns-uri-coqml) "v:")
-	     ((== ns-uri xmlns-uri-coqtopml) "c:")
+	     ((== ns-uri xmlns-uri-gallina) "g:")
+	     ((== ns-uri xmlns-uri-coqml) "c:")
 	     ((== ns-uri xmlns-uri-xml) "x:")
 	     ((string-null? ns-uri) "")
 	     (else (string-append ns-uri ":")))
@@ -245,9 +245,9 @@
   (list->string (string-fold-right htmltm-collapse-spaces/kons '() s)))
 
 (define (htmltm-collapse-spaces/kons kar kdr)
-  (cond ((not (char-whitespace? kar)) (cons kar kdr))
+  (cond ((not (tm-char-whitespace? kar)) (cons kar kdr))
 	((null? kdr) (list #\space))
-	((char-whitespace? (first kdr)) kdr)
+	((tm-char-whitespace? (first kdr)) kdr)
 	(else (cons #\space kdr))))
 
 (tm-define (htmltm-space-collapse env l)
@@ -267,7 +267,7 @@
 	((htmltm-preserve-space? env) (htmltm-space-preserve l))
 	(else (let ((l2 (list-fold-right htmltm-space-mixed/kons #f l)))
 		(if (string? (first l2))
-		    (cons (htmltm-collapse-spaces (string-trim (car l2)))
+		    (cons (htmltm-collapse-spaces (tm-string-trim (car l2)))
 			  (cdr l2))
 		    l2)))))
 
@@ -286,7 +286,7 @@
 (define (htmltm-space-mixed/kons kar kdr)
   (cond ((not kdr)			; kar is last node
 	 (if (string? kar)
-	     (list (string-trim-right kar))
+	     (list (tm-string-trim-right kar))
 	     (list kar)))
 	((string? kar)
 	 (if (string? (first kdr))
@@ -512,54 +512,59 @@
   (proc env a c))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Producing coqml handlers for dispatch table
+;; Producing gallina handlers for dispatch table
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define coqmltm-raw    htmltm-space-preformatted)
-(define coqmltm-tactic htmltm-space-element)
-(define coqmltm-vernac htmltm-space-element)
+(define gallinatm-raw    htmltm-space-preformatted)
+(define gallinatm-terms  htmltm-space-element)
+(define gallinatm-vernac htmltm-space-element)
+(define gallinatm-toplvl htmltm-space-element)
+(define gallinatm-ltac   htmltm-space-element)
 
-(define (coqtm-handler/inline env a c proc)
+(define (gallinatm-handler/inline env a c proc)
   (proc env a c))
 
-(define (coqtm-handler/bloc env a c proc)
+(define (gallinatm-handler/bloc env a c proc)
   `((document ,@(proc env a c))))
 
-(tm-define (coqtm-handler model method)
+(tm-define (gallinatm-handler model method)
   ;;  model:  content model category
-  ;;          :tactic -- text node are ignored
+  ;;          :toplvl -- text node are ignored
+  ;;          :terms  -- text node are ignored
   ;;          :vernac -- text node are ignored
+  ;;          :ltac   -- text node are ignored
   ;;          :raw -- drop heading and trailing whitespaces, normalize and
   ;;            collapse internal whitespaces.
   ;;  method: <procedure> to convert the element content to a node-list.
-  (if (not (in? model '(:raw :tactic :vernac)))
+  (if (not (in? model '(:raw :terms :vernac :toplvl :ltac)))
       (error "Bad model: " model))
   (if (not (procedure? method))
       (error "Bad method: " method))
-  (let ((clean (cond ((eq? model :raw)    coqmltm-raw)
-                     ((eq? model :tactic) coqmltm-tactic)
-                     ((eq? model :vernac) coqmltm-vernac)))
-        (para  (cond ((eq? model :raw)    coqtm-handler/inline)
-                     ((eq? model :tactic) coqtm-handler/inline)
-                     ((eq? model :vernac) coqtm-handler/bloc))))
+  (let ((clean (cond ((eq? model :raw)    gallinatm-raw)
+                     ((eq? model :terms)  gallinatm-terms)
+                     ((eq? model :toplvl) gallinatm-toplvl)
+                     ((eq? model :vernac) gallinatm-vernac)
+                     ((eq? model :ltac)   gallinatm-ltac)))
+        (para  (cond ((eq? model :raw)    gallinatm-handler/inline)
+                     ((eq? model :terms)  gallinatm-handler/inline)
+                     ((eq? model :ltac)   gallinatm-handler/inline)
+                     ((eq? model :toplvl) gallinatm-handler/bloc)
+                     ((eq? model :vernac) gallinatm-handler/bloc))))
     (let ((proc method))
       (lambda (env a c)
         (para env a (clean env c) proc)))))
 
-(tm-define (coqtm-serial p? l)
+(tm-define (gallinatm-serial p? l)
   (if p? (stm-serial l stm-document?)
       (stm-serial l stm-document? htmltm-make-line htmltm-make-concat)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Producing coqtopml handlers for dispatch table
+;; Producing coqml handlers for dispatch table
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define (char-whitespace? c)
-  (in? c '(#\space #\ht #\newline)))
 
 (tm-define (blank? s)
   (:synopsis "does @s contain only whitespace?")
-  (list-and (map char-whitespace? (string->list s))))
+  (list-and (map tm-char-whitespace? (string->list s))))
 
 (define (trim-newlines s)
   (letrec ((nl? (lambda (c) (== c #\newline)))
@@ -571,7 +576,7 @@
                            (trim-left  (cDr l)) l))))
   (list->string (trim-right (trim-left (string->list s))))))
 
-(define (coqtopml-space-cleaning env l)
+(define (coqml-space-cleaning env l)
   ;; Drop blank lines. Trim newlines at begin and end of strings.
   ;; Conserve spaces. Put text in string tags.
   (set! l (filter (lambda (x) (or (nstring? x)
@@ -580,10 +585,10 @@
     (list (trim-newlines (apply string-append l)))
     (map (lambda (x) (if (string? x) `(c:string ,(trim-newlines x)) x)) l)))
 
-(define coqtopml-pre    coqtopml-space-cleaning)
-(define coqtopml-elem   htmltm-space-element)
+(define coqml-pre    coqml-space-cleaning)
+(define coqml-elem   htmltm-space-element)
 
-(tm-define (coqtop-handler model method)
+(tm-define (coqml-handler model method)
   ;;  model:  content model category
   ;;          :element -- text nodes are ignored
   ;;          :pre -- Drop blank lines. Trim newlines at beginning and ending
@@ -593,13 +598,13 @@
       (error "Bad model: " model))
   (if (not (procedure? method))
       (error "Bad method: " method))
-  (let ((clean (cond ((eq? model :pre)  coqtopml-pre)
-                     ((eq? model :elem) coqtopml-elem))))
+  (let ((clean (cond ((eq? model :pre)  coqml-pre)
+                     ((eq? model :elem) coqml-elem))))
     (let ((proc method))
       (lambda (env a c)
         (proc env a (clean env c))))))
 
-(tm-define (coqtop-serial p? l)
+(tm-define (coqml-serial p? l)
   (if p? (stm-serial l stm-document?)
       (stm-serial l stm-document? htmltm-make-line htmltm-make-concat)))
 
@@ -610,8 +615,8 @@
 (define (sxml-meta-logic-ref ns-id ncname)
   (cond ((== ns-id "h") (logic-ref htmltm-methods% ncname))
 	((== ns-id "m") (logic-ref mathtm-methods% ncname))
-	((== ns-id "v") (logic-ref coqtm-methods% ncname))
-	((== ns-id "c") (logic-ref coqtop-methods% ncname))
+	((== ns-id "g") (logic-ref gallinatm-methods% ncname))
+	((== ns-id "c") (logic-ref coqml-methods% ncname))
 	(else #f)))
 
 (tm-define (sxml-dispatch x-string x-pass env t)

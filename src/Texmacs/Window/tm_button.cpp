@@ -13,6 +13,7 @@
 #include "Boxes/construct.hpp"
 #include "font.hpp"
 #include "tm_frame.hpp"
+#include "tm_buffer.hpp"
 #include "message.hpp"
 #ifdef AQUATEXMACS
 #include "Cocoa/aqua_simple_widget.h"
@@ -64,15 +65,23 @@ initialize_environment (edit_env& env, tree doc, drd_info& drd) {
   for (int i=0; i<N(init); i++)
     if (is_func (init[i], ASSOCIATE, 2) && is_atomic (init[i][0]))
       env->write (init[i][0]->label, init[i][1]);
+  // env->write (DPI, "720");
+  // env->write (ZOOM_FACTOR, "1.2");
   // env->write (PAGE_TYPE, "a5");
+  if (retina_zoom == 2) {
+    double mag= 2.0 * env->get_double (MAGNIFICATION);
+    env->write (MAGNIFICATION, as_string (mag));
+  }
   env->update ();
 }
 
 tree
 tree_extents (tree doc) {
   drd_info drd ("none", std_drd);
-  hashmap<string,tree> h1 (UNINIT), h2 (UNINIT), h3 (UNINIT), h4 (UNINIT);
-  edit_env env (drd, "none", h1, h2, h3, h4);
+  hashmap<string,tree> h1 (UNINIT), h2 (UNINIT);
+  hashmap<string,tree> h3 (UNINIT), h4 (UNINIT);
+  hashmap<string,tree> h5 (UNINIT), h6 (UNINIT);
+  edit_env env (drd, "none", h1, h2, h3, h4, h5, h6);
   initialize_environment (env, doc, drd);
   tree t= extract (doc, "body");
   lazy lz= make_lazy (env, t, path ());
@@ -98,10 +107,10 @@ class box_widget_rep: public simple_widget_rep {
   bool   transparent;
   double zoomf;
   double magf;
-  int    dw, dh;
+  SI     dw, dh;
 
 public:
-  box_widget_rep (box b, color bg, bool trans, double zoom, int dw, int dh);
+  box_widget_rep (box b, color bg, bool trans, double zoom, SI dw, SI dh);
   operator tree ();
 
   void handle_get_size_hint (SI& w, SI& h);
@@ -109,7 +118,7 @@ public:
 };
 
 box_widget_rep::box_widget_rep
-  (box b2, color bg2, bool trans2, double zoom, int dw2, int dh2):
+  (box b2, color bg2, bool trans2, double zoom, SI dw2, SI dh2):
     simple_widget_rep (), b (b2),
     bg (bg2), transparent (trans2),
     zoomf (zoom), magf (zoom / std_shrinkf),
@@ -152,11 +161,17 @@ box_widget_rep::handle_repaint (renderer ren, SI x1, SI y1, SI x2, SI y2) {
 widget
 box_widget (box b, bool tr) {
   color col= light_grey;
-  return widget (tm_new<box_widget_rep> (b, col, tr, 5/6.0, 3*PIXEL, 3*PIXEL));
+  double zoom= 5.0/6.0;
+  if (retina_zoom == 1) {}
+  else if (tm_style_sheet == "") zoom *= 2;
+  else zoom *= retina_scale;
+  return widget (tm_new<box_widget_rep> (b, col, tr, zoom, 3*PIXEL, 3*PIXEL));
 }
 
 widget
 box_widget (scheme_tree p, string s, color col, bool trans, bool ink) {
+  if (get_reverse_colors () ^ occurs ("dark", tm_style_sheet))
+    col= reverse (col);  
   string family  = "roman";
   string fn_class= "mr";
   string series  = "medium";
@@ -190,8 +205,19 @@ widget
 texmacs_output_widget (tree doc, tree style) {
   doc= enrich_embedded_document (doc, style);
   drd_info drd ("none", std_drd);
-  hashmap<string,tree> h1 (UNINIT), h2 (UNINIT), h3 (UNINIT), h4 (UNINIT);
-  edit_env env (drd, "none", h1, h2, h3, h4);
+  hashmap<string,tree> h1 (UNINIT), h2 (UNINIT);
+  hashmap<string,tree> h3 (UNINIT), h4 (UNINIT);
+  hashmap<string,tree> h5 (UNINIT), h6 (UNINIT);
+  tree prj= extract (doc, "project");
+  if (is_atomic (prj) && exists (url_system (prj->label))) {
+    tm_buffer buf= concrete_buffer_insist (url_system (prj->label));
+    if (!is_nil (buf)) {
+      h1= copy (buf->data->ref);
+      h3= copy (buf->data->aux);
+      h5= copy (buf->data->att);
+    }
+  }
+  edit_env env (drd, "none", h1, h2, h3, h4, h5, h6);
   initialize_environment (env, doc, drd);
   tree t= extract (doc, "body");
   lazy lz= make_lazy (env, t, path ());
@@ -212,5 +238,15 @@ texmacs_output_widget (tree doc, tree style) {
 #else
     col= light_grey;
 #endif
-  return widget (tm_new<box_widget_rep> (b, col, false, 1.0, 0, 0));
+  double zoom= (retina_zoom == 2? 1.0: 1.2);
+  return widget (tm_new<box_widget_rep> (b, col, false, zoom, 0, 0));
+}
+
+array<SI>
+get_texmacs_widget_size (widget wid) {
+  array<SI> ret;
+  SI w, h;
+  ((simple_widget_rep*) wid.rep)->handle_get_size_hint (w, h);
+  ret << w << h;
+  return ret;
 }

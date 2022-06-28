@@ -16,11 +16,12 @@
 #include "dictionary.hpp"
 #include "file.hpp" // added for copy_as_graphics
 #include "analyze.hpp"
-#include "language.hpp"
+#include "locale.hpp"
 #include "message.hpp"
 #include "scheme.hpp"
 #include "tm_window.hpp"
 #include "new_window.hpp"
+#include "boot.hpp"
 
 #include "qt_gui.hpp"
 #include "qt_utilities.hpp"
@@ -30,6 +31,7 @@
 
 #include <QDesktopWidget>
 #include <QClipboard>
+#include <QBuffer>
 #include <QFileOpenEvent>
 #include <QStackedLayout>
 #include <QLabel>
@@ -42,38 +44,79 @@
 #include <QCoreApplication>
 #include <QLibraryInfo>
 #include <QImage>
+#include <QUrl>
+#include <QDesktopWidget>
+#include <QApplication>
 
 #include "QTMGuiHelper.hpp"
 #include "QTMWidget.hpp"
 #include "QTMWindow.hpp"
-#include "QTMApplication.hpp"
 
 #ifdef MACOSX_EXTENSIONS
 #include "MacOS/mac_utilities.h"
 #endif
 
+#if (QT_VERSION >= 0x050000)
+#include <QtPlugin>
+#ifdef qt_static_plugin_qjpeg
+Q_IMPORT_PLUGIN(qjpeg)
+#endif
+#ifdef qt_static_plugin_qgif
+Q_IMPORT_PLUGIN(qgif)
+#endif
+#ifdef qt_static_plugin_qico
+Q_IMPORT_PLUGIN(qico)
+#endif
+#ifdef qt_static_plugin_qsvg
+Q_IMPORT_PLUGIN(qsvg)
+#endif
+
+#ifdef WIN32 
+Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)
+#endif
+#ifdef QT_MAC_USE_COCOA
+Q_IMPORT_PLUGIN(QCocoaIntegrationPlugin)
+#endif
+#endif
+
 qt_gui_rep* the_gui = NULL;
 int nr_windows = 0; // FIXME: fake variable, referenced in tm_server
 
-time_t time_credit = 100;  // interval to interrupt long redrawings
-time_t timeout_time; // new redraw interruption
-time_t lapse = 0; // optimization for delayed commands
+/******************************************************************************
+* FIXME: temporary hack by Joris
+* Additional wait mechanism to keep CPU usage down
+******************************************************************************/
 
-  // marshalling flags between update, needs_update and check_event.
-bool disable_check_event = false;
-bool updating = false;
-bool needing_update = false;
-bool wait_for_delayed_commands = true;
-  // this flag is used in update() to insert QP_DELAYED_COMMANDS events in TeXmacs
-  // event queue so to have delayed command handling properly interspersed with
-  // the other events
+#ifdef QT_CPU_FIX
+#include <unistd.h>
+
+static double tm_count= 0.0;
+static double tm_delay= 1.0;
+
+void
+tm_wake_up () {
+  tm_delay= 1.0;
+}
+
+void
+tm_sleep () {
+  //tm_count += 1.0;
+  tm_delay= 1.0001 * tm_delay;
+  if (tm_delay > 250000.0) tm_delay= 250000;
+  //cout << tm_count << ", " << tm_delay << "\r";
+  //cout.flush ();
+  usleep ((int) floor (tm_delay));
+}
+#endif
 
 /******************************************************************************
- * Constructor and geometry
- ******************************************************************************/
+* Constructor and geometry
+******************************************************************************/
 
 qt_gui_rep::qt_gui_rep (int &argc, char **argv):
-interrupted (false), waitWindow (NULL), popup_wid_time (0), q_translator (0)
+interrupted (false), waitWindow (NULL), popup_wid_time (0), q_translator (0),
+time_credit (100), do_check_events (false), updating (false), 
+needing_update (false)
 {
   (void) argc; (void) argv;
     // argc = argc2;
@@ -101,7 +144,54 @@ interrupted (false), waitWindow (NULL), popup_wid_time (0), q_translator (0)
   updatetimer->setSingleShot (true);
   QObject::connect (updatetimer, SIGNAL (timeout()),
                     gui_helper, SLOT (doUpdate()));
-    //  (void) default_font ();
+  // (void) default_font ();
+
+  if (!retina_manual) {
+    retina_manual= true;
+#ifdef MACOSX_EXTENSIONS
+    double mac_hidpi = mac_screen_scale_factor();
+    if (DEBUG_STD)
+      debug_boot << "Mac Screen scaleFfactor: " << mac_hidpi <<  "\n";
+          
+    if (mac_hidpi == 2) {
+      if (DEBUG_STD) debug_boot << "Setting up HiDPI mode\n";
+#if (QT_VERSION < 0x050000)
+      retina_factor= 2;
+      if (tm_style_sheet == "") retina_scale = 1.4;
+      else retina_scale = 1.0;
+      if (!retina_iman) {
+        retina_iman  = true;
+        retina_icons = 2;
+        // retina_icons = 1;
+        // retina_icons = 2;  // FIXME: why is this not better?
+      }
+#else
+      retina_factor= 2;      
+#endif
+    }
+#else
+    SI w, h;
+    get_extents (w, h);
+    if (DEBUG_STD)
+      debug_boot << "Screen extents: " << w/PIXEL << " x " << h/PIXEL << "\n";
+    if (min (w, h) >= 1440 * PIXEL) {
+      retina_zoom = 2;
+      retina_scale= (tm_style_sheet == ""? 1.0: 1.6666);
+      if (!retina_iman) {
+        retina_iman  = true;
+        retina_icons = 2;
+      }
+    }
+#endif
+  }
+  if (has_user_preference ("retina-factor"))
+    retina_factor= get_user_preference ("retina-factor") == "on"? 2: 1;
+  if (has_user_preference ("retina-zoom"))
+    retina_zoom= get_user_preference ("retina-zoom") == "on"? 2: 1;
+  if (has_user_preference ("retina-icons"))
+    retina_icons= get_user_preference ("retina-icons") == "on"? 2: 1;
+  if (has_user_preference ("retina-scale"))
+    retina_scale= as_double (get_user_preference ("retina-scale"));
 }
 
 /* important routines */
@@ -174,6 +264,22 @@ qt_gui_rep::get_selection (string key, tree& t, string& s, string format) {
       buf = md->data ("application/x-texmacs-clipboard");
       input_format = "texmacs-snippet";
     }
+    else if (md->hasImage ()) {
+      if (md->hasUrls ()) {
+        QList<QUrl> l= md->urls ();
+        if (l.size () == 1) {
+          s= from_qstring (l[0].toString ());
+          input_format = "linked-picture";
+        }
+      }
+      else {
+        QBuffer qbuf(&buf);
+        QImage image= qvariant_cast<QImage> (md->imageData());
+        qbuf.open (QIODevice::WriteOnly);
+        image.save (&qbuf, "PNG");
+        input_format = "picture";
+      }
+    }
     else if (md->hasHtml ()) {
       buf = md->html().toUtf8 ();
       input_format = "html-snippet";
@@ -198,14 +304,29 @@ qt_gui_rep::get_selection (string key, tree& t, string& s, string format) {
   if (!(buf.isEmpty())) s << string (buf.constData(), buf.size());
   if (input_format == "html-snippet" && seems_buggy_html_paste (s))
     s = correct_buggy_html_paste (s);
-  if (seems_buggy_paste (s))
+  if (input_format != "picture" && seems_buggy_paste (s))
     s = correct_buggy_paste (s);
-  if (input_format != "")
+  if (input_format != "" &&
+      input_format != "picture" &&
+      input_format != "linked-picture")
     s = as_string (call ("convert", s, input_format, "texmacs-snippet"));
   if (input_format == "html-snippet") {
     tree t = as_tree (call ("convert", s, "texmacs-snippet", "texmacs-tree"));
     t = default_with_simplify (t);
     s = as_string (call ("convert", t, "texmacs-tree", "texmacs-snippet"));
+  }
+  if (input_format == "picture") {
+    tree t (IMAGE);
+    QSize size= qvariant_cast<QImage>(md->imageData()).size ();
+    int ww= size.width (), hh= size.height ();
+    string w, h;
+    qt_pretty_image_size (ww, hh, w, h);
+    t << tuple (tree (RAW_DATA, s), "png") << w << h << "" << "";
+    s= as_string (call ("convert", t, "texmacs-tree", "texmacs-snippet"));
+  }
+  if (input_format == "linked-picture") {
+    tree im (IMAGE, s, "", "", "", "");
+    s= as_string (call ("convert", im, "texmacs-tree", "texmacs-snippet"));
   }
   t = tuple ("extern", s);
   return true;
@@ -226,7 +347,7 @@ qt_gui_rep::set_selection (string key, tree t,
   cb->clear (mode);
   
   c_string selection (s);
-  cb->setText (QString::fromAscii (selection), mode);
+  cb->setText (QString::fromLatin1 (selection), mode);
   QMimeData *md = new QMimeData;
   
   if (format == "verbatim" || format == "default") {
@@ -235,7 +356,7 @@ qt_gui_rep::set_selection (string key, tree t,
       
       QString pid_str;
       pid_str.setNum (QCoreApplication::applicationPid ());
-      md->setData ("application/x-texmacs-pid", pid_str.toAscii());
+      md->setData ("application/x-texmacs-pid", pid_str.toLatin1());
       
       (void) sh;
         //selection = c_string (sh);
@@ -254,10 +375,17 @@ qt_gui_rep::set_selection (string key, tree t,
     else if (enc == "iso-8859-1" || enc == "ISO-8859-1")
       md->setText (QString::fromLatin1 (selection));
     else
-      md->setText (QString::fromAscii (selection));
+      md->setText (QString::fromLatin1 (selection));
+  }
+  else if (format == "latex") {
+    string enc = get_preference ("texmacs->latex:encoding"); 
+    if (enc == "utf-8" || enc == "UTF-8" || enc == "cork")
+      md->setText (to_qstring (string (selection)));
+    else
+      md->setText (QString::fromLatin1 (selection));
   }
   else
-    md->setText (QString::fromAscii (selection));
+    md->setText (QString::fromLatin1 (selection));
   cb->setMimeData (md, mode);
     // according to the docs, ownership of mimedata is transferred to clipboard
     // so no memory leak here
@@ -347,7 +475,7 @@ qt_gui_rep::show_wait_indicator (widget w, string message, string arg)  {
       QRect rect = QRect (QPoint (0,0),sz);
         //HACK:
         // processEvents is needed to let Qt update windows coordinates in the case
-      qApp->processEvents();
+      qApp->processEvents (QEventLoop::ExcludeUserInputEvents);
         //ENDHACK
       QPoint pt = wid->qwid->window()->geometry().center();
       rect.moveCenter (pt);
@@ -355,7 +483,7 @@ qt_gui_rep::show_wait_indicator (widget w, string message, string arg)  {
       
     }
     waitWindow->show();
-    qApp->processEvents();
+    qApp->processEvents (QEventLoop::ExcludeUserInputEvents);
     waitWindow->repaint();
   } else {
     waitWindow->close();
@@ -363,10 +491,10 @@ qt_gui_rep::show_wait_indicator (widget w, string message, string arg)  {
   qApp->processEvents();
   QApplication::flush();
   
-    //    wid->wid->setUpdatesEnabled (true);
-  
+  wid->qwid->activateWindow ();
+  send_keyboard_focus (wid);
     // next time we do update the dialog will disappear
-  needs_update();
+  need_update();
 }
 
 void (*the_interpose_handler) (void) = NULL;
@@ -375,137 +503,10 @@ void gui_interpose (void (*r) (void)) { the_interpose_handler = r; }
 
 void
 qt_gui_rep::event_loop () {
-  QTMApplication* app = static_cast<QTMApplication*>(QApplication::instance());
+  QCoreApplication* app = QApplication::instance ();
   update();
-    //needs_update();
+    //need_update();
   app->exec();
-}
-
-
-/******************************************************************************
- * Sockets notifications
- ******************************************************************************/
-
-void
-qt_gui_rep::add_notifier (socket_notifier sn)
-{
-  QSocketNotifier* qsn;
-  remove_notifier (sn);     // replace any already present notifier
-  
-  if (DEBUG_QT) debug_qt << "ADD NOTIFIER " << sn->fd << LF;
-  
-    // installs both a read and a write notifier
-    // (the texmacs interface does not specify enough its needs)
-  
-  qsn = new QSocketNotifier (sn->fd, QSocketNotifier::Read, gui_helper);
-  read_notifiers (sn) = static_cast<pointer> (qsn);
-  QObject::connect (qsn, SIGNAL (activated (int)),
-                    gui_helper, SLOT (doReadSocketNotification (int)));
-  
-  qsn = new QSocketNotifier (sn->fd, QSocketNotifier::Write, gui_helper);
-  write_notifiers (sn) = static_cast<pointer> (qsn);
-  QObject::connect (qsn, SIGNAL (activated (int)),
-                    gui_helper, SLOT (doWriteSocketNotification (int)));
-}
-
-void
-qt_gui_rep::remove_notifier (socket_notifier sn)
-{
-  QSocketNotifier *qsn;
-  
-  if (DEBUG_QT) debug_qt << "REMOVE NOTIFIER" << LF;
-  
-    // disable the (r/w) notifiers to prevent them to fire past this point
-    // and schedule them for deletion at the end of the current runloop
-  
-  qsn = (QSocketNotifier *)read_notifiers [sn];
-  if (qsn) {
-    qsn->setEnabled (false);
-    qsn->deleteLater ();
-  }
-  read_notifiers->reset (sn);
-  
-  qsn = (QSocketNotifier *)write_notifiers (sn);
-  if (qsn) {
-    qsn->setEnabled (false);
-    qsn->deleteLater ();
-  }
-  write_notifiers->reset (sn);
-}
-
-void
-qt_gui_rep::enable_notifier (socket_notifier sn, bool flag)
-{
-  QSocketNotifier *qsn;
-  qsn = (QSocketNotifier *)read_notifiers (sn);
-  if (qsn) qsn->setEnabled (flag);
-  qsn = (QSocketNotifier *)write_notifiers (sn);
-  if (qsn) qsn->setEnabled (flag);
-}
-
-
-/******************************************************************************
- * Delayed commands
- ******************************************************************************/
-
-  //FIXME: the code below is almost a copy of the code in Guile/Scheme/object.cpp
-  //       maybe some refactoring would be necessary
-
-static array<object> delayed_queue;
-static array<time_t> start_queue;
-
-void
-exec_delayed (object cmd) {
-  delayed_queue << cmd;
-  start_queue << (((time_t) texmacs_time ()) - 1000000000);
-  lapse = texmacs_time();
-  needs_update();
-}
-
-void
-exec_delayed_pause (object cmd) {
-  delayed_queue << cmd;
-  start_queue << ((time_t) texmacs_time ());
-  lapse = texmacs_time();
-  needs_update();
-}
-
-void
-exec_pending_commands () {
-  array<object> a = delayed_queue;
-  array<time_t> b = start_queue;
-  delayed_queue = array<object> (0);
-  start_queue = array<time_t> (0);
-  int i, n = N(a);
-  for (i = 0; i<n; i++) {
-    time_t now =  texmacs_time ();
-    if ((now - b[i]) >= 0) {
-      object obj = call (a[i]);
-      if (is_int (obj) && (now - b[i] < 1000000000)) {
-        time_t pause = as_int (obj);
-          //cout << "pause = " << obj << "\n";
-        delayed_queue << a[i];
-        start_queue << (now + pause);
-      }
-    }
-    else {
-      delayed_queue << a[i];
-      start_queue << b[i];
-    }
-  }
-  if (N(delayed_queue)>0) {
-    lapse = start_queue[0];
-    int n = N(start_queue);
-    for (i = 1; i<n; i++) {
-      if (lapse > start_queue[i]) lapse = start_queue[i];
-    }
-  }
-}
-
-void
-clear_pending_commands () {
-  delayed_queue = array<object> (0);
-  start_queue = array<time_t> (0);
 }
 
 
@@ -522,6 +523,22 @@ gui_open (int& argc, char** argv) {
 #ifdef MACOSX_EXTENSIONS
   mac_begin_remote();
 #endif
+
+  // Qt and Guile want to change the locale.
+  // We reset it to have POSIX functions parse correctly the configuration files
+  // (see as_double() in string.cpp)
+
+  setlocale (LC_NUMERIC, "C");
+
+  // From Qt docs:
+  // On Unix/Linux Qt is configured to use the system locale settings by
+  // default. This can cause a conflict when using POSIX functions, for
+  // instance, when converting between data types such as floats and strings,
+  // since the notation may differ between locales. To get around this problem,
+  // call the POSIX function setlocale(LC_NUMERIC,"C") right after initializing
+  // QApplication, QGuiApplication or QCoreApplication to reset the locale
+  // that is used for number formatting to "C"-locale.
+  // See https://doc.qt.io/qt-5/qcoreapplication.html#locale-settings
 }
 
 void
@@ -559,157 +576,115 @@ gui_refresh () {
   the_gui->refresh_language();
 }
 
+string
+gui_version () {
+#if (QT_VERSION >= 0x060000)
+  return "qt6";
+#else
+#if (QT_VERSION >= 0x050000)
+  return "qt5";
+#else
+  return "qt4";
+#endif
+#endif
+}
 
 /******************************************************************************
  * Queued processing
  ******************************************************************************/
 
-enum qp_type_id {
-  QP_NULL,
-  QP_KEYPRESS,
-  QP_KEYBOARD_FOCUS,
-  QP_MOUSE,
-  QP_RESIZE,
-  QP_SOCKET_NOTIFICATION,
-  QP_COMMAND,
-  QP_COMMAND_ARGS,
-  QP_DELAYED_COMMANDS
-};
+/*!
+ We process a maximum of max events. There are two kind of events: those
+ which need a pass on interpose_handler just after and the others. We count
+ only the first kind of events. In update() we call this function with
+ max = 1 so that only one of these "sensible" events is handled. Otherwise
+ updating the internal TeXmacs structure becomes very slow. This can be
+ considered a limitation of the current implementation of interpose_handler
+ Likewise this function is just a hack to get things working properly.
+ */
 
-class qp_type {
-public:
-  qp_type_id sid;
-  inline qp_type (qp_type_id sid2 = QP_NULL): sid (sid2) {}
-  inline qp_type (const qp_type& s): sid (s.sid) {}
-  inline qp_type& operator = (qp_type s) { sid = s.sid; return *this; }
-  inline operator qp_type_id () { return sid; }
-  inline bool operator == (qp_type_id sid2) { return sid == sid2; }
-  inline bool operator != (qp_type_id sid2) { return sid != sid2; }
-  inline bool operator == (qp_type s) { return sid == s.sid; }
-  inline bool operator != (qp_type s) { return sid != s.sid; }
-  inline friend tm_ostream& operator << (tm_ostream& out, qp_type s)
-  { return out << s.sid; }
-};
-
-class queued_event : public pair<qp_type, blackbox>
-{
-public:
-  queued_event (qp_type _type = qp_type(), blackbox _bb = blackbox())
-  : pair<qp_type, blackbox>(_type, _bb) {};
-};
-
-
-static array<queued_event> waiting_events;
-
-void add_event (const queued_event &ev);
-
-void
-process_event (queued_event ev) {
-  switch (static_cast<qp_type_id> (ev.x1)) {
-    case QP_NULL :
-      break;
-    case QP_KEYPRESS :
-    {
-      typedef triple<widget, string, time_t > T;
-      T x = open_box <T> (ev.x2);
-      if (!is_nil (x.x1))
-        concrete_simple_widget (x.x1)->handle_keypress (x.x2, x.x3);
-    }
-      break;
-    case QP_KEYBOARD_FOCUS :
-    {
-      typedef triple<widget, bool, time_t > T;
-      T x = open_box <T> (ev.x2);
-      if (!is_nil (x.x1))
-        concrete_simple_widget (x.x1)->handle_keyboard_focus (x.x2, x.x3);
-    }
-      break;
-    case QP_MOUSE :
-    {
-      typedef quintuple<string, SI, SI, int, time_t > T1;
-      typedef pair<widget, T1> T;
-      T x = open_box <T> (ev.x2);
-      if (!is_nil (x.x1))
-        concrete_simple_widget (x.x1)->handle_mouse (x.x2.x1, x.x2.x2,
-                                                     x.x2.x3, x.x2.x4, x.x2.x5);
-    }
-      break;
-    case QP_RESIZE :
-    {
-      typedef triple<widget, SI, SI > T;
-      T x = open_box <T> (ev.x2);
-      if (!is_nil (x.x1))
-        concrete_simple_widget (x.x1)->handle_notify_resize (x.x2, x.x3) ;
-    }
-      break;
-    case QP_SOCKET_NOTIFICATION :
-    {
-      socket_notifier sn = open_box <socket_notifier> (ev.x2) ;
-      sn->notify ();
-      the_gui->enable_notifier (sn, true);
-    }
-      break;
-    case QP_COMMAND :
-    {
-      command cmd = open_box <command> (ev.x2) ;
-      cmd->apply();
-    }
-      break;
-    case QP_COMMAND_ARGS :
-    {
-      typedef pair<command, object> T;
-      T x = open_box <T> (ev.x2);
-      x.x1->apply (x.x2);
-    }
-      break;
-    case QP_DELAYED_COMMANDS :
-    {
-      exec_pending_commands();
-      wait_for_delayed_commands = true;
-    }
-      break;
-      
-    default:
-      FAILED ("Unexpected queued event");
-  }
-}
-
-queued_event
-next_event() {
-  queued_event ev;
-  if (N(waiting_events) > 0)
-    ev = waiting_events[0];
-  
-  array<queued_event> a;
-  
-  for (int i = 1; i < N(waiting_events); i++)
-    a << waiting_events[i];
-  waiting_events = a;
-  
-  return ev;
-}
+static int keyboard_events = 0;
+static int keyboard_special= 0;
 
 void
 qt_gui_rep::process_queued_events (int max) {
-    // we process a maximum of max events. There are two kind of events: those
-    // which need a pass on interpose_handler just after and the others. We count
-    // only the first kind of events. In update() we call this function with
-    // max = 1 so that only one of these "sensible" events is handled. Otherwise
-    // updating of internal TeXmacs structure become very slow. This can be
-    // considerer a limitation of the current implementation of interpose_handler
-    // Likewise this function is just an hack to get things working properly.
-  
   int count = 0;
   while (max < 0 || count < max)  {
-    queued_event ev = next_event();
-    if (ev.x1 == QP_NULL) break;
-    process_event (ev);
+    const queued_event& ev = waiting_events.next();
+    if (ev.x1 == qp_type::QP_NULL) break;
+#ifdef QT_CPU_FIX
+    if (ev.x1 != qp_type::QP_NULL &&
+        ev.x1 != qp_type::QP_SOCKET_NOTIFICATION &&
+        ev.x1 != qp_type::QP_DELAYED_COMMANDS)
+      tm_wake_up ();
+#endif
     switch (ev.x1) {
-      case QP_COMMAND:
-      case QP_COMMAND_ARGS:
-      case QP_SOCKET_NOTIFICATION:
-      case QP_RESIZE:
-      case QP_DELAYED_COMMANDS:
+      case qp_type::QP_NULL :
+        break;
+      case qp_type::QP_KEYPRESS :
+      {
+        typedef triple<widget, string, time_t > T;
+        T x = open_box <T> (ev.x2);
+        if (!is_nil (x.x1)) {
+          concrete_simple_widget (x.x1)->handle_keypress (x.x2, x.x3);
+          keyboard_events++;
+          if (N(x.x2) > 1) keyboard_special++;
+        }
+      }
+        break;
+      case qp_type::QP_KEYBOARD_FOCUS :
+      {
+        typedef triple<widget, bool, time_t > T;
+        T x = open_box <T> (ev.x2);
+        if (!is_nil (x.x1))
+          concrete_simple_widget (x.x1)->handle_keyboard_focus (x.x2, x.x3);
+      }
+        break;
+      case qp_type::QP_MOUSE :
+      {
+        typedef quintuple<string, SI, SI, int, time_t > T1;
+        typedef pair<widget, T1> T;
+        T x = open_box <T> (ev.x2);
+        if (!is_nil (x.x1))
+          concrete_simple_widget (x.x1)->handle_mouse (x.x2.x1, x.x2.x2,
+                                                       x.x2.x3, x.x2.x4, x.x2.x5);
+      }
+        break;
+      case qp_type::QP_RESIZE :
+      {
+        typedef triple<widget, SI, SI > T;
+        T x = open_box <T> (ev.x2);
+        if (!is_nil (x.x1))
+          concrete_simple_widget (x.x1)->handle_notify_resize (x.x2, x.x3) ;
+      }
+        break;
+      case qp_type::QP_COMMAND :
+      {
+        command cmd = open_box <command> (ev.x2) ;
+        cmd->apply();
+      }
+        break;
+      case qp_type::QP_COMMAND_ARGS :
+      {
+        typedef pair<command, object> T;
+        T x = open_box <T> (ev.x2);
+        x.x1->apply (x.x2);
+      }
+        break;
+      case qp_type::QP_DELAYED_COMMANDS :
+      {
+        delayed_commands.exec_pending();
+      }
+        break;
+        
+      default:
+        FAILED ("Unexpected queued event");
+    }
+    switch (ev.x1) {
+      case qp_type::QP_COMMAND:
+      case qp_type::QP_COMMAND_ARGS:
+      case qp_type::QP_RESIZE:
+      case qp_type::QP_DELAYED_COMMANDS:
         break;
       default:
         count++;
@@ -719,36 +694,17 @@ qt_gui_rep::process_queued_events (int max) {
 }
 
 void
-add_event (const queued_event &ev)
-{
-  if (updating) {
-    waiting_events << ev;
-    needing_update = true;
-      //needs_update();
-  } else {
-    waiting_events << ev;
-      //    process_event (ev);
-    needs_update();
-      // NOTE: we cannot update now since sometimes this seems to give problems
-      // to the update of the window size after a resize. In that situation
-      // sometimes when the window take again focus, update will be called for the
-      // focus_in event and interpose_handler is run which send a slot_extent
-      // message to the widget causing a wrong resize of the window.
-      // this seems to cure the problem.
-  }
-}
-
-void
 qt_gui_rep::process_keypress (qt_simple_widget_rep *wid, string key, time_t t) {
   typedef triple<widget, string, time_t > T;
-  add_event (queued_event (QP_KEYPRESS, close_box<T> (T (wid, key, t))));
+  add_event (queued_event (qp_type::QP_KEYPRESS,
+                           close_box<T> (T (wid, key, t))));
 }
 
 void
 qt_gui_rep::process_keyboard_focus (qt_simple_widget_rep *wid, bool has_focus,
                                     time_t t ) {
   typedef triple<widget, bool, time_t > T;
-  add_event (queued_event (QP_KEYBOARD_FOCUS,
+  add_event (queued_event (qp_type::QP_KEYBOARD_FOCUS,
                            close_box<T> (T (wid, has_focus, t))));
 }
 
@@ -757,45 +713,31 @@ qt_gui_rep::process_mouse (qt_simple_widget_rep *wid, string kind, SI x, SI y,
                            int mods, time_t t ) {
   typedef quintuple<string, SI, SI, int, time_t > T1;
   typedef pair<widget, T1> T;
-  add_event (queued_event (QP_MOUSE,
+  add_event (queued_event (qp_type::QP_MOUSE,
                            close_box<T> ( T (wid, T1 (kind, x, y, mods, t)))));
 }
 
 void
 qt_gui_rep::process_resize (qt_simple_widget_rep *wid, SI x, SI y ) {
   typedef triple<widget, SI, SI > T;
-  add_event (queued_event (QP_RESIZE, close_box<T> (T (wid, x, y))));
-}
-
-void
-qt_gui_rep::process_socket_notification (socket_notifier sn) {
-  add_event (queued_event (QP_SOCKET_NOTIFICATION,
-                           close_box<socket_notifier> (sn)));
+  add_event (queued_event (qp_type::QP_RESIZE, close_box<T> (T (wid, x, y))));
 }
 
 void
 qt_gui_rep::process_command (command _cmd) {
-  add_event (queued_event (QP_COMMAND, close_box<command> (_cmd)));
+  add_event (queued_event (qp_type::QP_COMMAND, close_box<command> (_cmd)));
 }
 
 void
 qt_gui_rep::process_command (command _cmd, object _args) {
   typedef pair<command, object > T;
-  add_event (queued_event (QP_COMMAND_ARGS, close_box<T> (T (_cmd,_args))));
+  add_event (queued_event (qp_type::QP_COMMAND_ARGS,
+                           close_box<T> (T (_cmd,_args))));
 }
 
 void
 qt_gui_rep::process_delayed_commands () {
-  add_event (queued_event (QP_DELAYED_COMMANDS, blackbox()));
-}
-
-
-void
-fill_event_queue() {
-  if (N(waiting_events) == 0) {
-    qApp->processEvents (QEventLoop::ExcludeSocketNotifiers, 0);
-      // if (N(waiting_events) > 0) cout << "addins some events" << LF;
-  }
+  add_event (queued_event (qp_type::QP_DELAYED_COMMANDS, blackbox()));
 }
 
 /*!
@@ -804,7 +746,7 @@ fill_event_queue() {
 bool
 qt_gui_rep::check_event (int type) {
     // do not interrupt if not updating (e.g. while painting the icons in menus)
-  if (!updating || disable_check_event) return false;
+  if (!updating || !do_check_events) return false;
   
   switch (type) {
     case INTERRUPT_EVENT:
@@ -813,7 +755,7 @@ qt_gui_rep::check_event (int type) {
         time_t now = texmacs_time ();
         if (now - timeout_time < 0) return false;
         timeout_time = now + time_credit;
-        interrupted = (N(waiting_events) > 0);
+        interrupted  = !waiting_events.is_empty();
         return interrupted;
       }
     case INTERRUPTED_EVENT:
@@ -823,16 +765,46 @@ qt_gui_rep::check_event (int type) {
   }
 }
 
+void
+qt_gui_rep::set_check_events (bool enable_check) {
+  do_check_events = enable_check;
+}
+
+void
+qt_gui_rep::add_event (const queued_event& ev) {
+  waiting_events.append (ev);
+  if (updating) {
+    needing_update = true;
+  } else {
+    need_update();
+      // NOTE: we cannot update now since sometimes this seems to give problems
+      // to the update of the window size after a resize. In that situation
+      // sometimes when the window receives focus again, update will be called
+      // for the focus_in event and interpose_handler is run which sends a
+      // slot_extent message to the widget causing a wrong resize of the window.
+      // This seems to cure the problem.
+  }
+}
+
+
 /*!
  This is called by doUpdate(), which in turn is fired by a timer activated in
  needs_update(), and ensuring that interpose_handler() is run during a pass in
  the event loop after we reactivate the timer with a pause (see FIXME below).
  */
+
 void
 qt_gui_rep::update () {
+#ifdef QT_CPU_FIX
+  int std_delay= 1;
+  tm_sleep ();
+#else
+  int std_delay= 90 / 6;
+#endif
+
   if (updating) {
     cout << "NESTED UPDATING: This should not happen" << LF;
-    needs_update();
+    need_update();
     return;
   }
   
@@ -842,11 +814,11 @@ qt_gui_rep::update () {
   updating = true;
   
   static int count_events    = 0;
-  static int max_proc_events = 10;
+  static int max_proc_events = 40;
   
   time_t     now = texmacs_time();
   needing_update = false;
-  time_credit    = 100 / (N(waiting_events) + 1);
+  time_credit    = 9 / (waiting_events.size() + 1);
   
     // 1.
     // Check if a wait dialog is active and in that case remove it.
@@ -869,42 +841,46 @@ qt_gui_rep::update () {
     // 2.
     // Manage delayed commands
   
-  if (wait_for_delayed_commands && (lapse <= now)) process_delayed_commands();
+  if (delayed_commands.must_wait (now))
+    process_delayed_commands();
   
     // 3.
     // If there are pending events in the private queue process them until the
     // limit in processed events is reached.
     // If there are no events or the limit is reached then proceed to a redraw.
   
-  if (N(waiting_events) == 0) {
+  if (waiting_events.size() == 0) {
       // If there are no waiting events call the interpose handler at least once
-    if (the_interpose_handler) the_interpose_handler();
-  } else while (N(waiting_events) > 0 && count_events < max_proc_events) {
+    //if (the_interpose_handler) the_interpose_handler();
+  }
+  else while (waiting_events.size() > 0 && count_events < max_proc_events) {
     process_queued_events (1);
     count_events++;
-    if (the_interpose_handler) the_interpose_handler();
+    //if (the_interpose_handler) the_interpose_handler();
   }
-    // Repaint invalid regions and redraw
-  count_events = 0;
+  // Repaint invalid regions and redraw
+  bool postpone_treatment= (keyboard_events > 0 && keyboard_special == 0);
+  keyboard_events = 0;
+  keyboard_special= 0;
+  count_events    = 0;
   
   interrupted  = false;
   timeout_time = texmacs_time() + time_credit;
-  
-  QSetIterator<QTMWidget*> i (QTMWidget::all_widgets);
-  while (i.hasNext()) {
-    QTMWidget* w = i.next();
-    if (w->isVisible()) w->repaint_invalid_regions();
+
+  if (!postpone_treatment) {
+    if (the_interpose_handler) the_interpose_handler();
+    qt_simple_widget_rep::repaint_all ();
   }
   
-  if (N(waiting_events) > 0) needing_update = true;
-  if (interrupted)           needing_update = true;
-  if (nr_windows == 0)       qApp->quit();
+  if (waiting_events.size() > 0) needing_update = true;
+  if (interrupted)               needing_update = true;
+  if (nr_windows == 0)           qApp->quit();
   
-  time_t delay = lapse - texmacs_time();
-  if (delay > 1000/6) delay = 1000/6;
-  if (delay < 0)      delay = 0;
+  time_t delay = delayed_commands.lapse - texmacs_time();
   if (needing_update) delay = 0;
-  
+  else                delay = max (0, min (std_delay, delay));
+  if (postpone_treatment) delay= 9; // NOTE: force occasional display
+ 
   updatetimer->start (delay);
   updating = false;
   
@@ -914,6 +890,23 @@ qt_gui_rep::update () {
     //        tm_editor::apply_changes (which is activated only after idle
     //        periods) at the level of delayed commands in the gui.
     //        The interval cannot be too small to keep CPU usage low in idle state
+}
+
+void
+qt_gui_rep::force_update() {
+  if (updating) needing_update = true;
+  else          update();
+}
+
+void
+qt_gui_rep::need_update () {
+  if (updating) needing_update = true;
+  else          updatetimer->start (0);
+    // 0 ms - call immediately when all other events have been processed
+}
+
+void needs_update () {
+  the_gui->need_update();
 }
 
 /*! Called upon change of output language.
@@ -957,9 +950,12 @@ qt_gui_rep::show_help_balloon (widget wid, SI x, SI y) {
   
   _popup_wid = popup_window_widget (wid, "Balloon");
   SI winx, winy;
-  get_position (get_window (wid), winx, winy);
+  // HACK around wrong? reporting of window widget for embedded texmacs-inputs:
+  // call get_window on the current window (concrete_window()->win is set to
+  // the texmacs-input widget whenever there is one)
+  get_position (get_window (concrete_window()->win), winx, winy);
   set_position (_popup_wid, x+winx, y+winy);
-  popup_wid_time = texmacs_time() + 666;
+  popup_wid_time = texmacs_time() + 66;
     // update() will eventually show the widget
 }
 
@@ -1032,7 +1028,7 @@ qt_gui_rep::put_graphics_on_clipboard (url file) {
       (extension == "jpg") || (extension == "jpeg")) {
     QClipboard *clipboard = QApplication::clipboard();
     c_string tmp (concretize (file));
-    clipboard->setImage (QImage (tmp));
+    clipboard->setImage (QImage (QString (tmp)));
   }
   else {
       // vector formats
@@ -1044,11 +1040,12 @@ qt_gui_rep::put_graphics_on_clipboard (url file) {
     if (extension == "svg") mime = "image/svg+xml"; //this works with Inskcape version >= 0.47
     
     string filecontent;
-    load_string (as_string (file), filecontent, true);
+    load_string (file, filecontent, true);
     
+    // warning: we need to tell Qt the size of the byte buffer
     c_string tmp (filecontent);
-    QByteArray rawdata (tmp);
-    
+    QByteArray rawdata (tmp, N(filecontent));
+
     QMimeData *mymimeData = new QMimeData;
     mymimeData->setData (mime, rawdata);
     
@@ -1067,23 +1064,6 @@ void
 beep () {
     // Issue a beep
   QApplication::beep();
-}
-
-void
-force_update() {
-  if (updating) {
-    needing_update = true;
-  }
-  else {
-    the_gui->update();
-  }
-}
-
-void
-needs_update () {
-    // 0 ms - call immediately when all other events have been processed
-  if (updating) needing_update = true;
-  else          the_gui->updatetimer->start (0);
 }
 
 bool
@@ -1117,4 +1097,125 @@ external_event (string type, time_t t) {
     simple_widget_rep* wid = tm_focus->tm_widget();
     if (wid) the_gui -> process_keypress (wid, type, t);
   }
+}
+
+
+/******************************************************************************
+ * Delayed commands
+ ******************************************************************************/
+
+command_queue::command_queue() : lapse (0), wait (true) { }
+command_queue::~command_queue() { clear_pending(); /* implicit */ }
+
+void
+command_queue::exec (object cmd) {
+  q << cmd;
+  start_times << (((time_t) texmacs_time ()) - 1000000000);
+  lapse = texmacs_time();
+  the_gui->need_update();
+  wait= true;
+}
+
+void
+command_queue::exec_pause (object cmd) {
+  q << cmd;
+  start_times << ((time_t) texmacs_time ());
+  lapse = texmacs_time();
+  the_gui->need_update();
+  wait= true;
+}
+
+void
+command_queue::exec_pending () {
+  array<object> a = q;
+  array<time_t> b = start_times;
+  q = array<object> (0);
+  start_times = array<time_t> (0);
+  int i, n = N(a);
+  for (i = 0; i<n; i++) {
+    time_t now =  texmacs_time ();
+    if ((now - b[i]) >= 0) {
+      object obj = call (a[i]);
+      if (is_int (obj) && (now - b[i] < 1000000000)) {
+        time_t pause = as_int (obj);
+          //cout << "pause = " << obj << "\n";
+        q << a[i];
+        start_times << (now + pause);
+      }
+    }
+    else {
+      q << a[i];
+      start_times << b[i];
+    }
+  }
+  if (N(q) > 0) {
+    wait = true;  // wait_for_delayed_commands
+    lapse = start_times[0];
+    int n = N(start_times);
+    for (i = 1; i<n; i++) {
+      if (lapse > start_times[i]) lapse = start_times[i];
+    }
+  } else
+    wait = false;
+}
+
+void
+command_queue::clear_pending () {
+  q = array<object> (0);
+  start_times = array<time_t> (0);
+  wait = false;
+}
+
+bool
+command_queue::must_wait (time_t now) const {
+  return wait && (lapse <= now);
+}
+
+
+/******************************************************************************
+ * Delayed commands interface
+ ******************************************************************************/
+
+void exec_delayed (object cmd) {
+  the_gui->delayed_commands.exec(cmd);
+}
+void exec_delayed_pause (object cmd) {
+  the_gui->delayed_commands.exec_pause(cmd);
+}
+void clear_pending_commands () {
+  the_gui->delayed_commands.clear_pending();
+}
+
+
+/******************************************************************************
+ * Queued events
+ ******************************************************************************/
+
+event_queue::event_queue() : n(0) { }
+
+void
+event_queue::append (const queued_event& ev) {
+  q << ev;
+  ++n;
+}
+
+queued_event
+event_queue::next () {
+  if (is_nil(q))
+    return queued_event();
+  queued_event ev = q->item;
+  q = q->next;
+  --n;
+  return ev;
+}
+
+bool
+event_queue::is_empty() const {
+  ASSERT (!(n!=0 && is_nil(q)), "WTF?");
+  return n == 0;
+}
+
+int
+event_queue::size() const {
+  return n;
 }

@@ -26,12 +26,14 @@ static int last_window= 1;
 static array<url> all_windows;
 extern int nr_windows;
 
+/*
 static path
 reset (path p, int i) {
   if (is_nil (p)) return p;
   else if (p->item == i) return p->next;
   else return path (p->item, reset (p->next, i));
 }
+*/
 
 url
 create_window_id () {
@@ -85,6 +87,7 @@ new_window (bool map_flag= true, tree geom= "") {
   if (get_preference ("user provided icons") == "on") mask += 16;
   if (get_preference ("status bar") == "on") mask += 32;
   if (get_preference ("side tools") == "on") mask += 64;
+  if (get_preference ("bottom tools") == "on") mask += 128;
   url* id= tm_new<url> (url_none ());
   command quit= tm_new<kill_window_command_rep> (id);
   tm_window win= tm_new<tm_window_rep> (texmacs_widget (mask, quit), geom);
@@ -160,8 +163,10 @@ get_current_window () {
 array<url>
 buffer_to_windows (url name) {
   array<url> r, vs= buffer_to_views (name);
-  for (int i=0; i<N(vs); i++)
-    r << view_to_window (vs[i]);
+  for (int i=0; i<N(vs); i++) {
+    url win= view_to_window (vs[i]);
+    if (!is_none (win)) r << win;
+  }
   return r;
 }
 
@@ -192,6 +197,33 @@ window_focus (url win) {
   url old= window_to_view (win);
   if (is_none (old)) return;
   set_current_view (old);
+}
+
+void
+switch_to_window (url new_w) {
+  url old_w= get_current_window ();
+  if (new_w == old_w) return;
+  url old_u= window_to_view (old_w);
+  url new_u= window_to_view (new_w);
+  if (!is_none (old_u) && !is_none (new_u)) {
+    tm_view old_vw = concrete_view (old_u);
+    if (old_vw != NULL) {
+      //old_vw->ed->end_editing ();
+      old_vw->ed->suspend ();
+    }
+  }
+  if (!is_none (new_u)) {
+    tm_view new_vw = concrete_view (new_u);
+    //attach_view (new_w, new_u);
+    //set_current_view (new_u);
+    tm_window win= concrete_window (new_w);
+    if (win != NULL) win->map ();
+    if (new_vw != NULL) {
+      //new_vw->ed->start_editing ();
+      new_vw->ed->resume ();
+      send_keyboard_focus (new_vw->ed);
+    }
+  }
 }
 
 /******************************************************************************
@@ -251,7 +283,7 @@ kill_buffer (url name) {
       url prev= get_recent_view (name, false, true, false, true);
       if (is_none (prev)) {
         prev= get_recent_view (name, false, true, false, false);
-        if (is_none (prev)) break;
+        if (is_none (prev)) continue;
         prev= get_new_view (view_to_buffer (prev));
       }
       window_set_view (view_to_window (vs[i]), prev, false);

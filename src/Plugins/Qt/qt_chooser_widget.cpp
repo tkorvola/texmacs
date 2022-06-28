@@ -1,24 +1,26 @@
 
 /******************************************************************************
- * MODULE     : qt_chooser_widget.cpp
- * DESCRIPTION: File chooser widget, native and otherwise
- * COPYRIGHT  : (C) 2008  Massimiliano Gubinelli
- *******************************************************************************
- * This software falls under the GNU general public license version 3 or later.
- * It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
- * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
- ******************************************************************************/
+* MODULE     : qt_chooser_widget.cpp
+* DESCRIPTION: File chooser widget, native and otherwise
+* COPYRIGHT  : (C) 2008  Massimiliano Gubinelli
+*******************************************************************************
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+******************************************************************************/
 
 #include "qt_chooser_widget.hpp"
 #include "qt_utilities.hpp"
 #include "widget.hpp"
 #include "message.hpp"
 #include "analyze.hpp"
+#include "convert.hpp"
 #include "converter.hpp"
 #include "scheme.hpp"
 #include "dictionary.hpp"
 #include "editor.hpp"
 #include "new_view.hpp"      // get_current_editor()
+#include "image_files.hpp"
 #include "QTMFileDialog.hpp"
 
 #include <QString>
@@ -27,27 +29,24 @@
 #include <QByteArray>
 
 /*!
- * @param _cmd  Scheme closure to execute after the dialog is closed.
- * @param _type What kind of dialog to show. Can be one of "image", "directory",
- *              or any of the supported file formats: "texmacs", "tmml",
-                "postscript", etc. See perform_dialog()
+  \param _cmd  Scheme closure to execute after the dialog is closed.
+  \param _type What kind of dialog to show. Can be one of "image", "directory",
+               or any of the supported file formats: "texmacs", "tmml",
+               "postscript", etc. See perform_dialog()
  */
-qt_chooser_widget_rep::qt_chooser_widget_rep (command _cmd, string _type, bool _save)
- : qt_widget_rep (file_chooser), cmd (_cmd), save (_save),
+qt_chooser_widget_rep::qt_chooser_widget_rep (command _cmd, string _type, string _prompt)
+ : qt_widget_rep (file_chooser), cmd (_cmd), prompt (_prompt),
    position (coord2 (0, 0)), size (coord2 (100, 100)), file ("")
 {
   if (DEBUG_QT_WIDGETS)
     debug_widgets << "qt_chooser_widget_rep::qt_chooser_widget_rep type=\""
-                  << type << "\" save=\"" << save << "\"" << LF;
+                  << type << "\" prompt=\"" << prompt << "\"" << LF;
   if (! set_type (_type))
     set_type ("generic");
 }
 
-qt_chooser_widget_rep::~qt_chooser_widget_rep() {}
-
 void
 qt_chooser_widget_rep::send (slot s, blackbox val) {
-
   switch (s) {
     case SLOT_VISIBILITY:
     {   
@@ -79,12 +78,6 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
       check_type<string>(val, s);
       set_type (open_box<string> (val));
       break;
-#if 0
-    case SLOT_INPUT_PROPOSAL:
-        //send_string (THIS, "default", val);
-      NOT_IMPLEMENTED("qt_chooser_widget::SLOT_INPUT_PROPOSAL")
-      break;
-#endif
     case SLOT_FILE:
         //send_string (THIS, "file", val);
       check_type<string>(val, s);
@@ -159,8 +152,8 @@ qt_chooser_widget_rep::read (slot s, blackbox index) {
  identify it with the window title. This is not always the case.
  */
 widget
-qt_chooser_widget_rep::plain_window_widget (string s, command q)
-{
+qt_chooser_widget_rep::plain_window_widget (string s, command q, int b) {
+  (void) b;
   win_title = s;
   quit      = q;
   return this;
@@ -178,7 +171,7 @@ qt_chooser_widget_rep::set_type (const string& _type)
     return true;
   }
 
-  if (as_bool (call ("format?", _type))) {
+  if (format_exists (_type)) {
     nameFilter = to_qstring (translate
                              (as_string (call ("format-get-name", _type))
                               * " file"));
@@ -214,9 +207,9 @@ void
 qt_chooser_widget_rep::perform_dialog () {
   QString caption = to_qstring (win_title);
   c_string tmp (directory * "/" * file);
-  QString path = QString::fromLocal8Bit (tmp);
+  QString path = QString::fromUtf8 (tmp);
   
-#if (defined(Q_WS_MAC) || defined(Q_WS_WIN))
+#if (defined(Q_OS_MAC) )// || defined(Q_WS_WIN)) //at least windows Xp and 7 lack image preview, switch to custom dialog
   QFileDialog* dialog = new QFileDialog (NULL, caption, path);
 #else
   QTMFileDialog*  dialog;
@@ -231,15 +224,19 @@ qt_chooser_widget_rep::perform_dialog () {
   dialog->setViewMode (QFileDialog::Detail);
   if (type == "directory")
     dialog->setFileMode (QFileDialog::Directory);
-  else if (type == "image" && !save)  // check !save just in case we support it
+  else if (type == "image" && prompt == "")
+    // check non saving mode just in case we support it
     dialog->setFileMode (QFileDialog::ExistingFile);
   else
     dialog->setFileMode (QFileDialog::AnyFile);
 
-  if (save) {
+  if (prompt != "") {
+    string text= prompt;
+    if (ends (text, ":")) text= text (0, N(text) - 1);
+    if (ends (text, " as")) text= text (0, N(text) - 3);
     dialog->setDefaultSuffix (defaultSuffix);
     dialog->setAcceptMode (QFileDialog::AcceptSave);
-    dialog->setLabelText (QFileDialog::Accept, to_qstring (translate ("Save")));
+    dialog->setLabelText (QFileDialog::Accept, to_qstring (translate (text)));
   }
 
 #if (QT_VERSION >= 0x040400)
@@ -266,29 +263,57 @@ qt_chooser_widget_rep::perform_dialog () {
   if (dialog->exec ()) {
     fileNames = dialog->selectedFiles();
     if (fileNames.count() > 0) {
-      url u = url_system (scm_unquote (from_qstring (fileNames.first())));
-        // FIXME: charset detection in to_qstring() (if that hack is still there)
-        // fails sometimes, so we bypass it to force the proper (?) conversions here.
-      //QByteArray arr   = to_qstring (as_string (u)).toLocal8Bit ();
-      QByteArray arr   = utf8_to_qstring (cork_to_utf8 (as_string (u))).toLocal8Bit ();
-      const char* cstr = arr.constData ();
-      string localname = string ((char*) cstr);
-      file = "(system->url " * scm_quote (localname) * ")";
+      QString imqstring = fileNames.first();
+      // QTBUG-59401: QFileDialog::setDefaultSuffix doesn't work when file path contains a dot
+      if (!defaultSuffix.isEmpty() && imqstring.contains(QLatin1Char('/'))
+          && !imqstring.endsWith(QLatin1Char('/'))
+          && imqstring.indexOf(QLatin1Char('.'), imqstring.lastIndexOf(QLatin1Char('/'))) == -1) {
+            imqstring = imqstring + QLatin1Char('.') + defaultSuffix;
+          }
+      string imname    = from_qstring_utf8 (imqstring);
+      file = "(system->url " * scm_quote (imname) * ")";
       if (type == "image") {
-#if !defined(Q_WS_MAC) && !defined(Q_WS_WIN)
-        file = "(list " * file * imgdialog->getParamsAsString () * ")";
-#else
-        QPixmap pic (fileNames.first());
+#if !defined(Q_OS_MAC) // && !defined(Q_WS_WIN)   //at least windows Xp and 7 lack image preview, switch to custom dialog
+        file = "(list " * file * imgdialog->getParamsAsString () * ")"; //set image size from preview
+#else //MacOs only now
+        /*
+        QPixmap pic (fileNames.first()); // Qt can't eps & pdf in windows.
         string params;
-          // HACK: which value should we choose here?
-        int ww = (get_current_editor()->get_page_width () / PIXEL) / 3;
-        int  w = min (ww, pic.width());
-        int  h = ((double) pic.height() / (double) pic.width()) * (double) w;
-        params << "\"" << from_qstring (QString ("%1px").arg (w)) << "\" "
-               << "\"" << from_qstring (QString ("%1px").arg (h)) << "\" "
+        // HACK: which value should we choose here?
+        //On other platforms we call image_size (u,  w,  h) which returns size in pt units.
+        int ww = get_current_editor()->get_page_width (false) / PIXEL;
+        int  w = pic.width ();
+        int  h = pic.height ();
+        string unit= "pt";
+        if (w == 0)
+          image_size (url_system (imname), w, h);
+        if (w >= ww) {
+          h= (int) ((((double) h) / ((double) w)) * ((double) ww));
+          w= ww;
+        }
+        if (w > 0) {
+          params << "\"" << as_string (w) << unit << "\" "
+                 << "\"" << as_string (h) << unit << "\" "
+                 << "\"" << "" << "\" "  // xps ??
+                 << "\"" << "" << "\"";   // yps ??
+        }
+        else {
+          params << "\"" << as_string (ww) << "px\" "
+                 << "\"" << "" << "\" "
+                 << "\"" << "" << "\" "  // xps ??
+                 << "\"" << "" << "\"";   // yps ??
+        }
+        file = "(list " * file * params * ")";
+        */
+        url u= url_system (imname);
+        string w, h;
+        qt_pretty_image_size (u, w, h);
+        string params;
+        params << "\"" << w << "\" "
+               << "\"" << h << "\" "
                << "\"" << "" << "\" "  // xps ??
                << "\"" << "" << "\"";   // yps ??
-        file = "(list " * file * params * ")";
+        file = "(list " * file * " " * params * ")";
 #endif
       }
     }

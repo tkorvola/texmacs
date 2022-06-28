@@ -27,6 +27,8 @@
 (define-public (nlist? x) (not (list? x)))
 (define-public (nnot x) (not (not x)))
 (define-public-macro (toggle! x) `(set! ,x (not ,x)))
+(define-public (safe-car l) (and (pair? l) (car l)))
+(define-public (safe-cdr l) (and (pair? l) (cdr l)))
 
 (define-public (list-1? x) (and (pair? x) (null? (cdr x))))
 (define-public (nlist-1? x) (not (list-1? x)))
@@ -107,8 +109,8 @@
     `(let ((,old ,var))
        (set! ,var ,val)
        (let ((,new (begin ,@body)))
-	 (set! ,var ,old)
-	 ,new))))
+         (set! ,var ,old)
+         ,new))))
 
 (define-public-macro (and-with var val . body)
   `(with ,var ,val
@@ -116,40 +118,55 @@
 
 (define-public-macro (with-result result . body)
   `(let* ((return ,result)
-	  (dummy (begin ,@body)))
+          (dummy (begin ,@body)))
      return))
 
-(define-public (.. start end)
+(define (range-list start end delta)
   (if (< start end)
-      (cons start (.. (1+ start) end))
+      (cons start (range-list (+ start delta) end delta))
       '()))
+
+(define (range-list* start end delta)
+  (if (<= start end)
+      (cons start (range-list* (+ start delta) end delta))
+      '()))
+
+(define-public (.. start end . delta)
+  (if (null? delta)
+      (range-list start end 1)
+      (range-list start end (car delta))))
+
+(define-public (... start end . delta)
+  (if (null? delta)
+      (range-list* start end 1)
+      (range-list* start end (car delta))))
 
 (define-public-macro (for what . body)
   (let ((n (length what)))
     (cond ((== n 2)
-	   ;; range over values of a list
-	   `(for-each (lambda (,(car what)) ,@body)
-		      ,(cadr what)))
-	  ((== n 3)
-	   ;; range over values from start to end with step 1
-	   `(do ((,(car what) ,(cadr what) (+ ,(car what) 1)))
-		((>= ,(car what) ,(caddr what)) (noop))
-	      ,@body))
-	  ((== n 4)
-	   ;; range over values from start to end with step
-	   `(if (> ,(cadddr what) 0)
-		(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
-		    ((>= ,(car what) ,(caddr what)) (noop))
-		  ,@body)
-		(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
-		    ((<= ,(car what) ,(caddr what)) (noop))
-		  ,@body)))
-	  ((== n 5)
-	   ;; range over values from start to end with step and comparison
-	   `(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
-		((not (,(car (cddddr what)) ,(car what) ,(caddr what))) (noop))
-	      ,@body))
-	  (else '(noop)))))
+           ;; range over values of a list
+           `(for-each (lambda (,(car what)) ,@body)
+                      ,(cadr what)))
+          ((== n 3)
+           ;; range over values from start to end with step 1
+           `(do ((,(car what) ,(cadr what) (+ ,(car what) 1)))
+                ((>= ,(car what) ,(caddr what)) (noop))
+              ,@body))
+          ((== n 4)
+           ;; range over values from start to end with step
+           `(if (> ,(cadddr what) 0)
+                (do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+                    ((>= ,(car what) ,(caddr what)) (noop))
+                  ,@body)
+                (do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+                    ((<= ,(car what) ,(caddr what)) (noop))
+                  ,@body)))
+          ((== n 5)
+           ;; range over values from start to end with step and comparison
+           `(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+                ((not (,(car (cddddr what)) ,(car what) ,(caddr what))) (noop))
+              ,@body))
+          (else '(noop)))))
 
 (define-public-macro (repeat n . body)
   (let ((x (gensym)))
@@ -162,11 +179,47 @@
 ;; Small rewritings on top of C++ interface
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define-public (path->tree p)
+  (and (path-exists? p) (cpp-path->tree p)))
+
+(define-public selection-active? selection-active-any?)
+
+(define-public (selection-active-non-small?)
+  (and (selection-active?)
+       (not (selection-active-small?))))
+
+(define-public (selection-active-large?)
+  (and (selection-active?)
+       (not (selection-active-small?))
+       (not (selection-active-table?))))
+
 (define-public (go-to p)
   (let* ((r (buffer-path))
-	 (lp (length p))
-	 (lr (length r)))
+         (lp (length p))
+         (lr (length r)))
     (and (or (and (<= lr lp) (== (sublist p 0 lr) r))
              (and-with buf (path->buffer p)
                (switch-to-buffer buf) #t))
-	 (go-to-path p))))
+         (go-to-path p))))
+
+(define-public (choose-file fun title type . opts)
+  (when (null? opts)
+    (with prompt (cond ((string-starts? title "Save") "Save as:")
+		       ((string-starts? title "Export") "Export as:")
+		       ((== title "Select database") "Selected database:")
+		       (else ""))
+      (set! opts (list prompt))))
+  (when (null? (cdr opts))
+    (with u (buffer-get-master (current-buffer))
+      (set! opts (list (car opts) u))))
+  (cpp-choose-file fun title type (car opts) (cadr opts)))
+
+(define-public (alt-windows-delete l)
+  (for-each alt-window-delete l))
+
+(define-public (qt4-gui?) (== (gui-version) "qt4"))
+(define-public (qt4-or-later-gui?) (in? (gui-version) (list "qt4" "qt5" "qt6")))
+(define-public (qt5-gui?) (== (gui-version) "qt5"))
+(define-public (qt5-or-later-gui?) (in? (gui-version) (list "qt5" "qt6")))
+(define-public (qt6-gui?) (== (gui-version) "qt6"))
+(define-public (qt6-or-later-gui?) (in? (gui-version) (list "qt6")))

@@ -22,6 +22,9 @@
 ;; Several subroutines for the evaluation of Maxima expressions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (maxima-spaces? t)
+  (and (string? t) (in? t (list "" " " "  " "   " "    "))))
+
 (define (maxima-prompt? t)
   (or (match? t '(text (with "font-family" "tt" "color" "red" :*)))
       (match? t '(with "font-family" "tt" "color" "red" :*))
@@ -43,6 +46,8 @@
 	 (maxima-output-simplify (cAr t)))
 	((func? t 'with)
 	 (rcons (cDr t) (maxima-output-simplify (cAr t))))
+        ((and (func? t 'concat) (pair? (cdr t)) (maxima-spaces? (cadr t)))
+         (maxima-output-simplify (cons (car t) (cddr t))))
 	((func? t 'concat)
 	 (apply tmconcat (map maxima-output-simplify (cdr t))))
 	(else (plugin-output-std-simplify "maxima" t))))
@@ -62,7 +67,7 @@
   ;;(display* "Simplify output " t "\n")
   (if (func? t 'document)
       (with u (list-find (cdr t) maxima-contains-prompt?)
-	(if u (maxima-output-simplify u) ""))
+	(if u (maxima-output-simplify u) (maxima-output-simplify t)))
       (maxima-output-simplify t)))
 
 (define maxima-apply script-apply)
@@ -131,11 +136,36 @@
 ;; Additional icons
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (car-or-false l)
+  (if (null? l) #f
+      (car l)))
+
+(define (maxima-dirs)
+  (if (os-mingw?)
+      (map (lambda (x) (string-drop-right x 1))
+           (string-split (var-eval-system "maxima.bat -d") #\newline))
+      (string-split (var-eval-system "maxima -d") #\newline)))
+
+(define (maxima-htmldir)
+  (map (lambda (x) (string-drop x (string-length "maxima-htmldir=")))
+   (filter (lambda (x) (string-starts? x "maxima-htmldir="))
+           (maxima-dirs))))
+
+(define (maxima-help) 
+  (with htmldir (car-or-false (maxima-htmldir))
+   (define (concat-html-path html)
+     (string-append (string-append htmldir "/")
+                    html))
+   (car-or-false (filter url-exists?
+                  (map concat-html-path
+                   (list "maxima_toc.html" "maxima_0.html"))))))
+
 (menu-bind maxima-help-icons
-  (if (and (in-maxima?) maxima-help)
+  (with help (maxima-help)
+   (if (and (in-maxima?) help)
       /
       ((balloon (icon "tm_help.xpm") "Maxima manual")
-       (load-help-buffer maxima-help))))
+       (load-buffer help)))))
 
 (menu-bind session-help-icons
   (:require (and (in-maxima?) (in-session?)))

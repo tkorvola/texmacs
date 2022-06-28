@@ -16,6 +16,8 @@
 ;; Language definition
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define packrat-definition-table (make-ahash-table))
+
 (define (scheme->packrat x)
   (cond ((string? x) (string->tree x))
 	((symbol? x) (tree 'symbol (string->tree (symbol->string x))))
@@ -97,9 +99,15 @@
 	 (packrat-property lan sym "operator" "true")
 	 (define-rule-one lan sym (cdr l)))
 	(else
-	  ;;(display* "Define " sym " := " l "\n")
+          (ahash-set! packrat-definition-table (list lan sym) l)
+	  ;;(display* "Define " lan "::" sym " := " l "\n")
 	  ;;(display* "Packrat= " (scheme->packrat `(or ,@l)) "\n")
 	  (packrat-define lan sym (scheme->packrat `(or ,@l))))))
+
+(define (attach-macros lan l)
+  (for (x l)
+    (when (and (list-2? x) (string? (car x)) (symbol? (cadr x)))
+      (packrat-property lan (car x) "macro" (symbol->string (cadr x))))))
 
 (define (define-rule-impl lan x)
   (cond ((func? x :synopsis)
@@ -108,10 +116,15 @@
 	 (define-rule-one lan (symbol->string (cadr x)) (cddr x)))
 	((func? x 'inherit 1)
 	 (packrat-inherit lan (symbol->string (cadr x))))
+        ((func? x 'attach-macro)
+         (attach-macros lan (cdr x)))
 	(else (error "invalid packrat rule"))))
 
 (tm-define (define-language-impl lan gr)
   (for-each (lambda (x) (define-rule-impl lan x)) gr))
+
+(tm-define (get-packrat-definition lan sym)
+  (ahash-ref packrat-definition-table (list lan sym)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Lazy language definition

@@ -9,6 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "config.h"
 #include "font.hpp"
 #include "converter.hpp"
 
@@ -31,22 +32,28 @@ struct unicode_math_font_rep: font_rep {
 			 font upright, font italic,
 			 font bold_upright, font bold_italic,
 			 font fall_back);
-  int search_font_sub (string s);
-  font search_font (string& s);
+  int    search_font_sub (string s);
+  font   search_font (string& s);
 
-  bool supports (string c);
-  void get_extents (string s, metric& ex);
-  void get_xpositions (string s, SI* xpos);
-  void get_xpositions (string s, SI* xpos, SI xk);
-  void draw_fixed (renderer ren, string s, SI x, SI y);
-  void draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
-  font magnify (double zoom);
-  glyph get_glyph (string s);
+  bool   supports (string c);
+  void   get_extents (string s, metric& ex);
+  void   get_xpositions (string s, SI* xpos);
+  void   get_xpositions (string s, SI* xpos, SI xk);
+  void   draw_fixed (renderer ren, string s, SI x, SI y);
+  void   draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
+  font   magnify (double zoomx, double zoomy);
+  glyph  get_glyph (string s);
+  int    index_glyph (string s, font_metric& fnm, font_glyphs& fng);
 
   double get_left_slope  (string s);
   double get_right_slope (string s);
   SI     get_left_correction  (string s);
   SI     get_right_correction (string s);
+  SI     get_lsub_correction  (string s);
+  SI     get_lsup_correction  (string s);
+  SI     get_rsub_correction  (string s);
+  SI     get_rsup_correction  (string s);
+  SI     get_wide_correction  (string s, int mode);
 };
 
 /******************************************************************************
@@ -69,13 +76,13 @@ unicode_math_font_rep::unicode_math_font_rep
 
 static bool
 unicode_provides (string s) {
-  return cork_to_utf8 (s) != s;
+  return strict_cork_to_utf8 (s) != s;
 }
 
 static unsigned int
 cork_to_unicode (string s) {
   int i= 0;
-  return decode_from_utf8 (cork_to_utf8 (s), i);
+  return decode_from_utf8 (strict_cork_to_utf8 (s), i);
 }
 
 //static string
@@ -98,8 +105,7 @@ unicode_math_font_rep::search_font_sub (string s) {
   else if (s == "'") { rewriter (s)= "<#2B9>"; return 2; }
   else if (s == "`") { rewriter (s)= "<backprime>"; return 2; }
   else if (N(s) == 1) {
-    if (s[0] >= 'a' && s[0] <= 'z') return 3;
-    if (s[0] >= 'A' && s[0] <= 'Z') return 3;
+    if (is_alpha (s[0])) return 3;
     return 1;
   }
   else if (s[0] == '<' && s[N(s)-1] == '>') {
@@ -235,18 +241,25 @@ unicode_math_font_rep::draw_fixed (renderer ren, string s, SI x, SI y, SI xk) {
 }
 
 font
-unicode_math_font_rep::magnify (double zoom) {
-  return unicode_math_font (upright->magnify (zoom),
-			    italic->magnify (zoom),
-			    bold_upright->magnify (zoom),
-			    bold_italic->magnify (zoom),
-			    fall_back->magnify (zoom));
+unicode_math_font_rep::magnify (double zoomx, double zoomy) {
+  return unicode_math_font (upright->magnify (zoomx, zoomy),
+			    italic->magnify (zoomx, zoomy),
+			    bold_upright->magnify (zoomx, zoomy),
+			    bold_italic->magnify (zoomx, zoomy),
+			    fall_back->magnify (zoomx, zoomy));
 }
 
 glyph
 unicode_math_font_rep::get_glyph (string s) {
   font fn= search_font (s);
   return fn->get_glyph (s);
+}
+
+int
+unicode_math_font_rep::index_glyph (string s, font_metric& fnm,
+                                              font_glyphs& fng) {
+  font fn= search_font (s);
+  return fn->index_glyph (s, fnm, fng);
 }
 
 /******************************************************************************
@@ -275,6 +288,36 @@ SI
 unicode_math_font_rep::get_right_correction (string s) {
   font fn= search_font (s);
   return fn->get_right_correction (s);
+}
+
+SI
+unicode_math_font_rep::get_lsub_correction  (string s) {
+  font fn= search_font (s);
+  return fn->get_lsub_correction (s);
+}
+
+SI
+unicode_math_font_rep::get_lsup_correction  (string s) {
+  font fn= search_font (s);
+  return fn->get_lsup_correction (s);
+}
+
+SI
+unicode_math_font_rep::get_rsub_correction  (string s) {
+  font fn= search_font (s);
+  return fn->get_rsub_correction (s);
+}
+
+SI
+unicode_math_font_rep::get_rsup_correction  (string s) {
+  font fn= search_font (s);
+  return fn->get_rsup_correction (s);
+}
+
+SI
+unicode_math_font_rep::get_wide_correction  (string s, int mode) {
+  font fn= search_font (s);
+  return fn->get_wide_correction (s, mode);
 }
 
 /******************************************************************************

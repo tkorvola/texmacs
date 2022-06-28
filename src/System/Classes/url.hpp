@@ -16,6 +16,7 @@
 #define URL_SYSTEM 0
 #define URL_UNIX 1
 #define URL_STANDARD 2
+#define URL_CLEAN_UNIX 3
 
 /******************************************************************************
 * The url data type
@@ -110,11 +111,10 @@ bool is_rooted (url u);
 bool is_rooted (url u, string protocol);
 bool is_rooted_web (url u);
 bool is_rooted_tmfs (url u);
+bool is_rooted_tmfs (url u, string sub_protocol);
 bool is_rooted_blank (url u);
 bool is_name (url u);
 bool is_rooted_name (url u);
-bool is_path (url u);
-bool is_rooted_path (url u);
 bool is_ramdisc (url u);
 
 /******************************************************************************
@@ -151,6 +151,8 @@ bool exists (url u);                        // file exists
 bool exists_in_path (url u);                // file exists in path
 bool has_permission (url u, string filter); // check file permissions
 url  descendance (url u);                   // utility for style&package menus
+url  subdirectories (url u);                // similarly for patters
+url  concretize_url (url u);                // variant of concretize below
 string concretize (url u);                  // system name for resolved url
 string materialize (url u, string f= "fr"); // resolve + concretize
 

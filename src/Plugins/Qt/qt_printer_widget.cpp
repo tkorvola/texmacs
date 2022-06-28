@@ -25,11 +25,11 @@ QTMPrinterSettings* qt_printer_widget_rep::_settings = NULL;
  */
 qt_printer_widget_rep::qt_printer_widget_rep (command _cmd, url _file)
 : commandAfterExecution(_cmd) {
-#if defined(Q_WS_MAC) || defined(Q_WS_X11)
+#if defined(Q_OS_MAC) || defined(Q_OS_LINUX)
   if (!_settings)
     _settings = new CupsQTMPrinterSettings();
 #endif
-#ifdef Q_WS_WIN
+#ifdef Q_OS_WIN
   if (!_settings)
     _settings = new WinQTMPrinterSettings();
 #endif
@@ -63,9 +63,8 @@ qt_printer_widget_rep::send (slot s, blackbox val) {
 
 /*! Return the widget as a top-level window to the eyes of TeXmacs. */
 widget
-qt_printer_widget_rep::plain_window_widget (string s, command q)
-{
-  (void) s;
+qt_printer_widget_rep::plain_window_widget (string s, command q, int b) {
+  (void) s; (void) b;
   commandAfterExecution = q;
 
   return this;
@@ -96,7 +95,8 @@ qt_printer_widget_rep::showDialog () {
   qt_system(from_qstring(_cmd));  // FIXME? qt_system is synchronous (blocking!)
   
   // execute the scheme closure 
-  commandAfterExecution ();
+  if (!is_nil (commandAfterExecution))
+    commandAfterExecution ();
 }
 
 

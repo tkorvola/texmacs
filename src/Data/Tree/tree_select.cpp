@@ -13,13 +13,41 @@
 #include "drd_std.hpp"
 #include "analyze.hpp"
 
+path closest_up (tree t, path p);
+
+/******************************************************************************
+* Useful subroutines
+******************************************************************************/
+
+bool
+right_most_inside (path p, tree t) {
+  if (is_atomic (t)) return p == path (N(t->label));
+  else if (p == path (1)) return true;
+  if (is_nil (p) || is_nil (p->next)) return false;
+  if (N(t) == 1 && p->item == 0)
+    return right_most_inside (p->next, t[0]);
+  if (is_func (t, WIDE, 2))
+    return p->item == 0 && right_most_inside (p->next, t[0]);
+  if (is_func (t, CONCAT) || is_func (t, DOCUMENT))
+    return p->item == N(t) - 1 && right_most_inside (p->next, t[N(t) - 1]);
+  return false;
+}
+
+path
+correct_right_most_inside (path p, tree t) {
+  if (is_nil (p) || is_nil (p->next) || is_atomic (t)) return p;
+  if (0 > p->item || p->item >= N(t)) return p;
+  p= path (p->item, correct_right_most_inside (p->next, t[p->item]));
+  if (right_most_inside (p, t)) return path (1);
+  else return p;
+}
+
 /******************************************************************************
 * Structural correction of the selection
 ******************************************************************************/
 
 static void
-selection_adjust_border (tree t, path i1, path i2, path& o1, path& o2)
-{
+selection_adjust_border (tree t, path i1, path i2, path& o1, path& o2) {
   o1= i1; o2= i2;
   if (is_compound (t) && !is_atom (i1) && !is_atom (i2) &&
       i1->item == i2->item) {
@@ -41,7 +69,7 @@ static void
 adjust_right_script (tree t, path& o1) {
   while (is_concat (t) && o1->item > 0 && o1->next == path (0)) {
     tree st= t[o1->item];
-    if (is_func (st, RSUB) || is_func (st, RSUP) || is_func (st, RPRIME)) {
+    if (is_right_script_prime (st)) {
       tree pt= t[o1->item-1];
       if (!is_atomic (pt))
         o1= path (o1->item-1, start (pt));
@@ -68,7 +96,7 @@ static void
 adjust_left_script (tree t, path& o2) {
   while (is_concat (t) && o2->item + 1 < N(t) && o2->next == path (1)) {
     tree st= t[o2->item];
-    if (is_func (st, LSUB) || is_func (st, LSUP) || is_func (st, LPRIME)) {
+    if (is_left_script_prime (st)) {
       tree nt= t[o2->item+1];
       if (!is_atomic (nt)) o2= path (o2->item+1, end (nt));
       else {
@@ -87,6 +115,28 @@ adjust_left_script (tree t, path& o2) {
       }
     }
     else break;
+  }
+}
+
+static void
+adjust_right_script (tree t, path& o1, path& o2) {
+  if (!is_concat (t)) return;
+  if (o1->item == o2->item) return;
+  if (is_right_script_prime (t[o2->item])) {
+    int i= o2->item;
+    while (i+1<N(t) && is_right_script_prime (t[i+1])) i++;
+    o2= path (i, 1);
+  }
+}
+
+static void
+adjust_left_script (tree t, path& o1, path& o2) {
+  if (!is_concat (t)) return;
+  if (o1->item == o2->item && o2->next != path (1)) return;
+  if (is_left_script_prime (t[o1->item])) {
+    int i= o1->item;
+    while (i>=1 && is_left_script_prime (t[i-1])) i--;
+    o1= path (i, 0);
   }
 }
 
@@ -113,17 +163,23 @@ selection_adjust (tree t, path i1, path i2, path& o1, path& o2) {
     o2= path (i2->item, o2);
     adjust_right_script (t, o1);
     adjust_left_script (t, o2);
+    adjust_right_script (t, o1, o2);
+    adjust_left_script (t, o1, o2);
   }
   else {
     tree_label l= L(t);
     if ((l==DOCUMENT) || (l==PARA) || (l==CONCAT)) {
-      if (is_compound (t[i1->item])) {
+      if (is_compound (t[i1->item], "slide"))
+        o1= path (i1->item, start (t[i1->item]));
+      else if (is_compound (t[i1->item])) {
         path mid;
         selection_adjust (t[i1->item], i1->next, end (t[i1->item]), o1, mid);
         o1= path (i1->item, o1);
       }
       else o1= i1;
-      if (is_compound (t[i2->item])) {
+      if (is_compound (t[i2->item], "slide"))
+        o2= path (i2->item, end (t[i2->item]));
+      else if (is_compound (t[i2->item])) {
         path mid;
         selection_adjust (t[i2->item], start(t[i2->item]), i2->next, mid, o2);
         o2= path (i2->item, o2);
@@ -132,6 +188,8 @@ selection_adjust (tree t, path i1, path i2, path& o1, path& o2) {
       if (l == CONCAT) {
         adjust_right_script (t, o1);
         adjust_left_script (t, o2);
+        adjust_right_script (t, o1, o2);
+        adjust_left_script (t, o1, o2);
       }
     }
     else {
@@ -160,7 +218,15 @@ selection_make_accessible (tree t, path i1, path i2, path& o1, path& o2) {
 void
 selection_correct (tree t, path i1, path i2, path& o1, path& o2) {
   o1= i1; o2= i2;
+#ifdef SANITY_CHECKS
+  ASSERT (is_inside (t, o1), "invalid selection [selection_correct]");
+  ASSERT (is_inside (t, o2), "invalid selection [selection_correct]");
+#else
+  if (!is_inside (t, o1)) o1= closest_up (t, o1);
+  if (!is_inside (t, o2)) o2= closest_up (t, o2);
+#endif
   while (true) {
+    path p1= o1, p2= o2;
     i1= o1; i2= o2;
     selection_adjust_border (t, i1, i2, o1, o2);
     i1= o1; i2= o2;
@@ -168,6 +234,7 @@ selection_correct (tree t, path i1, path i2, path& o1, path& o2) {
     i1= o1; i2= o2;
     selection_make_accessible (t, i1, i2, o1, o2);
     if (o1 == i1 && o2 == i2) break;
+    if (o1 == p1 && o2 == p2) break;
   }
 }
 
@@ -275,7 +342,7 @@ is_table_selection (tree et, path p1, path p2, bool strict) {
   return
     is_func (t, TFORMAT) || is_func (t, TABLE) ||
     is_func (t, ROW) || is_func (t, CELL) ||
-    (!strict && N(t) == 1 && is_func (t[0], TFORMAT));
+    (!strict && is_compound (t) && N(t) == 1 && is_func (t[0], TFORMAT));
 }
 
 path

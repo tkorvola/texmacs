@@ -56,6 +56,7 @@ qt_font_rep::qt_font_rep (string name, string family2, int size2, int dpi2):
 
   // compute other widths
   wpt          = (dpi*PIXEL)/72;
+  hpt          = (dpi*PIXEL)/72;
   wfn          = (wpt*design_size) >> 8;
   wline        = wfn/20;
 
@@ -67,6 +68,7 @@ qt_font_rep::qt_font_rep (string name, string family2, int size2, int dpi2):
   get_extents (" ", ex);
   spc  = space ((3*(ex->x2-ex->x1))>>2, ex->x2-ex->x1, (ex->x2-ex->x1)<<1);
   extra= spc;
+  mspc = spc;
   sep  = wfn/10;
 
   // get_italic space
@@ -108,8 +110,9 @@ qt_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
 }
 
 font
-qt_font_rep::magnify (double zoom) {
-  return qt_font (family, size, (int) round (dpi * zoom));
+qt_font_rep::magnify (double zoomx, double zoomy) {
+  if (zoomx != zoomy) return poor_magnify (zoomx, zoomy);
+  return qt_font (family, size, (int) round (dpi * zoomx));
 }
 
 /******************************************************************************

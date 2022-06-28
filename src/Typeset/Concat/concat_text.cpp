@@ -12,6 +12,7 @@
 #include "concater.hpp"
 #include "formatter.hpp"
 #include "analyze.hpp"
+#include "boot.hpp"
 
 lazy make_lazy_vstream (edit_env env, tree t, path ip, tree channel);
 
@@ -32,6 +33,29 @@ concater_rep::typeset_math_substring (string s, path ip, int pos, int otype) {
 }
 
 void
+concater_rep::typeset_math_macro
+  (string s, tree_label m, path ip, int p1, int p2, int otype)
+{
+  // NOTE: start dirty hack to get spacing of ,..., right
+  static tree_label LOW_DOTS= make_tree_label ("low-dots");
+  static tree_label VAR_LOW_DOTS= make_tree_label ("low-dots*");
+  if (m == LOW_DOTS) {
+    char c1= (p1>0? s[p1-1]: ' ');
+    char c2= (p2<N(s)? s[p2]: ' ');
+    if (c1 == ',' || c1 == ':' || c1 == ';' ||
+        c2 == ',' || c2 == ':' || c2 == ';') {
+      m= VAR_LOW_DOTS;
+      a[N(a)-1]->spc= 0;
+    }
+  }
+  // NOTE: end dirty hack to get spacing of ,..., right
+
+  marker (descend (ip, p1));
+  typeset_compound (tree (m), decorate_middle (ip));
+  marker (descend (ip, p2));
+}
+
+void
 concater_rep::typeset_colored_substring
   (string s, path ip, int pos, string col)
 {
@@ -46,73 +70,13 @@ concater_rep::typeset_colored_substring
 }
 
 #define PRINT_SPACE(spc_type) \
-  switch (spc_type) { \
-  case SPC_NONE: \
-    break; \
-  case SPC_SPACE: \
-    print (spc); \
-    break; \
-  case SPC_DSPACE: \
-    print (space (spc->min << 1, spc->def << 1, spc->max << 1)); \
-    break; \
-  case SPC_PERIOD: \
-    print (spc+ extra); \
-    break; \
-  case SPC_TINY: \
-    print (space (spc->min>>2, spc->def>>2, spc->max>>2)); \
-    break; \
-  case SPC_HALF: \
-    print (space (spc->min>>1, spc->def>>2, spc->max>>1)); \
-    break; \
-  case SPC_OPERATOR: \
-    print (space (spc->min>>1, spc->def>>1, spc->max)); \
-    break; \
-  case SPC_BIGOP: \
-    break; \
-  case SPC_CJK_NORMAL: \
-    print (space (-(spc->min>>5), 0, spc->max>>5)); \
-    break; \
-  case SPC_CJK_PERIOD: \
-    print (space (-(spc->min>>2), 0, spc->max>>1)); \
-    break; \
-  }
-
-#define PRINT_CONDENSED_SPACE(spc_type) \
-  switch (spc_type) { \
-  case SPC_NONE: \
-    break; \
-  case SPC_SPACE: \
-    print (spc); \
-    break; \
-  case SPC_PERIOD: \
-    print (spc+ extra); \
-    break; \
-  case SPC_TINY: \
-    print (space (spc->min>>4, spc->def>>4, spc->max>>4)); \
-    break; \
-  case SPC_HALF: \
-    print (space (spc->min>>3, spc->def>>4, spc->max>>3)); \
-    break; \
-  case SPC_OPERATOR: \
-    print (space (spc->min>>3, spc->def>>3, spc->max>>2)); \
-    break; \
-  case SPC_BIGOP: \
-    print (space (spc->min>>2, spc->def>>2, spc->max>>2)); \
-    break; \
-  case SPC_CJK_NORMAL: \
-    print (space (-(spc->min>>5), 0, spc->max>>5)); \
-    break; \
-  case SPC_CJK_PERIOD: \
-    print (space (-(spc->min>>2), 0, spc->max>>1)); \
-    break; \
-  }
+  if (spc_type != SPC_NONE) print (spc_tab[spc_type]);
 
 void
 concater_rep::typeset_text_string (tree t, path ip, int pos, int end) {
+  array<space> spc_tab= env->fn->get_normal_spacing (env->spacing_policy);
   string s= t->label;
   int    start;
-  space  spc= env->fn->spc;
-  space  extra= env->fn->extra;
 
   do {
     start= pos;
@@ -124,7 +88,7 @@ concater_rep::typeset_text_string (tree t, path ip, int pos, int end) {
       PRINT_SPACE (tp->spc_before);
       PRINT_SPACE (tp->spc_after);
       if ((pos==end) || (s[pos]==' '))
-	typeset_substring ("", ip, pos);
+        typeset_substring ("", ip, pos);
     }
     else { // strings
       penalty_max (tp->pen_before);
@@ -136,13 +100,20 @@ concater_rep::typeset_text_string (tree t, path ip, int pos, int end) {
   } while (pos<end);
 }
 
+inline array<space>
+get_spacing (font fn, int id, bool condensed, bool display) {
+  if (condensed) return fn->get_narrow_spacing (id);
+  if (display) return fn->get_wide_spacing (id);
+  return fn->get_normal_spacing (id);
+}
+
 void
 concater_rep::typeset_math_string (tree t, path ip, int pos, int end) {
+  array<space> spc_tab=
+    get_spacing (env->fn, env->spacing_policy, env->math_condensed,
+                 env->display_style && env->nesting_level == 0);
   string s= t->label;
   int    start;
-  space  spc= env->fn->spc;
-  space  extra= env->fn->extra;
-  bool   condensed= env->math_condensed;
 
   do {
     start= pos;
@@ -170,10 +141,7 @@ concater_rep::typeset_math_string (tree t, path ip, int pos, int end) {
     }
     else { // strings
       penalty_max (tp->pen_before);
-      if (spc_ok) {
-        if (condensed) PRINT_CONDENSED_SPACE (tp->spc_before)
-        else PRINT_SPACE (tp->spc_before)
-      }
+      if (spc_ok) { PRINT_SPACE (tp->spc_before); }
       if (pos > start && s[start] == '*' && env->info_level >= INFO_SHORT) {
         color c = rgb_color (160, 160, 255);
         box   tb= text_box (decorate (ip), 0, "<cdot>", env->fn, c);
@@ -182,41 +150,45 @@ concater_rep::typeset_math_string (tree t, path ip, int pos, int end) {
         box   rb= resize_box (decorate (ip), mb, 0, tb->y1, 0, tb->y2);
         a << line_item (STD_ITEM, OP_SKIP, rb, HYPH_INVALID);
       }
-      typeset_math_substring (s (start, pos), ip, start, tp->op_type);
+      if (tp->macro == 0 || env->read (as_string (tp->macro)) == UNINIT)
+        typeset_math_substring (s (start, pos), ip, start, tp->op_type);
+      else
+        typeset_math_macro (s, tp->macro, ip, start, pos, tp->op_type);
       penalty_min (tp->pen_after);
       if (tp->limits != LIMITS_NONE) with_limits (tp->limits);
-      if (spc_ok) {
-        if (condensed) PRINT_CONDENSED_SPACE (tp->spc_after)
-        else PRINT_SPACE (tp->spc_after)
-      }
+      if (spc_ok) { PRINT_SPACE (tp->spc_after); }
+      else if (tp->op_type == OP_INFIX || tp->op_type == OP_PREFIX_INFIX)
+        penalty_max (HYPH_INVALID);
     }
   } while (pos<end);
 }
 
 void
 concater_rep::typeset_prog_string (tree t, path ip, int pos, int end) {
+  array<space> spc_tab= env->fn->get_normal_spacing (env->spacing_policy);
   string s= t->label;
   int    start;
-  space  spc= env->fn->spc;
-  space  extra= env->fn->extra;
 
   do {
     start= pos;
     text_property tp= env->lan->advance (t, pos);
     if (pos > end) pos= end;
-    if ((pos>start) && (s[start]==' ')) { // spaces
+    if ((pos-start == 1) && (s[start]==' ')) { // spaces
       if (start == 0) typeset_substring ("", ip, 0);
       penalty_min (tp->pen_after);
       PRINT_SPACE (tp->spc_before);
       PRINT_SPACE (tp->spc_after);
       if ((pos==end) || (s[pos]==' '))
-	typeset_substring ("", ip, pos);
+        typeset_substring ("", ip, pos);
     }
     else { // strings
       penalty_max (tp->pen_before);
       PRINT_SPACE (tp->spc_before)
-      typeset_colored_substring (s (start, pos), ip, start,
-				 env->lan->get_color (t, start, pos));
+      string color= env->lan->get_color (t, start, pos);
+      string content= s (start, pos);
+      // cout << "[" << start << "," << pos << ") "
+      //      << content << " (" << color << ")" << LF;
+      typeset_colored_substring (content, ip, start, color);
       penalty_min (tp->pen_after);
       PRINT_SPACE (tp->spc_after)
     }
@@ -263,16 +235,28 @@ concater_rep::typeset_rigid (tree t, path ip) {
 }
 
 void
-concater_rep::typeset_syntax (tree t, path ip) {
-  if (N(t) != 2) { typeset_error (t, ip); return; }
-  box b= typeset_as_concat (env, t[0], descend (ip, 0));
-  b= move_box (ip, b, 0, 0, true);
-  if (is_atomic (t[1]) && tm_string_length (t[1]->label) == 1) {
-    space  spc= env->fn->spc;
-    space  extra= env->fn->extra;
-    bool   condensed= env->math_condensed;
+concater_rep::typeset_hgroup (tree t, path ip) {
+  if (N(t) != 1 && N(t) != 2) { typeset_error (t, ip); return; }
+  marker (descend (ip, 0));
+  int start= N(a);
+  language old_lan= env->lan;
+  env->lan= hyphenless_language (env->lan);
+  typeset (t[0], descend (ip, 0));
+  env->lan= old_lan;
+  int end= N(a);
+  marker (descend (ip, 1));
+  for (int i=start; i+1<end; i++)
+    a[i]->penalty= HYPH_INVALID;
+}
+
+void
+concater_rep::print_semantic (box b, tree sem) {
+  if (is_atomic (sem) && tm_string_length (sem->label) == 1) {
+    array<space> spc_tab=
+      get_spacing (env->fn, env->spacing_policy, env->math_condensed,
+                   env->display_style && env->nesting_level == 0);
     int    pos= 0;
-    string s= t[1]->label;
+    string s= sem->label;
     text_property tp= env->lan->advance (s, pos);
     int k= N(a);
     while (k > 0 && a[k-1]->op_type == OP_SKIP) k--;
@@ -281,19 +265,22 @@ concater_rep::typeset_syntax (tree t, path ip) {
     if ((succ_status & 1) != 0 && k > 0) a[k-1]->spc= space (0);
     bool spc_ok= (succ_status <= 1);
     penalty_max (tp->pen_before);
-    if (spc_ok) {
-      if (condensed) PRINT_CONDENSED_SPACE (tp->spc_before)
-      else PRINT_SPACE (tp->spc_before)
-    }
+    if (spc_ok) { PRINT_SPACE (tp->spc_before); }
     print (STD_ITEM, tp->op_type, b);
     penalty_min (tp->pen_after);
     if (tp->limits != LIMITS_NONE) with_limits (tp->limits);
-    if (spc_ok) {
-      if (condensed) PRINT_CONDENSED_SPACE (tp->spc_after)
-      else PRINT_SPACE (tp->spc_after)
-    }
+    if (spc_ok) { PRINT_SPACE (tp->spc_after); }
   }
-  else print (b);
+  else print (b);  
+}
+
+void
+concater_rep::typeset_syntax (tree t, path ip) {
+  if (N(t) != 2) { typeset_error (t, ip); return; }
+  box b= typeset_as_concat (env, t[0], descend (ip, 0));
+  b= move_box (ip, b, 0, 0, true);
+  tree sem= env->exec (t[1]);
+  print_semantic (b, sem);
 }
 
 /******************************************************************************
@@ -385,6 +372,7 @@ concater_rep::typeset_float (tree t, path ip) {
   if (N(t) != 3) { typeset_error (t, ip); return; }
   tree t1= env->exec (t[0]);
   tree t2= env->exec (t[1]);
+  if (!env->page_floats) t2= "h";
   tree ch= tuple (t1, t2);
   lazy lz= make_lazy_vstream (env, t[2], descend (ip, 2), ch);
   marker (descend (ip, 0));
@@ -399,12 +387,12 @@ concater_rep::typeset_float (tree t, path ip) {
 ******************************************************************************/
 
 void
-concater_rep::typeset_repeat (tree t, path ip) {
+concater_rep::typeset_repeat (tree t, path ip, bool under) {
   if (N(t) != 2) { typeset_error (t, ip); return; }
   box b1  = typeset_as_concat (env, t[0], descend (ip, 0));
   box b2  = typeset_as_concat (env, t[1], descend (ip, 1));
   SI  xoff= env->get_length (XOFF_DECORATIONS);
-  print (repeat_box (ip, b1, b2, xoff));
+  print (repeat_box (ip, b1, b2, xoff, under));
 }
 
 /******************************************************************************
@@ -485,5 +473,26 @@ concater_rep::typeset_page_note (tree t, path ip) {
   marker (descend (ip, 0));
   a << line_item (NOTE_PAGE_ITEM, OP_SKIP, c, HYPH_INVALID, p);
   flag ("page note", ip, brown);
+  marker (descend (ip, 1));
+}
+
+/******************************************************************************
+* Special additional content in case of page breaks
+******************************************************************************/
+
+void
+concater_rep::typeset_if_page_break (tree t, path ip) {
+  if (N(t) != 2) { typeset_error (t, ip); return; }
+  tree pos= env->exec (t[0]);
+  space spc= env->get_vspace (PAR_PAR_SEP);
+  tree sep= tree (TMLEN, as_string (spc->min),
+                         as_string (spc->def), as_string (spc->max));
+  tree ch= tuple ("if-page-break", pos, sep);
+  lazy lz= make_lazy_vstream (env, t[1], descend (ip, 1), ch);
+  marker (descend (ip, 0));
+  flag ("if-page-break", ip, brown);
+  if (get_user_preference ("new style page breaking") != "off")
+    print (FLOAT_ITEM, OP_SKIP,
+           control_box (decorate_middle (ip), lz, env->fn));
   marker (descend (ip, 1));
 }

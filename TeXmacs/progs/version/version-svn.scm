@@ -28,6 +28,15 @@
         ((== (car l) "") (remove-empty-strings (cdr l)))
         (else (cons (car l) (remove-empty-strings (cdr l))))))
 
+(define (eval-svn cmd)
+  (with r (eval-system cmd)
+    (while (string-starts? r "svnserve: warning: ")
+      (with pos (string-search-forwards "\n" 0 r)
+        (if (< pos 0)
+            (set! r "")
+            (set! r (substring r (+ pos 1) (string-length r))))))
+    r))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; File status
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -36,7 +45,7 @@
   (:require (== (version-tool name) "svn"))
   (let* ((name-s (url->string name))
          (cmd (string-append "svn status " name-s))
-         (ret (eval-system cmd)))
+         (ret (eval-svn cmd)))
     (cond ((== ret "") "unmodified")
           ((string-starts? ret "I") "unknown")
           ((string-starts? ret "?") "unknown")
@@ -48,7 +57,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (svn-history-item s)
-  (let* ((lines (remove-empty-strings (string-decompose s "\n")))
+  (let* ((decoded (utf8->cork s))
+         (lines (remove-empty-strings (string-decompose decoded "\n")))
          (data (string-decompose (car lines) " | "))
          (date-info (string-decompose (caddr data) " "))
          (msg (string-recompose (cdr lines) " ")))
@@ -58,7 +68,7 @@
   (:require (== (version-tool name) "svn"))
   (let* ((name-s (url->string name))
          (cmd (string-append "svn log " name-s))
-         (s (dos->unix (eval-system cmd)))
+         (s (dos->unix (eval-svn cmd)))
          (l (string-decompose s svn-sep)))
     (and (> (length l) 1)
          (== (car l) "")
@@ -73,11 +83,14 @@
   (:require (== (version-tool name) "svn"))
   ;;(display* "Loading revision " rev " of " name "\n")
   (let* ((name-s (url->string name))
-         (nr (substring rev 1 (string-length rev)))
-         (cmd (string-append "svn cat -r " nr " " name-s))
-         (ret (eval-system cmd)))
+         (cmd (string-append "svn cat -r " rev " " name-s))
+         (ret (eval-svn cmd)))
     ;;(display* "Got " ret "\n")
     ret))
+
+(tm-define (version-beautify-revision name rev)
+  (:require (== (version-tool name) "svn"))
+  rev)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Updating, registering committing a file
@@ -87,7 +100,7 @@
   (:require (== (version-tool name) "svn"))
   (let* ((name-s (url->string name))
          (cmd (string-append "svn up --accept theirs-full " name-s))
-         (ret (eval-system cmd))
+         (ret (eval-svn cmd))
          (l (remove-empty-strings (string-decompose ret "\n"))))
     ;;(display* "ret= " ret "\n")
     (if (null? l) "" (cAr l))))
@@ -96,7 +109,15 @@
   (:require (== (version-tool name) "svn"))
   (let* ((name-s (url->string name))
          (cmd (string-append "svn add " name-s))
-         (ret (eval-system cmd))
+         (ret (eval-svn cmd))
+         (l (remove-empty-strings (string-decompose ret "\n"))))
+    (if (null? l) "" (cAr l))))
+
+(tm-define (version-unregister name)
+  (:require (== (version-tool name) "svn"))
+  (let* ((name-s (url->string name))
+         (cmd (string-append "svn remove --force " name-s))
+         (ret (eval-svn cmd))
          (l (remove-empty-strings (string-decompose ret "\n"))))
     (if (null? l) "" (cAr l))))
 
@@ -104,7 +125,8 @@
   (:require (== (version-tool name) "svn"))
   (let* ((name-s (url->string name))
          (msg-s (string-replace msg "\"" "\\\""))
-         (cmd (string-append "svn commit -m \"" msg-s "\" " name-s))
-         (ret (eval-system cmd))
+         (encoded (cork->utf8 msg-s))
+         (cmd (string-append "svn commit -m \"" encoded "\" " name-s))
+         (ret (eval-svn cmd))
          (l (remove-empty-strings (string-decompose ret "\n"))))
     (if (null? l) "" (cAr l))))

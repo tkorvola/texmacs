@@ -11,11 +11,13 @@
 
 #ifndef TM_SERVER_H
 #define TM_SERVER_H
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "tm_config.hpp"
 #include "tm_buffer.hpp"
 #include "tm_frame.hpp"
 #include "tm_data.hpp"
+
+bool is_server_started ();
 
 class tm_server_rep:
   public tm_config_rep,

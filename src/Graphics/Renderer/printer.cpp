@@ -23,6 +23,10 @@
 #include "frame.hpp"
 #include "converter.hpp"
 
+#ifdef PDF_RENDERER
+#include "Pdf/pdf_hummus_renderer.hpp"
+#endif
+
 string PS_CLIP_PUSH ("gsave");
 string PS_CLIP_POP ("grestore");
 string PS_CLIP ("cl");
@@ -50,6 +54,7 @@ printer_rep::printer_rep (
     landscape (landscape2), paper_w (paper_w2), paper_h (paper_h2),
     use_alpha (get_preference ("experimental alpha") == "on"),
     linelen (0), fg ((color) (-1)), bg ((color) (-1)), opacity (255),
+    pen (black), bgb (white),
     ncols (0), lw (-1), nwidths (0), cfn (""), nfonts (0),
     xpos (0), ypos (0), tex_flag (false), toc (TUPLE),
     defs ("?"), tex_chars ("?"), tex_width ("?"),
@@ -65,10 +70,10 @@ printer_rep::printer_rep (
   if (suffix (ps_file_name) == "eps")
     prologue << " EPSF-2.0";
   prologue   << "\n"
-	     << "%%Creator: TeXmacs-" TEXMACS_VERSION "\n"
-	     << "%%Title: " << as_string (tail (ps_file_name)) << "\n"
-	     << "%%Pages: " << as_string (nr_pages) << "\n"
-	     << "%%PageOrder: Ascend\n";
+             << "%%Creator: TeXmacs " TEXMACS_VERSION "\n"
+             << "%%Title: " << as_string (tail (ps_file_name)) << "\n"
+             << "%%Pages: " << as_string (nr_pages) << "\n"
+             << "%%PageOrder: Ascend\n";
   if (page_type != "user")
     prologue << "%%DocumentPaperSizes: " << page_type << "\n";
   if (landscape) {
@@ -85,14 +90,14 @@ printer_rep::printer_rep (
   if (landscape)
     prologue << "%%Orientation: Landscape\n";
   prologue   << "%%EndComments\n\n"
-	     << tex_pro << "\n"
-	     << special_pro << "\n"
-	     << texps_pro << "\n"
-	     << "TeXDict begin\n"
-	     << as_string ((int) (1864680.0*paper_w+ 0.5)) << " "
-	     << as_string ((int) (1864680.0*paper_h+ 0.5)) << " 1000 "
-	     << as_string (dpi) << " " << as_string (dpi)
-	     << " (TeXmacs) @start\n";
+             << tex_pro << "\n"
+             << special_pro << "\n"
+             << texps_pro << "\n"
+             << "TeXDict begin\n"
+             << as_string ((int) (1864680.0*paper_w+ 0.5)) << " "
+             << as_string ((int) (1864680.0*paper_h+ 0.5)) << " 1000 "
+             << as_string (dpi) << " " << as_string (dpi)
+             << " (TeXmacs) @start\n";
 
   define (PS_CLIP, string ("/pt4 X /pt3 X /pt2 X /pt1 X\n") *
 	  string ("newpath pt1 pt2 moveto pt3 pt2 lineto ") *
@@ -130,13 +135,11 @@ printer_rep::~printer_rep () {
 
   generate_tex_fonts ();
   prologue << "end\n"
-
            << "systemdict /pdfmark known{userdict /?pdfmark systemdict /exec get put}{userdict /?pdfmark systemdict /pop get put userdict /pdfmark systemdict /cleartomark get put}ifelse\n"
-
            << "%%EndProlog\n\n"
-	   << "%%BeginSetup\n"
-	   << "%%Feature: *Resolution " << as_string (dpi) << "dpi\n"
-	   << "TeXDict begin\n";
+           << "%%BeginSetup\n"
+           << "%%Feature: *Resolution " << as_string (dpi) << "dpi\n"
+           << "TeXDict begin\n";
   prologue << "%%BeginPaperSize: " << page_type << "\n";
   if (page_type != "user")
     prologue << page_type << "\n";
@@ -172,7 +175,7 @@ printer_rep::next_page () {
        << as_string (cur_page-1) << " bop\n";
 
   set_clipping (0, (int) (-(dpi*PIXEL*paper_h)/2.54),
-		(int) ((dpi*PIXEL*paper_w)/2.54), 0);
+                (int) ((dpi*PIXEL*paper_w)/2.54), 0);
 
   fg  = (color) (-1);
   bg  = (color) (-1);
@@ -370,15 +373,15 @@ printer_rep::make_tex_char (string name, unsigned char c, glyph gl) {
   int d5= gl->lwidth;
   if ((d1<256) && (d2<256) && (d3<256) && (d4<256) && (d5<256)) {
     hex_code << as_hexadecimal (d1, 2) << as_hexadecimal (d2, 2)
-	     << as_hexadecimal (d3, 2) << as_hexadecimal (d4, 2)
-	     << as_hexadecimal (d5, 2);
+             << as_hexadecimal (d3, 2) << as_hexadecimal (d4, 2)
+             << as_hexadecimal (d5, 2);
     hex_code= "<" * hex_code * ">";
   }
   else {
     hex_code= "[<" * hex_code * ">";
     hex_code << as_string (d1) << " " << as_string (d2) << " "
-	     << as_string (d3) << " " << as_string (d4) << " "
-	     << as_string (d5) << " ";
+             << as_string (d3) << " " << as_string (d4) << " "
+             << as_string (d5) << " ";
   }
 
   tex_chars (char_name)= hex_code;
@@ -471,9 +474,6 @@ static string pfb_to_pfa (url file) {
 
 #undef HEX_PER_LINE
 
-
-
-
 void
 printer_rep::generate_tex_fonts () {
   hashset<string> done;
@@ -492,19 +492,18 @@ printer_rep::generate_tex_fonts () {
       int pos2= search_backwards (":", fn_name);
       root= fn_name (0, pos2);
       url u= tt_font_find (root);
-      if (suffix (u) == "pfb") {
+      if (suffix (u) == "pfb")
         ttf = pfb_to_pfa (u);
-      }
     }
 #endif
 
     if (ttf != "") {
       string ttf_name= find_ps_font_name (root, ttf);
       if (!done->contains (root)) {
-	prologue << "%%BeginFont: " << root << "\n";
-	prologue << ttf;
-	prologue << "\n%%EndFont\n";
-	done->insert (root);
+        prologue << "%%BeginFont: " << root << "\n";
+        prologue << ttf;
+        prologue << "\n%%EndFont\n";
+        done->insert (root);
       }
 
       array<string> cum;
@@ -534,8 +533,8 @@ printer_rep::generate_tex_fonts () {
     }
     else {
       prologue << "/" << tex_fonts [fn_name]
-	       << " " << as_string (N(a))
-	       << " " << as_string (a[N(a)-1]+1) << " df\n";
+               << " " << as_string (N(a))
+               << " " << as_string (a[N(a)-1]+1) << " df\n";
       for (i=0; i<N(a); i++) {
         int end;
         string hex_code= tex_chars [fn_name * "-" * as_string (a[i])];
@@ -598,6 +597,7 @@ printer_rep::set_transformation (frame fr) {
 
 void
 printer_rep::reset_transformation () {
+  //cout << "Reset transformation\n";
   renderer_rep::unclip ();
   print ("grestore");
 }
@@ -673,6 +673,7 @@ printer_rep::set_background (brush b) {
 
 void
 printer_rep::draw (int ch, font_glyphs fn, SI x, SI y) {
+  //cout << "Draw " << ch << " at " << (x/PIXEL) << ", " << (y/PIXEL) << "\n";
   if (opacity == 0) return;
   glyph gl= fn->get(ch);
   if (is_nil (gl)) return;
@@ -898,8 +899,11 @@ printer_rep::apply_shadow (SI x1, SI y1, SI x2, SI y2) {
 
 renderer
 printer_rep::shadow (picture& pic, SI x1, SI y1, SI x2, SI y2) {
+  // NOTE: picture shadows are rasterized at PICTURE_ZOOM times the dpi
+  double old_zoomf= this->zoomf;
+  set_zoom_factor (5.0 * PICTURE_ZOOM);
   renderer ren= renderer_rep::shadow (pic, x1, y1, x2, y2);
-  ren->set_zoom_factor (1.0);
+  set_zoom_factor (old_zoomf);
   return ren;
 }
 
@@ -908,16 +912,17 @@ printer_rep::draw_picture (picture p, SI x, SI y, int alpha) {
   (void) alpha; // FIXME
   int w= p->get_width (), h= p->get_height ();
   int ox= p->get_origin_x (), oy= p->get_origin_y ();
-  int pixel= 5*PIXEL;
+  int pixel= (int) (PIXEL / PICTURE_ZOOM);
   string name= "picture";
   string eps= picture_as_eps (p, 600);
-  int x1= -ox;
-  int y1= -oy;
-  int x2= w - ox;
-  int y2= h - oy;
-  x -= (int) 2.06 * ox * pixel; // FIXME: where does the magic 2.06 come from?
-  y -= (int) 2.06 * oy * pixel;
+  int x1= 0;
+  int y1= 0;
+  int x2= w;
+  int y2= h;
+  x -= (int) (ox * pixel);
+  y -= (int) (oy * pixel);
   image (name, eps, x1, y1, x2, y2, w * pixel, h * pixel, x, y, 255);
+  //save_string ("~/Temp/hummus_aux.eps", eps);
 }
 
 void
@@ -931,13 +936,19 @@ printer_rep::draw_scalable (scalable im, SI x, SI y, int alpha) {
     string ps_image= ps_load (u);
     string imtext= is_ramdisc (u)? "inline image": as_string (u);
     int x1, y1, x2, y2;
-    ps_bounding_box (u, x1, y1, x2, y2);
+    if (suffix(u)=="eps") ps_bounding_box (u, x1, y1, x2, y2); //get cached value
+    //if original image is not eps at this point it was already converted through a temp file
+    // and it is the bbox of the temp file was cached...
+    // do not call ps_bounding_box otherwise the image will get converted AGAIN
+    // extract bbox from ps code that was generated
+    else ps_read_bbox (ps_image, x1, y1, x2, y2); 
     image (imtext, ps_image, x1, y1, x2, y2, w, h, x, y, alpha);
   }
 }
 
 void
 printer_rep::anchor (string label, SI x1, SI y1, SI x2, SI y2) {
+  (void) x2; (void) y2;
   string s = "(";
   s = s << prepare_text (label) << ") cvn";
   if (linelen>0) cr ();
@@ -959,8 +970,8 @@ printer_rep::href (string label, SI x1, SI y1, SI x2, SI y2) {
     print ("(" * prepare_text (label) * ") cvn");
   }
   else {
-    print ("/Action");
-    print ("<< /Subtype /URI /URI (" * prepare_text (label) * ") >>");
+    print ("/A");
+    print ("<< /S /URI /URI (" * prepare_text (label) * ") >>");
   }
   print ("/Rect [");
   print (x1 - 5*PIXEL, y1 - 10*PIXEL);
@@ -1008,11 +1019,6 @@ structure_toc (tree t, int& i, tree& out, string level) {
   out << next;
 }
 
-static string
-to_hex_string (string s) {
-  return "<FEFF" * utf8_to_hex_string (cork_to_utf8 (s)) * ">";  
-}
-
 void
 printer_rep::generate_toc_item (tree t) {
   string title= t[0][0]->label;
@@ -1020,7 +1026,7 @@ printer_rep::generate_toc_item (tree t) {
   string page = t[0][2]->label;
   string x    = t[0][3]->label;
   string y    = t[0][4]->label;
-  string htit = to_hex_string (title);
+  string htit = utf8_to_pdf_hex_string (title);
   print ("[");
   if (N(t) > 1) {
     print ("/Count");
@@ -1060,11 +1066,11 @@ printer_rep::generate_metadata () {
   if (N(metadata) == 0) return;
   print ("[");
   if (metadata->contains ("title"))
-    print ("/Title " * to_hex_string (metadata ["title"]));
+    print ("/Title " * utf8_to_pdf_hex_string (metadata ["title"]));
   if (metadata->contains ("author"))
-    print ("/Author " * to_hex_string (metadata ["author"]));
+    print ("/Author " * utf8_to_pdf_hex_string (metadata ["author"]));
   if (metadata->contains ("subject"))
-    print ("/Subject " * to_hex_string (metadata ["subject"]));
+    print ("/Subject " * utf8_to_pdf_hex_string (metadata ["subject"]));
   print ("/DOCINFO pdfmark");
 }
 
@@ -1072,10 +1078,18 @@ printer_rep::generate_metadata () {
 * user interface
 ******************************************************************************/
 
+bool use_pdf ();
+bool use_ps ();
+
 renderer
 printer (url ps_file_name, int dpi, int nr_pages,
-	 string page_type, bool landscape, double paper_w, double paper_h)
-{
+	 string page_type, bool landscape, double paper_w, double paper_h) {
+#ifdef PDF_RENDERER
+  if (use_pdf () && (suffix (ps_file_name) == "pdf" || !use_ps ()))
+    return pdf_hummus_renderer (ps_file_name, dpi, nr_pages,
+                                page_type, landscape, paper_w, paper_h);
+#endif
+  //cout << "Postscript print to " << ps_file_name << " at " << dpi << " dpi\n";
   page_type= as_string (call ("standard-paper-size", object (page_type)));
   return tm_new<printer_rep> (ps_file_name, dpi, nr_pages,
                               page_type, landscape, paper_w, paper_h);

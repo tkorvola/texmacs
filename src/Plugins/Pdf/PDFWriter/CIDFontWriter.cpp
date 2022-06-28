@@ -58,7 +58,8 @@ static const std::string scToUnicode = "ToUnicode";
 EStatusCode CIDFontWriter::WriteFont(FreeTypeFaceWrapper& inFontInfo,
 										WrittenFontRepresentation* inFontOccurrence,
 										ObjectsContext* inObjectsContext,
-										IDescendentFontWriter* inDescendentFontWriter)
+										IDescendentFontWriter* inDescendentFontWriter,
+										bool inEmbedFont)
 {
 
 	EStatusCode status = PDFHummus::eSuccess;
@@ -82,15 +83,15 @@ EStatusCode CIDFontWriter::WriteFont(FreeTypeFaceWrapper& inFontInfo,
 
 		// BaseFont
 		fontContext->WriteKey(scBaseFont);
-		const char* postscriptFontName = FT_Get_Postscript_Name(inFontInfo);
-		if(!postscriptFontName)
+		std::string postscriptFontName = inFontInfo.GetPostscriptName();
+		if(postscriptFontName.length() == 0)
 		{
 			TRACE_LOG("CIDFontWriter::WriteFont, unexpected failure. no postscript font name for font");
 			status = PDFHummus::eFailure;
 			break;
 		}
-		std::string subsetFontName = inObjectsContext->GenerateSubsetFontPrefix() + scPlus + postscriptFontName;
-		fontContext->WriteNameValue(subsetFontName);
+		std::string fontName = inEmbedFont ? (inObjectsContext->GenerateSubsetFontPrefix() + scPlus + postscriptFontName) : postscriptFontName;
+		fontContext->WriteNameValue(fontName);
 
 		WriteEncoding(fontContext);
 
@@ -105,21 +106,34 @@ EStatusCode CIDFontWriter::WriteFont(FreeTypeFaceWrapper& inFontInfo,
 		CalculateCharacterEncodingArray(); // put the charachter in the order of encoding, for the ToUnicode map
 
 		// ToUnicode
-		fontContext->WriteKey(scToUnicode);
-		ObjectIDType toUnicodeMapObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
-		fontContext->WriteNewObjectReferenceValue(toUnicodeMapObjectID);
-		
-		status = inObjectsContext->EndDictionary(fontContext);
-		if(status != PDFHummus::eSuccess)
-		{
-			TRACE_LOG("CIDFontWriter::WriteFont, unexpected failure. Failed to end dictionary in font write.");
-			break;
+		if (mCharactersVector.size() > 1) {
+			// make sure there's more than just the 0 char (which would make this an array of size of one
+			fontContext->WriteKey(scToUnicode);
+			ObjectIDType toUnicodeMapObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
+			fontContext->WriteNewObjectReferenceValue(toUnicodeMapObjectID);
+
+			status = inObjectsContext->EndDictionary(fontContext);
+			if (status != PDFHummus::eSuccess)
+			{
+				TRACE_LOG("CIDFontWriter::WriteFont, unexpected failure. Failed to end dictionary in font write.");
+				break;
+			}
+			inObjectsContext->EndIndirectObject();
+			WriteToUnicodeMap(toUnicodeMapObjectID);
 		}
-		inObjectsContext->EndIndirectObject();
-		WriteToUnicodeMap(toUnicodeMapObjectID);
+		else {
+			// else just finish font writing (a bit of an edge case here...but should take care of, for cleanliness)
+			status = inObjectsContext->EndDictionary(fontContext);
+			if (status != PDFHummus::eSuccess)
+			{
+				TRACE_LOG("CIDFontWriter::WriteFont, unexpected failure. Failed to end dictionary in font write.");
+				break;
+			}
+			inObjectsContext->EndIndirectObject();
+		}
 
 		// Write the descendant font
-		status = inDescendentFontWriter->WriteFont(descendantFontID,subsetFontName,*mFontInfo,mCharactersVector,mObjectsContext);
+		status = inDescendentFontWriter->WriteFont(descendantFontID, fontName, *mFontInfo, mCharactersVector, mObjectsContext, inEmbedFont);
 
 	} while(false);
 
@@ -180,8 +194,8 @@ void CIDFontWriter::WriteToUnicodeMap(ObjectIDType inToUnicodeMap)
 	unsigned long vectorSize = (unsigned long)mCharactersVector.size() - 1; // cause 0 is not there
 
 	cmapWriteContext->Write((const Byte*)scCmapHeader,strlen(scCmapHeader));
-	primitiveWriter.WriteHexString(scFourByteRangeStart);
-	primitiveWriter.WriteHexString(scFourByteRangeEnd,eTokenSeparatorEndLine);
+	primitiveWriter.WriteEncodedHexString(scFourByteRangeStart);
+	primitiveWriter.WriteEncodedHexString(scFourByteRangeEnd,eTokenSeparatorEndLine);
 	cmapWriteContext->Write((const Byte*)scEndCodeSpaceRange,strlen(scEndCodeSpaceRange));
 
 	if(vectorSize < 100)
@@ -233,6 +247,12 @@ void CIDFontWriter::WriteGlyphEntry(IByteWriter* inWriter,unsigned short inEncod
 			unicode.GetUnicodeList().push_back(*it);
 			EStatusCodeAndUShortList utf16Result = unicode.ToUTF16UShort();
 			unicode.GetUnicodeList().clear();
+
+			if (utf16Result.first == eFailure || utf16Result.second.size() == 0) {
+				TRACE_LOG1("CIDFontWriter::WriteGlyphEntry, got invalid glyph value. saving as 0. value = ", *it);
+				utf16Result.second.clear();
+				utf16Result.second.push_back(0);
+			}
 
 			if(utf16Result.second.size() == 2)
 			{

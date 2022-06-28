@@ -21,7 +21,7 @@
 #include "CFFANSIFontWriter.h"
 #include "ANSIFontWriter.h"
 #include "DictionaryContext.h"
-#include "IByteWriterWithPosition.h"
+#include "OutputStringBufferStream.h"
 #include "PrimitiveObjectsWriter.h"
 #include "PDFStream.h"
 #include "SafeBufferMacrosDefs.h"
@@ -51,57 +51,64 @@ static const char* scCFF = "CFF";
 static const std::string scPlus = "+";
 EStatusCode CFFANSIFontWriter::WriteFont(	FreeTypeFaceWrapper& inFontInfo,
 											WrittenFontRepresentation* inFontOccurrence,
-											ObjectsContext* inObjectsContext)
+											ObjectsContext* inObjectsContext,
+											bool inEmbedFont)
 {
-	const char* postscriptFontName = FT_Get_Postscript_Name(inFontInfo);
-	if(!postscriptFontName)
+	std::string postscriptFontName = inFontInfo.GetPostscriptName();
+	if(postscriptFontName.length() == 0)
 	{
 		TRACE_LOG("CFFANSIFontWriter::WriteFont, unexpected failure. no postscript font name for font");
 		return PDFHummus::eFailure;
 	}
-	std::string subsetFontName = inObjectsContext->GenerateSubsetFontPrefix() + scPlus + postscriptFontName;
+	std::string fontName;
 	
-	const char* fontType = inFontInfo.GetTypeString();
-
 	// reset embedded font object ID (and flag...to whether it was actually embedded or not, which may 
 	// happen due to font embedding restrictions)
 	mEmbeddedFontFileObjectID = 0;
 
-	EStatusCode status;
-	if(strcmp(scType1Type,fontType) == 0)
+	if (inEmbedFont)
 	{
-		Type1ToCFFEmbeddedFontWriter embeddedFontWriter;
+		fontName = inObjectsContext->GenerateSubsetFontPrefix() + scPlus + postscriptFontName;
+		const char* fontType = inFontInfo.GetTypeString();
 
-		status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
-													inFontOccurrence->GetGlyphIDsAsOrderedVector(),
-													scType1C,
-													subsetFontName, 
-													inObjectsContext,
-													mEmbeddedFontFileObjectID);
-	}
-	else if(strcmp(scCFF,fontType) == 0)
-	{
-		CFFEmbeddedFontWriter embeddedFontWriter;
+		EStatusCode status;
+		if (strcmp(scType1Type, fontType) == 0)
+		{
+			Type1ToCFFEmbeddedFontWriter embeddedFontWriter;
 
-		status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
-													inFontOccurrence->GetGlyphIDsAsOrderedVector(),
-													scType1C,
-													subsetFontName, 
-													inObjectsContext,
-													mEmbeddedFontFileObjectID);
+			status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
+				inFontOccurrence->GetGlyphIDsAsOrderedVector(),
+				scType1C,
+				fontName,
+				inObjectsContext,
+				mEmbeddedFontFileObjectID);
+		}
+		else if (strcmp(scCFF, fontType) == 0)
+		{
+			CFFEmbeddedFontWriter embeddedFontWriter;
+
+			status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
+				inFontOccurrence->GetGlyphIDsAsOrderedVector(),
+				scType1C,
+				fontName,
+				inObjectsContext,
+				mEmbeddedFontFileObjectID);
+		}
+		else
+		{
+
+			TRACE_LOG("CFFANSIFontWriter::WriteFont, Exception, unfamilar font type for embedding representation");
+			status = PDFHummus::eFailure;
+		}
+		if (status != PDFHummus::eSuccess)
+			return status;
 	}
 	else
-	{
-
-		TRACE_LOG("CFFANSIFontWriter::WriteFont, Exception, unfamilar font type for embedding representation");
-		status = PDFHummus::eFailure;
-	}
-	if(status != PDFHummus::eSuccess)
-		return status;
+		fontName = postscriptFontName;
 
 	ANSIFontWriter fontWriter;
 
-	return fontWriter.WriteFont(inFontInfo,inFontOccurrence,inObjectsContext,this,subsetFontName);
+	return fontWriter.WriteFont(inFontInfo, inFontOccurrence, inObjectsContext, this, fontName);
 }
 
 static const char* scType1 = "Type1";
@@ -123,34 +130,31 @@ bool CFFANSIFontWriter::CanWriteDifferencesFromWinAnsi()
 
 
 static const std::string scCharSet = "CharSet";
-static const Byte scLeftParanthesis[] = {'('};
-static const Byte scRightParanthesis[] = {')'};
+//static const Byte scLeftParanthesis[] = {'('};
+//static const Byte scRightParanthesis[] = {')'};
 
 void CFFANSIFontWriter::WriteCharSet(	DictionaryContext* inDescriptorContext,
 										ObjectsContext* inObjectsContext,
 										FreeTypeFaceWrapper* inFontInfo,
 										const UIntAndGlyphEncodingInfoVector& inEncodedGlyphs)
 {
+	(void) inObjectsContext;
+	// constructing glyph names in a string as names. only when done - submit to output
+	OutputStringBufferStream aStream;
+	PrimitiveObjectsWriter primitiveWriter(&aStream);
+
+	UIntAndGlyphEncodingInfoVector::const_iterator it = inEncodedGlyphs.begin() + 1; // skip 0 character
+
+	for (; it != inEncodedGlyphs.end(); ++it)
+	{
+		std::string glyphName = inFontInfo->GetGlyphName(it->first);
+		primitiveWriter.WriteName(glyphName.c_str(), eTokenSepratorNone);
+	}
+
+
 	// ChartSet
 	inDescriptorContext->WriteKey(scCharSet);
-
-	// charset is a rather long string. i'd rather write it down as it goes, than format a string
-	// and submit it.
-	IByteWriterWithPosition* directStream = inObjectsContext->StartFreeContext();
-	PrimitiveObjectsWriter primitiveWriter(directStream);
-
-	directStream->Write(scLeftParanthesis,1);
-
-	UIntAndGlyphEncodingInfoVector::const_iterator it = inEncodedGlyphs.begin()+1; // skip 0 character
-	
-	for(; it != inEncodedGlyphs.end(); ++it)
-	{
-        std::string glyphName = inFontInfo->GetGlyphName(it->first);
-		primitiveWriter.WriteName(glyphName.c_str(),eTokenSepratorNone);
-	}
-	directStream->Write(scRightParanthesis,1);
-	inObjectsContext->EndFreeContext();
-	inObjectsContext->EndLine();
+	inDescriptorContext->WriteLiteralStringValue(aStream.ToString());
 }
 
 static const std::string scFontFile3 = "FontFile3";
@@ -158,6 +162,7 @@ void CFFANSIFontWriter::WriteFontFileReference(
 										DictionaryContext* inDescriptorContext,
 										ObjectsContext* inObjectsContext)
 {
+	(void) inObjectsContext;
 	// write font reference only if there's what to write....
 	if(mEmbeddedFontFileObjectID != 0)
 	{

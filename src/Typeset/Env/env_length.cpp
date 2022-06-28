@@ -9,10 +9,12 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "analyze.hpp"
 #include "env.hpp"
 #include "convert.hpp"
 #include "page_type.hpp"
 #include "typesetter.hpp"
+#include "Boxes/construct.hpp"
 
 /******************************************************************************
 * Length arithmetic
@@ -21,7 +23,7 @@
 bool
 edit_env_rep::is_length (string s) {
   int i;
-  for (i=0; (i<N(s)) && ((s[i]<'a') || (s[i]>'z')); i++) {}
+  for (i=0; (i<N(s)) && (!is_locase (s[i])); i++) {}
   return is_double (s (0, i)) && is_locase_alpha (s (i, N(s)));
 }
 
@@ -110,7 +112,7 @@ void
 edit_env_rep::get_length_unit (string s, SI& un, string& un_str) {
   int i;
   for (i=0; i<N(s); i++)
-    if ((s[i]>='a') && (s[i]<='z')) break;
+    if (is_locase (s[i])) break;
   un= as_length (string ("1" * s (i, N(s))));
   un_str= s (i, N(s));
 }
@@ -124,6 +126,31 @@ edit_env_rep::add_lengths (string s1, string s2) {
   if (un==0) return "0tmpt";
   double x= ((double) (l1+l2)) / ((double) un);
   return as_string (x) * un_str;
+}
+
+string
+edit_env_rep::sub_lengths (string s1, string s2) {
+  SI l1= as_length (s1);
+  SI l2= as_length (s2);
+  SI un; string un_str;
+  get_length_unit (s1, un, un_str);
+  if (un==0) return "0tmpt";
+  double x= ((double) (l1-l2)) / ((double) un);
+  return as_string (x) * un_str;
+}
+
+string
+edit_env_rep::max_lengths (string s1, string s2) {
+  SI l1= as_length (s1);
+  SI l2= as_length (s2);
+  return (l1 >= l2? s1 : s2);
+}
+
+string
+edit_env_rep::min_lengths (string s1, string s2) {
+  SI l1= as_length (s1);
+  SI l2= as_length (s2);
+  return (l1 <= l2? s1 : s2);
 }
 
 string
@@ -166,14 +193,16 @@ edit_env_rep::as_tmlen (tree t) {
   }
   else if (is_atomic (t)) {
     string s= t->label;
-    int start= 0, i, n=N(s);
+    int start= 0, n=N(s);
     while ((start+1<n) && (s[start]=='-') && (s[start+1]=='-')) start += 2;
-    for (i=start; (i<n) && ((s[i]<'a') || (s[i]>'z')); i++) {}
-    string s1= s (start, i);
-    string s2= s (i, n);
-    if (!(is_double (s1) && is_locase_alpha (s2))) return tree (TMLEN, "0");
-    return tmlen_times (as_double (s1),
-			as_tmlen (exec (compound (s2 * "-length"))));
+    double len;
+    string unit;
+    parse_length (s (start, n), len, unit);
+    if (unit == "error" || is_empty (unit)) {
+      return tree (TMLEN, "0");
+    } else {
+      return tmlen_times (len, as_tmlen (exec (compound (unit * "-length"))));
+    }
   }
   else if (is_func (t, MACRO, 1))
     return as_tmlen (exec (t[0]));
@@ -198,6 +227,21 @@ edit_env_rep::as_length (tree t, string perc) {
     string s= r[N(r)==1? 0: 1]->label;
     return (SI) (as_double (s));
   }
+}
+
+SI
+edit_env_rep::as_eff_length (tree t) {
+  if (is_int (t)) return as_int (t);
+  else return as_length (t);
+}
+
+SI
+edit_env_rep::as_real_length (tree t) {
+  double old= magn_len;
+  magn_len= 1.0;
+  SI r= as_length (t);
+  magn_len= old;
+  return r;
 }
 
 space
@@ -316,21 +360,21 @@ get_magnification (string s) {
 ******************************************************************************/
 
 tree edit_env_rep::exec_cm_length () {
-  return tree (TMLEN, as_string (inch/2.54)); }
+  return tree (TMLEN, as_string (magn_len*inch/2.54)); }
 tree edit_env_rep::exec_mm_length () {
-  return tree (TMLEN, as_string (inch/25.4)); }
+  return tree (TMLEN, as_string (magn_len*inch/25.4)); }
 tree edit_env_rep::exec_in_length () {
-  return tree (TMLEN, as_string (inch)); }
+  return tree (TMLEN, as_string (magn_len*inch)); }
 tree edit_env_rep::exec_pt_length () {
-  return tree (TMLEN, as_string (inch/72.27)); }
+  return tree (TMLEN, as_string (magn_len*inch/72.27)); }
 tree edit_env_rep::exec_bp_length () {
-  return tree (TMLEN, as_string (inch/72.0)); }
+  return tree (TMLEN, as_string (magn_len*inch/72.0)); }
 tree edit_env_rep::exec_dd_length () {
-  return tree (TMLEN, as_string (0.376*inch/25.4)); }
+  return tree (TMLEN, as_string (0.376*magn_len*inch/25.4)); }
 tree edit_env_rep::exec_pc_length () {
-  return tree (TMLEN, as_string (12.0*inch/72.27)); }
+  return tree (TMLEN, as_string (12.0*magn_len*inch/72.27)); }
 tree edit_env_rep::exec_cc_length () {
-  return tree (TMLEN, as_string (4.531*inch/25.4)); }
+  return tree (TMLEN, as_string (4.531*magn_len*inch/25.4)); }
 
 tree
 edit_env_rep::exec_fs_length () {
@@ -407,15 +451,25 @@ tree
 edit_env_rep::exec_par_length () {
   SI width, d1, d2, d3, d4, d5, d6, d7;
   if (read (PAR_WIDTH) != "auto") {
+    double magn_old= magn_len;
+    magn_len= 1.0;
     width= get_length (PAR_WIDTH);
     int nr_cols= get_int (PAR_COLUMNS);
     if (nr_cols > 1) {
       SI col_sep= get_length (PAR_COLUMNS_SEP);
       width= ((width+col_sep) / nr_cols) - col_sep;
     }
+    magn_len= magn_old;
   }
   else get_page_pars (width, d1, d2, d3, d4, d5, d6, d7);
   width -= (get_length (PAR_LEFT) + get_length (PAR_RIGHT));
+  return tree (TMLEN, as_string (width));
+}
+
+tree
+edit_env_rep::exec_paw_length () {
+  SI width, d1, d2, d3, d4, d5, d6, d7;
+  get_page_pars (width, d1, d2, d3, d4, d5, d6, d7);
   return tree (TMLEN, as_string (width));
 }
 
@@ -427,9 +481,42 @@ edit_env_rep::exec_pag_length () {
 }
 
 tree edit_env_rep::exec_tmpt_length () {
-  return tree (TMLEN, "1"); }
+  return tree (TMLEN, "1");
+}
+
 tree edit_env_rep::exec_px_length () {
-  return tree (TMLEN, as_string (pixel)); }
+#ifndef OS_MACOS
+  return tree (TMLEN, as_string ((int) (retina_zoom * pixel)));
+#else
+  return tree (TMLEN, as_string (pixel));
+#endif
+}
+
+tree edit_env_rep::exec_guipx_length () {
+  double scale;
+  if (retina_zoom == 1) scale= retina_scale;
+  else if (tm_style_sheet == "") scale= 2.0;
+  else scale= 1.5 * retina_scale;
+#ifndef OS_MACOS
+  if (retina_zoom == 1) scale= retina_scale;
+  else if (tm_style_sheet == "") scale= 2.6666;
+  else scale= 1.8 * retina_scale;
+#endif
+  return tree (TMLEN, as_string ((int) floor (scale * pixel + 0.5)));
+}
+
+tree edit_env_rep::exec_lcorner_length () {
+  ornament_parameters ps= get_ornament_parameters ();
+  return tree (TMLEN, as_string (ps->lcor)); }
+tree edit_env_rep::exec_bcorner_length () {
+  ornament_parameters ps= get_ornament_parameters ();
+  return tree (TMLEN, as_string (ps->bcor)); }
+tree edit_env_rep::exec_rcorner_length () {
+  ornament_parameters ps= get_ornament_parameters ();
+  return tree (TMLEN, as_string (ps->rcor)); }
+tree edit_env_rep::exec_tcorner_length () {
+  ornament_parameters ps= get_ornament_parameters ();
+  return tree (TMLEN, as_string (ps->tcor)); }
 
 tree edit_env_rep::exec_gw_length () {
   return tree (TMLEN, as_string (gw)); }
@@ -440,6 +527,8 @@ tree edit_env_rep::exec_gu_length () {
   point p1= fr (point (1.0, 0.0));
   return tree (TMLEN, as_string (norm (p1 - p0))); }
 
+tree edit_env_rep::exec_ms_length () { return tree (TMLEN, "1"); }
+tree edit_env_rep::exec_s_length () { return tree (TMLEN, "1000"); }
 tree edit_env_rep::exec_msec_length () { return tree (TMLEN, "1"); }
 tree edit_env_rep::exec_sec_length () { return tree (TMLEN, "1000"); }
 tree edit_env_rep::exec_min_length () { return tree (TMLEN, "60000"); }

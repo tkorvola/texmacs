@@ -1,13 +1,13 @@
-<TeXmacs|1.0.7.14>
+<TeXmacs|1.99.8>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing>>
 
 <\body>
   <tmdoc-title|Plug-ins as scripting languages>
 
   <TeXmacs> provides a few other kinds of additional interfaces to external
   systems in addition to shell-like interfaces. First of all, it is possible
-  to insert a so called ``executable switch'' anywhere in the document using
+  to insert a so called \Pexecutable switch\Q anywhere in the document using
   <menu|Insert|Fold|Executable>.
 
   For instance, if <name|Maxima> is installed on your system, then
@@ -27,8 +27,9 @@
   language> using <menu|Document|Scripts|Maxima>. When doing so, a special
   <menu|Maxima> menu will appear, which allows for many useful operations
   directly on formulas. For instance, when putting the cursor inside the
-  formula <math|1+1> and pressing <shortcut|(kbd-return)> or <menu|Evaluate>,
-  the formula gets evaluated automatically to yield <math|2>.
+  formula <math|1+1> and pressing <shortcut|(script-eval)> or
+  <menu|Evaluate>, the formula gets evaluated automatically to yield
+  <math|2>.
 
   If a plug-in can be used as a scripting language, then it is possible to
   create executable switches with links between them. More precisely,
@@ -40,7 +41,7 @@
   the input by pressing <key|return> once more.
 
   Contrary to executable switches, you may attach an identifier to the
-  executable input field by disactivating the field or by editing the
+  executable input field by deactivating the field or by editing the
   <samp|Ref> field in the focus bar. Inside other executable input fields,
   you may then refer to the value of the field by inserting a <em|field
   reference> using <shortcut|(make 'calc-ref)> or <menu|Insert|Link|Field
@@ -51,7 +52,7 @@
   other fields which depend on it.
 
   <\example>
-    The excutable input fields may for instance be nice in pedagogic
+    The executable input fields may for instance be nice in pedagogic
     documents in which parts of the document may be modified and recomputed
     by the reader. For instance, evaluation of the input fragment
 
@@ -90,8 +91,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

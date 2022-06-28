@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.14>
+<TeXmacs|1.99.19>
 
 <style|source>
 
@@ -20,6 +20,12 @@
     </src-license>
   </src-title>>
 
+  <\active*>
+    <\src-comment>
+      Frequently used symbols.
+    </src-comment>
+  </active*>
+
   <style-only|<\with|mode|math>
     <assign|A|\<cal-A\>>
 
@@ -29,7 +35,7 @@
 
     <assign|L|\<cal-L\>>
 
-    <assign|o|<with|magnification|0.7|\<cal-O\>>>
+    <assign|o|<with|magnification|<times|0.7|<value|magnification>>|\<cal-O\>>>
 
     <assign|O|\<cal-O\>>
 
@@ -63,59 +69,67 @@
 
     <drd-props|\<downarrow\>|syntax|\<postdown\>>
 
+    <drd-props|\<updownarrow\>|syntax|\<postupdown\>>
+
+    <drd-props|\<mapsup\>|syntax|\<postmapsup\>>
+
+    <drd-props|\<mapsdown\>|syntax|\<postmapsdown\>>
+
     \;
 
-    <assign|rsA|<with|math-font|cal*|A>>
+    <assign|rsA|<with|font|cal*|math-font|cal*|A>>
 
-    <assign|rsB|<with|math-font|cal*|B>>
+    <assign|rsB|<with|font|cal*|math-font|cal*|B>>
 
-    <assign|rsC|<with|math-font|cal*|C>>
+    <assign|rsC|<with|font|cal*|math-font|cal*|C>>
 
-    <assign|rsD|<with|math-font|cal*|D>>
+    <assign|rsD|<with|font|cal*|math-font|cal*|D>>
 
-    <assign|rsE|<with|math-font|cal*|E>>
+    <assign|rsE|<with|font|cal*|math-font|cal*|E>>
 
-    <assign|rsF|<with|math-font|cal*|F>>
+    <assign|rsF|<with|font|cal*|math-font|cal*|F>>
 
-    <assign|rsG|<with|math-font|cal*|G>>
+    <assign|rsG|<with|font|cal*|math-font|cal*|G>>
 
-    <assign|rsH|<with|math-font|cal*|H>>
+    <assign|rsH|<with|font|cal*|math-font|cal*|H>>
 
-    <assign|rsI|<with|math-font|cal*|I>>
+    <assign|rsI|<with|font|cal*|math-font|cal*|I>>
 
-    <assign|rsJ|<with|math-font|cal*|J>>
+    <assign|rsJ|<with|font|cal*|math-font|cal*|J>>
 
-    <assign|rsK|<with|math-font|cal*|K>>
+    <assign|rsK|<with|font|cal*|math-font|cal*|K>>
 
-    <assign|rsL|<with|math-font|cal*|L>>
+    <assign|rsL|<with|font|cal*|math-font|cal*|L>>
 
-    <assign|rsM|<with|math-font|cal*|M>>
+    <assign|rsM|<with|font|cal*|math-font|cal*|M>>
 
-    <assign|rsN|<with|math-font|cal*|N>>
+    <assign|rsN|<with|font|cal*|math-font|cal*|N>>
 
-    <assign|rsO|<with|math-font|cal*|O>>
+    <assign|rsO|<with|font|cal*|math-font|cal*|O>>
 
-    <assign|rsP|<with|math-font|cal*|P>>
+    <assign|rsP|<with|font|cal*|math-font|cal*|P>>
 
-    <assign|rsQ|<with|math-font|cal*|Q>>
+    <assign|rsQ|<with|font|cal*|math-font|cal*|Q>>
 
-    <assign|rsR|<with|math-font|cal*|R>>
+    <assign|rsR|<with|font|cal*|math-font|cal*|R>>
 
-    <assign|rsS|<with|math-font|cal*|S>>
+    <assign|rsS|<with|font|cal*|math-font|cal*|S>>
 
-    <assign|rsT|<with|math-font|cal*|T>>
+    <assign|rsT|<with|font|cal*|math-font|cal*|T>>
 
-    <assign|rsU|<with|math-font|cal*|U>>
+    <assign|rsU|<with|font|cal*|math-font|cal*|U>>
 
-    <assign|rsV|<with|math-font|cal*|V>>
+    <assign|rsV|<with|font|cal*|math-font|cal*|V>>
 
-    <assign|rsW|<with|math-font|cal*|W>>
+    <assign|rsW|<with|font|cal*|math-font|cal*|W>>
 
-    <assign|rsX|<with|math-font|cal*|X>>
+    <assign|rsX|<with|font|cal*|math-font|cal*|X>>
 
-    <assign|rsY|<with|math-font|cal*|Y>>
+    <assign|rsY|<with|font|cal*|math-font|cal*|Y>>
 
-    <assign|rsZ|<with|math-font|cal*|Z>>
+    <assign|rsZ|<with|font|cal*|math-font|cal*|Z>>
+
+    <assign|rso|<very-small|<with|font|cal*|math-font|cal*|O>>>
 
     \;
 
@@ -195,9 +209,13 @@
 
     <assign|ssZ|<math|<math-ss|Z>>>
 
-    \;
+    <\active*>
+      <\src-comment>
+        Further math macros.
+      </src-comment>
+    </active*>
 
-    <assign|bpartial|<with|math-font-series|bold|\<partial\>>>
+    <assign|bpartial|<with|font-series|bold|math-font-series|bold|\<partial\>>>
 
     <assign|xor|<space|0.6spc>\<triangledown\><space|0.6spc>>
 
@@ -252,6 +270,17 @@
 
   \;
 
+  <assign|big-imbr|<macro|ind|str|<math-ordinary|<rigid|-<space|-0.5spc><around*|<left|\<langle\>|1>||<right|.>><rsub|<shift|<arg|ind>||-0.2em>>><space|0.6spc><arg|str>>>>
+
+  <assign|Big-imbr|<macro|ind|str|<math-ordinary|<below|<rigid|<shift|<with|magnification|<times|1.297|<value|magnification>>|-<space|-0.5spc><around*|<left|\<langle\>|1>||<right|.>>>||-0.1em>>|<shift|<arg|ind>||-0.1em>>
+  <arg|str>>>>
+
+  <\active*>
+    <\src-comment>
+      Other macros.
+    </src-comment>
+  </active*>
+
   <assign|bi-index|<macro|key|secondary|<style-with|src-compact|none|<flag|<localize|index>|dark
   green|key><subindex|<arg|key>|<arg|secondary>><subindex|<arg|secondary>|<arg|key>>>>>
 
@@ -278,7 +307,7 @@
     <surround||<right-flush><action|<active*|<with|color|blue|<with|mode|math|<rigid|\<Leftarrow\>>>>>|mouse-fold|<arg|x>>|<arg|y>>
   </macro>>
 
-  <assign|solution|<\macro|body>
+  <assign|solution*|<\macro|body>
     <render-exercise|<localize|Solution>|<arg|body>>
   </macro>>
 
@@ -289,12 +318,75 @@
   blue|<arg|old>><active*|<with|color|brown|<with|mode|math|\<rightarrow\>>>><with|color|dark
   blue|<arg|new>><active*|<with|color|brown|]>>>>
 
+  <assign|smart-qed|<macro|<htab|0.5fn|0><qed>>>
+
+  <assign|tmhtml-smart-qed|<macro|<space|1em><qed>>>
+
+  <\active*>
+    <\src-comment>
+      Old-style web pages.
+    </src-comment>
+  </active*>
+
+  <if|<provides|old-web-hook>|<assign|html-extra-css|<tuple|https://www.texmacs.org/css/theme-vdh.css>>>
+
+  <assign|joris-webpage|<macro|title|links|<block*|<tformat|<twith|table-width|1par>|<twith|table-hmode|exact>|<cwith|1|1|1|1|cell-lsep|2spc>|<cwith|1|1|1|1|cell-rsep|2spc>|<cwith|1|1|1|1|cell-bsep|2spc>|<cwith|1|1|1|1|cell-tsep|2spc>|<cwith|2|2|1|1|cell-lsep|1spc>|<cwith|2|2|1|1|cell-rsep|1spc>|<cwith|2|2|1|1|cell-bsep|1spc>|<cwith|2|2|1|1|cell-tsep|1spc>|<cwith|1|1|1|1|cell-background|#d0f0ff>|<cwith|1|1|1|1|cell-background|#00aaff30>|<cwith|2|2|1|1|cell-background|#e8f8ff>|<cwith|2|2|1|1|cell-background|#00aaff18>|<cwith|1|1|1|1|cell-lborder|1ln>|<cwith|1|1|1|1|cell-rborder|1ln>|<cwith|1|1|1|1|cell-bborder|1ln>|<cwith|1|1|1|1|cell-tborder|1ln>|<cwith|2|2|1|1|cell-lborder|1ln>|<cwith|2|2|1|1|cell-rborder|1ln>|<cwith|2|2|1|1|cell-bborder|1ln>|<cwith|2|2|1|1|cell-tborder|1ln>|<cwith|1|1|1|1|cell-block|no>|<cwith|1|1|1|1|cell-hyphen|t>|<table|<row|<cell|<with|par-mode|center|<very-large|<strong|<name|<arg|title>>>><hidden-title|<arg|title>>>>>|<row|<cell|<small|<strong|<arg|links>>>>>>>>>>
+
+  <assign|joris-section|<macro|body|<block*|<tformat|<twith|table-width|1par>|<twith|table-hmode|exact>|<cwith|1|1|1|1|cell-lsep|1spc>|<cwith|1|1|1|1|cell-rsep|1spc>|<cwith|1|1|1|1|cell-bsep|1spc>|<cwith|1|1|1|1|cell-tsep|1spc>|<cwith|1|1|1|1|cell-lborder|1ln>|<cwith|1|1|1|1|cell-rborder|1ln>|<cwith|1|1|1|1|cell-bborder|1ln>|<cwith|1|1|1|1|cell-tborder|1ln>|<cwith|1|1|1|1|cell-background|#00aaff30>|<table|<row|<cell|<large|<strong|<arg|body>>>>>>>>>>
+
+  <assign|joris-title|<\macro|title>
+    <joris-webpage|<arg|title>|[ <hlink|Homepage|../main/joris.tm> \|
+    <hlink|Publications|../main/publs.tm> \| <hlink|Talks|../main/talks.tm>
+    \| <hlink|<TeXmacs>|https://www.texmacs.org> \|
+    <hlink|Mathemagix|http://www.mathemagix.org> ]>
+  </macro>>
+
+  <assign|joris-title*|<\macro|title>
+    <joris-webpage|<arg|title>|[ <hlink|Homepage|../../main/joris.tm> \|
+    <hlink|Publications|../../main/publs.tm> \|
+    <hlink|Talks|../../main/talks.tm> \| <hlink|<TeXmacs>|https://www.texmacs.org>
+    \| <hlink|Mathemagix|http://www.mathemagix.org> ]>
+  </macro>>
+
+  <\active*>
+    <\src-comment>
+      New-style web pages.
+    </src-comment>
+  </active*>
+
   \;
 
-  <assign|joris-title|<macro|title|<block*|<tformat|<twith|table-width|1par>|<twith|table-hmode|exact>|<cwith|1|1|1|1|cell-lsep|2spc>|<cwith|1|1|1|1|cell-rsep|2spc>|<cwith|1|1|1|1|cell-bsep|2spc>|<cwith|1|1|1|1|cell-tsep|2spc>|<cwith|2|2|1|1|cell-lsep|1spc>|<cwith|2|2|1|1|cell-rsep|1spc>|<cwith|2|2|1|1|cell-bsep|1spc>|<cwith|2|2|1|1|cell-tsep|1spc>|<cwith|1|1|1|1|cell-background|#d0f0ff>|<cwith|2|2|1|1|cell-background|#e8f8ff>|<cwith|1|1|1|1|cell-lborder|1ln>|<cwith|1|1|1|1|cell-rborder|1ln>|<cwith|1|1|1|1|cell-bborder|1ln>|<cwith|1|1|1|1|cell-tborder|1ln>|<cwith|2|2|1|1|cell-lborder|1ln>|<cwith|2|2|1|1|cell-rborder|1ln>|<cwith|2|2|1|1|cell-bborder|1ln>|<cwith|2|2|1|1|cell-tborder|1ln>|<cwith|1|1|1|1|cell-block|no>|<cwith|1|1|1|1|cell-hyphen|t>|<table|<row|<cell|<with|par-mode|center|<very-large|<strong|<name|<arg|title>>>><hidden-title|<arg|title>>>>>|<row|<cell|<small|<strong|[
-  <hlink|Homepage|../main/joris.tm> \| <hlink|Publications|../main/publs.tm>
-  \| <hlink|<TeXmacs>|http://www.texmacs.org> \|
-  <hlink|Mathemagix|http://www.mathemagix.org> ]>>>>>>>>>
+  <assign|joris-webpage|<\macro|title|links>
+    <\indent-both|-0.5tab|-0.5tab>
+      <\padded-normal|0em|3em>
+        <\surround|<assign|page-this-top|0em>|>
+          <\wide-tabular>
+            <tformat|<cwith|1|1|1|1|cell-background|<pattern|https://www.texmacs.org/Images/shelf.png|100%|100%>>|<cwith|1|-1|1|1|cell-halign|c>|<cwith|1|1|1|1|cell-bsep|2em>|<cwith|1|1|1|1|cell-tsep|2em>|<cwith|2|2|1|1|cell-background|#00608080>|<cwith|2|2|1|1|cell-bsep|0.5em>|<table|<row|<cell|<very-large|<strong|<name|<arg|title>>>><hidden-title|<arg|title>>>>|<row|<cell|<very-small|<strong|<arg|links>>>>>>>
+          </wide-tabular>
+        </surround>
+      </padded-normal>
+    </indent-both>
+  </macro>>
+
+  <assign|joris-section|<\macro|body>
+    <\indent-both|-0.5tab|-0.5tab>
+      <\padded-normal|2em|1em>
+        <\wide-tabular>
+          <tformat|<cwith|1|1|1|1|cell-background|<pattern|https://www.texmacs.org/Images/shelf.png|100%|100%>>|<cwith|1|1|1|1|cell-halign|c>|<cwith|1|1|1|1|cell-bsep|1em>|<cwith|1|1|1|1|cell-tsep|1em>|<table|<row|<\cell>
+            <large|<strong|<arg|body>>>
+          </cell>>>>
+        </wide-tabular>
+      </padded-normal>
+    </indent-both>
+  </macro>>
+
+  <assign|joris-title|<\macro|title>
+    <joris-webpage|<arg|title>|<hlink|Homepage|../main/joris.tm><space|2em><hlink|Publications|../main/publs.tm><space|2em><hlink|Talks|../main/talks.tm><space|2em><hlink|<TeXmacs>|https://www.texmacs.org><space|2em><hlink|Mathemagix|http://www.mathemagix.org>>
+  </macro>>
+
+  <assign|joris-title*|<\macro|title>
+    <joris-webpage|<arg|title>|<hlink|Homepage|../../main/joris.tm><space|2em><hlink|Publications|../../main/publs.tm><space|2em><hlink|Talks|../../main/talks.tm><space|2em><hlink|<TeXmacs>|https://www.texmacs.org><space|2em><hlink|Mathemagix|http://www.mathemagix.org>>
+  </macro>>
 
   <assign|joris-versions*|<macro|name|<hlink|Pdf|<merge|<arg|name>|.pdf>>,
   <hlink|Bib<TeX>|<merge|<arg|name>|.bib>>>>
@@ -305,6 +397,10 @@
   <assign|joris-versions|<macro|name|<hlink|Html|<merge|<arg|name>|.tm>>,
   <hlink|<TeXmacs>|<merge|<arg|name>|.texmacs>>,
   <joris-versions*|<arg|name>>>>
+
+  <assign|joris-versions***|<macro|name|<hlink|Html|<merge|<arg|name>|.tm>>,
+  <hlink|<TeXmacs>|<merge|<arg|name>|.texmacs>>,
+  <hlink|Pdf|<merge|<arg|name>|.pdf>>>>
 </body>
 
 <\initial>

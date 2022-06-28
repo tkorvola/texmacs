@@ -20,6 +20,7 @@
 	(convert tools old-tmtable)
 	(convert tools sxml)
 	(convert tools sxhtml)
+	(convert tools css)
 	(convert html htmlout)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -28,17 +29,21 @@
 
 (define tmhtml-env (make-ahash-table))
 (define tmhtml-css? #t)
+(define tmhtml-mathjax? #f)
 (define tmhtml-mathml? #f)
 (define tmhtml-images? #f)
 (define tmhtml-image-serial 0)
 (define tmhtml-image-cache (make-ahash-table))
 (define tmhtml-image-root-url (unix->url "image"))
 (define tmhtml-image-root-string "image")
+(define tmhtml-site-version #f)
 
 (tm-define (tmhtml-initialize opts)
   (set! tmhtml-env (make-ahash-table))
   (set! tmhtml-css?
 	(== (assoc-ref opts "texmacs->html:css") "on"))
+  (set! tmhtml-mathjax?
+	(== (assoc-ref opts "texmacs->html:mathjax") "on"))
   (set! tmhtml-mathml?
 	(== (assoc-ref opts "texmacs->html:mathml") "on"))
   (set! tmhtml-images?
@@ -84,12 +89,14 @@
 	((string-starts? s "<frak-")
 	 `(h:u ,(tmhtml-sub-token s 6)))
 	((string-starts? s "<bbb-") `(h:u (h:b ,(tmhtml-sub-token s 5))))
+	((string-starts? s "<up-") (tmhtml-sub-token s 4))
+	((string-starts? s "<b-up-") `(h:b ,(tmhtml-sub-token s 6)))
 	((string-starts? s "<b-") `(h:b (h:var ,(tmhtml-sub-token s 3))))
 	((string-starts? s "<")
 	 (with encoded (cork->utf8 s)
-	   (utf8->html (if (== s encoded)
-			   (old-tm->xml-cdata s)
-			   encoded))))
+           (if (== s encoded)
+             (utf8->html (old-tm->xml-cdata s))
+             `(h:var ,(utf8->html encoded)))))
 	(else s)))
 
 (define (tmhtml-string s)
@@ -120,6 +127,7 @@
 (define (tmhtml-find-title doc)
   (cond ((npair? doc) #f)
 	((func? doc 'doc-title 1) (cadr doc))
+	((func? doc 'web-title 1) (cadr doc))
 	((func? doc 'tmdoc-title 1) (cadr doc))
 	((func? doc 'tmdoc-title* 2) (cadr doc))
 	((func? doc 'tmdoc-title** 3) (caddr doc))
@@ -137,6 +145,10 @@
 	  "h6 { display: inline; padding-right: 1em } "
 	  "table { border-collapse: collapse } "
 	  "td { padding: 0.2em; vertical-align: baseline } "
+          "dt { float: left; min-width: 1.75em; text-align: right; "
+          "padding-right: 0.75em; font-weight: bold; } "
+          "dd { margin-left: 2.75em; padding-bottom: 0.25em; } "
+          "dd p { padding-top: 0em; } "
 	  ".subsup { display: inline; vertical-align: -0.2em } "
 	  ".subsup td { padding: 0px; text-align: left} "
 	  ".fraction { display: inline; vertical-align: -0.8em } "
@@ -148,29 +160,37 @@
 	  ".compact-block p { margin-top: 0px; margin-bottom: 0px } "
 	  ".left-tab { text-align: left } "
 	  ".center-tab { text-align: center } "
-          ".balloon-anchor { border-bottom: 1px dotted #000000; outline:none;"
-          "                  cursor: help; position: relative; }"
+          ".balloon-anchor { border-bottom: 1px dotted #000000; outline: none;"
+          " cursor: help; position: relative; } "
           ".balloon-anchor [hidden] { margin-left: -999em; position: absolute;"
-                                    " display: none; }"
-          ".balloon-anchor:hover [hidden] { position: absolute; left: 1em;"
-                                 " top: 2em; z-index: 99; margin-left: 0;"
-                                 " width: 500px; display: inline-block; }"
-          ".balloon-body { }"
-	  ".ornament  { border-width: 1px; border-style: solid; border-color: "
-                      " black; display: inline-block; padding: 0.2em; } "
-	  ".right-tab { float: right; position: relative; top: -1em } "))
+	  " display: none; } "
+          ".balloon-anchor: hover [hidden] { position: absolute; left: 1em;"
+	  " top: 2em; z-index: 99; margin-left: 0;"
+	  " width: 500px; display: inline-block; } "
+          ".balloon-body { } "
+	  ".ornament { border-width: 1px; border-style: solid;"
+	  " border-color: black; display: inline-block; padding: 0.2em; } "
+	  ".right-tab { float: right; position: relative; top: -1em; } "
+	  ".no-breaks { white-space: nowrap; } "))
 	(mathml "math { font-family: cmr, times, verdana } "))
     (if tmhtml-mathml? (string-append html mathml) html)))
 
-(define (with-extract w var)
+(define (with-extract-sub w var post)
   (cond ((and (pair? w) (== (car w) 'with)
 	      (pair? (cdr w)) (== (cadr w) var)
 	      (pair? (cddr w)))
-	 (tmhtml-force-string (caddr w)))
+	 (post (caddr w)))
 	((and (pair? w) (== (car w) 'with)
 	      (pair? (cdr w)) (pair? (cddr w)))
-	 (with-extract `(with ,@(cdddr w)) var))
+	 (with-extract-sub `(with ,@(cdddr w)) var post))
 	(else #f)))
+
+(define (with-extract w var)
+  (with-extract-sub w var tmhtml-force-string))
+
+(define (with-extract* w var)
+  (with post (lambda (x) (if (tm-func? x 'quote 1) (cadr x) x))
+    (with-extract-sub w var post)))
 
 (define (tmhtml-file l)
   ;; This handler is special:
@@ -184,11 +204,16 @@
 	 (css `(h:style (@ (type "text/css")) ,(tmhtml-css-header)))
 	 (xhead '())
 	 (body (tmhtml doc)))
+    (set! tmhtml-site-version
+          (with-extract doc "html-site-version"))
     (set! title
 	  (cond ((with-extract doc "html-title")
-		 (with-extract doc "html-title"))
+                 (with-extract doc "html-title"))
+		((and (not title) (with-extract doc "html-doc-title"))
+                 (with-extract doc "html-doc-title"))
 		((not title) "No title")
-		((or (in? "tmdoc" styles) (in? "tmweb" styles))
+		((or (in? "tmdoc" styles)
+                     (in? "tmweb" styles) (in? "tmweb2" styles))
 		 `(concat ,(tmhtml-force-string title)
 			  " (FSF GNU project)"))
 		(else (tmhtml-force-string title))))
@@ -200,15 +225,55 @@
 		(else css)))
     (if (with-extract doc "html-head-javascript-src")
 	(let* ((src (with-extract doc "html-head-javascript-src"))
-	       (script `(h:script (@ (language "javascript") (src ,src)))))
+	       (script `(h:script (@ (language "javascript")
+                                     (src ,src)))))
 	  (set! xhead (append xhead (list script)))))
     (if (with-extract doc "html-head-javascript")
 	(let* ((code (with-extract doc "html-head-javascript"))
 	       (script `(h:script (@ (language "javascript")) ,code)))
 	  (set! xhead (append xhead (list script)))))
-    (if (or (in? "tmdoc" styles) (in? "tmweb" styles)
-            (in? "mmxdoc" styles) (in? "magix-web" styles))
+    (if (with-extract doc "html-head-favicon")
+	(let* ((code (with-extract doc "html-head-favicon"))
+	       (icon `(h:link (@ (rel "icon") (href ,code)))))
+	  (set! xhead (append xhead (list icon)))))
+    (if (and (not (func? css 'h:link))
+             (string-ends? (get-preference "texmacs->html:css-stylesheet")
+                           ".css"))
+        (with src (get-preference "texmacs->html:css-stylesheet")
+          (with link-css `(h:link (@ (rel "stylesheet")
+                                     (href ,src)
+                                     (type "text/css")))
+            (set! xhead (append xhead (list link-css))))))
+    (if (tm-func? (with-extract* doc "html-extra-css") 'tuple)
+        (for (src (cdr (with-extract* doc "html-extra-css")))
+          (with link-css `(h:link (@ (rel "stylesheet")
+                                     (href ,src)
+                                     (type "text/css")))
+            (set! xhead (append xhead (list link-css))))))
+    (if (tm-func? (with-extract* doc "html-extra-javascript-src") 'tuple)
+        (for (src (cdr (with-extract* doc "html-extra-javascript-src")))
+          (with script `(h:script (@ (language "javascript")
+                                     (src ,src)
+                                     (defer "<implicit>")))
+            (set! xhead (append xhead (list script))))))
+    (if (tm-func? (with-extract* doc "html-extra-javascript") 'tuple)
+        (for (code (cdr (with-extract* doc "html-extra-javascript")))
+          (with script `(h:script (@ (language "javascript")
+                                     (defer "<implicit>")) ,code)
+            (set! xhead (append xhead (list script))))))
+    (if tmhtml-mathjax?
+	(let* ((site "https://cdn.jsdelivr.net/")
+               (loc "npm/mathjax@3/es5/tex-mml-chtml.js")
+               (src (string-append site loc))
+	       (script `(h:script (@ (language "javascript") (src ,src)))))
+	  (set! xhead (append xhead (list script)))))
+    (if (or (in? "tmdoc" styles)
+            (in? "tmweb" styles) (in? "tmweb2" styles)
+            (in? "mmxdoc" styles) (in? "magix-web" styles)
+            (in? "max-web" styles))
 	(set! body (tmhtml-tmdoc-post body)))
+    (if tmhtml-css?
+        (set! body (tmhtml-css-post body)))
     `(h:html
       (h:head
        (h:title ,@(tmhtml title))
@@ -224,7 +289,7 @@
   (define xmlns-attrs
     '((xmlns "http://www.w3.org/1999/xhtml")
       (xmlns:m "http://www.w3.org/1998/Math/MathML")
-      (xmlns:x "http://www.texmacs.org/2002/extensions")))
+      (xmlns:x "https://www.texmacs.org/2002/extensions")))
   (define doctype-list
     (let ((html       "-//W3C//DTD XHTML 1.1//EN")
           (mathml     "-//W3C//DTD XHTML 1.1 plus MathML 2.0//EN")
@@ -267,7 +332,7 @@
 		  (with l2 (string->tmlength s2)
 		    (if (== (tmlength-unit l1) (tmlength-unit l2))
 			(if (>= (tmlength-value l1) (tmlength-value l2)) s1 s2)
-			l1 ;; FIXME: do something more subtle here
+			s1 ;; FIXME: do something more subtle here
 			)))))))))
 
 (define (tmhtml-compute-vspace x after?)
@@ -281,25 +346,110 @@
 	;;((func? x 'surround) (tmhtml-compute-max-vspace (cdr x) after?))
 	(else #f)))
 
-(define (tmhtml-document-p x)
+(define (tmhtml-div-merged-attrs x1 x2)
+  (let* ((c1 (sxml-attr x1 'class))
+         (c2 (sxml-attr x2 'class))
+         (c  (if (and c1 c2) (string-append c1 " " c2) (or c1 c2)))
+         (s1 (sxml-attr x1 'style))
+         (s2 (sxml-attr x2 'style))
+         (s  (if (and s1 s2) (css-merge-styles s1 s2) (or s1 s2)))
+         (o? (lambda (x) (or (npair? x) (nin? (car x) '(style class)))))
+         (other (list-filter (append (sxml-attr-list x1)
+                                     (sxml-attr-list x2)) o?)))
+    (append (if c (list (list 'class c)) (list))
+            (if s (list (list 'style s)) (list))
+            other)))
+
+(define (tmhtml-simplify-div x)
+  (or (and (func? x 'h:div)
+           (with l1 (or (sxml-content x) (list))
+             (and (== (length l1) 1)
+                  (func? (car l1) 'h:div)
+                  (let* ((l2 (or (sxml-content (car l1)) (list)))
+                         (a  (tmhtml-div-merged-attrs x (car l1)))
+                         (c1 (sxml-attr x 'class))
+                         (c2 (sxml-attr (car l1) 'class)))
+                    (and (not (and c1 c2))
+                         `(h:div (@ ,@a) ,@l2))))))
+      x))
+
+(define (xhtml-block? x)
+  (tm-in? x '(h:p h:div h:pre h:h1 h:h2 h:h3 h:h4 h:h5 h:h6
+              h:ol h:ul h:dl h:table)))
+
+(define (mixed-block l)
+  (cond ((null? l) l)
+        ((xhtml-block? (car l)) (cons (car l) (mixed-block (cdr l))))
+        (else
+          (let* ((i (or (list-find-index l xhtml-block?) (length l)))
+                 (s (sublist l 0 i))
+                 (r (mixed-block (sublist l i (length l)))))
+            (cons `(h:div (@ (style "display: inline")) ,@s) r)))))
+
+(define (as-block x)
+  ;;(display* "--- " x "\n")
+  (cond ((func? x 'h:div) (tmhtml-simplify-div x))
+        ((and (func? x 'h:p)
+              (not (forall? (negate xhtml-block?) (sxml-content x)))
+              (not (forall? xhtml-block? (sxml-content x))))
+         (let* ((a (sxml-attr-list x))
+                (m (mixed-block (sxml-content x))))
+           (if (null? a) `(h:p ,@m) `(h:p (@ ,@a) ,@m))))
+        (else x)))
+
+(define (force-block? x)
+  (or (and (tm-in? x '(h:p h:div h:pre h:h1 h:h2 h:h3 h:h4
+                       h:ol h:ul h:dl h:table))
+           (not (and-with style (sxml-attr x 'style)
+                  (string-contains? style "display: inline")))
+           (not (and-with class (sxml-attr x 'class)
+                  (string-contains? class "-license"))))
+      (and (tm-in? x '(h:i h:b h:u h:var h:font h:class))
+           ;; FIXME: we should really restructure this kind of Html output
+           ;; such that these tags never contain block content
+           (exists? force-block? (sxml-content x)))))
+
+(define (as-blocks l)
+  (cond ((null? l) l)
+        ((and (func? (car l) 'h:p) (list-find (cdar l) force-block?))
+         (let* ((sl (cdar l))
+                (i  (list-find-index sl force-block?))
+                (l1 (sublist sl 0 i))
+                (x2 (list-ref sl i))
+                (l2 (sublist sl (+ i 1) (length sl)))
+                (h  (if (null? l1) (list x2) (list `(h:p ,@l1) x2)))
+                (t  (if (null? l2) (cdr l) (cons `(h:p ,@l2) (cdr l)))))
+           (append (map as-block h) (as-blocks t))))
+        (else (cons (as-block (car l))
+                    (as-blocks (cdr l))))))
+
+(define (add-style-attr x s1 s2)
+  (with s (or (and s1 s2 (string-append s1 "; " s2)) s1 s2)
+    (cond ((not s) x)
+          ((and (xhtml-block? x) (null? (sxml-attr-list x)))
+           `(,(car x) (@ (style ,s)) ,@(cdr x)))
+          ((and (xhtml-block? x) (not (sxml-attr x 'style)))
+           `(,(car x) (@ (style ,s) ,@(sxml-attr-list x)) ,@(sxml-content x)))
+          ((func? x 'h:p)
+           `(h:p (@ (style ,s)) (h:div ,(cdr x))))
+          (else `(h:div (@ (style ,s)) ,x)))))
+
+(define (tmhtml-p x)
   (let* ((body (tmhtml-document-elem x))
+         (bl (as-blocks (list `(h:p ,@body))))
 	 (l1 (tmhtml-compute-vspace x #f))
 	 (l2 (tmhtml-compute-vspace x #t))
 	 (h1 (and l1 (tmlength->htmllength l1 #t)))
 	 (h2 (and l2 (tmlength->htmllength l2 #t)))
 	 (s1 (and h1 (string-append "margin-top: " h1)))
-	 (s2 (and h2 (string-append "margin-bottom: " h2)))
-	 (s (cond ((and s1 s2) (string-append s1 "; " s2))
-		  (s1 s2)
-		  (s2 s1)
-		  (else #f))))
-    ;;(display* "paragraph= " x "\n")
-    ;;(display* "style    = " s "\n")
-    (if s `(h:p (@ (style ,s)) ,@body) `(h:p ,@body))))
-
-(define (xtmhtml-document-p x)
-  (with body (tmhtml-document-elem x)
-    `(h:p ,@body)))
+	 (s2 (and h2 (string-append "margin-bottom: " h2))))
+    ;;(display* "  <<<<< " body "\n")
+    ;;(display* "  >>>>> " bl "\n")
+    (cond ((null? bl) bl)
+          ((null? (cdr bl)) (list (add-style-attr (car bl) s1 s2)))
+          (else (append (list (add-style-attr (car bl) s1 #f))
+                        (cdr (cDr bl))
+                        (list (add-style-attr (cAr bl) #f s2)))))))
 
 (define (tmhtml-document l)
   (cond ((null? l) '())
@@ -309,7 +459,10 @@
 	   ((cut list-intersperse <> '("\n"))
 	    (map tmhtml l)))))
 	(else
-	  (tmhtml-post-paragraphs (map tmhtml-document-p l)))))
+          (with pars (map tmhtml-p l)
+            ;;(display* "===== Got  " l "\n")
+            ;;(display* "----- Post " (apply append pars) "\n\n")
+            (apply append pars)))))
 
 (define (tmhtml-paragraph l)
   (let rec ((l l))
@@ -319,52 +472,6 @@
 	  (cond ((null? h) r)		; correct when r is null too
 		((null? r) h)
 		(else `(,@h (h:br) ,@r)))))))
-
-(define (tmhtml-post-paragraphs l)
-  ;; Post process a collection of h:p elements
-  ;;
-  ;; If a h:p contains a h:hN, remove the h:p node and prepend the rest of the
-  ;; contents to the next h:p. If the next element, after post processing is
-  ;; not a h:p, create an intermediate h:p to hold the data.
-  ;;
-  ;; If a h:p contains a list element, remove the enclosing h:p. The TeXmacs
-  ;; editor ensures that an <item-list> or <desc-list> is the only element
-  ;; contained in its enclosing <doc-item>.
-  ;;
-  ;; If a h:p contains a h:pre element, remove the enclosing h:p. The VERBATIM
-  ;; handler ensures that block VERBATIM and CODE environment are alone in the
-  ;; paragraph.
-  ;;
-  ;; NOTE: assumes the heading is at the start of a paragraph. That is
-  ;; consistent with the fact that (as of 2003-02-04) the only converted
-  ;; invisible markup is <label> and correct usage requires it to be after the
-  ;; section title.
-  (let rec ((in l) (out '()) (trail #f))
-    (let* ((para (and (pair? in) (car in)))
-	   (cont (and para (sxml-content para)))
-	   (first (and cont (pair? cont) (car cont)))
-	   (next (lambda (o t) (rec (cdr in) o t)))
-	   (flush (lambda () (if trail `((h:p ,@trail) ,@out) out)))
-	   (accept (lambda () (if trail (sxml-prepend para trail) para)))
-	   (give (lambda () (and (pair? (cdr cont)) (cdr cont)))))
-      ;; invariant: (xor prev prev-trail)
-      (cond ((null? in) (reverse (flush)))
-	    ((or (null? cont) (string? first))
-	     (next (cons (accept) out) #f))
-	    ((sxhtml-heading? first)
-	     ;; tmhtml-post-heading should be called by concat handler
-	     (next (cons first (flush)) (give)))
-	    ((sxhtml-list? first)
-	     ;; texmacs editor ensures there is no trail after a list
-	     (next (append cont (flush)) #f))
-	    ((== 'h:pre (sxml-name first))
-	     ;; handlers and editor ensure there is no trail after a h:pre
-	     (next (append cont (flush)) #f))
-	    ((and (sxhtml-table? first) (null? (cdr cont)))
-	     ;; if table is not alone, we cannot help but produce bad html
-	     ;; if table is alone, drop the enclosing <h:p>
-	     (next (append cont (flush)) #f))
-	    (else (next (cons (accept) out) #f))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Surrounding block structures
@@ -393,6 +500,10 @@
 	 (serialize-concat (cadr x))
 	 (serialize-concat (cadddr x))
 	 (serialize-concat (caddr x)))
+        ((func? x 'with 1) (serialize-concat (cadr x)))
+        ((and (func? x 'with)
+              (in? cadr (list "locus-color" "visited-color")))
+         (serialize-concat `(with ,@(cdddr x))))
 	((func? x 'with)
 	 (let* ((r (simplify-document (cAr x)))
 		(w (lambda (y) `(with ,@(cDdr x) ,y))))
@@ -402,8 +513,12 @@
 		      (body `(document ,@(cDr (cddr r))))
 		      (tail (cAr r)))
 		 (serialize-paragraph (w head))
-		 (set! document-done (cons (w body) document-done))
+                 (for (x (cDr (cddr r)))
+                   (serialize-paragraph (w x)))
+                 ;;(when (nnull? (cdr body))
+                 ;;  (set! document-done (cons (w body) document-done)))
 		 (serialize-concat (w tail))))))
+        ((func? x 'locus) (serialize-concat (cAr x)))
 	(else (serialize-print x))))
 
 (define (simplify-document x)
@@ -543,10 +658,20 @@
 ;; Formatting text
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (tmhtml-hidden l)
+  ;; FIXME: distinguish inline and block?
+  (with r (tmhtml (car l))
+    `((div (@ (class "toggle") (style "display: none")) ,@r))))
+
+(define (tmhtml-shown l)
+  ;; FIXME: distinguish inline and block?
+  (with r (tmhtml (car l))
+    `((div (@ (class "toggle") (style "display: block")) ,@r))))
+
 (define (tmhtml-hspace l)
   (with len (tmlength->htmllength (if (list-1? l) (car l) (cadr l)) #t)
     (if (not len) '()
-	`((span (@ (style ,(string-append "margin-left: " len))))))))
+	`((h:span (@ (style ,(string-append "margin-left: " len))))))))
 
 (define (tmhtml-vspace l)
   '())
@@ -558,7 +683,10 @@
   (tmhtml (car l)))
 
 (define (tmhtml-float l)
-  (tmhtml (cAr l)))
+  (let* ((type (tmhtml-force-string (car l)))
+         (cl (if (== type "") "unknown-float" type))
+         (r (tmhtml (cAr l))))
+    `((div (@ (class ,cl)) ,@r))))
 
 (define (tmhtml-repeat l)
   (tmhtml (car l)))
@@ -645,6 +773,12 @@
 (define (tmhtml-neg l)
   `("not(" ,@(tmhtml (car l)) ")"))
 
+(define (tmhtml-tree l)
+  (tmhtml-png `(tree ,@l)))
+
+(define (tmhtml-syntax l)
+  (tmhtml (car l)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Shape conversions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -680,6 +814,32 @@
 	  ((== s "pastel brown") "#dfbfbf")
 	  (else s))))
 
+(define (tmbgcolor->htmlbgcolor x)
+  (with s (tmhtml-force-string x)
+    (cond ((== s "light grey") "#80808060")
+	  ((== s "pastel grey") "#80808040")
+	  ((== s "broken white") "#ffff0020")
+	  ((== s "pastel red") "#ff000020")
+	  ((== s "pastel green") "#00ff0020")
+	  ((== s "pastel blue") "#0000ff20")
+	  ((== s "pastel yellow") "#ffff0020")
+	  ((== s "pastel magenta") "#ff00ff20")
+	  ((== s "pastel cyan") "#00ffff20")
+	  ((== s "pastel orange") "#ff800040")
+	  ((== s "pastel brown") "#80000040")
+	  ((== s "#c0c0ff") "#8080ff80")
+	  ((== s "#c0ffc0") "#80ff8080")
+	  ((== s "#ffc0c0") "#ff808080")
+	  ((== s "#aaf") "#0000ff55")
+	  ((== s "#afa") "#00ff0055")
+	  ((== s "#faa") "#ff000055")
+	  ((== s "#ffa") "#ffff0055")
+	  ((== s "#faf") "#ff00ff55")
+	  ((== s "#aff") "#00ffff55")
+	  ((== s "#fa6") "#ff800099")
+          ((== s "") "#00000000")
+	  (else (tmcolor->htmlcolor x)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Length conversions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -698,7 +858,9 @@
   ("par" . 16)
   ("pag" . 12)
   ("px" . 0.025)
-  ("ln" . 0.025))
+  ("ln" . 0.025)
+  ("%" . 1)
+  ("@" . 1))
 
 (define (make-exact x)
   (number->string (inexact->exact x)))
@@ -712,7 +874,8 @@
 
 (define (tmlength->htmllength len . css?)
   (if (list>0? css?) (set! css? (car css?)) (set! css? #t))
-  (and-let* ((len-str (tmhtml-force-string len))
+  (and-let* ((s (tmhtml-force-string len))
+             (len-str (if (string->number s) (string-append s "tmpt") s))
 	     (tmlen (string->tmlength len-str))
 	     (dummy2? (not (tmlength-null? tmlen)))
 	     (val (tmlength-value tmlen))
@@ -730,6 +893,7 @@
 	   (string-append (number->htmlstring (/ val 2)) "em"))
 	  ((and css? (== unit "ln"))
 	   (string-append (number->htmlstring val) "px"))
+	  ((and css? (== unit "@")) "auto")
 	  (css? len)
 	  (else (number->htmlstring (* cmpx val incm))))))
 
@@ -750,17 +914,24 @@
   (ahash-with tmhtml-env :math (== val "math")
     (tmhtml (if (== val "prog") `(verbatim ,arg) arg))))
 
+(define (tmhtml-with-math-display val arg)
+  (ahash-with tmhtml-env :math-display (== val "true")
+    (tmhtml arg)))
+
 (define (tmhtml-with-color val arg)
   `((h:font (@ (color ,(tmcolor->htmlcolor val))) ,@(tmhtml arg))))
 
 (define (tmhtml-with-font-size val arg)
   (ahash-with tmhtml-env :mag val
     (let* ((x (* (string->number val) 100))
+           (c (string-append "font-size: " (number->string x) "%"))
 	   (s (cond ((< x 1) "-4") ((< x 55) "-4") ((< x 65) "-3")
 		    ((< x 75) "-2") ((< x 95) "-1") ((< x 115) "0")
 		    ((< x 135) "+1") ((< x 155) "+2") ((< x 185) "+3")
 		    ((< x 225) "+4") ((< x 500) "+5") (else "+5"))))
-      (if s `((h:font (@ (size ,s)) ,@(tmhtml arg))) (tmhtml arg)))))
+      (cond (tmhtml-css? `((h:font (@ (style ,c)) ,@(tmhtml arg))))
+            (s `((h:font (@ (size ,s)) ,@(tmhtml arg))))
+            (else (tmhtml arg))))))
 
 (define (tmhtml-with-block style arg)
   (with r (tmhtml (blockify arg))
@@ -840,6 +1011,14 @@
   ;; Explicit expansions are converted and handled as implicit expansions.
   (tmhtml (cadr l)))
 
+(define (tmhtml-include l)
+  (if (or (npair? l) (nstring? (car l))) '()
+      (with u (url-relative current-save-source (unix->url (car l)))
+	(if (not (url-exists? u)) '()
+	    (with-global current-save-source u
+	      (with t (tree-inclusion u)
+		(tmhtml (tm->stree t))))))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Source code
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -893,7 +1072,9 @@
   ;; in order to disable this suffix change
   (let* ((sdir (string-rindex s #\/))
 	 (sep (string-rindex s #\#)))
-    (cond ((or (string-starts? s "http:") (string-starts? s "ftp:")) s)
+    (cond ((or (string-starts? s "http:")
+               (string-starts? s "https:")
+               (string-starts? s "ftp:")) s)
           ((and sep (or (not sdir) (< sdir sep)))
 	   (string-append (tmhtml-suffix (substring s 0 sep))
 			  (string-drop s sep)))
@@ -921,7 +1102,9 @@
 	(else '())))
 
 (define (tmhtml-action l)
-  `((h:u ,@(tmhtml (car l)))))
+  (if tmhtml-css?
+      (tmhtml (car l))
+      `((h:u ,@(tmhtml (car l))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Tables
@@ -939,6 +1122,14 @@
 	    (with style (apply string-append (list-intersperse css "; "))
 	      (set! html (cons `(style ,style) html))))
 	`((@ ,@html)))))
+
+(define (html-css-pattern x)
+  (let* ((u (tmhtml-force-string (cadr x)))
+         (w (or (tmlength->htmllength (caddr x) #t) "100%"))
+         (h (or (tmlength->htmllength (cadddr x) #t) "100%"))
+         (im (string-append "background: url('" u "')"))
+         (sz (string-append "background-size: " w " " h)))
+    (string-append im "; " sz)))
 
 (define (length-attr what x . opt)
   (with len (tmlength->htmllength x #t)
@@ -958,7 +1149,14 @@
 	((== x '("cell-valign" "b")) "vertical-align: bottom")
 	((== x '("cell-valign" "B")) "vertical-align: baseline")
 	((== (car x) "cell-background")
-	 `(bgcolor ,(tmcolor->htmlcolor (cadr x))))
+         (cond ((not tmhtml-css?)
+                `(bgcolor ,(tmcolor->htmlcolor (cadr x))))
+               ((tm-atomic? (cadr x))
+                (string-append "background-color: "
+                               (tmbgcolor->htmlbgcolor (cadr x))))
+               ((tm-func? (cadr x) 'pattern 3)
+                (html-css-pattern (cadr x)))
+               (else #f)))
 	((== (car x) "cell-lborder") (border-attr "border-left" (cadr x)))
 	((== (car x) "cell-rborder") (border-attr "border-right" (cadr x)))
 	((== (car x) "cell-tborder") (border-attr "border-top" (cadr x)))
@@ -966,7 +1164,6 @@
 	((== (car x) "cell-lsep") (length-attr "padding-left" (cadr x)))
 	((== (car x) "cell-rsep") (length-attr "padding-right" (cadr x)))
 	((== (car x) "cell-tsep") (length-attr "padding-top" (cadr x)))
-	((== (car x) "cell-bsep") (length-attr "padding-bottom" (cadr x)))
 	((== (car x) "cell-bsep") (length-attr "padding-bottom" (cadr x)))
 	((== x '("cell-block" "no")) "white-space: nowrap")
 	((== x '("cell-block" "yes")) #f)
@@ -1008,11 +1205,11 @@
     (if (!= sum 0) (set! cellf (map (cut tmhtml-width-replace <> sum) cellf)))
     (tmhtml-make-cells-bis l cellf)))
 
-(define (tmhtml-make-row-attr x)
-  (tmhtml-make-cell-attr x))
+(define (tmhtml-make-row-attr x all)
+  (tmhtml-make-cell-attr x all))
 
 (define (tmhtml-make-row r rowf cellf)
-  `(h:tr ,@(html-css-attrs (map* tmhtml-make-row-attr rowf))
+  `(h:tr ,@(html-css-attrs (map* (cut tmhtml-make-row-attr <> rowf) rowf))
 	 ,@(tmhtml-make-cells (cdr r) cellf)))
 
 (define (tmhtml-make-rows l rowf cellf)
@@ -1020,11 +1217,11 @@
       (cons (tmhtml-make-row  (car l) (car rowf) (car cellf))
 	    (tmhtml-make-rows (cdr l) (cdr rowf) (cdr cellf)))))
 
-(define (tmhtml-make-column-attr x)
-  (tmhtml-make-cell-attr x))
+(define (tmhtml-make-column-attr x all)
+  (tmhtml-make-cell-attr x all))
 
 (define (tmhtml-make-col colf)
-  `(h:col ,@(html-css-attrs (map* tmhtml-make-column-attr colf))))
+  `(h:col ,@(html-css-attrs (map* (cut tmhtml-make-column-attr <> colf) colf))))
 
 (define (tmhtml-make-column-group colf)
   (if (list-every null? colf) '()
@@ -1045,10 +1242,9 @@
 
 (define (tmhtml-make-table t tablef colf rowf cellf)
   (let* ((attrs (map* tmhtml-make-table-attr tablef))
-	 (em (- (* (tmtable-rows t) 0.55)))
-	 (va (string-append "vertical-align: " (number->htmlstring em) "em")))
+         (va "vertical-align: middle"))
     (if (not (list-find attrs (cut == <> "width: 100%")))
-	(set! attrs (cons* "display: inline" va attrs)))
+	(set! attrs (cons* "display: inline-table" va attrs)))
     `(h:table ,@(html-css-attrs attrs)
 	      ,@(tmhtml-make-column-group colf)
 	      (h:tbody ,@(tmhtml-make-rows (cdr t) rowf cellf)))))
@@ -1078,29 +1274,70 @@
 	 (name-string (string-append tmhtml-image-root-string postfix)))
     (values name-url name-string)))
 
+(define (magic-png-number)
+  (let* ((css (get-preference "texmacs->html:css-stylesheet"))
+         (s (url->string (url-tail css))))
+    (if (string-starts? s "web-") 19000.0 20625.0)))
+
 (define (tmhtml-png y)
   (let* ((mag (ahash-ref tmhtml-env :mag))
-	 (x (if (or (nstring? mag) (== mag "1")) y
-		`(with "font-size" ,mag ,y)))
+	 (x (if (or tmhtml-css? (nstring? mag) (== mag "1")) y
+                (with nmag `(times (value "magnification") ,mag)
+                  `(with "magnification" ,nmag ,y))))
 	 (l1 (tmhtml-collect-labels y))
 	 (l2 (if (null? l1) l1 (list (car l1)))))
     (with cached (ahash-ref tmhtml-image-cache x)
       (if (not cached)
 	  (receive (name-url name-string) (tmhtml-image-names "png")
 	    ;;(display* x " -> " name-url ", " name-string "\n")
-	    (let* ((extents (print-snippet name-url x))
-		   ;;(pixels (inexact->exact (/ (second extents) 2100)))
-		   (pixels (inexact->exact (/ (second extents) 2000)))
-		   (valign (number->htmlstring pixels))
-		   (style (string-append "vertical-align: " valign "px")))
+	    (let* ((extents (print-snippet name-url x #t))
+                   (m (magic-png-number))
+                   (unit (/ 6000.0 (* (ninth extents) (tenth extents) m)))
+		   (x3 (* (first extents) unit))
+		   (y3 (* (second extents) unit))
+		   (x4 (* (third extents) unit))
+		   (y4 (* (fourth extents) unit))
+		   (x1 (* (fifth extents) unit))
+		   (y1 (* (sixth extents) unit))
+		   (x2 (* (seventh extents) unit))
+		   (y2 (* (eighth extents) unit))
+                   (lmar (number->htmlstring (- x3 x1)))
+                   (bmar (number->htmlstring (- y3 y1)))
+                   (rmar (number->htmlstring (- x2 x4)))
+                   (tmar (number->htmlstring (- y2 y4)))
+		   (valign (number->htmlstring (- y3 (- y3 y1))))
+		   (height (number->htmlstring (- y4 y3)))
+		   (style (string-append "margin-left: " lmar "em; "
+                                         "margin-bottom: " bmar "em; "
+                                         "margin-right: " rmar "em; "
+                                         "margin-top: " tmar "em; "
+                                         "vertical-align: " valign "em; "
+                                         "height: " height "em"))
+                   (attrs (if tmhtml-css?
+                              `((src ,name-string) (style ,style) ,@l2)
+                              `((src ,name-string) ,@l2)))
+                   (img (if (url-exists? name-url)
+                            `((h:img (@ ,@attrs)))
+                            `())))
 	      ;;(display* x " -> " extents "\n")
-	      (set! cached
-		    `((h:img (@ (src ,name-string) (style ,style) ,@l2))))
+	      (set! cached img)
 	      (ahash-set! tmhtml-image-cache x cached)))
 	  cached))))
 
 (define (tmhtml-graphics l)
   (tmhtml-png (cons 'graphics l)))
+
+(define (tmhtml-draw-over l)
+  (tmhtml-png (cons 'draw-over l)))
+
+(define (tmhtml-draw-under l)
+  (tmhtml-png (cons 'draw-under l)))
+
+(define (tmhtml-image-suffix name)
+  (cond ((string? name) (url-suffix name))
+        ((and (func? name 'tuple 2) (string? (caddr name)))
+         (if (== (url-suffix (caddr name)) "") name (url-suffix (caddr name))))
+        (else "")))
 
 (define (tmhtml-image-name name)
   ;; FIXME: we should replace ~, environment variables, etc.
@@ -1117,21 +1354,26 @@
 (define (tmhtml-image l)
   ;; FIXME: Should also test that width and height are not magnifications.
   ;; Currently, magnifications make tmlength->htmllength return #f.
-  (cond ((and (func? (car l) 'tuple 2)
+  (cond ((in? (tmhtml-image-suffix (car l)) (list "ps" "eps" "pdf" "tif"))
+         (tmhtml-png (cons 'image l)))
+        ((and (func? (car l) 'tuple 2)
               (func? (cadar l) 'raw-data 1)
               (string? (cadr (cadar l)))
-              (string? (caddar l))
-              (not (in? (caddar l) '("ps" "eps" "pdf"))))
-	  (receive (name-url name-string) (tmhtml-image-names (caddar l))
-            (string-save (cadr (cadar l)) name-url)
-            (tmhtml-image (cons name-string (cdr l)))))
+              (string? (caddar l)))
+         (receive (name-url name-string) (tmhtml-image-names (caddar l))
+           (when (in? (url-suffix name-url)
+                      (list "ps" "eps" "pdf" "tif"))
+             (set! name-string (url->string name-url)))
+           (string-save (cadr (cadar l)) name-url)
+           (tmhtml-image (cons name-string (cdr l)))))
         ((nstring? (first l))
          (tmhtml-png (cons 'image l)))
         (else
           (let* ((s (tmhtml-image-name (cork->html (first l))))
                  (w (tmlength->htmllength (second l) #f))
                  (h (tmlength->htmllength (third l) #f)))
-            `((h:img (@ (src ,s)
+            `((h:img (@ (class "image")
+                        (src ,s)
                         ,@(if w `((width ,w)) '())
                         ,@(if h `((height ,h)) '()))))))))
 
@@ -1198,11 +1440,19 @@
       `(document ,@l)
       `(!item ,(cadar l) (document ,(caddar l) ,@(cdr l)))))
 
+(define (item? x) (tm-in? x '(item item*)))
+
 (define (transform-items x)
-  (cond ((and (tm-is? x 'concat)
-              (nnull? (cdr x))
-              (tm-in? (cadr x) '(item item*)))
+  (cond ((and (tm-is? x 'concat) (nnull? (cdr x))
+              (item? (cadr x)))
          `(!item ,(cadr x) (concat ,@(cddr x))))
+        ((and (tm-is? x 'concat) (nnull? (cdr x)) (nnull? (cddr x))
+              (tm-is? (cadr x) 'assign) (item? (caddr x)))
+         `(!item ,(caddr x) (concat ,@(cdddr x))))
+        ((item? x)
+         `(!item ,x (hspace "1pt")))
+        ((tm-is? x 'with)
+         `(,@(cDr x) ,(transform-items (cAr x))))
         ((tm-is? x 'document)
          (let* ((r  (map transform-items (cdr x)))
                 (p? (lambda (i) (tm-is? i '!item)))
@@ -1254,11 +1504,19 @@
   ;; LaTeX it is used to escape special characters (and protect multiple inline
   ;; spaces, yuck!), but in TeXmacs there is no such problem.
   (with body (first args)
-    (if (stm-block-structure? body)
-	(verbatim-pre
-	 (ahash-with tmhtml-env :preformatted #t
-		     (tmhtml body)))
-	(verbatim-tt (tmhtml body)))))
+    (with pre? #f
+      (when (func? body 'with 1)
+      (set! body (cAr body)))
+      (when (and (func? body 'with 3) (== (cadr body) "locus-color"))
+        (set! body (cAr body)))
+      (when (func? body 'action)
+        (set! body (cadr body))
+        (set! pre? (string? body)))
+      (if (or (stm-block-structure? body) pre?)
+          (verbatim-pre
+           (ahash-with tmhtml-env :preformatted #t
+             (tmhtml body)))
+          (verbatim-tt (tmhtml body))))))
 
 (define (verbatim-tt content)
   `((h:tt (@ (class "verbatim")) ,@content)))
@@ -1277,27 +1535,145 @@
 (define (tmhtml-equation* l)
   (with first (simplify-document (car l))
     (with x `(with "mode" "math" (with "math-display" "true" ,first))
-      `((h:center ,@(tmhtml x))))))
+      (ahash-with tmhtml-env :math-display #t
+        `((h:center ,@(tmhtml x)))))))
 
 (define (tmhtml-equation-lab l)
   (with first (simplify-document (car l))
     (with x `(with "mode" "math" (with "math-display" "true" ,first))
-      `((h:table (@ (width "100%"))
-		 (h:tr (h:td (@ (align "center") (width "100%"))
-			     ,@(tmhtml x))
-		       (h:td (@ (align "right"))
-			     "(" ,@(tmhtml (cadr l)) ")")))))))
+      (ahash-with tmhtml-env :math-display #t
+        `((h:table (@ (width "100%"))
+                   (h:tr (h:td (@ (align "center") (width "100%"))
+                               ,@(tmhtml x))
+                         (h:td (@ (align "right"))
+                               "(" ,@(tmhtml (cadr l)) ")"))))))))
+
+(define (tmhtml-mathjax-formula* x)
+  ;;(display* "x= " x "\n")
+  (let* ((opts (list (cons "texmacs->latex:mathjax" "on")))
+         (s (serialize-latex (texmacs->latex x opts)))
+         (display? (ahash-ref tmhtml-env :math-display))
+         (style (if display? "\\displaystyle " ""))
+         (mj (string-append "\\(" style s "\\)")))
+    (when (and (string-starts? mj "\\(\\displaystyle \\begin{array}{rcl}")
+               (string-ends?   mj "\\end{array}\\)"))
+      (set! mj (string-append "\\begin{eqnarray*}"
+                              (substring mj 34 (- (string-length mj) 13))
+                              "\\end{eqnarray*}")))
+    (list mj)))
+
+(define (tmhtml-mathjax-formula x)
+  (cond ((tm-func? x 'with 1)
+         (tmhtml-mathjax-formula (cadr x)))
+        ((and (tm-func? x 'with 3)
+              (== (cadr x) "math-display")
+              (== (caddr x) "true"))
+         (ahash-with tmhtml-env :math-display #t
+           (tmhtml-mathjax-formula (cadddr x))))
+        (else (tmhtml-mathjax-formula* x))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Equation arrays
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tm-concat-children t)
+  (if (tm-func? t 'concat)
+      (append-map tm-concat-children (tm-children t))
+      (list t)))
+
+(define (split-htab r)
+  (let* ((a (tm-concat-children r))
+         (f (list-find-index a (lambda (x) (tm-func? x 'htab))))
+         (al (if f (sublist a 0 f) a))
+         (ar (if f (sublist a (+ f 1) (length a)) (list)))
+         (rl (apply tmconcat al))
+         (rr (apply tmconcat ar)))
+    (list rl rr)))
+
+(define (rewrite-eqnarray* t)
+  (cond ((tm-atomic? t) t)
+        ((tm-func? t 'row 3)
+         (let* ((l (tm-ref t 0 0))
+                (c (tm-ref t 1 0))
+                (r (split-htab (tm-ref t 2 0))))
+           `(row (cell (big-math ,l))
+                 (cell (big-math ,c))
+                 (cell (big-math ,(car r)))
+                 (cell ,(cadr r)))))
+        (else (cons (tm-label t) (map rewrite-eqnarray* (tm-children t))))))
+
+(tm-define (ext-tmhtml-eqnarray* body)
+  (:secure #t)
+  (if (tm-func? body 'document 1)
+      `(document ,(ext-tmhtml-eqnarray* (tm-ref body 0)))
+      (cond ((null? (tm-search body (lambda (x) (tm-func? x 'htab))))
+             `(equation* (rcl-table ,body)))
+            ((and (tm-func? body 'tformat)
+                  (tm-func? (tm-ref body :last) 'table 1)
+                  (tm-func? (tm-ref body :last 0) 'row 3))
+             (let* ((row (tm-ref body :last 0))
+                    (l (tm-ref row 0 0))
+                    (c (tm-ref row 1 0))
+                    (r (split-htab (tm-ref row 2 0)))
+                    (row1 `(row (cell ,l) (cell ,c) (cell ,(car r))))
+                    (rcl `(rcl-table (tformat (table ,row1))))
+                    (row2 `(row (cell (big-math ,rcl)) (cell ,(cadr r))))
+                    (res `(cx-table (tformat (table ,row2)))))
+               res))
+            (else
+              `(rclx-table ,(rewrite-eqnarray* body))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tags for customized html generation
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (tmhtml-html-div l)
-  (list `(h:div (@ (class ,(tmhtml-force-string (car l))))
-		,@(tmhtml (cadr l)))))
+(define (tmhtml-append-attribute-sub l var val)
+  (cond ((null? l) (list (list var val)))
+	((and (list-2? (car l)) (== (caar l) var) (string? (cadar l)))
+	 (cons (list var (string-append (cadar l) " " val)) (cdr l)))
+	(else (cons (car l) (tmhtml-append-attribute-sub (cdr l) var val)))))
+
+(define (tmhtml-append-attribute t var val)
+  (cond ((and (func? t 'h:img) (== var 'style))
+         `(class (@ (,var ,val)) ,t))
+        ((and (func? t 'h:p 1) (func? (cadr t) 'h:p))
+         (tmhtml-append-attribute (cadr t) var val))
+        ((and (pair? t) (pair? (cdr t)) (list? t)
+              (pair? (cadr t)) (== (caadr t) '@) (list? (cadr t)))
+         (with l (tmhtml-append-attribute-sub (cdadr t) var val)
+           `(,(car t) (@ ,@l) ,@(cddr t))))
+        ((and (pair? t) (list? t))
+         `(,(car t) (@ (,var ,val)) ,@(cdr t)))
+        ((== var 'class) `(font (@ (,var ,val)) ,t))
+        (else `(class (@ (,var ,val)) ,t))))
+
+(define (tmhtml-html-tag l)
+  (let* ((s (tmhtml-force-string (car l)))
+         (r (tmhtml (cadr l))))
+    (list `(,(string->symbol s) ,@r))))
+
+(define (tmhtml-html-attr l)
+  (let* ((a (string->symbol (tmhtml-force-string (car l))))
+         (v (tmhtml-force-string (cadr l)))
+         (r (tmhtml (caddr l))))
+    (map (cut tmhtml-append-attribute <> a v) r)))
 
 (define (tmhtml-html-style l)
+  (let* ((s (tmhtml-force-string (car l)))
+         (r (tmhtml (cadr l))))
+    (map (cut tmhtml-append-attribute <> 'style s) r)))
+
+(define (tmhtml-html-class l)
+  (let* ((s (tmhtml-force-string (car l)))
+         (r (tmhtml (cadr l))))
+    (map (cut tmhtml-append-attribute <> 'class s) r)))
+
+(define (tmhtml-html-div-style l)
   (list `(h:div (@ (style ,(tmhtml-force-string (car l))))
+		,@(tmhtml (cadr l)))))
+
+(define (tmhtml-html-div-class l)
+  (list `(h:div (@ (class ,(tmhtml-force-string (car l))))
 		,@(tmhtml (cadr l)))))
 
 (define (tmhtml-html-javascript l)
@@ -1330,13 +1706,13 @@
 (define (tmhtml-make-block content)
   (let* ((l '(h:td
 	      (@ (align "left"))
-	      (h:img (@ (src "http://www.texmacs.org/Images/tm_gnu1b.png")))))
+	      (h:img (@ (src "https://www.texmacs.org/Images/tm_gnu1b.png")))))
 	 (c `(h:td
 	      (@ (align "center") (width "100%"))
 	      ,@(tmhtml content)))
 	 (r '(h:td
 	      (@ (align "right"))
-	      (h:img (@ (src "http://www.texmacs.org/Images/tm_gnu2b.png")))))
+	      (h:img (@ (src "https://www.texmacs.org/Images/tm_gnu2b.png")))))
 	 (row `(h:tr ,l ,c ,r)))
     `(h:table (@ (width "100%") (cellspacing "0") (cellpadding "3")) ,row)))
 
@@ -1373,6 +1749,7 @@
   (list `(h:div (@ (class "tmdoc-license")) ,@(tmhtml (car l)))))
 
 (define (tmhtml-key l)
+  ;; `((h:u (h:tt ,@(tmhtml (tm->stree (tmdoc-key (car l))))))))
   `((h:u (h:tt ,@(tmhtml (car l))))))
 
 (define (tmhtml-tmdoc-bar? y)
@@ -1398,6 +1775,36 @@
     `((h:div (@ (class "tmdoc-body")) ,@r))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Css finalization (breaking around images)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tmhtml-breaks-post l)
+  (cond ((or (null? l) (null? (cdr l))) l)
+        ((and (func? (car l) 'h:img)
+              (string? (cadr l))
+              (not (string-starts? (cadr l) " ")))
+         (let* ((s (cadr l))
+                (i (string-index s #\space))
+                (s1 (if i (substring s 0 i) s))
+                (s2 (and i (substring s i (string-length s))))
+                (nb `(h:span (@ (class "no-breaks")) ,(car l) ,s1))
+                (t (if s2 (cons s2 (cddr l)) (cddr l))))
+           (cons nb (tmhtml-breaks-post t))))
+        (else (cons (car l) (tmhtml-breaks-post (cdr l))))))
+
+(define (tmhtml-breaks-post* l)
+  (let* ((n (length l))
+         (h (quotient n 2)))
+    (if (<= n 10000) (tmhtml-breaks-post l)
+        (append (tmhtml-breaks-post* (sublist l 0 h))
+                (tmhtml-breaks-post* (sublist l h n))))))
+
+(define (tmhtml-css-post body)
+  (if (pair? body)
+      `(,(car body) ,@(tmhtml-breaks-post* (map tmhtml-css-post (cdr body))))
+      body))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main conversion routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -1413,25 +1820,31 @@
 
 (define (tmhtml-implicit-compound l)
   (or (tmhtml-dispatch 'tmhtml-stdmarkup% l)
+      (and (!= tmhtml-site-version "2")
+           (tmhtml-dispatch 'tmhtml-tmdocmarkup% l))
       '()))
 
 (tm-define (tmhtml-root x)
   (ahash-with tmhtml-env :mag "1"
     (ahash-with tmhtml-env :math #f
-      (ahash-with tmhtml-env :preformatted #f
-	(ahash-with tmhtml-env :left-margin 0
-	  (ahash-with tmhtml-env :right-margin 0
-	    (tmhtml x)))))))
+      (ahash-with tmhtml-env :math-display #f
+        (ahash-with tmhtml-env :preformatted #f
+          (ahash-with tmhtml-env :left-margin 0
+            (ahash-with tmhtml-env :right-margin 0
+              (tmhtml x))))))))
 
 (define (tmhtml x)
   ;; Main conversion function.
   ;; Takes a TeXmacs tree in Scheme notation and produce a SXML node-set.
   ;; All handler functions have a similar prototype.
-  (cond ((and tmhtml-mathml? (ahash-ref tmhtml-env :math))
+  (cond ((and tmhtml-mathjax? (ahash-ref tmhtml-env :math))
+         (tmhtml-mathjax-formula x))
+        ((and tmhtml-mathml? (ahash-ref tmhtml-env :math))
 	 `((m:math (@ (xmlns "http://www.w3.org/1998/Math/MathML"))
 		   ,(texmacs->mathml x tmhtml-env))))
-	((and tmhtml-images? (ahash-ref tmhtml-env :math))
-	 (tmhtml-png `(with "mode" "math" ,x)))
+	((and tmhtml-images? (ahash-ref tmhtml-env :math)
+              (!= tmhtml-image-root-string "image"))
+         (tmhtml-png `(with "mode" "math" ,x)))
 	((string? x)
 	 (if (string-null? x) '() (tmhtml-text x))) ; non-verbatim string nodes
 	(else (or (tmhtml-dispatch 'tmhtml-primitives% x)
@@ -1447,7 +1860,10 @@
   (surround tmhtml-surround)
   (concat tmhtml-concat)
   (rigid tmhtml-id)
-  (format tmhtml-noop)
+  (hgroup tmhtml-id)
+  (hidden tmhtml-hidden)
+  (freeze tmhtml-id)
+  (unfreeze tmhtml-id)
   (hspace tmhtml-hspace)
   (vspace* tmhtml-vspace)
   (vspace tmhtml-vspace)
@@ -1455,15 +1871,17 @@
   (htab tmhtml-hspace)
   (split tmhtml-noop)
   (move tmhtml-move)
+  (shift tmhtml-move)
   (resize tmhtml-resize)
-  (float tmhtml-float)
+  (clipped tmhtml-resize)
   (repeat tmhtml-repeat)
+  (repeat* tmhtml-repeat)
+  (float tmhtml-float)
   (datoms tmhtml-datoms)
   (dlines tmhtml-datoms)
   (dpages tmhtml-datoms)
   (dbox tmhtml-datoms)
-  (locus tmhtml-datoms)
-
+  
   (with-limits tmhtml-noop)
   (line-break tmhtml-noop)
   (new-line tmhtml-new-line)
@@ -1478,6 +1896,10 @@
   (page-break tmhtml-noop)
   (no-page-break* tmhtml-noop)
   (no-page-break tmhtml-noop)
+  (no-break-here* tmhtml-noop)
+  (no-break-here tmhtml-noop)
+  (no-break-start tmhtml-noop)
+  (no-break-end tmhtml-noop)
   (new-page* tmhtml-noop)
   (new-page tmhtml-noop)
   (new-dpage* tmhtml-noop)
@@ -1501,7 +1923,9 @@
   (sqrt tmhtml-sqrt)
   (wide tmhtml-wide)
   (neg tmhtml-neg)
-  ((:or tree old-matrix old-table old-mosaic old-mosaic-item)
+  (tree tmhtml-tree)
+  (syntax tmhtml-syntax)
+  ((:or old-matrix old-table old-mosaic old-mosaic-item)
    tmhtml-noop)
   (table tmhtml-table)
   (tformat tmhtml-tformat)
@@ -1516,7 +1940,9 @@
   ((:or xmacro get-label get-arity map-args eval-args) tmhtml-noop)
   (mark tmhtml-mark)
   (eval tmhtml-noop)
-  ((:or if if* case while for-each extern include use-package) tmhtml-noop)
+  ((:or if if* case while for-each extern) tmhtml-noop)
+  (include tmhtml-include)
+  (use-package tmhtml-noop)
 
   ((:or or xor and not plus minus times over div mod merge length range
 	number date translate is-tuple look-up equal unequal less lesseq
@@ -1533,22 +1959,30 @@
   (latex tmhtml-noop)
   (hybrid tmhtml-noop)
 
-  ((:or tuple collection associate) tmhtml-noop)
+  (locus tmhtml-datoms)
   (label tmhtml-label)
   (reference tmhtml-noop)
   (pageref tmhtml-noop)
-  (write tmhtml-noop)
-  (specific tmhtml-specific)
   (hlink tmhtml-hyperlink)
   (action tmhtml-action)
-  ((:or tag meaning) tmhtml-noop)
-  ((:or switch fold exclusive progressive superposed) tmhtml-noop)
+  (write tmhtml-noop)
+  
+  ((:or tuple collection associate) tmhtml-noop)
+  (specific tmhtml-specific)
+
   (graphics tmhtml-graphics)
   ((:or point line arc bezier) tmhtml-noop)
   (image tmhtml-image)
-  (ornament tmhtml-ornament)
-  ((:or mouse-over-balloon mouse-over-balloon*) tmhtml-balloon)
 
+  (ornament tmhtml-ornament)
+
+  (format tmhtml-noop)
+  ((:or tag meaning) tmhtml-noop)
+
+  (vgroup tmhtml-id)
+  ((:or switch fold exclusive progressive superposed) tmhtml-noop)
+  ((:or mouse-over-balloon mouse-over-balloon*) tmhtml-balloon)
+  
   (!file tmhtml-file))
 
 (logic-table tmhtml-stdmarkup%
@@ -1570,7 +2004,7 @@
 	enumerate-alpha enumerate-Alpha)
    ,tmhtml-enumerate)
   ((:or description description-compact description-dash
-	description-align description-long)
+	description-aligned description-long description-paragraphs)
    ,tmhtml-description)
   (item* (h:dt))
   (!item ,tmhtml-post-item)
@@ -1586,6 +2020,7 @@
   (acronym (h:acronym))
   (verbatim ,tmhtml-verbatim)
   (code ,tmhtml-verbatim)
+  (nbsp ,(lambda x '("&nbsp;")))
   ;; Presentation
   (tt (h:tt))
   (hrule (h:hr))
@@ -1594,32 +2029,44 @@
   (TeX ,(lambda x '("TeX")))
   (LaTeX ,(lambda x '("LaTeX")))
   ;; additional tags
+  (shown ,tmhtml-shown)
   (hidden-title ,tmhtml-noop)
   (doc-title-block ,tmhtml-doc-title-block)
   (equation* ,tmhtml-equation*)
   (equation-lab ,tmhtml-equation-lab)
   (equations-base ,tmhtml-equation*)
+  (wide-float ,tmhtml-float)
+  (draw-over ,tmhtml-draw-over)
+  (draw-under ,tmhtml-draw-under)
   ;; tags for customized html generation
-  (html-div ,tmhtml-html-div)
+  (html-tag ,tmhtml-html-tag)
+  (html-attr ,tmhtml-html-attr)
+  (html-div-style ,tmhtml-html-div-style)
+  (html-div-class ,tmhtml-html-div-class)
   (html-style ,tmhtml-html-style)
+  (html-class ,tmhtml-html-class)
   (html-javascript ,tmhtml-html-javascript)
   (html-javascript-src ,tmhtml-html-javascript-src)
   (html-video ,tmhtml-html-video)
   ;; tmdoc tags
+  (web-title ,tmhtml-noop)
+  (hyper-link ,tmhtml-hyperlink))
+
+(logic-table tmhtml-tmdocmarkup%
+  ;; deprecated direct exports of tmdoc tags
   (tmdoc-title ,tmhtml-tmdoc-title)
   (tmdoc-title* ,tmhtml-tmdoc-title*)
   (tmdoc-title** ,tmhtml-tmdoc-title**)
   (tmdoc-flag ,tmhtml-tmdoc-flag)
   (tmdoc-copyright ,tmhtml-tmdoc-copyright)
-  (tmdoc-license ,tmhtml-tmdoc-license)
-  (key ,tmhtml-key)
-  (hyper-link ,tmhtml-hyperlink))
+  (tmdoc-license ,tmhtml-tmdoc-license))
 
-;;    (name (h:name)) ; not in HTML4
-;;    (person (h:person)))) ; not in HTML4
+;; (name (h:name)) ; not in HTML4
+;; (person (h:person)))) ; not in HTML4
 
 (logic-table tmhtml-with-cmd%
   ("mode" ,tmhtml-with-mode)
+  ("math-display" ,tmhtml-with-math-display)
   ("color" ,tmhtml-with-color)
   ("font-size" ,tmhtml-with-font-size)
   ("par-left" ,tmhtml-with-par-left)

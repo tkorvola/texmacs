@@ -12,6 +12,10 @@
 #include "tm_config.hpp"
 #include "analyze.hpp"
 
+#ifdef Q_OS_MAC
+extern hashmap<int,string> qtcomposemap;
+#endif
+
 /******************************************************************************
 * Constructor and destructor
 ******************************************************************************/
@@ -113,7 +117,7 @@ tm_config_rep::variant_simplification (string& which) {
     // cout << which << " => " << obj << LF;
     if (obj == object (false))
       while (ends (which, var_suffix))
-	which= which (0, N(which) - N(var_suffix));
+        which= which (0, N(which) - N(var_suffix));
   }
   if (ends (which, unvar_suffix)) {
     if (ends (which, var_suffix * unvar_suffix))
@@ -121,9 +125,9 @@ tm_config_rep::variant_simplification (string& which) {
     else {
       which= which (0, N(which) - N(unvar_suffix));
       while (true) {
-	if (rewrite_find_key_binding (which * var_suffix) == object (false))
-	  break;
-	which= which * var_suffix;
+        if (rewrite_find_key_binding (which * var_suffix) == object (false))
+          break;
+        which= which * var_suffix;
       }
     }
   }
@@ -156,6 +160,22 @@ tm_config_rep::get_keycomb (
   string orig= which;
   if (DEBUG_KEYBOARD) debug_keyboard << which;
   variant_simplification (which);
+#ifdef Q_OS_MAC
+  if (N(which) == 3 && starts (which, "A-") &&
+      N(orig) == 7 && (orig == which * " tab") &&
+      qtcomposemap->contains ((int) (unsigned char) which[2])) {
+    string compose= qtcomposemap[(int) (unsigned char) which[2]];
+    if (N(compose) > 1 &&
+        cork_to_utf8 ("<" * compose * ">") != ("<" * compose * ">"))
+      compose= "<" * compose * ">";
+    which = orig;
+    status= 2;
+    cmd   = command ();
+    shorth= copy (compose);
+    help  = copy (compose);
+    return;
+  }
+#endif
   if (DEBUG_KEYBOARD) debug_keyboard << " -> " << which;
   string rew= apply_wildcards (which, post_kbd_wildcards);
   bool no_var= false;
@@ -234,15 +254,17 @@ system_kbd_initialize (hashmap<string,tree>& h) {
     h ("end")= "<#2198>";
     h ("pageup")= "<#21DE>";
     h ("pagedown")= "<#21DF>";
+    h ("space")= "<#2423>";
+    h ("section")= "\237";
     h ("<less>")= "<#3C>";
     h ("<gtr>")= "<#3E>";
   }
   else if (gui_is_qt ()) {
-    h ("S-")= localize ("Shift", true);
-    h ("C-")= localize ("Ctrl", true);
-    h ("A-")= localize ("Alt", true);
-    h ("M-")= localize ("Meta", true);
-    h ("H-")= localize ("Hyper", true);
+    h ("S-")= localize ("Shift::keyboard", true);
+    h ("C-")= localize ("Ctrl::keyboard", true);
+    h ("A-")= localize ("Alt::keyboard", true);
+    h ("M-")= localize ("Meta::keyboard", true);
+    h ("H-")= localize ("Hyper::keyboard", true);
     h ("windows")= localize ("Windows");
     h ("capslock")= localize ("Capslock");
     h ("return")= localize ("Return");
@@ -260,6 +282,7 @@ system_kbd_initialize (hashmap<string,tree>& h) {
     h ("end")= localize ("End");
     h ("pageup")= localize ("PageUp");
     h ("pagedown")= localize ("PageDown");
+    h ("section")= "\237";
   }
   else {
     h ("S-")= "S-";
@@ -284,13 +307,15 @@ system_kbd_initialize (hashmap<string,tree>& h) {
     h ("end")= localize ("end");
     h ("pageup")= localize ("pageup");
     h ("pagedown")= localize ("pagedown");
+    h ("section")= "\237";
   }
 }
 
 static tree
 kbd_render (tree t) {
   if (use_macos_fonts ())
-    t= tree (WITH, "font", "apple-lucida", t);
+    t= tree (WITH, "font", "apple-lucida", "font-family", "rm",
+             tree (WITH, "font-size", "0.7", t));
   return compound ("render-key", t);
 }
 
@@ -310,6 +335,7 @@ kbd_system_prevails (string s) {
 
 tree
 tm_config_rep::kbd_system_rewrite (string s) {
+  bool cs= (get_preference ("case sensitive shortcuts") == "on");
   system_kbd_initialize (system_kbd_decode);
   int start= 0, i;
   for (i=0; i <= N(s); i++)
@@ -317,7 +343,7 @@ tm_config_rep::kbd_system_rewrite (string s) {
       string ss= s (start, i);
       string rr= kbd_system_prevails (ss);
       if (rr != ss)
-	return kbd_system_rewrite (s (0, start) * rr * s (i, N(s)));
+        return kbd_system_rewrite (s (0, start) * rr * s (i, N(s)));
       start= i+1;
     }
 
@@ -329,17 +355,17 @@ tm_config_rep::kbd_system_rewrite (string s) {
       if (i < N(s) && s[i] == '-') i++;
       string ss= s (start, i);
       if (system_kbd_decode->contains (ss)) r << system_kbd_decode[ss];
-      else if (N(ss) == 1 && (use_macos_fonts () || gui_is_qt ())) {
-	if (is_locase (ss[0])) r << upcase_all (ss);
-	else if (is_upcase (ss[0])) r << system_kbd_decode ("S-") << ss;
-	else r << ss;
+      else if (N(ss) == 1 && (use_macos_fonts () || gui_is_qt ()) && !cs) {
+        if (is_locase (ss[0])) r << upcase_all (ss);
+        else if (is_upcase (ss[0])) r << system_kbd_decode ("S-") << ss;
+        else r << ss;
       }
       else r << ss;
       if (i == N(s) || s[i] == ' ') {
-	k << kbd_render (simplify_concat (r));
-	r= tree (CONCAT);
-	if (i == N(s)) break;
-	i++;
+        k << kbd_render (simplify_concat (r));
+        r= tree (CONCAT);
+        if (i == N(s)) break;
+        i++;
       }
       start= i;
     }

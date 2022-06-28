@@ -16,7 +16,7 @@
     (utils library cursor)
     (texmacs texmacs tm-server)
     (texmacs texmacs tm-files)
-    (texmacs texmacs tm-print)))
+    (texmacs menus print-widgets)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dynamic menu for existing buffers
@@ -29,8 +29,9 @@
            (mod? (buffer-modified? name))
            (short-name `(verbatim ,(string-append abbr* (if mod? " *" ""))))
            (long-name `(verbatim ,(url->system name))))
-      ((balloon (eval short-name) (eval long-name))
-       (switch-to-buffer name)))))
+      ((check (balloon (eval short-name) (eval long-name)) "v"
+              (== (current-buffer) name))
+       (switch-to-buffer* name)))))
 
 (tm-define (buffer-more-recent? b1 b2)
   (>= (buffer-last-visited b1)
@@ -46,18 +47,42 @@
     (sublist l2 0 (min (length l2) nr))))
 
 (tm-define (buffer-go-menu)
-  (buffer-list-menu (buffer-menu-list 15)))
+  (let* ((l1 (list-difference (buffer-menu-list 15) (linked-file-list)))
+         (l2 (map window->buffer (window-list)))
+         (l3 (list-difference l2 (list (current-buffer)))))
+    (buffer-list-menu (list-difference l1 l3))))
+
+(tm-define (buffer-windows-menu)
+  (let* ((l1 (map window->buffer (window-list))))
+    (buffer-list-menu l1)))
+
+(tm-define (buffer-invisible-list n)
+  (let* ((l1 (list-difference (buffer-menu-list n) (linked-file-list)))
+         (l2 (map window->buffer (window-list))))
+    (list-difference l1 l2)))
+
+(tm-define (buffer-invisible-menu)
+  (buffer-list-menu (buffer-invisible-list 25)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dynamic menu for recent files
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-menu (file-list-menu l)
+(define (short-menu-name u)
+  (if (not (url-rooted-tmfs? u))
+      ;;(string-append (url->system (url-tail u)) " [" (url->system u) "]")
+      (url->system (url-tail u))
+      (tmfs-title u `(document ""))))
+
+(define (long-menu-name u)
+  (url->system u))
+
+(tm-menu (file-list-menu l win?)
   (for (name l)
-    (let* ((short-name `(verbatim ,(url->system (url-tail name))))
-           (long-name `(verbatim ,(url->system name))))
+    (let* ((short-name `(verbatim ,(short-menu-name name)))
+           (long-name `(verbatim ,(long-menu-name name))))
       ((balloon (eval short-name) (eval long-name))
-       (load-buffer name)))))
+       (if win? (load-document name) (load-buffer name))))))
 
 (tm-define (recent-file-list nr)
   (let* ((l1 (map cdar (learned-interactive "recent-buffer")))
@@ -72,11 +97,21 @@
          (dl (list-difference l3 (buffer-list))))
     (sublist dl 0 (min (length dl) nr))))
 
+(tm-define (recent-directory-list nr)
+  (let* ((l1 (recent-file-list nr))
+         (l2 (map url-head l1))
+         (l3 (list-remove-duplicates l2)))
+    (list-filter l3 (cut url-rooted-protocol? <> "default"))))
+
 (tm-define (recent-file-menu)
-  (file-list-menu (recent-file-list 25)))
+  (file-list-menu (recent-file-list 25) #t))
 
 (tm-define (recent-unloaded-file-menu)
-  (file-list-menu (recent-unloaded-file-list 15)))
+  (with l (list-difference (recent-unloaded-file-list 15) (linked-file-list))
+    (file-list-menu l #f)))
+
+(tm-define (linked-file-menu)
+  (file-list-menu (list-remove-duplicates (linked-file-list)) #f))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dynamic menus for formats
@@ -112,19 +147,31 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind new-file-menu
-  ("New document" (new-buffer))
-  ("Open new window" (open-window))
-  ("Clone window" (clone-window)))
+  (if (window-per-buffer?)
+      ("New window" (new-document)))
+  (if (not (window-per-buffer?))
+      ("New document" (new-document))
+      ("New window" (new-document*)))
+  ;;("Clone window" (clone-window))
+  )
 
 (menu-bind load-menu
-  ("Load" (open-buffer))
+  ("Load" (open-document))
   ("Revert" (revert-buffer))
-  ("Load in new window" (choose-file load-buffer-in-new-window "Load file" ""))
+  (if (not (window-per-buffer?))
+      ("Load in new window" (open-document*)))
   ---
   (link import-top-menu)
   (if (nnull? (recent-file-list 1))
       ---
       (link recent-file-menu)))
+
+(menu-bind export-as-image-menu
+  ;; FIXME: no warning on overwrite!
+  (for (fm (image-formats))
+    ((eval (upcase-first fm))
+     (choose-file export-selection-as-graphics
+                  "Export selection as image" fm))))
 
 (menu-bind save-menu
   ("Save" (save-buffer))
@@ -133,29 +180,56 @@
   (link export-top-menu)
   ---
   ((eval '(concat "Export as " "Pdf"))
-   (choose-file print-to-file "Save pdf file" "pdf"))
+   (choose-file wrapped-print-to-file "Save pdf file" "pdf"))
   ((eval '(concat "Export as " "PostScript"))
-   (choose-file print-to-file "Save postscript file" "postscript"))
+   (choose-file wrapped-print-to-file "Save postscript file" "postscript"))
   (when (selection-active-any?)
-    ("Export selection as image" ;; FIXME: no warning on overwrite!
-     (choose-file export-selection-as-graphics
-                  "Select export file with extension" ""))))
+    (=> "Export selection as image"
+        (link export-as-image-menu))))
 
-(menu-bind print-menu
-  ("Preview" (preview-buffer))
-  ---
-  (if (os-mingw?) ("Print" (print-buffer)))
-  (if (not (os-mingw?)) 
-     ("Print all" (print-buffer))
-     ("Print page selection" (interactive print-pages)))
-  ("Print all to file"
+(menu-bind print-menu-sub
+  (if (has-printing-cmd?)
+      ("Print buffer" (print-buffer))
+      ("Print page selection" (interactive print-pages)))
+  ("Print buffer to file"
    (choose-file print-to-file "Print all to file" "postscript"))
   ("Print page selection to file"
    (interactive choose-file-and-print-page-selection)))
 
+(menu-bind print-menu
+  ("Preview" (preview-buffer))
+  (if (use-print-dialog?)
+      (if (has-printing-cmd?) ("Print" (print-buffer)))
+      ("Print to file"
+       (choose-file print-to-file "Print all to file" "postscript")))
+  (if (not (use-print-dialog?))
+      (-> "Print" (link print-menu-sub)))
+  (if (use-menus?)
+      (-> "Page setup" (link page-setup-menu)))
+  (if (use-popups?)
+      ("Page setup" (open-page-setup))))
+
+(menu-bind print-menu-inline
+  ("Preview" (preview-buffer))
+  (if (use-print-dialog?)
+      (if (has-printing-cmd?) ("Print" (print-buffer)))
+      ("Print to file"
+       (choose-file print-to-file "Print all to file" "postscript")))
+  (if (not (use-print-dialog?))
+      ---
+      (link print-menu-sub)
+      ---)
+  (if (use-menus?)
+      (-> "Page setup" (link page-setup-menu)))
+  (if (use-popups?)
+      ("Page setup" (open-page-setup))))
+
 (menu-bind close-menu
-  ("Close document" (safely-kill-buffer))
-  ("Close window" (safely-kill-window))
+  (if (window-per-buffer?)
+      ("Close window" (close-document)))
+  (if (not (window-per-buffer?))
+      ("Close document" (close-document))
+      ("Close window" (close-document*)))
   ("Close TeXmacs" (safely-quit-TeXmacs)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -163,8 +237,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind file-menu
-  ("New" (new-buffer))
-  ("Load" (open-buffer))
+  ("New" (new-document))
+  ("Load" (open-document))
   ("Revert" (revert-buffer))
   (-> "Recent"
       (link recent-file-menu)
@@ -175,27 +249,24 @@
   ("Save" (save-buffer))
   ("Save as" (choose-file save-buffer-as "Save TeXmacs file" "texmacs"))
   ---
-   (if (experimental-qt-gui?)
-       ("Preview" (preview-buffer))
-       ("Print" (interactive-print-buffer)))
-  (if (not (experimental-qt-gui?))
-      (-> "Print" (link print-menu)))
-  (if (not (os-mingw?)) (-> "Page setup" (link page-setup-menu)))
+  (link print-menu)
+  ---
   (-> "Import"
       (link import-import-menu))
   (-> "Export"
       (link export-export-menu)
       ---
-      ("Pdf" (choose-file print-to-file "Save pdf file" "pdf"))
+      ("Pdf" (choose-file wrapped-print-to-file "Save pdf file" "pdf"))
       ("Postscript"
-       (choose-file print-to-file "Save postscript file" "postscript"))
+       (choose-file wrapped-print-to-file "Save postscript file" "postscript"))
       (when (selection-active-any?)
-        ("Export selection as image"
-         (choose-file ;; no warning on overwrite!
-          export-selection-as-graphics 
-          "Save image file" ""))))
+        (=> "Export selection as image"
+            (link export-as-image-menu))))
   ---
-  ("Close document" (safely-kill-buffer))
+  (if (window-per-buffer?)
+      ("Close window" (close-document)))
+  (if (not (window-per-buffer?))
+      ("Close document" (close-document)))
   ("Close TeXmacs" (safely-quit-TeXmacs)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -207,11 +278,40 @@
     ("Back" (cursor-history-backward)))
   (when (cursor-has-future?)
     ("Forward" (cursor-history-forward)))
+  ("Save position" (cursor-history-add (cursor-path)))
   ---
-  (link buffer-go-menu)
-  (if (nnull? (recent-unloaded-file-list 1))
+  (if (not (window-per-buffer?))
+      (link buffer-go-menu)
+      (if (nnull? (linked-file-list))
+          ---
+          (link linked-file-menu))
+      (if (nnull? (recent-unloaded-file-list 1))
+          ---
+          (link recent-unloaded-file-menu))
+      (if (nnull? (bookmarks-menu))
+          ---
+          (link bookmarks-menu)))
+  (if (window-per-buffer?)
+      (group "Windows")
+      (link buffer-windows-menu)
       ---
-      (link recent-unloaded-file-menu))
-  (if (nnull? (bookmarks-menu))
-      ---
-      (link bookmarks-menu)))
+      (group "Buffer in this window")
+      ("New" (new-document*))
+      ("Load" (open-document*))
+      (if (nnull? (buffer-invisible-list 25))
+          (-> "Hidden"
+              ---
+              (link buffer-invisible-menu)))
+      (if (nnull? (linked-file-list))
+          (-> "Linked"
+              ---
+              (link linked-file-menu)))
+      (if (nnull? (recent-unloaded-file-list 1))
+          (-> "Recent"
+              ---
+              (link recent-unloaded-file-menu)))
+      (if (nnull? (bookmarks-menu))
+          (-> "Bookmarks"
+              ---
+              (link bookmarks-menu)))
+      ("Close" (close-document*))))

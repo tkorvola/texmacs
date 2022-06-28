@@ -55,55 +55,46 @@
   (when (or (selection-active-any?)
 	    (and (in-graphics?)
 		 (graphics-selection-active?)))
-	("Copy" (clipboard-copy "primary"))
-	("Cut" (clipboard-cut "primary")))
-  ("Paste" (clipboard-paste "primary"))
+	("Copy" (kbd-copy))
+	("Cut" (kbd-cut)))
+  ("Paste" (kbd-paste))
   (if (detailed-menus?)
-      ("Clear" (clipboard-clear "primary")))
+      ("Clear" (kbd-cancel)))
   ---
-  (if (not (in-search-mode?))
-      ("Search" (search-start #t)))
-  (if (in-search-mode?)
-      ("Next match" (search-button-next)))
-  ("Replace" (interactive replace-start-forward))
+  ("Search" (interactive-search))
+  ("Replace" (interactive-replace))
   (if (not (in-math?))
-      ("Spell" (spell-start)))
+      ("Spell" (interactive-spell)))
   (if (in-math?)
       (=> "Correct" (link math-correct-menu)))
   (if (detailed-menus?)
       ---
       (when (selection-active-any?)
-	(-> "Copy to"
-	    (link clipboard-copy-export-menu)
-	    (if (qt-gui?) ("Image" (clipboard-copy-image "")))
-	    ---
-	    ("Primary" (clipboard-copy "primary"))
-	    ("Secondary" (clipboard-copy "secondary"))
-	    ("Ternary" (clipboard-copy "ternary"))
-	    ("Search" (clipboard-copy "search"))
-	    ("Replace" (clipboard-copy "replace"))
-	    ---
-	    ("Other" (interactive clipboard-copy)))
-	(-> "Cut to"
-	    (link clipboard-cut-export-menu)
-	    ---
-	    ("Primary" (clipboard-cut "primary"))
-	    ("Secondary" (clipboard-cut "secondary"))
-	    ("Ternary" (clipboard-cut "ternary"))
-	    ("Search" (clipboard-cut "search"))
-	    ("Replace" (clipboard-cut "replace"))
-	    ---
-	    ("Other" (interactive clipboard-cut))))
+        (-> "Copy to"
+            (link clipboard-copy-export-menu)
+            (if (qt-gui?) ("Image" (clipboard-copy-image "")))
+            ---
+            ("Primary" (clipboard-copy "primary"))
+            ("Secondary" (clipboard-copy "secondary"))
+            ("Ternary" (clipboard-copy "ternary"))
+            ---
+            ("Other" (interactive clipboard-copy)))
+        (-> "Cut to"
+            (link clipboard-cut-export-menu)
+            ---
+            ("Primary" (clipboard-cut "primary"))
+            ("Secondary" (clipboard-cut "secondary"))
+            ("Ternary" (clipboard-cut "ternary"))
+            ---
+            ("Other" (interactive clipboard-cut))))
       (-> "Paste from"
           (link clipboard-paste-import-menu)
-	  ---
-	  ("Primary" (clipboard-paste "primary"))
-	  ("Secondary" (clipboard-paste "secondary"))
-	  ("Ternary" (clipboard-paste "ternary"))
-	  ("Search" (clipboard-paste "search"))
-	  ("Replace" (clipboard-paste "replace"))
-	  ---
-	  ("Other" (interactive clipboard-paste))))
+          ---
+          ("Primary" (clipboard-paste "primary"))
+          ("Secondary" (clipboard-paste "secondary"))
+          ("Ternary" (clipboard-paste "ternary"))
+          ---
+          ("Other" (interactive clipboard-paste))))
   ---
   (if (use-menus?)
       (-> "Preferences"

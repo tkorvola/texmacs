@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.19>
+<TeXmacs|1.99.18>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing|old-dots|old-lengths>>
 
 <\body>
   <tmdoc-title|A short description of GNU <TeXmacs>>
@@ -21,15 +21,14 @@
   added to the editor using the <name|Scheme> extension language. A native
   spreadsheet and tools for collaborative authoring are planned for later.
 
-  <TeXmacs> runs on all major <name|Unix> platforms and <name|Windows>.
+  <TeXmacs> runs on GNU/<name|Linux>, <name|MacOS>, and <name|Windows>.
   Documents can be saved in <TeXmacs>, <name|Xml> or <name|Scheme> format and
-  printed as <name|Postscript> or <name|Pdf> files. Converters exist for
-  <TeX>/<LaTeX> and <name|Html>/<name|Mathml>.
+  printed as <name|Postscript> or <name|Pdf> files. Although <TeXmacs> is
+  <em|not> based on <TeX>/<LaTeX>, high quality converters exist for <LaTeX>.
+  Documents can also be exported to <name|Html>/<name|Mathml> for publication
+  on the web.
 
-  GNU <TeXmacs> is hosted by <hlink|INRIA|http://www.inria.fr>, Bâtiment
-  Allan Turing, Palaiseau, France.
-
-  <tmdoc-copyright|1998--2013|Joris van der Hoeven>
+  <tmdoc-copyright|1998\U2021|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -39,8 +38,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

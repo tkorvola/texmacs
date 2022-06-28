@@ -32,6 +32,7 @@
 #include "IDocumentContextExtender.h"
 #include "PageContentContext.h"
 #include "PDFFormXObject.h"
+#include "PDFTiledPattern.h"
 #include "PDFParser.h"
 #include "PDFObjectCast.h"
 #include "PDFDictionary.h"
@@ -47,6 +48,8 @@
 #include "IResourceWritingTask.h"
 #include "IFormEndWritingTask.h"
 #include "IPageEndWritingTask.h"
+#include "ITiledPatternEndWritingTask.h"
+#include "PDFPageInput.h"
 
 
 using namespace PDFHummus;
@@ -72,6 +75,13 @@ void DocumentContext::SetObjectsContext(ObjectsContext* inObjectsContext)
 #ifndef PDFHUMMUS_NO_TIFF
 	mTIFFImageHandler.SetOperationsContexts(this,mObjectsContext);
 #endif
+#ifndef PDFHUMMUS_NO_PNG
+	mPNGImageHandler.SetOperationsContexts(this, mObjectsContext);
+#endif
+}
+
+void DocumentContext::SetEmbedFonts(bool inEmbedFonts) {
+	mUsedFontsRepository.SetEmbedFonts(inEmbedFonts);
 }
 
 void DocumentContext::SetOutputFileInformation(OutputFile* inOutputFile)
@@ -145,6 +155,7 @@ void DocumentContext::WriteHeaderComment(EPDFVersion inPDFVersion)
 			mObjectsContext->WriteComment(scPDFVersion13);
 			break;
 		case ePDFVersion14:
+		case ePDFVersionUndefined:
 			mObjectsContext->WriteComment(scPDFVersion14);
 			break;
 		case ePDFVersion15:
@@ -182,15 +193,27 @@ EStatusCode	DocumentContext::FinalizeNewPDF()
 		if(status != 0)
 			break;
 
-		WritePagesTree();
+		// don't write page tree if no pages. this should allow
+		// customizations to use an alternative algorithm for pages writing
+		// just by avoiding using humusses
+		if(DocumentHasNewPages())
+			WritePagesTree();
 
-		status = WriteCatalogObjectOfNewPDF();
-		if(status != 0)
-			break;
+		// don't write catalog if reference already setup
+		// this would allow customization
+		// to completly overwrite hummus catalog writing
+		// by setting it beforehand
+		if (!mTrailerInformation.GetRoot().first) {
+			status = WriteCatalogObjectOfNewPDF();
+			if (status != 0)
+				break;
+		}
 
 
 		// write the info dictionary of the trailer, if has any valid entries
 		WriteInfoDictionary();
+		// write encryption dictionary, if encrypting
+		WriteEncryptionDictionary();
 
 		status = mObjectsContext->WriteXrefTable(xrefTablePosition);
 		if(status != 0)
@@ -295,9 +318,11 @@ EStatusCode DocumentContext::WriteTrailerDictionaryValues(DictionaryContext* inD
 			inDictionaryContext->WriteObjectReferenceValue(objectIDResult.second);
 		}
 
-		// write ID
+		// write ID [must be unencrypted, in encrypted documents]
+		mEncryptionHelper.PauseEncryption();
 
-		std::string id = GenerateMD5IDForFile();
+		if(mNewPDFID.empty()) // new pdf id is created prior to end in case of encryption
+			mNewPDFID = GenerateMD5IDForFile();
 		inDictionaryContext->WriteKey(scID);
 		mObjectsContext->StartArray();
         
@@ -305,10 +330,12 @@ EStatusCode DocumentContext::WriteTrailerDictionaryValues(DictionaryContext* inD
         if(mModifiedDocumentIDExists)
             mObjectsContext->WriteHexString(mModifiedDocumentID);
         else
-            mObjectsContext->WriteHexString(id);
-		mObjectsContext->WriteHexString(id);
+            mObjectsContext->WriteHexString(mNewPDFID);
+		mObjectsContext->WriteHexString(mNewPDFID);
 		mObjectsContext->EndArray();
 		mObjectsContext->EndLine();
+
+		mEncryptionHelper.ReleaseEncryption();
 
 	}while(false);
 	
@@ -405,21 +432,68 @@ void DocumentContext::WriteInfoDictionary()
 	
 }
 
+void DocumentContext::WriteEncryptionDictionary() {
+	if (!mEncryptionHelper.IsDocumentEncrypted())
+		return;
+
+	ObjectIDType encryptionDictionaryID = mObjectsContext->StartNewIndirectObject();
+	mEncryptionHelper.WriteEncryptionDictionary(mObjectsContext);
+	mObjectsContext->EndIndirectObject();
+
+	mTrailerInformation.SetEncrypt(encryptionDictionaryID);
+}
+
 CatalogInformation& DocumentContext::GetCatalogInformation()
 {
 	return mCatalogInformation;
 }
+
+void DocumentContext::SetupEncryption(const EncryptionOptions& inEncryptionOptions,EPDFVersion inPDFVersion)
+{
+	mObjectsContext->SetEncryptionHelper(&mEncryptionHelper);
+	if (inEncryptionOptions.ShouldEncrypt) {
+		mNewPDFID = GenerateMD5IDForFile();
+
+		mEncryptionHelper.Setup(
+			inEncryptionOptions.ShouldEncrypt,
+			((double)inPDFVersion) / 10.0,
+			inEncryptionOptions.UserPassword,
+			inEncryptionOptions.OwnerPassword,
+			inEncryptionOptions.UserProtectionOptionsFlag,
+			true,
+			mNewPDFID
+			);
+	}
+	else
+		mEncryptionHelper.SetupNoEncryption();
+}
+
+void DocumentContext::SetupEncryption(PDFParser* inModifiedFileParser) {
+	mObjectsContext->SetEncryptionHelper(&mEncryptionHelper);
+
+	if (inModifiedFileParser->IsEncrypted() && inModifiedFileParser->IsEncryptionSupported()) {
+		mEncryptionHelper.Setup(inModifiedFileParser->GetDecryptionHelper());
+	}
+	else
+		mEncryptionHelper.SetupNoEncryption();
+}
+
+bool DocumentContext::SupportsEncryption()
+{
+	return mEncryptionHelper.SupportsEncryption();
+}
+
 
 static const std::string scType = "Type";
 static const std::string scCatalog = "Catalog";
 static const std::string scPages = "Pages";
 EStatusCode DocumentContext::WriteCatalogObjectOfNewPDF()
 {
-    return WriteCatalogObject(mCatalogInformation.GetPageTreeRoot(mObjectsContext->GetInDirectObjectsRegistry())->GetID());
+    return WriteCatalogObject(DocumentHasNewPages() ? mCatalogInformation.GetPageTreeRoot(mObjectsContext->GetInDirectObjectsRegistry())->GetID(): ObjectReference());
     
 }
 
-EStatusCode DocumentContext::WriteCatalogObject(const ObjectReference& inPageTreeRootObjectReference)
+EStatusCode DocumentContext::WriteCatalogObject(const ObjectReference& inPageTreeRootObjectReference,IDocumentContextExtender* inModifiedFileCopyContext)
 {
 	EStatusCode status = PDFHummus::eSuccess;
 	ObjectIDType catalogID = mObjectsContext->StartNewIndirectObject();
@@ -430,8 +504,10 @@ EStatusCode DocumentContext::WriteCatalogObject(const ObjectReference& inPageTre
 	catalogContext->WriteKey(scType);
 	catalogContext->WriteNameValue(scCatalog);
 
-	catalogContext->WriteKey(scPages);
-	catalogContext->WriteObjectReferenceValue(inPageTreeRootObjectReference);
+	if (inPageTreeRootObjectReference.ObjectID != 0) {
+		catalogContext->WriteKey(scPages);
+		catalogContext->WriteObjectReferenceValue(inPageTreeRootObjectReference);
+	}
 
 	IDocumentContextExtenderSet::iterator it = mExtenders.begin();
 	for(; it != mExtenders.end() && PDFHummus::eSuccess == status; ++it)
@@ -440,7 +516,13 @@ EStatusCode DocumentContext::WriteCatalogObject(const ObjectReference& inPageTre
 		if(status != PDFHummus::eSuccess)
 			TRACE_LOG("DocumentContext::WriteCatalogObject, unexpected failure. extender declared failure when writing catalog.");
 	}
-
+	
+	if (inModifiedFileCopyContext){
+		status = inModifiedFileCopyContext->OnCatalogWrite(&mCatalogInformation,catalogContext,mObjectsContext,this);
+		if(status != PDFHummus::eSuccess)
+			TRACE_LOG("DocumentContext::WriteCatalogObject, unexpected failure. Copying extender declared failure when writing catalog.");
+	}
+	
 	mObjectsContext->EndDictionary(catalogContext);
 	mObjectsContext->EndIndirectObject();
 	return status;
@@ -543,6 +625,7 @@ int DocumentContext::WritePageTree(PageTree* inPageTreeToWrite)
 static const std::string scResources = "Resources";
 static const std::string scPage = "Page";
 static const std::string scMediaBox = "MediaBox";
+static const std::string scRotate = "Rotate";
 static const std::string scCropBox = "CropBox";
 static const std::string scBleedBox = "BleedBox";
 static const std::string scTrimBox = "TrimBox";
@@ -569,6 +652,13 @@ EStatusCodeAndObjectIDType DocumentContext::WritePage(PDFPage* inPage)
 	// Media Box
 	pageContext->WriteKey(scMediaBox);
 	pageContext->WriteRectangleValue(inPage->GetMediaBox());
+
+    // Rotate
+    if(inPage->GetRotate().first)
+    {
+        pageContext->WriteKey(scRotate);
+        pageContext->WriteIntegerValue(inPage->GetRotate().second);
+    }
 
     // Crop Box
     PDFRectangle cropBox;
@@ -711,11 +801,7 @@ std::string DocumentContext::GenerateMD5IDForFile()
 	// file location
 	md5.Accumulate(mOutputFilePath);
 
-	// current writing position (will serve as "file size")
-	IByteWriterWithPosition *outputStream = mObjectsContext->StartFreeContext();
-	mObjectsContext->EndFreeContext();
-
-	md5.Accumulate(BoxingBaseWithRW<LongFilePositionType>(outputStream->GetCurrentPosition()).ToString());
+	md5.Accumulate(BoxingBaseWithRW<LongFilePositionType>(mObjectsContext->GetCurrentPosition()).ToString());
 
 	// document information dictionary
 	InfoDictionary& infoDictionary = mTrailerInformation.GetInfo();
@@ -735,7 +821,7 @@ std::string DocumentContext::GenerateMD5IDForFile()
 	while(it.MoveNext())
 		md5.Accumulate(it.GetValue().ToString());
 
-	return md5.ToString();
+	return md5.ToStringAsString();
 }
 
 bool DocumentContext::HasContentContext(PDFPage* inPage)
@@ -747,7 +833,7 @@ PageContentContext* DocumentContext::StartPageContentContext(PDFPage* inPage)
 {
 	if(!inPage->GetAssociatedContentContext())
 	{
-		inPage->AssociateContentContext(new PageContentContext(inPage,mObjectsContext));
+		inPage->AssociateContentContext(new PageContentContext(this,inPage,mObjectsContext));
 	}
 	return inPage->GetAssociatedContentContext();
 }
@@ -765,13 +851,112 @@ EStatusCode DocumentContext::EndPageContentContext(PageContentContext* inPageCon
 	return status;
 }
 
+static const std::string scPattern = "Pattern";
+static const std::string scPatternType = "PatternType";
+static const std::string scPaintType = "PaintType";
+static const std::string scTilingType = "TilingType";
+static const std::string scXStep = "XStep";
+static const std::string scYStep = "YStep";
+static const std::string scBBox = "BBox";
+static const std::string scMatrix = "Matrix";
+
+
+PDFTiledPattern* DocumentContext::StartTiledPattern(
+	int inPaintType,
+	int inTilingType,
+	const PDFRectangle& inBoundingBox,
+	double inXStep,
+	double inYStep,
+	ObjectIDType inObjectID,
+	const double* inMatrix)
+{
+	PDFTiledPattern* aPatternObject = NULL;
+	do
+	{
+		mObjectsContext->StartNewIndirectObject(inObjectID);
+		DictionaryContext* context = mObjectsContext->StartDictionary();
+
+		// type
+		context->WriteKey(scType);
+		context->WriteNameValue(scPattern);
+
+		// pattern type
+		context->WriteKey(scPatternType);
+		context->WriteIntegerValue(1);
+
+		// paint type
+		context->WriteKey(scPaintType);
+		context->WriteIntegerValue(inPaintType);
+
+		// tiling type
+		context->WriteKey(scTilingType);
+		context->WriteIntegerValue(inTilingType);
+
+		// x step
+		context->WriteKey(scXStep);
+		context->WriteDoubleValue(inXStep);
+
+		// y step
+		context->WriteKey(scYStep);
+		context->WriteDoubleValue(inYStep);
+
+		// bbox
+		context->WriteKey(scBBox);
+		context->WriteRectangleValue(inBoundingBox);
+
+		// matrix
+		if (inMatrix && !IsIdentityMatrix(inMatrix))
+		{
+			context->WriteKey(scMatrix);
+			mObjectsContext->StartArray();
+			for (int i = 0; i<6; ++i)
+				mObjectsContext->WriteDouble(inMatrix[i]);
+			mObjectsContext->EndArray(eTokenSeparatorEndLine);
+		}
+
+		// Resource dict 
+		context->WriteKey(scResources);
+		// put a resources dictionary place holder
+		ObjectIDType resourcesDictionaryID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
+		context->WriteNewObjectReferenceValue(resourcesDictionaryID);
+
+		// Now start the stream and the form XObject state
+		aPatternObject = new PDFTiledPattern(this, inObjectID, mObjectsContext->StartPDFStream(context), resourcesDictionaryID);
+	} while (false);
+
+	return aPatternObject;
+
+
+}
+
+
+PDFTiledPattern* DocumentContext::StartTiledPattern(int inPaintType,
+	int inTilingType,
+	const PDFRectangle& inBoundingBox,
+	double inXStep,
+	double inYStep,
+	const double* inMatrix)
+{
+	ObjectIDType objectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
+	return StartTiledPattern(inPaintType,
+							 inTilingType,
+							 inBoundingBox,
+							 inXStep,
+							 inYStep,
+							 objectID, 
+							 inMatrix);
+
+}
+
 static const std::string scXObject = "XObject";
 static const std::string scSubType = "Subtype";
 static const std::string scForm = "Form";
-static const std::string scBBox = "BBox";
 static const std::string scFormType = "FormType";
-static const std::string scMatrix = "Matrix";
-PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBoundingBox,ObjectIDType inFormXObjectID,const double* inMatrix)
+static const std::string scGroup = "Group";
+static const std::string scS = "S";
+static const std::string scTransparency = "Transparency";
+
+PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBoundingBox,ObjectIDType inFormXObjectID,const double* inMatrix,const bool inUseTransparencyGroup)
 {
 	PDFFormXObject* aFormXObject = NULL;
 	do
@@ -804,6 +989,13 @@ PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBounding
 				mObjectsContext->WriteDouble(inMatrix[i]);
 			mObjectsContext->EndArray(eTokenSeparatorEndLine);
 		}
+        if (inUseTransparencyGroup) {
+          xobjectContext->WriteKey(scGroup);
+	  DictionaryContext* groupContext = mObjectsContext->StartDictionary();
+	  groupContext->WriteKey(scS);
+	  groupContext->WriteNameValue(scTransparency);
+	  mObjectsContext->EndDictionary(groupContext);
+        }
 
 		// Resource dict 
 		xobjectContext->WriteKey(scResources);	
@@ -826,17 +1018,17 @@ PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBounding
 			break;
 
 		// Now start the stream and the form XObject state
-		aFormXObject =  new PDFFormXObject(inFormXObjectID,mObjectsContext->StartPDFStream(xobjectContext),formXObjectResourcesDictionaryID);
+		aFormXObject =  new PDFFormXObject(this,inFormXObjectID,mObjectsContext->StartPDFStream(xobjectContext),formXObjectResourcesDictionaryID);
 	} while(false);
 
 	return aFormXObject;	
 }
 
 
-PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBoundingBox,const double* inMatrix)
+PDFFormXObject* DocumentContext::StartFormXObject(const PDFRectangle& inBoundingBox,const double* inMatrix,const bool inUseTransparencyGroup)
 {
 	ObjectIDType formXObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
-	return StartFormXObject(inBoundingBox,formXObjectID,inMatrix);
+	return StartFormXObject(inBoundingBox,formXObjectID,inMatrix,inUseTransparencyGroup);
 }
 
 EStatusCode DocumentContext::EndFormXObjectNoRelease(PDFFormXObject* inFormXObject)
@@ -868,11 +1060,49 @@ EStatusCode DocumentContext::EndFormXObjectNoRelease(PDFFormXObject* inFormXObje
 	return status;
 }
 
+EStatusCode DocumentContext::EndTiledPattern(PDFTiledPattern* inTiledPattern)
+{
+	mObjectsContext->EndPDFStream(inTiledPattern->GetContentStream());
+
+	// now write the resources dictionary, full of all the goodness that got accumulated over the stream write
+	mObjectsContext->StartNewIndirectObject(inTiledPattern->GetResourcesDictionaryObjectID());
+	WriteResourcesDictionary(inTiledPattern->GetResourcesDictionary());
+	mObjectsContext->EndIndirectObject();
+
+	// now write writing tasks
+	PDFTiledPatternToITiledPatternEndWritingTaskListMap::iterator it = mTiledPatternEndTasks.find(inTiledPattern);
+
+	EStatusCode status = eSuccess;
+	if (it != mTiledPatternEndTasks.end())
+	{
+		ITiledPatternEndWritingTaskList::iterator itTasks = it->second.begin();
+
+		for (; itTasks != it->second.end() && eSuccess == status; ++itTasks)
+			status = (*itTasks)->Write(inTiledPattern, mObjectsContext, this);
+
+		// one time, so delete
+		for (itTasks = it->second.begin(); itTasks != it->second.end(); ++itTasks)
+			delete (*itTasks);
+		mTiledPatternEndTasks.erase(it);
+	}
+
+	return status;
+}
+
+EStatusCode DocumentContext::EndTiledPatternAndRelease(PDFTiledPattern* inTiledPattern)
+{
+	EStatusCode status = EndTiledPattern(inTiledPattern);
+	delete inTiledPattern; 
+
+	return status;
+
+}
+
+
 EStatusCode DocumentContext::EndFormXObject(PDFFormXObject* inFormXObject)
 {
 	return EndFormXObjectNoRelease(inFormXObject);
 }
-
 
 EStatusCode DocumentContext::EndFormXObjectAndRelease(PDFFormXObject* inFormXObject)
 {
@@ -1052,12 +1282,24 @@ PDFFormXObject* DocumentContext::CreateFormXObjectFromJPGFile(const std::string&
 	return mJPEGImageHandler.CreateFormXObjectFromJPGFile(inJPGFilePath);
 }
 
+#ifndef PDFHUMMUS_NO_PNG
+PDFFormXObject* DocumentContext::CreateFormXObjectFromPNGStream(IByteReaderWithPosition* inPNGStream, ObjectIDType inFormXObjectId)
+{
+	return mPNGImageHandler.CreateFormXObjectFromPNGStream(inPNGStream, inFormXObjectId);
+}
+#endif
+
 JPEGImageHandler& DocumentContext::GetJPEGImageHandler()
 {
 	return mJPEGImageHandler;
 }
 
 #ifndef PDFHUMMUS_NO_TIFF
+TIFFImageHandler& DocumentContext::GetTIFFImageHandler()
+{
+	return mTIFFImageHandler;
+}
+
 PDFFormXObject* DocumentContext::CreateFormXObjectFromTIFFFile(	const std::string& inTIFFFilePath,
 																const TIFFUsageParameters& inTIFFUsageParameters)
 {
@@ -1117,29 +1359,34 @@ PDFUsedFont* DocumentContext::GetFontForFile(const std::string& inFontFilePath,c
 }
 
 EStatusCodeAndObjectIDTypeList DocumentContext::CreateFormXObjectsFromPDF(const std::string& inPDFFilePath,
+																			const PDFParsingOptions& inParsingOptions,
 																			const PDFPageRange& inPageRange,
 																			EPDFPageBox inPageBoxToUseAsFormBox,
 																			const double* inTransformationMatrix,
-																			const ObjectIDTypeList& inCopyAdditionalObjects)
+																			const ObjectIDTypeList& inCopyAdditionalObjects,
+																			const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFFilePath,inPageRange,inPageBoxToUseAsFormBox,inTransformationMatrix,inCopyAdditionalObjects);	
+	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFFilePath,inParsingOptions,inPageRange,inPageBoxToUseAsFormBox,inTransformationMatrix,inCopyAdditionalObjects,inPredefinedFormIDs);	
 
 }
 
 EStatusCodeAndObjectIDTypeList DocumentContext::CreateFormXObjectsFromPDF(const std::string& inPDFFilePath,
+																			const PDFParsingOptions& inParsingOptions,
 																			const PDFPageRange& inPageRange,
 																			const PDFRectangle& inCropBox,
 																			const double* inTransformationMatrix,
-																			const ObjectIDTypeList& inCopyAdditionalObjects)
+																			const ObjectIDTypeList& inCopyAdditionalObjects,
+																			const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFFilePath,inPageRange,inCropBox,inTransformationMatrix,inCopyAdditionalObjects);	
+	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFFilePath,inParsingOptions,inPageRange,inCropBox,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);	
 
 }
 EStatusCodeAndObjectIDTypeList DocumentContext::AppendPDFPagesFromPDF(const std::string& inPDFFilePath,
+																	const PDFParsingOptions& inParsingOptions,
 																	  const PDFPageRange& inPageRange,
 																	  const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	return mPDFDocumentHandler.AppendPDFPagesFromPDF(inPDFFilePath,inPageRange,inCopyAdditionalObjects);	
+	return mPDFDocumentHandler.AppendPDFPagesFromPDF(inPDFFilePath,inParsingOptions,inPageRange,inCopyAdditionalObjects);	
 }
 
 EStatusCode DocumentContext::WriteState(ObjectsContext* inStateWriter,ObjectIDType inObjectID)
@@ -1153,6 +1400,7 @@ EStatusCode DocumentContext::WriteState(ObjectsContext* inStateWriter,ObjectIDTy
 		ObjectIDType trailerInformationID = inStateWriter->GetInDirectObjectsRegistry().AllocateNewObjectID();
 		ObjectIDType catalogInformationID = inStateWriter->GetInDirectObjectsRegistry().AllocateNewObjectID();
 		ObjectIDType usedFontsRepositoryID = inStateWriter->GetInDirectObjectsRegistry().AllocateNewObjectID();
+		ObjectIDType encryptionHelperID = inStateWriter->GetInDirectObjectsRegistry().AllocateNewObjectID();
 
 		DictionaryContext* documentDictionary = inStateWriter->StartDictionary();
 
@@ -1167,7 +1415,11 @@ EStatusCode DocumentContext::WriteState(ObjectsContext* inStateWriter,ObjectIDTy
 
 		documentDictionary->WriteKey("mUsedFontsRepository");
 		documentDictionary->WriteNewObjectReferenceValue(usedFontsRepositoryID);
-        
+
+		documentDictionary->WriteKey("mEncryptionHelper");
+		documentDictionary->WriteNewObjectReferenceValue(encryptionHelperID);
+
+
         documentDictionary->WriteKey("mModifiedDocumentIDExists");
         documentDictionary->WriteBooleanValue(mModifiedDocumentIDExists);
         
@@ -1177,6 +1429,12 @@ EStatusCode DocumentContext::WriteState(ObjectsContext* inStateWriter,ObjectIDTy
             documentDictionary->WriteHexStringValue(mModifiedDocumentID);
         }
 
+		if (!mNewPDFID.empty())
+		{
+			documentDictionary->WriteKey("mNewPDFID");
+			documentDictionary->WriteHexStringValue(mNewPDFID);
+		}
+
 		inStateWriter->EndDictionary(documentDictionary);
 		inStateWriter->EndIndirectObject();
 
@@ -1185,6 +1443,10 @@ EStatusCode DocumentContext::WriteState(ObjectsContext* inStateWriter,ObjectIDTy
 		
 		status = mUsedFontsRepository.WriteState(inStateWriter,usedFontsRepositoryID);
 		if(status != PDFHummus::eSuccess)
+			break;
+
+		status = mEncryptionHelper.WriteState(inStateWriter, encryptionHelperID);
+		if (status != PDFHummus::eSuccess)
 			break;
 	}while(false);
 
@@ -1421,6 +1683,11 @@ EStatusCode DocumentContext::ReadState(PDFParser* inStateReader,ObjectIDType inO
         mModifiedDocumentID = modifiedDocumentExists->GetValue();
     }    
     
+	PDFObjectCastPtr<PDFHexString> newPDFID(documentState->QueryDirectObject("mNewPDFID"));
+
+	if (!!newPDFID)
+		mNewPDFID = newPDFID->GetValue();
+
 	PDFObjectCastPtr<PDFDictionary> trailerInformationState(inStateReader->QueryDictionaryObject(documentState.GetPtr(),"mTrailerInformation"));
 	ReadTrailerState(inStateReader,trailerInformationState.GetPtr());
 
@@ -1428,8 +1695,12 @@ EStatusCode DocumentContext::ReadState(PDFParser* inStateReader,ObjectIDType inO
 	ReadCatalogInformationState(inStateReader,catalogInformationState.GetPtr());
 
 	PDFObjectCastPtr<PDFIndirectObjectReference> usedFontsInformationStateID(documentState->QueryDirectObject("mUsedFontsRepository"));
+	EStatusCode status =  mUsedFontsRepository.ReadState(inStateReader, usedFontsInformationStateID->mObjectID);
+	if (status != eSuccess)
+		return status;
 
-	return mUsedFontsRepository.ReadState(inStateReader,usedFontsInformationStateID->mObjectID);
+	PDFObjectCastPtr<PDFIndirectObjectReference> encrytpionStateID(documentState->QueryDirectObject("mEncryptionHelper"));
+	return mEncryptionHelper.ReadState(inStateReader, encrytpionStateID->mObjectID);
 }
 
 void DocumentContext::ReadTrailerState(PDFParser* inStateReader,PDFDictionary* inTrailerState)
@@ -1461,6 +1732,7 @@ ObjectReference DocumentContext::GetReferenceFromState(PDFDictionary* inDictiona
 
 void DocumentContext::ReadTrailerInfoState(PDFParser* inStateReader,PDFDictionary* inTrailerInfoState)
 {
+	(void) inStateReader;
 	PDFObjectCastPtr<PDFLiteralString> titleState(inTrailerInfoState->QueryDirectObject("Title"));
 	mTrailerInformation.GetInfo().Title = titleState->GetValue();
 
@@ -1601,11 +1873,11 @@ void DocumentContext::ReadPageTreeState(PDFParser* inStateReader,PDFDictionary* 
 	}
 }
 
-PDFDocumentCopyingContext* DocumentContext::CreatePDFCopyingContext(const std::string& inFilePath)
+PDFDocumentCopyingContext* DocumentContext::CreatePDFCopyingContext(const std::string& inFilePath, const PDFParsingOptions& inOptions)
 {
 	PDFDocumentCopyingContext* context = new PDFDocumentCopyingContext();
 
-	if(context->Start(inFilePath,this,mObjectsContext,mParserExtender) != PDFHummus::eSuccess)
+	if(context->Start(inFilePath,this,mObjectsContext,inOptions,mParserExtender) != PDFHummus::eSuccess)
 	{
 		delete context;
 		return NULL;
@@ -1633,7 +1905,6 @@ static const std::string scW = "W";
 static const std::string scA = "A";
 static const std::string scBS = "BS";
 static const std::string scAction = "Action";
-static const std::string scS = "S";
 static const std::string scURI = "URI";
 EStatusCodeAndObjectIDType DocumentContext::WriteAnnotationAndLinkForURL(const std::string& inURL,const PDFRectangle& inLinkClickArea)
 {
@@ -1708,14 +1979,21 @@ void DocumentContext::RegisterAnnotationReferenceForNextPageWrite(ObjectIDType i
 	mAnnotations.insert(inAnnotationReference);
 }
 
+ObjectIDTypeSet& DocumentContext::GetAnnotations()
+{
+	return mAnnotations;
+}
+
 EStatusCode DocumentContext::MergePDFPagesToPage(PDFPage* inPage,
 								const std::string& inPDFFilePath,
+								const PDFParsingOptions& inParsingOptions,
 								const PDFPageRange& inPageRange,
 								const ObjectIDTypeList& inCopyAdditionalObjects)
 {
 	return mPDFDocumentHandler.MergePDFPagesToPage(inPage,
 												   inPDFFilePath,
-												   inPageRange,
+													inParsingOptions,
+													inPageRange,
 												   inCopyAdditionalObjects);
 }
 
@@ -1741,43 +2019,49 @@ PDFFormXObject* DocumentContext::CreateFormXObjectFromJPGStream(IByteReaderWithP
 }
 
 EStatusCodeAndObjectIDTypeList DocumentContext::CreateFormXObjectsFromPDF(IByteReaderWithPosition* inPDFStream,
+																	const PDFParsingOptions& inParsingOptions,
 																	const PDFPageRange& inPageRange,
 																	EPDFPageBox inPageBoxToUseAsFormBox,
 																	const double* inTransformationMatrix,
-																	const ObjectIDTypeList& inCopyAdditionalObjects)
+																	const ObjectIDTypeList& inCopyAdditionalObjects,
+																	const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFStream,inPageRange,inPageBoxToUseAsFormBox,inTransformationMatrix,inCopyAdditionalObjects);
+	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFStream, inParsingOptions,inPageRange,inPageBoxToUseAsFormBox,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList DocumentContext::CreateFormXObjectsFromPDF(IByteReaderWithPosition* inPDFStream,
+																	const PDFParsingOptions& inParsingOptions,
 																	const PDFPageRange& inPageRange,
 																	const PDFRectangle& inCropBox,
 																	const double* inTransformationMatrix,
-																	const ObjectIDTypeList& inCopyAdditionalObjects)
+																	const ObjectIDTypeList& inCopyAdditionalObjects,
+																	const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFStream,inPageRange,inCropBox,inTransformationMatrix,inCopyAdditionalObjects);
+	return mPDFDocumentHandler.CreateFormXObjectsFromPDF(inPDFStream,inParsingOptions,inPageRange,inCropBox,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList DocumentContext::AppendPDFPagesFromPDF(IByteReaderWithPosition* inPDFStream,
+																const PDFParsingOptions& inParsingOptions,
 																const PDFPageRange& inPageRange,
 																const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	return mPDFDocumentHandler.AppendPDFPagesFromPDF(inPDFStream,inPageRange,inCopyAdditionalObjects);
+	return mPDFDocumentHandler.AppendPDFPagesFromPDF(inPDFStream,inParsingOptions,inPageRange,inCopyAdditionalObjects);
 }
 
 EStatusCode DocumentContext::MergePDFPagesToPage(	PDFPage* inPage,
 											IByteReaderWithPosition* inPDFStream,
-											const PDFPageRange& inPageRange,
+										const PDFParsingOptions& inParsingOptions,
+										const PDFPageRange& inPageRange,
 											const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	return mPDFDocumentHandler.MergePDFPagesToPage(inPage,inPDFStream,inPageRange,inCopyAdditionalObjects);
+	return mPDFDocumentHandler.MergePDFPagesToPage(inPage,inPDFStream, inParsingOptions,inPageRange,inCopyAdditionalObjects);
 }
 
-PDFDocumentCopyingContext* DocumentContext::CreatePDFCopyingContext(IByteReaderWithPosition* inPDFStream)
+PDFDocumentCopyingContext* DocumentContext::CreatePDFCopyingContext(IByteReaderWithPosition* inPDFStream, const PDFParsingOptions& inOptions)
 {
 	PDFDocumentCopyingContext* context = new PDFDocumentCopyingContext();
 
-	if(context->Start(inPDFStream,this,mObjectsContext,mParserExtender) != PDFHummus::eSuccess)
+	if(context->Start(inPDFStream,this,mObjectsContext, inOptions,mParserExtender) != PDFHummus::eSuccess)
 	{
 		delete context;
 		return NULL;
@@ -1839,6 +2123,17 @@ void DocumentContext::Cleanup()
     }
     mPageEndTasks.clear();
 
+
+	PDFTiledPatternToITiledPatternEndWritingTaskListMap::iterator itPatternEnd = mTiledPatternEndTasks.begin();
+
+	for (; itPatternEnd != mTiledPatternEndTasks.end(); ++itPatternEnd)
+	{
+		ITiledPatternEndWritingTaskList::iterator itTiledPatternEndWritingTasks = itPatternEnd->second.begin();
+		for (; itTiledPatternEndWritingTasks != itPatternEnd->second.end(); ++itTiledPatternEndWritingTasks)
+			delete *itTiledPatternEndWritingTasks;
+
+	}
+	mTiledPatternEndTasks.clear();
 }
 
 void DocumentContext::SetParserExtender(IPDFParserExtender* inParserExtender)
@@ -1889,11 +2184,18 @@ EStatusCode DocumentContext::SetupModifiedFile(PDFParser* inModifiedFileParser)
     return eSuccess;
 }
 
-class VersionUpdate : public DocumentContextExtenderAdapter
+class ModifiedDocCatalogWriterExtension : public DocumentContextExtenderAdapter
 {
 public:
-    VersionUpdate(EPDFVersion inPDFVersion){mPDFVersion = inPDFVersion;}
-    virtual ~VersionUpdate(){}
+	ModifiedDocCatalogWriterExtension(
+		PDFDocumentCopyingContext* inCopyingContext,
+		bool inRequiredVersionUpdate,
+		EPDFVersion inPDFVersion){
+		mModifiedDocumentCopyingContext = inCopyingContext;
+		mRequiresVersionUpdate = inRequiredVersionUpdate;
+		mPDFVersion = inPDFVersion;
+	}
+    virtual ~ModifiedDocCatalogWriterExtension(){}
     
     // IDocumentContextExtender implementation
 	virtual PDFHummus::EStatusCode OnCatalogWrite(
@@ -1902,20 +2204,49 @@ public:
             ObjectsContext* inPDFWriterObjectContext,
             PDFHummus::DocumentContext* inDocumentContext)
     {
-        inCatalogDictionaryContext->WriteKey("Version");
-        
-        // need to write as /1.4 (name, of float value)
-        inCatalogDictionaryContext->WriteNameValue(Double(((double)mPDFVersion)/10).ToString());
+      (void) inCatalogInformation;
+      (void) inPDFWriterObjectContext;
+      (void) inDocumentContext;
+
+		// update version
+		if (mRequiresVersionUpdate) {
+			inCatalogDictionaryContext->WriteKey("Version");
+
+			// need to write as /1.4 (name, of float value)
+			inCatalogDictionaryContext->WriteNameValue(Double(((double)mPDFVersion) / 10).ToString());
+		}
+
+		// now write all info that's not overriden by this implementation
+		PDFParser* modifiedDocumentParser = mModifiedDocumentCopyingContext->GetSourceDocumentParser();
+		PDFObjectCastPtr<PDFDictionary> catalogDict(modifiedDocumentParser->QueryDictionaryObject(modifiedDocumentParser->GetTrailer(),"Root"));
+		MapIterator<PDFNameToPDFObjectMap>  catalogDictIt = catalogDict->GetIterator();
+
+		if (!catalogDict) {
+			// no catalog. not cool but possible. call quits
+			return eSuccess;
+		}
+
+		// copy all elements that were not already written. in other words - overriden
+		while (catalogDictIt.MoveNext())
+		{
+			if (!inCatalogDictionaryContext->HasKey(catalogDictIt.GetKey()->GetValue()))
+			{
+				inCatalogDictionaryContext->WriteKey(catalogDictIt.GetKey()->GetValue());
+				mModifiedDocumentCopyingContext->CopyDirectObjectAsIs(catalogDictIt.GetValue());
+			}
+		}
+
         
         return eSuccess;
     }    
     
 private:
-    
+	PDFDocumentCopyingContext* mModifiedDocumentCopyingContext;
+	bool mRequiresVersionUpdate;
     EPDFVersion mPDFVersion;
 };
 
-EStatusCode	DocumentContext::FinalizeModifiedPDF(PDFParser* inModifiedFileParser,EPDFVersion inModifiedPDFVersion)
+EStatusCode	DocumentContext::FinalizeModifiedPDF(PDFParser* inModifiedFileParser, EPDFVersion inModifiedPDFVersion)
 {
 	EStatusCode status;
 	LongFilePositionType xrefTablePosition;
@@ -1971,24 +2302,20 @@ EStatusCode	DocumentContext::FinalizeModifiedPDF(PDFParser* inModifiedFileParser
         
         if(hasNewPageTreeRoot || requiresVersionUpdate || DoExtendersRequireCatalogUpdate(inModifiedFileParser))
         {
-            VersionUpdate* versionUpdate = NULL;
-            if(requiresVersionUpdate)
-            {
-                versionUpdate = new VersionUpdate(inModifiedPDFVersion);
-                AddDocumentContextExtender(versionUpdate);
-            }
-            status = WriteCatalogObject(finalPageRoot);
-            if(requiresVersionUpdate)
-            {
-                RemoveDocumentContextExtender(versionUpdate);
-                delete versionUpdate;
-            }
-            if(status != 0)
+			// use an extender to copy original catalog elements and update version if required
+			PDFDocumentCopyingContext* copyingContext = CreatePDFCopyingContext(inModifiedFileParser);
+			ModifiedDocCatalogWriterExtension catalogUpdate(copyingContext,requiresVersionUpdate,inModifiedPDFVersion);
+            status = WriteCatalogObject(finalPageRoot,&catalogUpdate);
+			delete copyingContext;
+            if(status != eSuccess)
                 break;
         }
                 
  		// write the info dictionary of the trailer, if has any valid entries
 		WriteInfoDictionary();
+
+		// write encryption dictionary, if encrypting
+		CopyEncryptionDictionary(inModifiedFileParser);
         
         if(RequiresXrefStream(inModifiedFileParser))
         {
@@ -2043,9 +2370,15 @@ ObjectReference DocumentContext::GetOriginalDocumentPageTreeRoot(PDFParser* inMo
 			break;
 		}
         
-        rootObject.GenerationNumber = pagesReference->mVersion;
-        rootObject.ObjectID = pagesReference->mObjectID;
-                
+		// check if the pages tree is not deleted. this should allow users
+		// to override the page tree
+		GetObjectWriteInformationResult objectRegistryData = mObjectsContext->GetInDirectObjectsRegistry().GetObjectWriteInformation(pagesReference->mObjectID);
+		if (objectRegistryData.first && objectRegistryData.second.mObjectReferenceType == ObjectWriteInformation::Used)
+		{
+			rootObject.GenerationNumber = pagesReference->mVersion;
+			rootObject.ObjectID = pagesReference->mObjectID;
+		}
+
 	}while(false);
     
 	return rootObject;    
@@ -2116,7 +2449,7 @@ ObjectIDType DocumentContext::WriteCombinedPageTree(PDFParser* inModifiedFilePar
     MapIterator<PDFNameToPDFObjectMap>  pageTreeIt = originalTreeRootObject->GetIterator();
     PDFDocumentCopyingContext aCopyingContext;
     
-    EStatusCode status = aCopyingContext.Start(inModifiedFileParser,this,mObjectsContext,NULL);
+    EStatusCode status = aCopyingContext.Start(inModifiedFileParser,this,mObjectsContext);
     
     do {
         
@@ -2197,6 +2530,34 @@ bool DocumentContext::DoExtendersRequireCatalogUpdate(PDFParser* inModifiedFileP
     return isUpdateRequired;
 }
 
+void DocumentContext::CopyEncryptionDictionary(PDFParser* inModifiedFileParser) 
+{
+	// Reuse original encryption dict for new modified trailer. for sake of simplicity (with trailer using ref for encrypt), make it indirect if not already
+	RefCountPtr<PDFObject> encrypt(inModifiedFileParser->GetTrailer()->QueryDirectObject("Encrypt"));
+	if (encrypt.GetPtr() == NULL)
+		return;
+
+	if (encrypt->GetType() == PDFObject::ePDFObjectIndirectObjectReference)
+	{
+		// just set the reference to the object
+		mTrailerInformation.SetEncrypt(((PDFIndirectObjectReference*)encrypt.GetPtr())->mObjectID);
+	}
+	else
+	{
+		// copy to indirect object and set refrence
+		mEncryptionHelper.PauseEncryption();
+		ObjectIDType encryptionDictionaryID = mObjectsContext->StartNewIndirectObject();
+		// copying context, write as is
+		PDFDocumentCopyingContext* copyingContext = CreatePDFCopyingContext(inModifiedFileParser);
+		copyingContext->CopyDirectObjectAsIs(encrypt.GetPtr());
+		delete copyingContext;
+		mObjectsContext->EndIndirectObject();
+		mEncryptionHelper.ReleaseEncryption();
+
+		mTrailerInformation.SetEncrypt(encryptionDictionaryID);
+	}
+}
+
 bool DocumentContext::RequiresXrefStream(PDFParser* inModifiedFileParser)
 {
     // modification requires xref stream if the original document uses one...so just ask trailer
@@ -2219,17 +2580,16 @@ EStatusCode DocumentContext::WriteXrefStream(LongFilePositionType& outXrefPositi
     
     do 
     {
+		mEncryptionHelper.PauseEncryption(); // don't encrypt while writing xref stream
         // get the position by accessing the free context of the underlying objects stream
  
         // an Xref stream is a beast that is both trailer and the xref
         // start the xref with a dictionary detailing the trailer information, then move to the
         // xref table aspects, with the lower level objects context.
         
-        outXrefPosition = mObjectsContext->StartFreeContext()->GetCurrentPosition();
+        outXrefPosition = mObjectsContext->GetCurrentPosition();
         mObjectsContext->StartNewIndirectObject();
  
-        mObjectsContext->EndFreeContext();
-       
         DictionaryContext* xrefDictionary = mObjectsContext->StartDictionary();
         
         xrefDictionary->WriteKey("Type");
@@ -2241,6 +2601,8 @@ EStatusCode DocumentContext::WriteXrefStream(LongFilePositionType& outXrefPositi
 
         // k. now for the xref table itself
         status = mObjectsContext->WriteXrefStream(xrefDictionary);
+
+		mEncryptionHelper.ReleaseEncryption();
         
     } 
     while (false);
@@ -2252,7 +2614,7 @@ PDFDocumentCopyingContext* DocumentContext::CreatePDFCopyingContext(PDFParser* i
 {
 	PDFDocumentCopyingContext* context = new PDFDocumentCopyingContext();
     
-	if(context->Start(inPDFParser,this,mObjectsContext,mParserExtender) != PDFHummus::eSuccess)
+	if(context->Start(inPDFParser,this,mObjectsContext) != PDFHummus::eSuccess)
 	{
 		delete context;
 		return NULL;
@@ -2267,6 +2629,13 @@ std::string DocumentContext::AddExtendedResourceMapping(PDFPage* inPage,
                                   IResourceWritingTask* inWritingTask)
 {
     return AddExtendedResourceMapping(&inPage->GetResourcesDictionary(),inResourceCategoryName,inWritingTask);
+}
+
+std::string DocumentContext::AddExtendedResourceMapping(PDFTiledPattern* inPattern,
+	const std::string& inResourceCategoryName,
+	IResourceWritingTask* inWritingTask)
+{
+	return AddExtendedResourceMapping(&inPattern->GetResourcesDictionary(), inResourceCategoryName, inWritingTask);
 }
 
 std::string DocumentContext::AddExtendedResourceMapping(ResourcesDictionary* inResourceDictionary,
@@ -2342,4 +2711,317 @@ void DocumentContext::RegisterPageEndWritingTask(PDFPage* inPage,IPageEndWriting
     }
     
     it->second.push_back(inWritingTask);
+}
+
+void DocumentContext::RegisterTiledPatternEndWritingTask(PDFTiledPattern* inPattern, ITiledPatternEndWritingTask* inWritingTask)
+{
+	PDFTiledPatternToITiledPatternEndWritingTaskListMap::iterator it =
+		mTiledPatternEndTasks.find(inPattern);
+
+	if (it == mTiledPatternEndTasks.end())
+	{
+		it = mTiledPatternEndTasks.insert(PDFTiledPatternToITiledPatternEndWritingTaskListMap::value_type(inPattern, ITiledPatternEndWritingTaskList())).first;
+	}
+
+	it->second.push_back(inWritingTask);
+}
+
+DoubleAndDoublePair DocumentContext::GetImageDimensions(
+	const std::string& inImageFile,
+	unsigned long inImageIndex,
+	const PDFParsingOptions& inOptions)
+{
+    HummusImageInformation& imageInformation = GetImageInformationStructFor(inImageFile,inImageIndex);
+
+	if(imageInformation.imageHeight == -1 || imageInformation.imageWidth == -1)
+	{
+
+		double imageWidth = 0.0;
+		double imageHeight = 0.0;
+    
+		EHummusImageType imageType = GetImageType(inImageFile,inImageIndex);
+        
+		switch(imageType)
+		{
+			case ePDF:
+			{
+				// get the dimensions via the PDF parser. will use the media rectangle to draw image
+				PDFParser pdfParser;
+                
+				InputFile file;
+				if(file.OpenFile(inImageFile) != eSuccess)
+					break;
+				if(pdfParser.StartPDFParsing(file.GetInputStream(), inOptions) != eSuccess)
+					break;
+                
+				PDFPageInput helper(&pdfParser,pdfParser.ParsePage(inImageIndex));
+                
+				imageWidth = helper.GetMediaBox().UpperRightX - helper.GetMediaBox().LowerLeftX;
+				imageHeight = helper.GetMediaBox().UpperRightY - helper.GetMediaBox().LowerLeftY;
+                
+				break;
+			}
+			case eJPG:
+			{
+				BoolAndJPEGImageInformation jpgImageInformation = GetJPEGImageHandler().RetrieveImageInformation(inImageFile);
+				if(!jpgImageInformation.first)
+					break;
+                
+				DoubleAndDoublePair dimensions = GetJPEGImageHandler().GetImageDimensions(jpgImageInformation.second);
+                
+				imageWidth = dimensions.first;
+				imageHeight = dimensions.second;
+				break;
+			}
+#ifndef PDFHUMMUS_NO_TIFF
+			case eTIFF:
+			{
+				TIFFImageHandler hummusTiffHandler;
+                
+				InputFile file;
+				if(file.OpenFile(inImageFile) != eSuccess)
+				{
+					break;
+				}
+                
+				DoubleAndDoublePair dimensions = hummusTiffHandler.ReadImageDimensions(file.GetInputStream(),inImageIndex);
+
+				imageWidth = dimensions.first;
+				imageHeight = dimensions.second;
+				break;
+			}
+#endif
+#ifndef PDFHUMMUS_NO_PNG
+			case ePNG:
+			{
+				PNGImageHandler hummusPngHandler;
+
+				InputFile file;
+				if (file.OpenFile(inImageFile) != eSuccess)
+				{
+					break;
+				}
+
+				DoubleAndDoublePair dimensions = hummusPngHandler.ReadImageDimensions(file.GetInputStream());
+
+				imageWidth = dimensions.first;
+				imageHeight = dimensions.second;
+				break;
+			}
+#endif
+			default:
+			{
+				// just avoding uninteresting compiler warnings. meaning...if you can't get the image type or unsupported, do nothing
+			}
+		}
+
+		imageInformation.imageHeight = imageHeight;
+		imageInformation.imageWidth = imageWidth;
+	}
+    
+    return DoubleAndDoublePair(imageInformation.imageWidth,imageInformation.imageHeight);
+}
+
+static const Byte scPDFMagic[] = {0x25,0x50,0x44,0x46};
+static const Byte scMagicJPG[] = {0xFF,0xD8};
+static const Byte scMagicTIFFBigEndianTiff[] = {0x4D,0x4D,0x00,0x2A};
+static const Byte scMagicTIFFBigEndianBigTiff[] = {0x4D,0x4D,0x00,0x2B};
+static const Byte scMagicTIFFLittleEndianTiff[] = {0x49,0x49,0x2A,0x00};
+static const Byte scMagicTIFFLittleEndianBigTiff[] = {0x49,0x49,0x2B,0x00};
+static const Byte scMagicPng[] = { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
+
+
+PDFHummus::EHummusImageType DocumentContext::GetImageType(const std::string& inImageFile,unsigned long inImageIndex)
+{
+
+    HummusImageInformation& imageInformation = GetImageInformationStructFor(inImageFile,inImageIndex);
+
+	if(imageInformation.imageType == eUndefined)
+	{
+
+		// The types of images that are discovered here are those familiar to Hummus - JPG, TIFF and PDF
+		// PDF is recognized by starting with "%PDF"
+		// JPG will start with "0xff,0xd8"
+		// TIFF will start with "0x49,0x49" (little endian) or "0x4D,0x4D" (big endian)
+		// then either 42 or 43 (tiff or big tiff respectively) written in 2 bytes, as either big or little endian
+		// PNG will start with 89 50 4e 47 0d 0a 1a 0a
+        
+		// so just read the first 8 bytes and it should be enough to recognize a known format
+        
+		Byte magic[8];
+		unsigned long readLength = 8;
+		InputFile inputFile;
+		PDFHummus::EHummusImageType imageType;
+		if(inputFile.OpenFile(inImageFile) == eSuccess)
+		{
+			inputFile.GetInputStream()->Read(magic,readLength);
+        
+			if(readLength >= 4 && memcmp(scPDFMagic,magic,4) == 0)
+				imageType =  PDFHummus::ePDF;
+			else if(readLength >= 2 && memcmp(scMagicJPG,magic,2) == 0)
+				imageType = PDFHummus::eJPG;
+			else if(readLength >= 4 && memcmp(scMagicTIFFBigEndianTiff,magic,4) == 0)
+				imageType = PDFHummus::eTIFF;
+			else if(readLength >= 4 && memcmp(scMagicTIFFBigEndianBigTiff,magic,4) == 0)
+				imageType = PDFHummus::eTIFF;
+			else if(readLength >= 4 && memcmp(scMagicTIFFLittleEndianTiff,magic,4) == 0)
+				imageType = PDFHummus::eTIFF;
+			else if(readLength >= 4 && memcmp(scMagicTIFFLittleEndianBigTiff,magic,4) == 0)
+				imageType = PDFHummus::eTIFF;
+			else if (readLength >= 8 && memcmp(scMagicPng, magic, 8) == 0)
+				imageType = PDFHummus::ePNG;
+			else
+				imageType = PDFHummus::eUndefined;
+		}
+		else
+			imageType = PDFHummus::eUndefined;
+
+		imageInformation.imageType = imageType;
+	}
+    
+    return imageInformation.imageType;
+}
+
+unsigned long DocumentContext::GetImagePagesCount(
+	const std::string& inImageFile,
+	const PDFParsingOptions& inOptions)
+{
+	unsigned long result = 0;
+
+	EHummusImageType imageType = GetImageType(inImageFile,0);
+
+	switch (imageType)
+	{
+		case ePDF:
+		{
+			// get the dimensions via the PDF parser. will use the media rectangle to draw image
+			PDFParser pdfParser;
+
+			InputFile file;
+			if (file.OpenFile(inImageFile) != eSuccess)
+				break;
+			if (pdfParser.StartPDFParsing(file.GetInputStream(), inOptions) != eSuccess)
+				break;
+
+			result = pdfParser.GetPagesCount();
+			break;
+		}
+#ifndef PDFHUMMUS_NO_PNG
+		case ePNG:
+#endif
+		case eJPG:
+		{
+			result = 1;
+		}
+#ifndef PDFHUMMUS_NO_TIFF
+		case eTIFF:
+		{
+			TIFFImageHandler hummusTiffHandler;
+
+			InputFile file;
+			if (file.OpenFile(inImageFile) != eSuccess)
+				break;
+
+			result = hummusTiffHandler.ReadImagePageCount(file.GetInputStream());
+			break;
+		}
+#endif
+		default:
+		{
+				   // just avoding uninteresting compiler warnings. meaning...if you can't get the image type or unsupported, do nothing
+		}
+	}
+
+	return result;
+
+}
+
+EStatusCode DocumentContext::WriteFormForImage(
+	const std::string& inImagePath,
+	unsigned long inImageIndex,
+	ObjectIDType inObjectID,
+	const PDFParsingOptions& inParsingOptions)
+{
+    EStatusCode status = eFailure;
+    EHummusImageType imageType = GetImageType(inImagePath,inImageIndex);
+        
+    switch(imageType)
+    {
+        case ePDF:
+        {
+			PDFPageRange singlePageRange;
+			singlePageRange.mType = PDFPageRange::eRangeTypeSpecific;
+			singlePageRange.mSpecificRanges.push_back(ULongAndULong(inImageIndex, inImageIndex));
+
+			status = CreateFormXObjectsFromPDF(inImagePath, inParsingOptions, singlePageRange, ePDFPageBoxMediaBox, NULL, ObjectIDTypeList(), ObjectIDTypeList(1, inObjectID)).first;
+            break;
+        }
+        case eJPG:
+        {
+            PDFFormXObject* form = CreateFormXObjectFromJPGFile(inImagePath,inObjectID);
+            status = (form ? eSuccess:eFailure);
+            delete form;
+            break;
+        }
+#ifndef PDFHUMMUS_NO_TIFF
+		case eTIFF:
+        {
+            TIFFUsageParameters params;
+            params.PageIndex = (unsigned int)inImageIndex;
+            
+            PDFFormXObject* form = CreateFormXObjectFromTIFFFile(inImagePath,inObjectID,params);
+            status = (form ? eSuccess:eFailure);
+            delete form;
+            break;
+        }
+#endif
+#ifndef PDFHUMMUS_NO_PNG
+		case ePNG:
+		{
+			InputFile inputFile;
+			if (inputFile.OpenFile(inImagePath) != eSuccess) {
+				break;
+			}
+			PDFFormXObject* form = CreateFormXObjectFromPNGStream(inputFile.GetInputStream(), inObjectID);
+			status = (form ? eSuccess : eFailure);
+			delete form;
+			break;
+		}
+
+		default:
+        {
+            status = eFailure;
+        }
+#endif
+	}
+    return status;
+}
+
+HummusImageInformation& DocumentContext::GetImageInformationStructFor(const std::string& inImageFile,unsigned long inImageIndex)
+{
+    StringAndULongPairToHummusImageInformationMap::iterator it = mImagesInformation.find(StringAndULongPair(inImageFile,inImageIndex));
+    
+    if(it == mImagesInformation.end())
+        it = mImagesInformation.insert(
+                        StringAndULongPairToHummusImageInformationMap::value_type(
+                                StringAndULongPair(inImageFile,inImageIndex),HummusImageInformation())).first;
+    
+    return it->second;
+}
+
+
+ObjectIDTypeAndBool DocumentContext::RegisterImageForDrawing(const std::string& inImageFile,unsigned long inImageIndex)
+{
+    HummusImageInformation& imageInformation = GetImageInformationStructFor(inImageFile,inImageIndex);
+    bool firstTime;
+    
+    if(imageInformation.writtenObjectID == 0)
+    {
+        imageInformation.writtenObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
+        firstTime = true;
+    }
+    else
+        firstTime = false;
+    
+    return ObjectIDTypeAndBool(imageInformation.writtenObjectID,firstTime);
 }

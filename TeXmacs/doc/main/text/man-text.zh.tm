@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.19>
+<TeXmacs|1.99.13>
 
-<style|<tuple|tmdoc|chinese>>
+<style|<tuple|tmdoc|chinese|old-spacing|old-dots>>
 
 <\body>
   <tmdoc-title|\<#64B0\>\<#5199\>\<#7B80\>\<#5355\>\<#7684\>\<#6587\>\<#6863\>>
@@ -16,14 +16,14 @@
 
     <branch|\<#73AF\>\<#5883\>|man-environments.zh.tm>
 
-    <branch|\<#5E03\>\<#5C40\>\<#95EE\>\<#9898\><em|>|man-layout.en.tm>
+    <branch|\<#5E03\>\<#5C40\>\<#95EE\>\<#9898\>|man-layout-issues.zh.tm>
 
     <branch|\<#5B57\>\<#4F53\>\<#9009\>\<#62E9\>\<#7CFB\>\<#7EDF\>|man-fonts.zh.tm>
 
     <branch|\<#7CBE\>\<#901A\>\<#952E\>\<#76D8\>|keyboard/man-keyboard.zh.tm>
   </traverse>
 
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998\U2020|Joris van der Hoeven|\<#6C88\>\<#8FBE\>>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -32,3 +32,6 @@
   Texts. A copy of the license is included in the section entitled "GNU Free
   Documentation License".>
 </body>
+
+<initial|<\collection>
+</collection>>

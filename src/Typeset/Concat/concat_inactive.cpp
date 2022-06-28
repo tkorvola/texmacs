@@ -19,7 +19,7 @@
 void
 concater_rep::typeset_blue (tree t, path ip) {
   tree old_mode= env->local_begin (MODE, "src");
-  tree old_col = env->local_begin (COLOR, "blue");
+  tree old_col = env->local_begin (COLOR, env->src_tag_color);
   tree old_fam = env->local_begin (FONT_FAMILY, "ss");
   typeset (t, ip);
   env->local_end (FONT_FAMILY, old_fam);
@@ -46,8 +46,8 @@ concater_rep::typeset_src_open (tree t, path ip, string extra) {
     if ((L(t) != INLINE_TAG) && (env->src_close == CLOSE_MINIMAL)) {
       typeset_blue (t[0], descend (ip, 0));
       if (N(t) > 1) {
-	penalty_min (0);
-	print (env->fn->spc);
+        penalty_min (0);
+        print (env->fn->spc);
       }
       return;
     }

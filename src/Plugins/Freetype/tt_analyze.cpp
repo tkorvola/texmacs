@@ -9,6 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "config.h"
 #include "tt_face.hpp"
 #include "font.hpp"
 #include "analyze.hpp"
@@ -68,6 +69,7 @@ sane_font (array<string> r, font_metric fnm, string family,
 
 void
 analyze_range (font fn, font_metric fnm, array<string>& r, string family) {
+  (void) fn;
   bool ec= starts (family, "ec") && ends (family, "10");
   string lfn= locase_all (family);
   if (starts (lfn, "lastresort") ||
@@ -532,6 +534,24 @@ characteristic_distance (array<string> a1, array<string> a2) {
 }
 
 /******************************************************************************
+* Nice accessors
+******************************************************************************/
+
+static double
+get_ratio (array<string> a, string prop) {
+  string ex = find_attribute_value (a, "ex");
+  string val= find_attribute_value (a, prop);
+  if (ex == "" || val == "" || as_double (ex) == 0.0) return 0.0;
+  return as_double (val) / as_double (ex);
+}
+
+double get_M_width (array<string> a) { return get_ratio (a, "em"); }
+double get_lo_pen_width  (array<string> a) { return get_ratio (a, "lvw"); }
+double get_lo_pen_height (array<string> a) { return get_ratio (a, "lhw"); }
+double get_up_pen_width  (array<string> a) { return get_ratio (a, "uvw"); }
+double get_up_pen_height (array<string> a) { return get_ratio (a, "uhw"); }
+
+/******************************************************************************
 * Master routine
 ******************************************************************************/
 
@@ -541,7 +561,7 @@ array<string>
 tt_analyze (string family) {
   array<string> r;
   font fn= tt_font (family, 10, 1200);
-  font_metric fnm= tt_font_metric (family, 10, 1200);
+  font_metric fnm= tt_font_metric (family, 10, 1200, 1200);
   //cout << "Analyzing " << family << "\n";
 
   get_glyph_fatal= false;
@@ -565,19 +585,14 @@ tt_analyze (string family) {
   return r;
 }
 
-double
-trace_distance (string v1, string v2, double m) {
-  return 0;
-}
+double trace_distance (string v1, string v2, double m) { return 0; }
+string find_attribute_value (array<string> a, string s) { return ""; }
+int characteristic_distance (array<string> a, array<string> s) { return 0; }
 
-string
-find_attribute_value (array<string> a, string s) {
-  return "";
-}
-
-int
-characteristic_distance (array<string> a, array<string> s) {
-  return 0;
-}
+double get_M_width (array<string> a) { return 0.0; }
+double get_lo_pen_width  (array<string> a) { return 0.0; }
+double get_lo_pen_height (array<string> a) { return 0.0; }
+double get_up_pen_width  (array<string> a) { return 0.0; }
+double get_up_pen_height (array<string> a) { return 0.0; }
 
 #endif // USE_FREETYPE

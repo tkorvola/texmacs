@@ -1,12 +1,14 @@
-<TeXmacs|1.0.6>
+<TeXmacs|1.99.9>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing>>
 
 <\body>
   <tmdoc-title|Internationalization of <TeXmacs>>
 
   <\description>
-    <item*|Chinese>Chu-Ching Huang and Zou-Hu.
+    <item*|Chinese>Chu-Ching Huang, Zou-Hu, Darcy Shen.
+
+    <item*|Croatian>Luka Marohni¢.
 
     <item*|Czech>David Rezac.
 
@@ -20,6 +22,8 @@
 
     <item*|German>Dietmar Jung, Hans Dembinski, Jan Ulrich Hasecke, Christoph
     Strobel, Joris van der Hoeven, Thomas Langen, Ralf Treinen.
+
+    <item*|Greek>Alkis Akritas.
 
     <item*|Hungarian>András Kadinger.
 
@@ -51,7 +55,7 @@
     <item*|Ukrainian>Volodymyr Lisivka.
   </description>
 
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998--2019|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -61,8 +65,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

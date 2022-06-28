@@ -396,38 +396,38 @@ upgrade_textual (tree t, path& mode_stack) {
     tree r (CONCAT);
     for (i=0; i<n; ) {
       if (t->label[i] == '<') {
-	int start= i;
-	for (i++; i<n; i++)
-	  if (t->label[i-1] == '>') break;
-	string ss= t->label (start, i);
-	if (t->label[i-1] != '>') ss << '>';
-	if (starts (ss, "<left-")) {
-	  if (s != "") r << s; s= "";
-	  r << tree (LEFT, ss (6, N(ss)-1));
-	}
-	else if (starts (ss, "<mid-")) {
-	  if (s != "") r << s; s= "";
-	  r << tree (MID, ss (5, N(ss)-1));
-	}
-	else if (starts (ss, "<right-")) {
-	  if (s != "") r << s; s= "";
-	  r << tree (RIGHT, ss (7, N(ss)-1));
-	}
-	else if (starts (ss, "<big-")) {
-	  if (s != "") r << s; s= "";
-	  r << tree (BIG, ss (5, N(ss)-1));
-	}
-	else s << ss;
+        int start= i;
+        for (i++; i<n; i++)
+          if (t->label[i-1] == '>') break;
+        string ss= t->label (start, i);
+        if (t->label[i-1] != '>') ss << '>';
+        if (starts (ss, "<left-")) {
+          if (s != "") { r << s; s= ""; }
+          r << tree (LEFT, ss (6, N(ss)-1));
+        }
+        else if (starts (ss, "<mid-")) {
+          if (s != "") { r << s; s= ""; }
+          r << tree (MID, ss (5, N(ss)-1));
+        }
+        else if (starts (ss, "<right-")) {
+          if (s != "") { r << s; s= ""; }
+          r << tree (RIGHT, ss (7, N(ss)-1));
+        }
+        else if (starts (ss, "<big-")) {
+          if (s != "") { r << s; s= ""; }
+          r << tree (BIG, ss (5, N(ss)-1));
+        }
+        else s << ss;
       }
       else if (((t->label[i] == '\'') || (t->label[i] == '`')) &&
-	       (!is_nil (mode_stack)) && (mode_stack->item == 1))
-	{
-	  int start= i++;
-	  while ((i<n) && (t->label[i] == t->label[i-1])) i++;
-	  if (s != "") r << s; s= "";
-	  tree_label op= t->label[start] == '`'? LPRIME: RPRIME;
-	  r << tree (op, t->label (start, i));
-	}
+               (!is_nil (mode_stack)) && (mode_stack->item == 1))
+        {
+          int start= i++;
+          while ((i<n) && (t->label[i] == t->label[i-1])) i++;
+          if (s != "") { r << s; s= ""; }
+          tree_label op= t->label[start] == '`'? LPRIME: RPRIME;
+          r << tree (op, t->label (start, i));
+        }
       else s << t->label[i++];
     }
     if (s != "") r << s;
@@ -440,29 +440,29 @@ upgrade_textual (tree t, path& mode_stack) {
     for (i=0; i<n; i++) {
       tree u= upgrade_textual (t[i], mode_stack);
       if (is_func (u, SET)) {
-	if (u == tree (SET, "mode", "text")) mode_stack= path (0, mode_stack);
-	if (u == tree (SET, "mode", "math")) mode_stack= path (1, mode_stack);
-	if (u == tree (SET, "mode", "prog")) mode_stack= path (2, mode_stack);
+        if (u == tree (SET, "mode", "text")) mode_stack= path (0, mode_stack);
+        if (u == tree (SET, "mode", "math")) mode_stack= path (1, mode_stack);
+        if (u == tree (SET, "mode", "prog")) mode_stack= path (2, mode_stack);
       }
       else if (is_func (u, RESET)) {
-	if (u == tree (RESET, "mode"))
-	  if (!is_nil (mode_stack))
-	    mode_stack= mode_stack->next;
+        if (u == tree (RESET, "mode"))
+          if (!is_nil (mode_stack))
+            mode_stack= mode_stack->next;
       }
       else if (is_func (u, BEGIN, 1)) {
-	if ((u[0] == "equation") ||
-	    (u[0] == "equation*") ||
-	    (u[0] == "eqnarray*") ||
-	    (u[0] == "leqnarray*"))
-	  mode_stack= path (1, mode_stack);
+        if ((u[0] == "equation") ||
+            (u[0] == "equation*") ||
+            (u[0] == "eqnarray*") ||
+            (u[0] == "leqnarray*"))
+          mode_stack= path (1, mode_stack);
       }
       else if (is_func (u, END, 1)) {
-	if ((u[0] == "equation") ||
-	    (u[0] == "equation*") ||
-	    (u[0] == "eqnarray*") ||
-	    (u[0] == "leqnarray*"))
-	  if (!is_nil (mode_stack))
-	    mode_stack= mode_stack->next;
+        if ((u[0] == "equation") ||
+            (u[0] == "equation*") ||
+            (u[0] == "eqnarray*") ||
+            (u[0] == "leqnarray*"))
+          if (!is_nil (mode_stack))
+            mode_stack= mode_stack->next;
       }
       if (is_concat (t) && is_concat (u)) r << A(u);
       else r << u;
@@ -483,8 +483,8 @@ upgrade_apply_expand_value (tree t, hashset<string> H) {
     tree r (t, n);
     if (is_func (t, APPLY))
       if ((n >= 1) && is_atomic (t[0]) && H->contains (t[0]->label)) {
-	if (n == 1) r= tree (VALUE, n);
-	else r= tree (EXPAND, n);
+        if (n == 1) r= tree (VALUE, n);
+        else r= tree (EXPAND, n);
       }
     for (i=0; i<n; i++)
       r[i]= upgrade_apply_expand_value (t[i], H);
@@ -508,10 +508,10 @@ static charp apply_expand_value_strings[]= {
   "include-document", "include-project", "globalize-variable",
   "localize-variable", "assign-variable",
   "gb", "cgb", "gbt", "cgbt", "head", "tail", "hm", "tm", "binom",
-  "ma", "mb", "md", "me", "mf", "mg", "mh", "mi", "mj", "mk",
-  "mm", "mn", "mu", "mv", "mw", "my", "mz",
-  "MA", "MB", "MD", "ME", "MF", "MG", "MH", "MI", "MJ", "MK",
-  "MM", "MN", "MU", "MV", "MW", "MY", "MZ",
+  //"ma", "mb", "md", "me", "mf", "mg", "mh", "mi", "mj", "mk",
+  //"mm", "mn", "mu", "mv", "mw", "my", "mz",
+  //"MA", "MB", "MD", "ME", "MF", "MG", "MH", "MI", "MJ", "MK",
+  //"MM", "MN", "MU", "MV", "MW", "MY", "MZ",
   ""
 };
 
@@ -532,8 +532,12 @@ static bool
 matching (tree open, tree close) {
   if (is_func (open, SET, 2))
     return is_func (close, RESET, 1) && (open[0] == close[0]);
-  if (is_func (open, BEGIN))
-    return is_func (close, END, 1) && (open[0] == close[0]);
+  if (is_func (open, BEGIN)) {
+    if (is_func (close, END, 1))
+      return open[0] == close[0];
+    if (is_func (close, END, 2))
+      return open[0] == "algo-repeat" && open[0] == close[0];
+  }
   return false;
 }
 
@@ -551,10 +555,11 @@ with_replace (tree var, tree val, tree body) {
 }
 
 static tree
-expand_replace (tree begin, tree body) {
-  int i, k= N(begin);
-  tree expand (EXPAND, k+1);
+expand_replace (tree begin, tree end, tree body) {
+  int i, j, k= N(begin), l= N(end);
+  tree expand (EXPAND, k + l);
   for (i=0; i<k; i++) expand[i]= begin[i];
+  for (j=1; j<l; i++, j++) expand[i]= end[j];
   expand[i]= body;
   return expand;
 }
@@ -569,6 +574,8 @@ concat_search (tree t, int& i, tree open= "") {
     if (set_reset && is_func (t[i], RESET, 1)) return;
     if (begin_end && is_func (t[i], BEGIN)) return;
     if (begin_end && is_func (t[i], END, 1)) return;
+    if (begin_end && is_func (t[i], END, 2) &&
+        t[i][0] == "algo-repeat") return;
     i++;
   }
 }
@@ -582,7 +589,7 @@ concat_replace (tree t, int i1, int i2) {
   else if (N(v)==1) v= v[0];
   if (is_func (t[i1], SET))
     return with_replace (t[i1][0], t[i1][1], v);
-  else return expand_replace (t[i1], v);
+  else return expand_replace (t[i1], t[i2], v);
 }
 
 static tree
@@ -618,6 +625,8 @@ document_search (tree t, int& i, int& j, tree open= "") {
       if (set_reset && is_func (t[i][j], RESET, 1)) return;
       if (begin_end && is_func (t[i][j], BEGIN)) return;
       if (begin_end && is_func (t[i][j], END, 1)) return;
+      if (begin_end && is_func (t[i][j], END, 2) &&
+          t[i][j][0] == "algo-repeat") return;
       j++;
     }
     i++;
@@ -647,7 +656,7 @@ document_inc (tree& doc, tree& con, tree doc_t, int& doc_i, int& con_i) {
 
 static void
 document_merge (tree& doc, tree& con, tree doc_t,
-		int doc_1, int con_1, int doc_2, int con_2)
+                int doc_1, int con_1, int doc_2, int con_2)
 {
   int doc_i= doc_1, con_i= con_1;
   while ((doc_i<doc_2) || ((doc_i==doc_2) && (con_i<con_2))) {
@@ -672,9 +681,12 @@ document_replace (tree doc_t, int doc_1, int con_1, int doc_2, int con_2) {
   if ((!flag) && (N(doc_b)==1)) doc_b= doc_b[0];
   if (is_func (doc_t[doc_1][con_1], SET))
     return with_replace (doc_t[doc_1][con_1][0],
-			 doc_t[doc_1][con_1][1],
-			 doc_b);
-  else return expand_replace (doc_t[doc_1][con_1], doc_b);
+                         doc_t[doc_1][con_1][1],
+                         doc_b);
+  else
+    return expand_replace (doc_t[doc_1][con_1],
+                           doc_t[doc_2][con_2],
+                           doc_b);
 }
 
 /******************************************************************************
@@ -783,25 +795,31 @@ upgrade_set_begin_document_once (tree doc_t) {
     int doc_2= doc_i, con_2= con_i;
     // cout << "  2: " << doc_2 << ", " << con_2 << "\n";
     if ((doc_2 < N(doc_t)) &&
-	matching (doc_t[doc_1][con_1], doc_t[doc_2][con_2]))
+        matching (doc_t[doc_1][con_1], doc_t[doc_2][con_2]))
       {
-	tree ins= document_replace (doc_t, doc_1, con_1, doc_2, con_2);
-	if (is_func (ins, EXPAND, 2)) {
+        tree ins= document_replace (doc_t, doc_1, con_1, doc_2, con_2);
+        // cout << "ins: " << ins << "\n";
+        if (is_func (ins, EXPAND, 2)) {
           if ((ins[0] == "verbatim") || (ins[0] == "code") ||
               (upgrade_tex_flag && is_verbatim (compound (as_string(ins[0])))))
-	    upgrade_verbatim_expand (doc, con, ins);
-	  else if (ins[0] == "abstract")
-	    upgrade_abstract_expand (doc, con, ins);
-	  else con << ins;
-	}
-	else con << ins;
-	document_inc (doc, con, doc_t, doc_i, con_i);
+            upgrade_verbatim_expand (doc, con, ins);
+          else if (ins[0] == "abstract")
+            upgrade_abstract_expand (doc, con, ins);
+          else con << ins;
+        }
+        else if (is_func (ins, WITH) &&
+                 is_func (ins[N(ins)-1], DOCUMENT, 1)) {
+          ins[N(ins)-1]= ins[N(ins)-1][0];
+          con << ins;
+        }
+        else con << ins;
+        document_inc (doc, con, doc_t, doc_i, con_i);
       }
     else {
       doc_i= doc_1; con_i= con_1;
       if ((doc_i == doc_0) && (con_i == con_0)) {
-	con << doc_t[doc_i][con_i];
-	document_inc (doc, con, doc_t, doc_i, con_i);	  
+        con << doc_t[doc_i][con_i];
+        document_inc (doc, con, doc_t, doc_i, con_i);     
       }
     }
   }
@@ -864,7 +882,7 @@ upgrade_env_args (tree t, tree env) {
     int i, k= N(env);
     for (i=0; i<k-2; i++)
       if (t[0] == env[i])
-	return tree (ARG, t[0]);
+        return tree (ARG, t[0]);
     return t;
   }
   else {
@@ -946,7 +964,7 @@ eliminate_set_begin (tree t) {
 * Upgrade surround, indentation after and final routine
 ******************************************************************************/
 
-static bool
+bool
 expand_needs_surrounding (string s) {
   return
     (s == "maketitle") || (s == "abstract") ||
@@ -985,7 +1003,7 @@ needs_surrounding (tree t) {
     int i, n= N(t)-1;
     for (i=0; i<n; i+=2)
       if (is_atomic (t[i]) && with_needs_surrounding (t[i]->label))
-	return true;
+        return true;
   }
   return false;
 }
@@ -1008,27 +1026,27 @@ upgrade_surround (tree t) {
     if (is_document (t) && is_concat (u) && (N(u)>1)) {
       int j, k= N(u);
       for (j=0; j<k; j++)
-	if (needs_surrounding (u[j])) {
-	  tree before= u (0  , j);
-	  tree after = u (j+1, k);
-	  tree body  = upgrade_surround (u[j]);
-	  if (N(before)==0) before= "";
-	  if (N(before)==1) before= before[0];
-	  if (N(after )==0) after = "";
-	  if (N(after )==1) after = after [0];
-	  before= upgrade_surround (before);
-	  after = upgrade_surround (after );
-	  r[i]= tree (SURROUND, before, after, body);
-	  break;
-	}
-	else if (needs_transfer (u[j])) {
-	  tree temp= upgrade_surround (u[j][1]);
-	  if (!is_concat (temp)) temp= tree (CONCAT, temp);
-	  tree body= u (0, j);
-	  body << A (temp) << A (u (j+1, k));
-	  r[i]= tree (EXPAND, u[j][0], body);
-	  break;
-	}
+        if (needs_surrounding (u[j])) {
+          tree before= u (0  , j);
+          tree after = u (j+1, k);
+          tree body  = upgrade_surround (u[j]);
+          if (N(before)==0) before= "";
+          if (N(before)==1) before= before[0];
+          if (N(after )==0) after = "";
+          if (N(after )==1) after = after [0];
+          before= upgrade_surround (before);
+          after = upgrade_surround (after );
+          r[i]= tree (SURROUND, before, after, body);
+          break;
+        }
+        else if (needs_transfer (u[j])) {
+          tree temp= upgrade_surround (u[j][1]);
+          if (!is_concat (temp)) temp= tree (CONCAT, temp);
+          tree body= u (0, j);
+          body << A (temp) << A (u (j+1, k));
+          r[i]= tree (EXPAND, u[j][0], body);
+          break;
+        }
       if (j<k) continue;
     }
     r[i]= upgrade_surround (u);
@@ -1199,19 +1217,19 @@ static tree
 upgrade_table (tree t) {
   if (is_atomic (t)) return t;
   else if (is_func (t, OLD_MATRIX) ||
-	   is_func (t, OLD_TABLE) ||
-	   is_func (t, OLD_MOSAIC) ||
-	   (is_func (t, TFORMAT) && is_func (t[N(t)-1], OLD_MATRIX)))
+           is_func (t, OLD_TABLE) ||
+           is_func (t, OLD_MOSAIC) ||
+           (is_func (t, TFORMAT) && is_func (t[N(t)-1], OLD_MATRIX)))
     {
       tree ft (TFORMAT);
       if (is_func (t, TFORMAT)) {
-	ft= t (0, N(t)-1);
-	t = t [N(t)-1];
+        ft= t (0, N(t)-1);
+        t = t [N(t)-1];
       }
       if (is_func (t, OLD_MOSAIC)) {
-	tree with (CWITH);
-	with << "1" << "-1" << "1" << "-1" << "cell mode" << "c";
-	ft << with;
+        tree with (CWITH);
+        with << "1" << "-1" << "1" << "-1" << "cell mode" << "c";
+        ft << with;
       }
 
       int i, j;
@@ -1219,16 +1237,16 @@ upgrade_table (tree t) {
       int nr_cols= as_int (t[N(t)-2]);
       tree tt (TABLE, nr_rows);
       for (i=0; i<nr_rows; i++) {
-	tree rt (ROW, nr_cols);
-	for (j=0; j<nr_cols; j++) {
-	  tree c= upgrade_table (t[i*nr_cols+j]);
-	  if (is_func (c, OLD_MOSAIC_ITEM)) {
-	    handle_mosaic_format (ft, c, i, j);
-	    c= c[0];
-	  }
-	  rt[j]= tree (CELL, c);
-	}
-	tt[i]= rt;
+        tree rt (ROW, nr_cols);
+        for (j=0; j<nr_cols; j++) {
+          tree c= upgrade_table (t[i*nr_cols+j]);
+          if (is_func (c, OLD_MOSAIC_ITEM)) {
+            handle_mosaic_format (ft, c, i, j);
+            c= c[0];
+          }
+          rt[j]= tree (CELL, c);
+        }
+        tt[i]= rt;
       }
 
       ft << tt;
@@ -1272,7 +1290,7 @@ upgrade_split (tree t, bool eq= false) {
       else u= tree (CONCAT, split) * u;
     }
     r= tree (SURROUND, upgrade_split (r),
-	     upgrade_split (t[1]), upgrade_split (u));
+             upgrade_split (t[1]), upgrade_split (u));
     return r;
   }
   else if (is_concat (t)) {
@@ -1282,14 +1300,14 @@ upgrade_split (tree t, bool eq= false) {
     for (i=0; i<n; i++)
       if (is_func (t[i], SPLIT)) split= t[i];
       else {
-	tree u= upgrade_split (t[i]);
-	if (u == tree (FORMAT, "line separator")) sep++;
-	if (u == tree (FORMAT, "next line")) {
-	  nr_cols= max (sep, nr_cols);
-	  sep= 1;
-	  nr_rows++;
-	}
-	r << u;
+        tree u= upgrade_split (t[i]);
+        if (u == tree (FORMAT, "line separator")) sep++;
+        if (u == tree (FORMAT, "next line")) {
+          nr_cols= max (sep, nr_cols);
+          sep= 1;
+          nr_rows++;
+        }
+        r << u;
       }
     nr_cols= max (sep, nr_cols);
     if (split == "" && nr_cols == 1 && !eq) return r;
@@ -1297,28 +1315,28 @@ upgrade_split (tree t, bool eq= false) {
       int col=0, row=0;
       tree T (TABLE, nr_rows);
       for (row=0; row<nr_rows; row++) {
-	tree R (ROW, nr_cols);
-	for (col=0; col<nr_cols; col++) R[col]= tree (CELL, "");
-	T[row]= R;
+        tree R (ROW, nr_cols);
+        for (col=0; col<nr_cols; col++) R[col]= tree (CELL, "");
+        T[row]= R;
       }
 
       tree u (CONCAT);
       row= col= 0;
       for (i=0; i<N(r); i++)
-	if ((r[i] == tree (FORMAT, "line separator")) ||
-	    (r[i] == tree (FORMAT, "next line")))
-	  {
-	    if (N(u) == 0) u= "";
-	    else if (N(u) == 1) u= u[0];
-	    T[row][col][0]= u;
-	    u= tree (CONCAT);
-	    if (r[i] == tree (FORMAT, "line separator")) col++;
-	    else {
-	      row++;
-	      col= 0;
-	    }
-	  }
-	else u << r[i];
+        if ((r[i] == tree (FORMAT, "line separator")) ||
+            (r[i] == tree (FORMAT, "next line")))
+          {
+            if (N(u) == 0) u= "";
+            else if (N(u) == 1) u= u[0];
+            T[row][col][0]= u;
+            u= tree (CONCAT);
+            if (r[i] == tree (FORMAT, "line separator")) col++;
+            else {
+              row++;
+              col= 0;
+            }
+          }
+        else u << r[i];
       if (N(u) == 0) u= "";
       else if (N(u) == 1) u= u[0];
       T[row][col][0]= u;
@@ -1328,27 +1346,27 @@ upgrade_split (tree t, bool eq= false) {
     tree tf (TFORMAT);
     if (split != "") {
       tf << tree (TWITH, "table hyphen", "y")
-	 << tree (TWITH, "table width", "1par")
-	 << tree (TWITH, "table min cols", as_string (N (split)))
-	 << tree (TWITH, "table max cols", as_string (N (split)))
-	 << tree (CWITH, "1", "-1", "1", "1", "cell lsep", "0spc")
-	 << tree (CWITH, "1", "-1", "-1", "-1", "cell rsep", "0spc")
-	 << tree (CWITH, "1", "-1", "1", "-1", "cell bsep", "0sep")
-	 << tree (CWITH, "1", "-1", "1", "-1", "cell tsep", "0sep")
-	 << tree (CWITH, "1", "-1", "1", "1", "cell hyphen", "b")
-	 << tree (CWITH, "1", "-1", "-1", "-1", "cell hyphen", "t");
+         << tree (TWITH, "table width", "1par")
+         << tree (TWITH, "table min cols", as_string (N (split)))
+         << tree (TWITH, "table max cols", as_string (N (split)))
+         << tree (CWITH, "1", "-1", "1", "1", "cell lsep", "0spc")
+         << tree (CWITH, "1", "-1", "-1", "-1", "cell rsep", "0spc")
+         << tree (CWITH, "1", "-1", "1", "-1", "cell bsep", "0sep")
+         << tree (CWITH, "1", "-1", "1", "-1", "cell tsep", "0sep")
+         << tree (CWITH, "1", "-1", "1", "1", "cell hyphen", "b")
+         << tree (CWITH, "1", "-1", "-1", "-1", "cell hyphen", "t");
       if (split[0] == "right")
-	tf << tree (CWITH, "1", "-1", "1", "1", "cell hpart", "1");
+        tf << tree (CWITH, "1", "-1", "1", "1", "cell hpart", "1");
       if ((split[N(split)-1] == "left") || (split[N(split)-1] == "justify"))
-	tf << tree (CWITH, "1", "-1", "-1", "-1", "cell hpart", "1");
+        tf << tree (CWITH, "1", "-1", "-1", "-1", "cell hpart", "1");
       for (i=0; i<N(split); i++) {
-	tree with (CWITH);
-	int j= (i==N(split)-1)? -1: i+1;
-	with << "1" << "-1" << as_string (j) << as_string (j) << "cell halign";
-	if (split[i] == "right") with << "r";
-	else if (split[i] == "center") with << "c";
-	else with << "l";
-	tf << with;
+        tree with (CWITH);
+        int j= (i==N(split)-1)? -1: i+1;
+        with << "1" << "-1" << as_string (j) << as_string (j) << "cell halign";
+        if (split[i] == "right") with << "r";
+        else if (split[i] == "center") with << "c";
+        else with << "l";
+        tf << with;
       }
     }
     if (r == tree (CONCAT)) r= "";
@@ -1401,7 +1419,7 @@ static tree
 upgrade_project (tree t) {
   if (is_atomic (t)) return t;
   else if (is_expand (t, "include-document", 1))
-    return tree (INCLUDE, t[1]);
+    return tree (VAR_INCLUDE, t[1]);
   else {
     int i, n= N(t);
     tree r (t, n);
@@ -1445,7 +1463,7 @@ upgrade_title (tree t, tree& tit, tree& auth, tree& meta) {
       meta << tree (EXPAND, "title-ams-class", t[2]); return ""; }
   }
   else if ((t == tree (APPLY, "maketitle")) ||
-	   (t == tree (EXPAND, "maketitle")))
+           (t == tree (EXPAND, "maketitle")))
     {
       tree doc (DOCUMENT);
       doc << A (tit);
@@ -1499,10 +1517,10 @@ set_document_attribute (tree doc, string attr, tree val) {
   int i, n= arity (doc);
   for (i=0; i<n; i++)
     if ((is_func (doc[i], EXPAND, 2) || is_func (doc[i], APPLY, 2)) &&
-	(doc[i][0] == attr))
+        (doc[i][0] == attr))
       {
-	doc[i][1]= val;
-	return;
+        doc[i][1]= val;
+        return;
       }
   doc << tree (EXPAND, attr, val);
 }
@@ -1526,6 +1544,11 @@ is_with (tree t, string var, string val) {
 }
 
 static bool
+is_var_with (tree t, string var, string val) {
+  return is_with (t, var, val) || is_with (t, replace (var, " ", "-"), val);
+}
+
+static bool
 is_alpha (tree t) {
   if (is_compound (t)) return false;
   string s= t->label;
@@ -1543,7 +1566,7 @@ static bool
 is_upper (tree t) {
   if (is_compound (t)) return false;
   string s= t->label;
-  return (N(s) == 1) && (s[0] >= 'A') && (s[0] <= 'Z');
+  return (N(s) == 1) && is_upcase (s[0]);
 }
 
 static bool
@@ -1575,29 +1598,40 @@ upgrade_mod_symbol (string prefix, string s) {
 static tree
 upgrade_mod_symbols (tree t) {
   if (is_atomic (t)) return t;
-  if (is_with (t, "math font series", "bold") && is_bold (t[2]))
-    return upgrade_mod_symbol ("b-", t[2]->label);
-  else if (is_with (t, "math font", "cal") && is_upper (t[2]))
-    return upgrade_mod_symbol ("cal-", t[2]->label);
-  else if (is_with (t, "math font", "Euler") && is_alpha (t[2]))
-    return upgrade_mod_symbol ("frak-", t[2]->label);
-  else if (is_with (t, "math font", "Bbb*") && is_alpha (t[2]))
-    return upgrade_mod_symbol ("bbb-", t[2]->label);
-  else if (is_with (t, "math font series", "bold") &&
-	   is_with (t[2], "math font", "cal") && is_upper (t[2][2]))
-    return upgrade_mod_symbol ("b-cal-", t[2][2]->label);
-  else if (is_with (t, "math font", "cal") &&
-	   is_with (t[2], "math font series", "bold") && is_upper (t[2][2]))
-    return upgrade_mod_symbol ("b-cal-", t[2][2]->label);
-  else if ((is_func (t, VALUE, 1) || is_func (t, EXPAND, 1) ||
-	    is_func (t, APPLY, 1)) && (is_atomic (t[0]))) {
-    string s= t[0]->label;
-    if ((N(s) == 2) && ((s[0]=='m') && (s[1]>='a') && s[1]<='z'))
-      return upgrade_mod_symbol ("frak-", s(1,2));
-    if ((N(s) == 2) && ((s[0]=='M') && (s[1]>='A') && s[1]<='Z'))
-      return upgrade_mod_symbol ("frak-", s(1,2));
-    return t;
+  if (is_func (t, WITH) && N(t) > 3 &&
+      (t[0] == "mode" ||
+       (is_atomic (t[0]) && starts (t[0]->label, "math"))) &&
+      is_atomic (t[2]) && starts (t[2]->label, "math")) {
+    tree u (WITH, t[0], t[1], t (2, N(t)));
+    tree r= upgrade_mod_symbols (u);
+    if (is_atomic (r)) return r;
+    if (is_with (r, "mode", "math") && is_atomic (r[2])) return r;
   }
+  if (is_var_with (t, "math font series", "bold") && is_bold (t[2]))
+    return upgrade_mod_symbol ("b-", t[2]->label);
+  else if (is_var_with (t, "math font", "cal") && is_upper (t[2]))
+    return upgrade_mod_symbol ("cal-", t[2]->label);
+  else if (is_var_with (t, "math font", "Euler") && is_alpha (t[2]))
+    return upgrade_mod_symbol ("frak-", t[2]->label);
+  else if (is_var_with (t, "math font", "Bbb") && is_alpha (t[2]))
+    return upgrade_mod_symbol ("bbb-", t[2]->label);
+  else if (is_var_with (t, "math font", "Bbb*") && is_alpha (t[2]))
+    return upgrade_mod_symbol ("bbb-", t[2]->label);
+  else if (is_var_with (t, "math font series", "bold") &&
+           is_var_with (t[2], "math font", "cal") && is_upper (t[2][2]))
+    return upgrade_mod_symbol ("b-cal-", t[2][2]->label);
+  else if (is_var_with (t, "math font", "cal") &&
+           is_var_with (t[2], "math font series", "bold") && is_upper (t[2][2]))
+    return upgrade_mod_symbol ("b-cal-", t[2][2]->label);
+  //else if ((is_func (t, VALUE, 1) || is_func (t, EXPAND, 1) ||
+  //         is_func (t, APPLY, 1)) && (is_atomic (t[0]))) {
+  //  string s= t[0]->label;
+  //  if ((N(s) == 2) && ((s[0]=='m') && (s[1]>='a') && s[1]<='z'))
+  //    return upgrade_mod_symbol ("frak-", s(1,2));
+  //  if ((N(s) == 2) && ((s[0]=='M') && (s[1]>='A') && s[1]<='Z'))
+  //    return upgrade_mod_symbol ("frak-", s(1,2));
+  //  return t;
+  //}
   else {
     int i, n= N(t);
     tree r (t, n);
@@ -1664,7 +1698,7 @@ static tree
 upgrade_traverse_branch (tree t) {
   if (is_atomic (t)) return t;
   else if (is_expand (t, "branch", 3) ||
-	   (is_func (t, APPLY, 4) && (t[0] == "branch")))
+           (is_func (t, APPLY, 4) && (t[0] == "branch")))
     return tree (APPLY, t[0], t[1], t[3]);
   else {
     int i, n= N(t);
@@ -1747,8 +1781,8 @@ upgrade_expand (tree t, tree_label WHICH_EXPAND) {
     return r;
   }
   else if (is_func (t, ASSIGN, 2) &&
-	   (t[0] == "quote") &&
-	   is_func (t[1], MACRO)) {
+           (t[0] == "quote") &&
+           is_func (t[1], MACRO)) {
     tree arg= upgrade_expand (t[1], WHICH_EXPAND);
     return tree (ASSIGN, t[0]->label * "-env", arg);
   }
@@ -1826,9 +1860,9 @@ upgrade_function (tree t) {
     int i, n= N(t[1])-1;
     for (i=0; i<n; i++)
       if (ends (as_string (t[1][i]), "*"))
-	cout << "TeXmacs] Deprecated argument list '" << t[1][i]
-	     << "' in function '" << t[0] << "'\n"
-	     << "TeXmacs] You should use the 'xmacro' primitive now\n";
+        cout << "TeXmacs] Deprecated argument list '" << t[1][i]
+             << "' in function '" << t[0] << "'\n"
+             << "TeXmacs] You should use the 'xmacro' primitive now\n";
   }
   /*
   if (is_func (t, ASSIGN, 2) && is_func (t[1], FUNC) && (N(t[1])>1)) {
@@ -2037,27 +2071,27 @@ rename_vars (tree t, hashmap<string,string> H, bool flag) {
     for (i=0; i<n; i++) {
       tree u= rename_vars (t[i], H, flag);
       if (is_atomic (u) && H->contains (u->label))
-	if (((L(t) == WITH) && ((i%2) == 0) && (i < n-1)) ||
-	    ((L(t) == ASSIGN) && (i == 0)) ||
-	    ((L(t) == VALUE) && (i == 0)) ||
-	    ((L(t) == CWITH) && (i == 4)) ||
-	    ((L(t) == TWITH) && (i == 0)) ||
-	    ((L(t) == ASSOCIATE) && (i == 0)) ||
-	    ((L(t) == MARKUP) && (i == 0)))
-	  u= copy (H[u->label]);
+        if (((L(t) == WITH) && ((i%2) == 0) && (i < n-1)) ||
+            ((L(t) == ASSIGN) && (i == 0)) ||
+            ((L(t) == VALUE) && (i == 0)) ||
+            ((L(t) == CWITH) && (i == 4)) ||
+            ((L(t) == TWITH) && (i == 0)) ||
+            ((L(t) == ASSOCIATE) && (i == 0)) ||
+            ((L(t) == MARKUP) && (i == 0)))
+          u= copy (H[u->label]);
       r[i]= u;
     }
     if (flag) {
       if (H->contains (as_string (L(t)))) {
-	tree_label l= make_tree_label (H[as_string (L(t))]);
-	r= tree (l, A(r));
+        tree_label l= make_tree_label (H[as_string (L(t))]);
+        r= tree (l, A(r));
       }
     }
     else {
       if ((n == 0) && H->contains (as_string (L(t)))) {
-	string v= H[as_string (L(t))];
-	r= tree (VALUE, copy (v));
-	if (v == "page-the-page") r= tree (make_tree_label ("page-the-page"));
+        string v= H[as_string (L(t))];
+        r= tree (VALUE, copy (v));
+        if (v == "page-the-page") r= tree (make_tree_label ("page-the-page"));
       }
     }
     return r;
@@ -2089,17 +2123,17 @@ upgrade_use_package (tree t) {
     tree r (L(t));
     for (i=0; i<n; i++)
       if (is_compound (t[i], "style")) {
-	r << compound ("style", "source");
-	no_style= false;
+        r << compound ("style", "source");
+        no_style= false;
       }
       else if (is_compound (t[i], "body", 1) && is_document (t[i][0])) {
-	tree v (USE_PACKAGE);
-	v << A (style);
-	tree u (DOCUMENT);
-	if (N(v) > 0) u << v;
-	u << A (t[i][0]);
-	if (no_style) r << compound ("style", "source");
-	r << compound ("body", u);
+        tree v (USE_PACKAGE);
+        v << A (style);
+        tree u (DOCUMENT);
+        if (N(v) > 0) u << v;
+        u << A (t[i][0]);
+        if (no_style) r << compound ("style", "source");
+        r << compound ("body", u);
       }
       else r << t[i];
     return r;
@@ -2267,16 +2301,16 @@ upgrade_item_punct (tree t) {
     if (is_compound (r, "item*", 1)) {
       tree& item= r[0];
       if (is_atomic (item)) {
-	string s= item->label;
-	if (ends (s, ".") || ends (s, ":") || ends (s, " "))
-	  item= s (0, N(s)-1);
+        string s= item->label;
+        if (ends (s, ".") || ends (s, ":") || ends (s, " "))
+          item= s (0, N(s)-1);
       }
       else if (is_concat (item) && is_atomic (item[N(item)-1])) {
-	string s= item [N(item)-1] -> label;
-	if ((s == ".") || (s == ":") || (s == " ")) {
-	  if (N(item) == 2) item= item[0];
-	  else item= item (0, N(item) - 1);
-	}
+        string s= item [N(item)-1] -> label;
+        if ((s == ".") || (s == ":") || (s == " ")) {
+          if (N(item) == 2) item= item[0];
+          else item= item (0, N(item) - 1);
+        }
       }
     }
     return r;
@@ -2353,11 +2387,11 @@ abstract_add (tree& data, tree what) {
     int i, start, n= N(s);
     for (i=start=0; i<n; )
       if (s[i] == ',') {
-	int next= i+1;
-	while ((i>start) && (s[i-1]==' ')) i--;
-	data << s (start, i);
-	i= next; if (s[i] == ' ') i++;
-	start= i;
+        int next= i+1;
+        while ((i>start) && (s[i-1]==' ')) i--;
+        data << s (start, i);
+        i= next; if (s[i] == ' ') i++;
+        start= i;
       }
       else i++;
     while ((i>start) && (s[i-1]==' ')) i--;
@@ -2374,9 +2408,9 @@ upgrade_abstract (tree t) {
     tree r (DOCUMENT);
     for (i=0; i<n; i++)
       if (is_compound (t[0][i], "keywords", 1))
-	abstract_add (doc_keywords, t[0][i][0]);
+        abstract_add (doc_keywords, t[0][i][0]);
       else if (is_compound (t[0][i], "AMS-class"))
-	abstract_add (doc_ams_class, t[0][i][0]);
+        abstract_add (doc_ams_class, t[0][i][0]);
       else r << t[0][i];
     if (N(r) == 0) r << "";
     return compound ("abstract", r);
@@ -2531,8 +2565,8 @@ upgrade_switch (tree t) {
       int i, n= N(r[1]);
       tree u (make_tree_label ("switch"), n);
       for (i=0; i<n; i++)
-	if (is_compound (r[1][i], "tmarker", 0)) u[i]= r[0];
-	else u[i]= compound ("hidden", r[1][i]);
+        if (is_compound (r[1][i], "tmarker", 0)) u[i]= r[0];
+        else u[i]= compound ("hidden", r[1][i]);
       return u;
     }
     if (is_compound (r, "fold", 2))
@@ -2540,14 +2574,14 @@ upgrade_switch (tree t) {
     if (is_compound (r, "unfold", 2))
       return compound ("unfolded", r[0], r[1]);
     if (is_compound (r, "fold-bpr", 2) ||
-	is_compound (r, "fold-text", 2) ||
-	is_compound (r, "fold-proof", 2) ||
-	is_compound (r, "fold-exercise", 2))
+        is_compound (r, "fold-text", 2) ||
+        is_compound (r, "fold-proof", 2) ||
+        is_compound (r, "fold-exercise", 2))
       return compound ("summarized", r[0], r[1]);
     if (is_compound (r, "unfold-bpr", 2) ||
-	is_compound (r, "unfold-text", 2) ||
-	is_compound (r, "unfold-proof", 2) ||
-	is_compound (r, "unfold-exercise", 2))
+        is_compound (r, "unfold-text", 2) ||
+        is_compound (r, "unfold-proof", 2) ||
+        is_compound (r, "unfold-exercise", 2))
       return compound ("detailed", r[0], r[1]);
     if (is_compound (r, "fold-algorithm", 2))
       return compound ("summarized-algorithm", r[0], r[1]);
@@ -2710,12 +2744,12 @@ upgrade_graphics (tree t) {
   if (is_compound (t, "with") &&
       (find_attr (t, "gr-frame") || find_attr (t, "gr-clip"))) {
     tree fr= get_attr (t, "gr-frame",
-			  tuple ("scale", "1cm",
-				 tree (TUPLE, "0.5par", "0cm")));
+                          tuple ("scale", "1cm",
+                                 tree (TUPLE, "0.5par", "0cm")));
     tree clip= get_attr (t, "gr-clip",
-			    tuple ("clip",
-				   tuple ("0par", "-0.3par"),
-				   tuple ("1par", "0.3par")));
+                            tuple ("clip",
+                                   tuple ("0par", "-0.3par"),
+                                   tuple ("1par", "0.3par")));
     t= remove_attr (t, "gr-clip");
 
     string ox= as_string (fr[2][0]), oy= as_string (fr[2][1]);
@@ -2769,9 +2803,9 @@ upgrade_cell_alignment (tree t) {
   if (is_func (t, CWITH) && (N(t) >= 2))
     if (t[N(t)-2] == CELL_HALIGN)
       if (t[N(t)-1] == "." || t[N(t)-1] == ",") {
-	tree r= copy (t);
-	r[N(t)-1]= "L" * t[N(t)-1]->label;
-	return r;
+        tree r= copy (t);
+        r[N(t)-1]= "L" * t[N(t)-1]->label;
+        return r;
       }
   int n= N(t);
   tree r (t, n);
@@ -2825,15 +2859,15 @@ upgrade_scheme_doc (tree t) {
   int i;
   if (is_atomic (t)) return t;
   else if (is_compound (t, "scm-fun", 1) ||
-	   is_compound (t, "scm-macro", 1))
+           is_compound (t, "scm-macro", 1))
     return compound ("scm", t[0]);
   else if (is_compound (t, "explain-scm-fun") ||
-	   is_compound (t, "explain-scm-macro"))
+           is_compound (t, "explain-scm-macro"))
     {
       tree r (CONCAT);
       r << "(" << t[0];
       for (int i=1; i<N(t); i++)
-	r << " " << t[i];
+        r << " " << t[i];
       r << ")";
       return compound ("scm", simplify_concat (r));
     }
@@ -2886,27 +2920,27 @@ upgrade_session (tree t, tree lan, tree ses) {
   if (is_atomic (t)) return t;
   else if (is_compound (t, "session", 1))
     return compound ("session", copy (lan), copy (ses),
-		     upgrade_session (t[0], lan, ses));
+                     upgrade_session (t[0], lan, ses));
   else if (is_func (t, WITH, 5) &&
-	   t[0] == PROG_LANGUAGE &&
-	   t[2] == PROG_SESSION)
+           t[0] == PROG_LANGUAGE &&
+           t[2] == PROG_SESSION)
     return upgrade_session (t[4], t[1], t[3]);
   else {
     int i, n= N(t);
     tree r (L(t));
     for (i=0; i<n; i++) {
       if (is_document (t) && is_compound (t[i], "input", 2)) {
-	bool m = is_compound (t[i][1], "math", 1);
-	tree in= (m? t[i][1][0]: t[i][1]);
-	if ((i+1)<n && is_compound (t[i+1], "output", 1)) {
-	  const char* op= (m? "unfolded-io-math": "unfolded-io");
-	  r << compound (op, t[i][0], in, t[i+1][0]);
-	  i++;
-	}
-	else {
-	  const char* op= (m? "input-math": "input");
-	  r << compound (op, t[i][0], in);
-	}
+        bool m = is_compound (t[i][1], "math", 1);
+        tree in= (m? t[i][1][0]: t[i][1]);
+        if ((i+1)<n && is_compound (t[i+1], "output", 1)) {
+          const char* op= (m? "unfolded-io-math": "unfolded-io");
+          r << compound (op, t[i][0], in, t[i+1][0]);
+          i++;
+        }
+        else {
+          const char* op= (m? "input-math": "input");
+          r << compound (op, t[i][0], in);
+        }
       }
       else r << upgrade_session (t[i], lan, ses);
     }
@@ -2943,6 +2977,31 @@ upgrade_presentation (tree t) {
 * Upgrade mathematical formulas
 ******************************************************************************/
 
+static hashset<string> existing_styles;
+
+static void
+declare_style (url u) {
+  if (is_or (u)) {
+    declare_style (u[1]);
+    declare_style (u[2]);
+  }
+  else if (is_concat (u)) {
+    string dir= upcase_first (as_string (u[1]));
+    if (dir == "CVS" || dir == ".svn");
+    else declare_style (u[2]);
+  }
+  else if (is_atomic (u)) {
+    string s= as_string (u);
+    if (ends (s, ".ts") && !starts (s, "source")) {
+      existing_styles->insert (s(0,N(s)-3));
+      if (starts (s, "old-"))
+        existing_styles->insert (s(4,N(s)-3));
+      if (starts (s, "old2-"))
+        existing_styles->insert (s(5,N(s)-3));
+    }
+  }
+}
+
 bool
 is_non_style_document (tree doc) {
   tree style= extract (doc, "style");
@@ -2951,27 +3010,12 @@ is_non_style_document (tree doc) {
   for (int i=0; i<N(style); i++)
     if (style[i] == "source") return false;
   string ms= style[0]->label;
-  return
-    (starts (ms, "tm")) ||
-    (starts (ms, "lycee")) ||
-    (ms == "article") ||
-    (ms == "beamer") ||
-    (ms == "book") ||
-    (ms == "exam") ||
-    (ms == "generic") ||
-    (ms == "letter") ||
-    (ms == "seminar") ||
-    (ms == "bibliography") ||
-    (ms == "browser") ||
-    (ms == "help") ||
-    (ms == "manual") ||
-    (ms == "mmxdoc") ||
-    (ms == "elsart") ||
-    (ms == "ifac") ||
-    (ms == "jsc") ||
-    (ms == "acmconf") ||
-    (ms == "svjour") ||
-    (ms == "svmono");
+  if (N(existing_styles) == 0) {
+    url sty_u= descendance ("$TEXMACS_STYLE_ROOT");
+    declare_style (sty_u);
+    //cout << "Styles: " << existing_styles << LF;
+  }
+  return existing_styles->contains (ms);
 }
 
 tree
@@ -3006,10 +3050,10 @@ upgrade_resize_arg (tree t) {
       return upgrade_resize_arg (t[0]->label * t[1]->label);
     tree u= upgrade_resize_arg (t[0]);
     if (is_func (u, PLUS, 2) || is_func (u, MINUS, 2) ||
-	is_func (u, MINIMUM, 2) || is_func (u, MAXIMUM, 2))
+        is_func (u, MINIMUM, 2) || is_func (u, MAXIMUM, 2))
       if (u[1] == "") {
-	u[1]= upgrade_resize_arg (t[1]);
-	return u;
+        u[1]= upgrade_resize_arg (t[1]);
+        return u;
       }
     cout << "TeXmacs] warning, resize argument " << t << " not upgraded\n";
     return t;
@@ -3084,9 +3128,9 @@ upgrade_image (tree t) {
   if (is_atomic (t)) return t;
   else if (is_func (t, IMAGE, 7))
     return tree (IMAGE, t[0],
-		 upgrade_image_length (t[1], "w"),
-		 upgrade_image_length (t[2], "h"),
-		 "", "");
+                 upgrade_image_length (t[1], "w"),
+                 upgrade_image_length (t[2], "h"),
+                 "", "");
   else {
     int i, n= N(t);
     tree r (t, n);
@@ -3838,6 +3882,301 @@ upgrade_subsession (tree t, bool in_session= false) {
 }
 
 /******************************************************************************
+* Upgrade quotes
+******************************************************************************/
+
+static hashset<string> std_textual_envs;
+
+static array<string>&
+operator << (array<string>& a, const char* s) {
+  return a << string (s);
+}
+
+static bool
+is_std_textual_env (string s) {
+  if (N(std_textual_envs) == 0) {
+    array<string> a;
+    a << "part" << "chapter" << "section" << "subsection"
+      << "subsubsection" << "paragraph" << "subparagraph" << "appendix"
+      << "part*" << "chapter*" << "section*" << "subsection*"
+      << "subsubsection*" << "paragraph*" << "subparagraph*" << "appendix*"
+      << "abstract" << "theorem" << "proposition" << "lemma"
+      << "corollary" << "proof" << "axiom" << "definition"
+      << "notation" << "conjecture" << "remark" << "note"
+      << "example" << "exercise" << "warning" << "convention"
+      << "theorem*" << "proposition*" << "lemma*"
+      << "corollary*" << "proof*" << "axiom*" << "definition*"
+      << "notation*" << "conjecture*" << "remark*" << "note*"
+      << "example*" << "exercise*" << "warning*" << "convention*"
+      << "acknowledgments" << "quote" << "quotation" << "verse"
+      << "indent" << "compact" << "jump-in"
+      << "algorithm" << "body" << "render-code"
+      << "center" << "left-aligned" << "right-aligned"
+      << "small-table" << "big-table" << "small-figure" << "big-figure"
+      << "tabular" << "tabular*" << "block" << "block*" << "descriptive-table"
+      << "description" << "itemize" << "enumerate"
+      << "bibliography" << "bib-list" << "thebibliography"
+      << "bib-field" << "bib-entry" << "db-field" << "db-entry"
+      << "itemize-minus" << "enumerate-roman" << "enumerate-alpha"
+      << "strong" << "em" << "dfn" << "sample"
+      << "name" << "person" << "cite*" << "abbr" << "acronym"
+      << "really-tiny" << "tiny" << "very-small" << "small" << "flat-size"
+      << "normal-size" << "large" << "very-large" << "huge" << "really-huge"
+      << "underline" << "overline" << "pastel" << "greyed" << "light"
+      << "british" << "bulgarian" << "chinese" << "croatian"
+      << "czech" << "danish" << "dutch" << "english" << "finnish"
+      << "french" << "german" << "greek" << "hungarian" << "italian"
+      << "japanese" << "korean" << "polish" << "portuguese" << "romanian"
+      << "russian" << "slovak" << "slovene" << "spanish" << "swedish"
+      << "taiwanese" << "ukrainian"
+      << "switch" << "screens" << "tiny-switch"
+      << "shown" << "hidden" << "shown*" << "hidden*"
+      << "unroll" << "unroll-compressed" << "unroll-phantoms" << "unroll-greyed"
+      << "folded" << "unfolded";
+    for (int i=0; i<N(a); i++) std_textual_envs->insert (a[i]);
+  }
+  return std_textual_envs->contains (s);
+}
+
+static string
+upgrade_quotes (string s) {
+  string r;
+  int i, n= N(s);
+  for (i=0; i<n; )
+    if (s[i] == '<') {
+      int start= i;
+      tm_char_forwards (s, i);
+      r << s (start, i);
+    }
+    else if (s[i] == '-' && i+1 < n && s[i+1] == '-') { r << "\25"; i += 2; }
+    else if (s[i] == '\'' && i+1 < n && s[i+1] == '\'') { r << "\21"; i += 2; }
+    else if (s[i] == '`' && i+1 < n && s[i+1] == '`') { r << "\20"; i += 2; }
+    else { r << s[i]; i++; }
+  return r;
+}
+
+tree
+upgrade_quotes (tree t) {
+  if (is_atomic (t))
+    return upgrade_quotes (t->label);
+  else if (is_concat (t)) {
+    int i, n= N(t);
+    tree r (t, n);
+    bool adjust= false;
+    for (i=0; i<n; i++) {
+      adjust= adjust || is_compound (t[i], "emdash", 0);
+      r[i]= upgrade_quotes (t[i]);
+    }
+    if (adjust) r= simplify_correct (r);
+    return r;
+  }
+  else if (is_compound (t, "emdash", 0))
+    return "\26";
+  else if (is_compound (t, "body", 1))
+    return compound ("body", upgrade_quotes (t[0]));
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++) {
+      if (is_std_textual_env (as_string (L(t))))
+        r[i]= upgrade_quotes (t[i]);
+      else if (std_drd->get_type_child (t, i) != TYPE_REGULAR ||
+               std_drd->get_env_child (t, i, MODE, "text") != "text")
+        r[i]= t[i];
+      else r[i]= upgrade_quotes (t[i]);
+    }
+    return r;
+  }
+}
+
+/******************************************************************************
+* Upgrade ancient
+******************************************************************************/
+
+static charp equation_tags[]= {
+  "equation", "equation*", "eqnarray", "eqnarray*",
+  "leqnarray", "leqnarray*", "align", "align*",
+  "falign", "falign*", "aligned", "aligned*",
+  "multline", "multline*", "gather", "gather*",
+  "eqsplit", "eqsplit*",
+  ""
+};
+
+bool
+is_equation_env (tree t) {
+  if (is_atomic (t) || N(t) != 1) return false;
+  static hashset<tree_label> H;
+  if (N(H) == 0)
+    for (int i=0; equation_tags[i][0] != '\0'; i++)
+      H->insert (as_tree_label (equation_tags[i]));
+  return H->contains (L(t));
+}
+
+tree
+upgrade_ancient (tree t) {
+  // Miscellaneous upgradings for old documents
+  if (is_atomic (t)) return t;
+  else if (is_func (t, INACTIVE, 1) && is_func (t[0], RIGID))
+    return upgrade_ancient (t[0]);
+  else if (is_equation_env (t) && !is_func (t[0], DOCUMENT))
+    return tree (L(t), tree (DOCUMENT, upgrade_ancient (t[0])));
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_ancient (t[i]);
+    if (is_func (r, WITH)) {
+      bool font_series= false;
+      for (i=0; i+1<n; i+=2)
+        if (r[i] == FONT_SERIES) font_series= true;
+      for (i=0; i+1<n; i+=2)
+        if (r[i] == MATH_FONT_SERIES && !font_series) {
+          tree ins= tree (WITH, FONT_SERIES, copy (r[i+1]));
+          return r (0, i) * ins * r (i, N(r));
+        }
+    }
+    return r;
+  }
+}
+
+/******************************************************************************
+* Upgrade draw over/under
+******************************************************************************/
+
+tree
+upgrade_draw_over_under (tree t) {
+  if (is_atomic (t)) return t;
+  else if (is_compound (t, "draw-over", 2))
+    return compound ("draw-over",
+                     upgrade_ancient (t[0]),
+                     upgrade_ancient (t[1]), "0cm");
+  else if (is_compound (t, "draw-under", 2))
+    return compound ("draw-under",
+                     upgrade_ancient (t[0]),
+                     upgrade_ancient (t[1]), "0cm");
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_draw_over_under (t[i]);
+    return r;
+  }
+}
+
+/******************************************************************************
+* Upgrade qed
+******************************************************************************/
+
+tree
+upgrade_qed (tree t) {
+  if (is_atomic (t)) return t;
+  else if (t == tree (VALUE, "qed"))
+    return compound ("qed");
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_qed (t[i]);
+    return r;
+  }
+}
+
+/******************************************************************************
+* Preserve spacing of older documents
+******************************************************************************/
+
+tree
+preserve_spacing (tree t) {
+  if (!is_non_style_document (t)) return t;
+  tree style= copy (extract (t, "style"));
+  if (is_atomic (style)) style= tuple (style);
+  if (style == tree (TUPLE)) style= tuple ("generic");
+  for (int i=0; i<N(style); i++)
+    if (style[i] == "source") return t;
+    else if (style[i] == "old-spacing") return t;
+    else if (style[i] == "default-spacing") return t;
+    else if (style[i] == "wide-spacing") return t;
+    else if (style[i] == "invisible-multiply") return t;
+    else if (style[i] == "narrow-multiply") return t;
+    else if (style[i] == "regular-multiply") return t;
+  style << "old-spacing";
+  return change_doc_attr (t, "style", style);
+}
+
+tree
+preserve_dots (tree t) {
+  if (!is_non_style_document (t)) return t;
+  tree style= copy (extract (t, "style"));
+  if (is_atomic (style)) style= tuple (style);
+  if (style == tree (TUPLE)) style= tuple ("generic");
+  for (int i=0; i<N(style); i++)
+    if (style[i] == "old-dots") return t;
+  style << "old-dots";
+  return change_doc_attr (t, "style", style);
+}
+
+/******************************************************************************
+* Rename styles
+******************************************************************************/
+
+tree
+rename_style (tree t, string old_name, string new_name) {
+  int i;
+  if (is_atomic (t)) return t;
+  else if (is_compound (t, "style") || is_func (t, TUPLE)) {
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++) {
+      if (t[i] == old_name) r[i]= new_name;
+      else r[i]= rename_style (t[i], old_name, new_name);
+    }
+    return r;
+  }
+  else if (is_func (t, DOCUMENT)) {
+    int n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= rename_style (t[i], old_name, new_name);
+    return r;
+  }
+  else return t;
+}
+
+/******************************************************************************
+* Upgrade copyright dashes
+******************************************************************************/
+
+tree
+upgrade_copyright_dashes (tree t) {
+  if (is_atomic (t)) return t;
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= upgrade_copyright_dashes (t[i]);
+    if (is_compound (r, "tmdoc-copyright") && N(r)>0 && is_atomic (r[0]))
+      r[0]= replace (r[0]->label, "--", "\25");
+    return r;
+  }
+}
+
+/******************************************************************************
+* Preserve old length conventions
+******************************************************************************/
+
+tree
+preserve_lengths (tree t) {
+  if (!is_non_style_document (t)) return t;
+  tree style= copy (extract (t, "style"));
+  if (is_atomic (style)) style= tuple (style);
+  if (style == tree (TUPLE)) style= tuple ("generic");
+  for (int i=0; i<N(style); i++)
+    if (style[i] == "old-lengths") return t;
+  style << "old-lengths";
+  return change_doc_attr (t, "style", style);
+}
+
+/******************************************************************************
 * Upgrade from previous versions
 ******************************************************************************/
 
@@ -3874,6 +4213,8 @@ upgrade_tex (tree t) {
   t= clean_spaces (t);
   t= clean_header (t);
   t= upgrade_doc_language (t);
+  t= upgrade_quotes (t);
+  t= upgrade_ancient (t);
   upgrade_tex_flag= false;
   return t;
 }
@@ -4017,7 +4358,42 @@ upgrade (tree t, string version) {
     t= upgrade_varsession (t);
     t= upgrade_subsession (t);
   }
-    
+  if (version_inf_eq (version, "1.99.2")) {
+    t= upgrade_quotes (t);
+    t= upgrade_ancient (t);
+  }
+  if (version_inf_eq (version, "1.99.4"))
+    t= upgrade_draw_over_under (t);
+  if (version_inf_eq (version, "1.99.6")) {
+    t= upgrade_qed (t);
+    if (is_non_style_document (t))
+      t= preserve_spacing (t);
+  }
+  if (version_inf_eq (version, "1.99.8")) {
+    if (is_non_style_document (t)) {
+      t= rename_style (t, "exam", "old-exam");
+      t= rename_style (t, "compact", "old-compact");
+      t= rename_style (t, "beamer", "old2-beamer");
+    }
+  }
+  if (version_inf_eq (version, "1.99.9")) {
+    t= rename_primitive (t, "solution", "solution*");
+    t= rename_primitive (t, "answer", "answer*");
+    t= rename_primitive (t, "html-div", "html-div-class");
+    t= rename_primitive (t, "html-style", "html-div-style");
+  }
+  if (version_inf_eq (version, "1.99.11"))
+    if (is_non_style_document (t))
+      t= preserve_dots (t);
+  if (version_inf_eq (version, "1.99.12")) {
+    t= upgrade_copyright_dashes (t);
+    t= rename_primitive (t, "swell", "inflate");
+    t= rename_primitive (t, "swell-top", "inflate-top");
+    t= rename_primitive (t, "swell-bottom", "inflate-bottom");
+  }
+  if (version_inf_eq (version, "1.99.13"))
+    t= preserve_lengths (t);
+
   if (is_non_style_document (t))
     t= automatic_correct (t, version);
   return t;

@@ -12,12 +12,15 @@
 #include "tree_search.hpp"
 #include "analyze.hpp"
 #include "boot.hpp"
+#include "drd_mode.hpp"
 
+int  search_max_hits= 1000000;
 bool blank_match_flag= false;
 bool initial_match_flag= false;
 bool partial_match_flag= false;
 bool injective_match_flag= false;
 bool cascaded_match_flag= false;
+bool case_insensitive_match_flag= false;
 
 void search (range_set& sel, tree t, tree what, path p);
 bool match (tree t, tree what);
@@ -44,6 +47,19 @@ initialize_search () {
     (get_user_preference ("allow-injective-match", "on") == "on");
   cascaded_match_flag=
     (get_user_preference ("allow-cascaded-match", "on") == "on");
+  case_insensitive_match_flag=
+    (get_user_preference ("case-insensitive-match", "off") == "on");
+  
+  if (get_user_preference ("search-and-replace", "on") == "on") {
+    blank_match_flag=
+      (get_user_preference ("allow-blank-replace", "off") == "on");
+    initial_match_flag=
+      (get_user_preference ("allow-initial-replace", "off") == "on");
+    partial_match_flag=
+      (get_user_preference ("allow-partial-replace", "off") == "on");
+    injective_match_flag=
+      (get_user_preference ("allow-injective-replace", "off") == "on");
+  }
 }
 
 static void
@@ -51,6 +67,15 @@ merge (range_set& sel, range_set ssel) {
   for (int i=0; i+1<N(ssel); i+=2)
     if (N(sel) == 0 || path_less_eq (sel[N(sel)-1], ssel[i]))
       sel << ssel[i] << ssel[i+1];
+}
+
+static bool
+is_accessible_for_search (tree t, int i) {
+  if (is_accessible_child (t, i)) return true;
+  if (is_func (t, HIDDEN)) return true;
+  if (get_access_mode () != DRD_ACCESS_SOURCE) return false;
+  if (is_func (t, RAW_DATA)) return false;
+  return i >= 0 && i < N(t);
 }
 
 /******************************************************************************
@@ -104,7 +129,7 @@ match_cascaded (tree t, tree what) {
   if (match (t, what)) return true;
   if (cascaded_match_flag && is_compound (t))
     for (int i=0; i<N(t); i++)
-      if (is_accessible_child (t, i))
+      if (is_accessible_for_search (t, i))
         if (match_cascaded (t[i], what))
           return true;
   return false;
@@ -133,10 +158,10 @@ match (tree t, tree what) {
     if (L(t) != L(what)) return false;
     int cur=0;
     for (int i=0; i<N(t); i++) {
-      if (match_cascaded (t[i], what[cur])) cur++;
       if (cur >= N(what)) return true;
+      if (match_cascaded (t[i], what[cur])) cur++;
     }
-    return false;
+    return cur >= N(what);
   }
   else {
     if (L(t) != L(what) || N(t) != N(what)) return false;
@@ -152,14 +177,14 @@ match (tree t, tree what) {
 
 bool
 search_concat (tree t, tree what, int pos, int i,
-	       path p, path cur, path& p1, path& p2) {
+               path p, path cur, path& p1, path& p2) {
   //cout << "Search " << what << ", " << i
   //     << " in " << t << ", " << pos << "\n";
   if (pos >= N(t)) return false;
   if (is_atomic (t[pos])) {
     int j, k= i;
     while (k<N(what) &&
-	   (is_atomic (what[k]) || is_func (what[k], WILDCARD, 1))) k++;
+           (is_atomic (what[k]) || is_func (what[k], WILDCARD, 1))) k++;
     for (j=k; j>i; j--) {
       if (is_func (what[j-1], WILDCARD, 1)) continue;
       tree swhat= what (i, j);
@@ -167,17 +192,17 @@ search_concat (tree t, tree what, int pos, int i,
       range_set sel;
       search (sel, t[pos], swhat, p * pos);
       if (N(sel) != 0) {
-	bool c1= (i == 0 || sel[0] == (p * pos) * start (t[pos]));
-	bool c2= (j == N(what) || sel[N(sel)-1] == (p * pos) * end (t[pos]));
-	if (j<N(what) && is_func (what[j], WILDCARD, 1)) c2= true;
-	if (i == 0) p1= sel[0];
-	if (j == N(what)) p2= sel[1];
-	if (i == 0 && is_func (what[0], WILDCARD, 1))
-	  p1= (p * 0) * start (t[0]);
-	if (c1 && c2 && (i > 0 || path_less_eq (cur, p1))) {
-	  if (j >= N(what)) return true;
-	  if (search_concat (t, what, pos+1, j, p, cur, p1, p2)) return true;
-	}
+        bool c1= (i == 0 || sel[0] == (p * pos) * start (t[pos]));
+        bool c2= (j == N(what) || sel[N(sel)-1] == (p * pos) * end (t[pos]));
+        if (j<N(what) && is_func (what[j], WILDCARD, 1)) c2= true;
+        if (i == 0) p1= sel[N(sel)-2];
+        if (j == N(what)) p2= sel[1];
+        if (i == 0 && is_func (what[0], WILDCARD, 1))
+          p1= (p * 0) * start (t[0]);
+        if (c1 && c2 && (i > 0 || path_less_eq (cur, p1))) {
+          if (j >= N(what)) return true;
+          if (search_concat (t, what, pos+1, j, p, cur, p1, p2)) return true;
+        }
       }
     }
     if (i == 0 || is_func (what[i], WILDCARD, 1))
@@ -212,7 +237,12 @@ search_concat (tree t, tree what, int pos, int i,
         if (search_concat (t, what, pos+1, i+1, p, cur, p1, p2)) return true;
       }
     }
-    if (i == 0) return search_concat (t, what, pos+1, i, p, cur, p1, p2);
+    if (i == 0) {
+      range_set test;
+      search (test, t[pos], what, p * pos);
+      if (N(test) != 0) return false;
+      return search_concat (t, what, pos+1, i, p, cur, p1, p2);
+    }
     return false;
   }
 }
@@ -223,11 +253,13 @@ search_concat (tree t, tree what, int pos, int i,
 
 void
 search_string (range_set& sel, string s, tree what, path p) {
+  string source= (case_insensitive_match_flag)? locase_all (s): s;
+
   if (is_atomic (what)) {
     string w= what->label;
     int pos= 0;
     while (pos < N(s)) {
-      int next= tm_search_forwards (w, pos, s);
+      int next= tm_search_forwards (w, pos, source);
       if (next < 0 || next >= N(s)) break;
       merge (sel, simple_range (p * next, p * (next + N(w))));
       pos= next + N(w);
@@ -252,7 +284,7 @@ search_compound (range_set& sel, tree t, tree what, path p) {
     return;
   }
   for (int i=0; i<N(t); i++)
-    if (is_accessible_child (t, i))
+    if (is_accessible_for_search (t, i))
       search (sel, t[i], what, p * i);
 }
 
@@ -263,13 +295,14 @@ search_concat (range_set& sel, tree t, tree what, path p) {
     search (ssel, t[pos], what, p * pos);
     if (N(ssel) != 0) {
       if (is_func (what[0], WILDCARD, 1))
-	for (int i=0; i+1<N(ssel); i++)
-	  ssel[i]= (p * 0) * start (t[0]);
+        for (int i=0; i+1<N(ssel); i++)
+          ssel[i]= (p * 0) * start (t[0]);
       if (is_func (what[N(what)-1], WILDCARD, 1))
-	for (int i=0; i+1<N(ssel); i++)
-	  ssel[i+1]= (p * (N(t)-1)) * end (t[N(t)-1]);
+        for (int i=0; i+1<N(ssel); i++)
+          ssel[i+1]= (p * (N(t)-1)) * end (t[N(t)-1]);
       merge (sel, ssel);
       pos++;
+      continue;
     }
     path p1, p2, cur= (p * 0) * start (t[0]);
     if (N(sel) != 0) cur= sel[N(sel)-1];
@@ -321,6 +354,7 @@ search_document (range_set& sel, tree t, tree what, path p) {
 
 void
 search (range_set& sel, tree t, tree what, path p) {
+  if (N(sel) > search_max_hits) return;
   if (is_atomic (t))
     search_string (sel, t->label, what, p);
   else if (is_func (t, CONCAT) && is_func (what, CONCAT))
@@ -329,6 +363,37 @@ search (range_set& sel, tree t, tree what, path p) {
     search_document (sel, t, what, p);
   else
     search_compound (sel, t, what, p);
+}
+
+void
+search (range_set& sel, tree t, tree what, path p, path pos) {
+  if (is_document (what) || is_atomic (t))
+    search (sel, t, what, p);
+  else if (is_concat (what) && is_concat (t))
+    search (sel, t, what, p);
+  else {
+    if (is_nil (pos)) search (sel, t, what, p);
+    else {
+      int hits= 0;
+      array<range_set> sub (N(t));
+      if (pos->item >= 0 && pos->item < N(t))
+        if (is_accessible_for_search (t, pos->item)) {
+          search (sub[pos->item], t[pos->item], what, p * pos->item, pos->next);
+          hits += N(sub[pos->item]);
+        }
+      for (int d=1; d<N(t); d++)
+        for (int e=0; e<=1; e++) {
+          if (hits > search_max_hits) break;
+          int i= (e==0? pos->item + d: pos->item - d);
+          if (i >= 0 && i < N(t))
+            if (is_accessible_for_search (t, i)) {
+              search (sub[i], t[i], what, p * i);
+              hits += N(sub[i]);
+            }
+        }
+      for (int i=0; i<N(t); i++) sel << sub[i];
+    }
+  }
 }
 
 /******************************************************************************
@@ -373,7 +438,7 @@ select_direct (range_set& sel, tree t, tree what, path p) {
 void
 select_cascaded (range_set& sel, tree t, tree what, path p) {
   for (int i=0; i<N(t); i++)
-    if (is_accessible_child (t, i))
+    if (is_accessible_for_search (t, i))
       select (sel, t[i], what, p*i);  
 }
 
@@ -398,12 +463,59 @@ select (range_set& sel, tree t, tree what, path p) {
 ******************************************************************************/
 
 range_set
-search (tree t, tree what, path p) {
+search (tree t, tree what, path p, int limit) {
+  search_max_hits= limit;
   initialize_search ();
   range_set sel;
   //cout << "Search " << what << ", " << contains_select_region (what) << "\n";
   if (contains_select_region (what)) select (sel, t, what, p);
   else search (sel, t, what, p);
   //cout << "Selected " << sel << "\n";
+  search_max_hits= 1000000;
   return sel;
+}
+
+range_set
+search (tree t, tree what, path p, path pos, int limit) {
+  search_max_hits= limit;
+  initialize_search ();
+  range_set sel;
+  //cout << "Search " << what << ", " << contains_select_region (what) << "\n";
+  if (contains_select_region (what)) select (sel, t, what, p);
+  else search (sel, t, what, p, pos);
+  //cout << "Selected " << sel << "\n";
+  search_max_hits= 1000000;
+  return sel;
+}
+
+range_set
+previous_search_hit (range_set sels, path cur, bool strict) {
+  int i= (N(sels) >> 1) << 1;
+  while (i >= 2 && !path_less_eq (sels[i-2], cur)) i -= 2;
+  if (strict && i >= 2 && !path_less (sels[i-1], cur)) i -= 2;
+  if (i >= 2) return range (sels, i-2, i);
+  return range_set ();
+}
+
+range_set
+next_search_hit (range_set sels, path cur, bool strict) {
+  int i=0, n=N(sels);
+  while (i+2 <= n && !path_less_eq (cur, sels[i+1])) i += 2;
+  while (i+4 <= n && sels[i+1] == sels[i+2] && sels[i+1] == cur) i += 2;
+  if (strict && i+2 <= n) i += 2;
+  if (i+2 <= n) return range (sels, i, i+2);
+  return range_set ();
+}
+
+range_set current_alt_selection (string name);
+
+range_set
+navigate_search_hit (path cur, bool forward, bool extreme, bool strict) {
+  range_set sels= current_alt_selection ("alternate");
+  if ((N(sels) & 1) == 1) sels= range (sels, 0, N(sels) - 1);
+  if (N(sels) < 2) return range_set ();
+  if (extreme && !forward) return range (sels, 0, 2);
+  if (extreme && forward) return range (sels, N(sels)-2, N(sels));
+  if (!forward) return previous_search_hit (sels, cur, strict);
+  else return next_search_hit (sels, cur, strict);
 }

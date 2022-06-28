@@ -14,17 +14,37 @@
 #include "string.hpp"
 #include "array.hpp"
 #include "hashset.hpp"
+#include "ntuple.hpp"
 
 class object;
 
-bool is_alpha (char c);
+inline bool is_alpha (char c) {
+  return ((c>='a') && (c<='z')) || ((c>='A') && (c<='Z')); }
+inline bool is_locase (char c) {
+  return (c>='a') && (c<='z'); }
+inline bool is_upcase (char c) {
+  return (c>='A') && (c<='Z'); }
+inline bool is_digit (char c) {
+  return (c>='0') && (c<='9'); }
+inline bool is_binary_digit (char c) {
+  return c == '0' || c == '1'; }
+inline bool is_octal_digit (char c) {
+  return c >= '0' && c <= '7'; }
+inline bool is_hex_digit (char c) {
+  return (c >= '0' && c <= '9') ||
+    (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'); }
+inline bool is_numeric (char c) {
+  return ((c>='0') && (c<='9')) || (c=='.'); }
+inline bool is_punctuation (char c) {
+  return (c=='.') || (c==',') || (c==':') || (c=='\'') || (c=='`') ||
+    (c==';') || (c=='!') || (c=='?'); }
+inline bool is_space (char c) {
+  return (c == ' ') || (c == '\11') || (c == '\12') || (c == '\15'); }
+
 bool is_iso_alpha (char c);
-bool is_locase (char c);
-bool is_upcase (char c);
-bool is_digit (char c);
-bool is_numeric (char c);
-bool is_punctuation (char c);
-bool is_space (char s);
+bool is_iso_locase (char c);
+bool is_iso_upcase (char c);
+
 bool is_alpha (string s);
 bool is_locase_alpha (string s);
 bool is_iso_alpha (string s);
@@ -53,13 +73,10 @@ string ispanish_to_spanish (string s);
 string spanish_to_ispanish (string s);
 string igerman_to_german (string s);
 string german_to_igerman (string s);
-string old_tm_to_xml_cdata (string s);
-object tm_to_xml_cdata (string s);
-string old_xml_cdata_to_tm (string s);
-string tm_to_xml_name (string s);
-string xml_name_to_tm (string s);
-string xml_unspace (string s, bool first, bool last);
 bool   contains_unicode_char (string s);
+tree   convert_OTS1_symbols_to_universal_encoding (tree t);
+string convert_tabs_to_spaces (string s, int w);
+string downgrade_math_letters (string s);
 
 string roman_nr (int nr);
 string Roman_nr (int nr);
@@ -84,6 +101,7 @@ string tm_forward_access (string s, int i);
 string tm_backward_access (string s, int i);
 int    tm_string_length (string s);
 array<string> tm_tokenize (string s);
+array<string> tm_string_split (string s);
 string tm_recompose (array<string> a);
 int    tm_search_forwards (string s, int pos, string in);
 int    tm_search_backwards (string s, int pos, string in);
@@ -111,7 +129,10 @@ bool read (string s, string test);
 bool read_line (string s, int& i, string& result);
 bool read_int (string s, int& i, int& result);
 bool read_double (string s, int& i, double& result);
+bool read_word (string s, int& i, string& result);
+bool is_whitespace (string s);
 void skip_spaces (string s, int& i);
+void skip_whitespace (string s, int& i);
 void skip_line (string s, int& i);
 void skip_symbol (string s, int& i);
 
@@ -130,16 +151,32 @@ int    search_backwards (string what, int pos, string in);
 int    count_occurrences (string what, string in);
 int    count_occurrences (string what, string in);
 bool   occurs (string what, string in);
+int    overlapping (string s1, string s2);
 string replace (string s, string what, string by);
 bool   match_wildcard (string s, string w);
+int    find_non_alpha (string s, int pos, bool forward);
 array<string> tokenize (string s, string sep);
 string recompose (array<string> a, string sep);
+string trim_spaces_left (string s);
+tree   trim_spaces_left (tree t);
+array<string> trim_spaces_left (array<string> a);
+string trim_spaces_right (string s);
+tree   trim_spaces_right (tree t);
+array<string> trim_spaces_right (array<string> a);
 string trim_spaces (string s);
 tree   trim_spaces (tree t);
 array<string> trim_spaces (array<string> a);
 
+path find_left_bracket (path p, const string& lbr, const string& rbr);
+path find_right_bracket (path p, const string& lbr, const string& rbr);
+
 array<string> as_completions (hashset<string> h);
 array<string> close_completions (array<string> a);
 array<string> strip_completions (array<string> a, string prefix);
+
+array<int> differences (string s1, string s2);
+int distance (string s1, string s2);
+
+void parse_length (string s, double& len, string& unit);
 
 #endif // defined ANALYZE_H

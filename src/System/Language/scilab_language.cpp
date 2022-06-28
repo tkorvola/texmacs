@@ -14,66 +14,20 @@
 #include "impl_language.hpp"
 #include "scheme.hpp"
 
-/*
-extern tree the_et;
-
-static bool
-is_line (tree t) {
- path p= obtain_ip (t);
-  if (is_nil (p) || last_item (p) < 0) return false;
-  tree pt= subtree (the_et, reverse (p->next));
-  if (!is_func (pt, DOCUMENT)) return false;
-  return true;
-}
-
-static int
-line_number (tree t) {
-  path p= obtain_ip (t);
-  if (is_nil (p) || last_item (p) < 0) return -1;
-  tree pt= subtree (the_et, reverse (p->next));
-  if (!is_func (pt, DOCUMENT)) return -1;
-  return p->item;
-}
-
-static int
-number_of_line (tree t) {
-  path p= obtain_ip (t);
-  if (is_nil (p) || last_item (p) < 0) return -1;
-  tree pt= subtree (the_et, reverse (p->next));
-  if (!is_func (pt, DOCUMENT)) return -1;
-  return N(pt);
-}
-
-static tree
-line_inc (tree t, int i) {
-  path p= obtain_ip (t);
-  if (is_nil (p) || last_item (p) < 0) return tree (ERROR);
-  tree pt= subtree (the_et, reverse (p->next));
-  if (!is_func (pt, DOCUMENT)) return tree (ERROR);
-  if ((p->item + i < 0) || (p->item + i >= N(pt))) return tree (ERROR);
-  return pt[p->item + i];
-}
-*/
-
 static void parse_number (string s, int& pos);
-static void parse_alpha (string s, int& pos);
-static inline bool belongs_to_identifier (char c);
 
 scilab_language_rep::scilab_language_rep (string name):
-  language_rep (name), colored ("")
-{}
+  abstract_language_rep (name) {}
 
 text_property
 scilab_language_rep::advance (tree t, int& pos) {
   string s= t->label;
   if (pos==N(s)) return &tp_normal_rep;
-  char c= s[pos];
-  if (c == ' ') {
-    pos++; return &tp_space_rep; }
-  if (c >= '0' && c <= '9') {
-    parse_number (s, pos); return &tp_normal_rep; }
-  if (belongs_to_identifier (c)) {
-    parse_alpha (s, pos); return &tp_normal_rep; }
+
+  if (blanks_parser.parse (s, pos)) return &tp_space_rep;
+  if (number_parser.parse (s, pos)) return &tp_normal_rep;
+  if (identifier_parser.parse (s, pos)) return &tp_normal_rep; 
+
   tm_char_forwards (s, pos);
   return &tp_normal_rep;
 }
@@ -142,8 +96,8 @@ scilab_color_setup_declare_function (hashmap<string, string> & t) {
 }
 
 static void
-scilab_color_setup_keywords_conditionnal (hashmap<string, string> & t) {
-  string c= "keyword_conditionnal"; 
+scilab_color_setup_keywords_conditional (hashmap<string, string> & t) {
+  string c= "keyword_conditional"; 
   t ("case")= c;
   t ("catch")= c;
   t ("do")= c;
@@ -219,37 +173,10 @@ scilab_color_setup_operator_field (hashmap<string, string> & t) {
   t (".")= "operator_field";
 }
 
-static inline bool
-belongs_to_identifier (char c) {
-  return ((c<='9' && c>='0') ||
-          (c<='Z' && c>='A') ||
-	  (c<='z' && c>='a') ||
-          (c=='_' || c=='%' || c=='#' || c=='$' || c=='?' || c=='!'));
-}
-
-static inline bool
-is_number (char c) {
-  return (c>='0' && c<='9');
-}
-
-static void
-parse_identifier (hashmap<string, string>& t, string s, int& pos) {
-  int i=pos;
-  if (pos >= N(s)) return;
-  if (is_number (s[i])) return;
-  while (i<N(s) && belongs_to_identifier (s[i])) i++;
-  if (!(t->contains (s (pos, i)))) pos= i;
-}
-
-static void
-parse_alpha (string s, int& pos) {
-  static hashmap<string,string> empty;
-  parse_identifier (empty, s, pos);
-}
-
-static void
-parse_blanks (string s, int& pos) {
-  while (pos<N(s) && (s[pos] == ' ' || s[pos] == '\t')) pos++;
+bool
+scilab_language_rep::belongs_to_identifier (char c) {
+  return is_digit (c) || is_alpha(c) ||
+         (c=='_' || c=='%' || c=='#' || c=='$' || c=='?' || c=='!');
 }
 
 static bool
@@ -290,17 +217,17 @@ parse_string (string s, int& pos) {
   return false;
 }
   
-static string
-parse_keywords (hashmap<string,string>& t, string s, int& pos) {
+string
+scilab_language_rep::parse_keywords (hashmap<string,string>& t, string s, int& pos) {
   int i= pos;
   if (pos>=N(s)) return "";
-  if (is_number (s[i])) return "";
+  if (is_digit (s[i])) return "";
   while ((i<N(s)) && belongs_to_identifier (s[i])) i++;
   string r= s (pos, i);
   if (t->contains (r)) {
-    if (t(r) == "keyword_conditionnal") {
+    if (t(r) == "keyword_conditional") {
       pos=i;
-      return "keyword_conditionnal";
+      return "keyword_conditional";
     }
     else if (t(r) == "keyword_control") {
       pos=i;
@@ -318,8 +245,8 @@ parse_keywords (hashmap<string,string>& t, string s, int& pos) {
   return "";
 }
 
-static string
-parse_operators (hashmap<string,string>& t, string s, int& pos) {
+string
+scilab_language_rep::parse_operators (hashmap<string,string>& t, string s, int& pos) {
   int i;
   for (i=11; i>=1; i--) {
     string r=s(pos,pos+i);
@@ -355,16 +282,16 @@ parse_number (string s, int& pos) {
   if (pos>=N(s)) return;
   if (s[i] == '.') return;
   while (i<N(s) && 
-	 (is_number (s[i]) ||
+	 (is_digit (s[i]) ||
 	  (s[i] == '.' && (i+1<N(s)) &&
-	   (is_number (s[i+1]) ||
+	   (is_digit (s[i+1]) ||
 	    s[i+1] == 'e' || s[i+1] == 'E' ||
             s[i+1] == 'd' || s[i+1] == 'D')))) i++;
   if (i == pos) return;
   if (i<N(s) && (s[i] == 'e' || s[i] == 'E' || s[i] == 'd' || s[i] == 'D' )) {
     i++;
     if (i<N(s) && s[i] == '-') i++;
-    while (i<N(s) && (is_number (s[i]))) i++;
+    while (i<N(s) && (is_digit (s[i]))) i++;
   }
   pos= i;
 }
@@ -394,7 +321,7 @@ scilab_language_rep::get_color (tree t, int start, int end) {
 
     scilab_color_setup_constants (colored);
     scilab_color_setup_declare_function (colored);
-    scilab_color_setup_keywords_conditionnal (colored);
+    scilab_color_setup_keywords_conditional (colored);
     scilab_color_setup_keywords_control (colored);
     scilab_color_setup_operator (colored);
     scilab_color_setup_operator_special (colored);
@@ -421,19 +348,16 @@ scilab_language_rep::get_color (tree t, int start, int end) {
           break;
         }
       }
-      parse_blanks (s, pos);
-      if (opos < pos){
-        break;
-      }
+      if (blanks_parser.parse (s, pos)) break;
       parse_comment_single_line (s, pos);
       if (opos < pos) {
-	type= "comment";
-	break;
+        type= "comment";
+        break;
       }
       cut_str= parse_string (s, pos);
       if (opos < pos) {
-	type= "constant_string";
-	break;
+        type= "constant_string";
+        break;
       }
 
       if (!cut_str) {

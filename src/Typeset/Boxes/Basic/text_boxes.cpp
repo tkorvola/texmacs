@@ -49,6 +49,7 @@ struct text_box_rep: public box_rep {
   text_box_rep (path ip, int pos, string s, font fn, pencil pen, xkerning xk);
   operator tree () { return str; }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
 
   void      display (renderer ren);
   double    left_slope ();
@@ -64,8 +65,9 @@ struct text_box_rep: public box_rep {
   SI        sup_lo_lim  (int level);
   SI        sup_lo_base (int level);
   SI        sup_hi_lim  (int level);
+  SI        wide_correction (int mode);
 
-  path      find_box_path (SI x, SI y, SI delta, bool force);
+  path      find_box_path (SI x, SI y, SI delta, bool force, bool& found);
   path      find_lip ();
   path      find_rip ();
   path      find_right_box_path ();
@@ -118,19 +120,30 @@ text_box_rep::adjust_kerning (int mode, double factor) {
     nxk->right= xk->right;
   }
   if ((mode & PROTRUSION_MASK) != 0) {
-    nxk->left = -fn->get_left_protrusion  (str, mode);
-    nxk->right= -fn->get_right_protrusion (str, mode);
+    if ((mode & START_OF_LINE) != 0)
+      nxk->left = -fn->get_left_protrusion  (str, mode);
+    if ((mode & END_OF_LINE) != 0)
+      nxk->right= -fn->get_right_protrusion (str, mode);
   }
   if ((mode & START_OF_LINE) != 0) nxk->left  -= pad;
   if ((mode & END_OF_LINE  ) != 0) nxk->right -= pad;
   return tm_new<text_box_rep> (ip, pos, str, fn, pen, nxk);
 }
 
+box
+text_box_rep::expand_glyphs (int mode, double factor) {
+  if (N(str) == 0) return this;
+  font nfn= fn->magnify (1.0 + factor, 1.0);
+  return tm_new<text_box_rep> (ip, pos, str, nfn, pen, xk);
+}
+
 void
 text_box_rep::display (renderer ren) {
-  ren->set_pencil (pen);
-  if (is_nil (xk)) fn->draw (ren, str, 0, 0);
-  else fn->draw (ren, str, xk->left, 0, xk->padding);
+  if (N(str) > 0) {
+    ren->set_pencil (pen);
+    if (is_nil (xk)) fn->draw (ren, str, 0, 0);
+    else fn->draw (ren, str, xk->left, 0, xk->padding);
+  }
 }
 
 double text_box_rep::left_slope () {
@@ -142,13 +155,13 @@ SI text_box_rep::left_correction () {
 SI text_box_rep::right_correction () {
   return fn->get_right_correction (str); }
 SI text_box_rep::lsub_correction () {
-  return -left_correction (); }
+  return fn->get_lsub_correction (str); }
 SI text_box_rep::lsup_correction () {
-  return right_correction (); }
+  return fn->get_lsup_correction (str); }
 SI text_box_rep::rsub_correction () {
-  return 0; }
+  return fn->get_rsub_correction (str); }
 SI text_box_rep::rsup_correction () {
-  return right_correction (); }
+  return fn->get_rsup_correction (str); }
 
 SI
 text_box_rep::sub_lo_base (int level) {
@@ -180,14 +193,22 @@ text_box_rep::sup_hi_lim  (int level) {
   return fn->ysup_hi_lim;
 }
 
+SI
+text_box_rep::wide_correction (int mode) {
+  if (mode == 0) return tm_string_length (str) <= 1;
+  else return fn->get_wide_correction (str, mode);
+}
+
 /******************************************************************************
 * New routines concerning the cursor
 ******************************************************************************/
 
 path
-text_box_rep::find_box_path (SI x, SI y, SI delta, bool force) {
+text_box_rep::find_box_path (SI x, SI y, SI delta, bool force, bool& found) {
   (void) y;
   (void) force;
+  found= true;
+  
   STACK_NEW_ARRAY (xpos, SI, N(str)+1);
   if (is_nil (xk)) fn->get_xpositions (str, xpos);
   else {
@@ -357,38 +378,79 @@ text_box_rep::get_leaf_offset (string search) {
 * Computing right size for rubber characters
 ******************************************************************************/
 
+static int
+get_number (string s, int& pos) {
+  int n= N(s);
+  pos= n-1;
+  while (pos > 0 && s[pos] != '-') pos--;
+  if (pos > 0 && s[pos-1] == '-') pos--;
+  return as_int (s (pos+1, n-1));
+}
+
 static string
 get_delimiter (string s, font fn, SI height) {
-  ASSERT (N(s) >= 2 && s[0] == '<' && s[N(s)-1] == '>',
+  int ns= N(s);
+  ASSERT (ns >= 2 && s[0] == '<' && s[ns-1] == '>',
 	  "invalid rubber character");
+  if (is_digit (s[ns-2])) {
+    int pos;
+    int plus= get_number (s, pos);
+    if (pos > 0) {
+      string s2= s (0, pos) * ">";
+      string r2= get_delimiter (s2, fn, height);
+      int pos2;
+      int nr2= get_number (r2, pos2);
+      if (pos2 > 0) {
+        int nr= max (nr2 + plus, 0);
+        return r2 (0, pos2) * "-" * as_string (nr) * ">";
+      }
+    }
+  }
   height -= PIXEL;
   string radical= s (0, N(s)-1) * "-";
-  string first  = radical * "0>";
-  metric ex;
-  fn->get_extents (first, ex);
-  if ((ex->y2- ex->y1) >= height) return first;
-
-  string second  = radical * "1>";
-  fn->get_extents (second, ex);
-  SI h1= ex->y2- ex->y1;
-  if (h1 >= (height-PIXEL)) return second;
-
-  string third = radical * "2>";
-  metric ey;
-  fn->get_extents (third, ey);
-  SI h2= ey->y2- ey->y1;
-  if (h2 <= h1) return second;
-  SI  d= h2- h1;
-  int n= (height + (d-1) - h1) / d;
-
-  while (true) {
-    string test= radical * as_string (n+1) * ">";
-    fn->get_extents (test, ey);
-    if (ey->y2- ey->y1 >= height) return test;
-    if ((ey->y2- ey->y1 <= h2) && (n>1)) return radical * as_string (n) * ">";
-    h2= ey->y2- ey->y1;
-    n++;
+  string best= radical * "0>";
+  SI best_h= 0;
+  int n= 0;
+  SI last= 0;
+  int credit= 20;
+  while (credit > 0) {
+    metric ex;
+    string test= radical * as_string (n) * ">";
+    fn->get_extents (test, ex);
+    SI h= ex->y2 - ex->y1;
+    if (h >= (height - (n==1? PIXEL: 0))) return test;
+    if (h > best_h) { best_h= h; best= test; }
+    int d= h - last;
+    if (last > 0 && d > 0) {
+      int plus= (height - h - 1) / d;
+      if (plus <= 1 || n <= 4) {
+	n++;
+	last= h;
+      }
+      else {
+	int n2= n + plus;
+	metric ex2;
+	string test2= radical * as_string (n2) * ">";
+	fn->get_extents (test2, ex2);
+	SI h2= ex2->y2 - ex2->y1;
+	if (h2 >= height || h2 < h) {
+	  n++;
+	  last= h;
+	}
+	else {
+	  n= n2;
+	  last= 0;
+	}
+      }
+    }
+    else if (last <= 0 || n < 10) {
+      n++;
+      last= h;
+    }
+    else return best;
+    credit--;
   }
+  return best;
 }
 
 static string
@@ -410,10 +472,29 @@ get_wide (string s, font fn, SI width) {
   SI  d= w2- w1;
   int n= (width-w1) / (d+1);
 
+  int credit= 20;
   while (true) {
     string test= radical * as_string (n+1) * ">";
     fn->get_extents (test, ey);
-    if (ey->x2- ey->x1 > width) return radical * as_string (n) * ">";
+    if (ey->x2- ey->x1 > width || credit <= 0)
+      return radical * as_string (n) * ">";
+    n++;
+    credit--;
+  }
+}
+
+static string
+get_wide_stix (string s, font fn, SI width) {
+  ASSERT (N(s) >= 2 && s[0] == '<' && s[N(s)-1] == '>',
+	  "invalid rubber character");
+  string radical= s (0, N(s)-1) * "-";
+  metric ex;
+  int n= 0;
+  while (true) {
+    string test= radical * as_string (n) * ">";
+    fn->get_extents (test, ex);
+    if (ex->x2- ex->x1 > width || n >= 6)
+      return radical * as_string (n) * ">";
     n++;
   }
 }
@@ -426,16 +507,53 @@ box
 delimiter_box (path ip, string s, font fn, pencil pen, SI bot, SI top) {
   SI h= top - bot;
   string r= get_delimiter (s, fn, h);
-  metric ex;
-  fn->get_extents (r, ex);
-  SI x= -ex->x1;
-  SI y= (top+ bot- ex->y1- ex->y2) >> 1;
+  box b= text_box (ip, 0, r, fn, pen);
+  SI x= -b->x1;
+  SI y= (top + bot - b->y1 - b->y2) >> 1;
+  if (s == "<large-sqrt>") {
+    SI sep= fn->sep, Y= y + ((b->y1 + b->y2) >> 1);
+    if (Y > fn->yfrac) {
+      SI d= min (min (Y - fn->yfrac, y + b->y2 - top), 2*sep);
+      if (d > 0) y -= d;
+    }
+    else if (Y < fn->yfrac) {
+      SI d= min (min (fn->yfrac - Y, bot - (y + b->y1)), 2*sep);
+      if (d > 0) y += d;
+    }
+  }
   //cout << s << ", " << bot/PIXEL << " -- " << top/PIXEL
   //     << " -> " << r << "; " << x/PIXEL << ", " << y/PIXEL << "\n";
-  //cout << "  extents: " << ex->x1/PIXEL << ", " << ex->y1/PIXEL
-  //     << "; " << ex->x2/PIXEL << ", " << ex->y2/PIXEL << "\n";
-  box mvb= move_box (ip, text_box (ip, 0, r, fn, pen), x, y, false, true);
-  return macro_box (ip, mvb, fn);
+  //cout << "  extents: " << b->x1/PIXEL << ", " << b->y1/PIXEL
+  //     << "; " << b->x2/PIXEL << ", " << b->y2/PIXEL << "\n";
+  SI var_bot= max (bot, b->y1 + y), var_top= min (top, b->y2 + y);
+  box mvb= move_delimiter_box (ip, b, x, y, var_bot, var_top);
+  if (ends (r, "-0>")) return mvb;
+  SI dy= ((mvb->y1 + mvb->y2)>>1) - fn->yfrac;
+  return macro_delimiter_box (ip, mvb, fn, dy);
+}
+
+box
+delimiter_box (path ip, string s, font fn, pencil pen,
+               SI bot, SI top, SI mid, SI real_bot, SI real_top)
+{
+  SI h= top - bot;
+  string r= get_delimiter (s, fn, h);
+  box b= text_box (ip, 0, r, fn, pen);
+  SI x= -b->x1;
+  SI y= (top + bot - b->y1 - b->y2) >> 1;
+  if (b->y2 - b->y1 < h) {
+    y= (mid - b->y1 - b->y2) >> 1;
+    y= min (top - b->y2, y);
+    y= max (bot - b->y1, y);
+  }
+  //cout << s << ", " << bot/PIXEL << " -- " << top/PIXEL
+  //     << " -> " << r << "; " << x/PIXEL << ", " << y/PIXEL << "\n";
+  //cout << "  extents: " << b->x1/PIXEL << ", " << b->y1/PIXEL
+  //     << "; " << b->x2/PIXEL << ", " << b->y2/PIXEL << "\n";
+  box mvb= move_delimiter_box (ip, b, x, y, real_bot, real_top);
+  if (ends (r, "-0>")) return mvb;
+  SI dy= ((mvb->y1 + mvb->y2)>>1) - fn->yfrac;
+  return macro_delimiter_box (ip, mvb, fn, dy);
 }
 
 box
@@ -447,12 +565,21 @@ big_operator_box (path ip, string s, font fn, pencil pen, int n) {
   fn->get_extents (r, ex);
   SI y= fn->yfrac - ((ex->y1 + ex->y2) >> 1);
   box mvb= move_box (ip, text_box (ip, 0, r, fn, pen), 0, y, false, true);
-  return macro_box (ip, mvb, fn);
+  return macro_box (ip, mvb, fn, BIG_OP_BOX);
 }
 
 box
 wide_box (path ip, string s, font fn, pencil pen, SI width) {
   string r= get_wide (s, fn, width);
+  metric ex;
+  fn->get_extents (r, ex);
+  box b= text_box (ip, 0, r, fn, pen);
+  return macro_box (ip, b, fn);
+}
+
+box
+wide_stix_box (path ip, string s, font fn, pencil pen, SI width) {
+  string r= get_wide_stix (s, fn, width);
   metric ex;
   fn->get_extents (r, ex);
   box b= text_box (ip, 0, r, fn, pen);

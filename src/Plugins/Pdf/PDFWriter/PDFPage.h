@@ -29,6 +29,7 @@
 #include <utility>
 
 typedef std::pair<bool,PDFRectangle> BoolAndPDFRectangle;
+typedef std::pair<bool,int> BoolAndInt;
 
 class PageContentContext;
 
@@ -43,6 +44,10 @@ public:
 	void SetMediaBox(const PDFRectangle& inMediaBox);
 	const PDFRectangle& GetMediaBox() const;
     
+	// sets page rotation factor (optional, must be multiple of 90)
+	void SetRotate( int inRotate );
+    // returns indicator for wheather rotation was set, and its value
+	const BoolAndInt& GetRotate() const;
     
     // crop box, defaults to MediaBox
     // bleed box, defaults to crop box
@@ -78,6 +83,7 @@ public:
 
 private:
 	PDFRectangle mMediaBox;
+	BoolAndInt mRotate;
     BoolAndPDFRectangle mTrimBox;
     BoolAndPDFRectangle mArtBox;
     BoolAndPDFRectangle mCropBox;

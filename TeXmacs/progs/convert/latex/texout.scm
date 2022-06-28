@@ -16,8 +16,37 @@
 	(convert tools output)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Make environment names acceptable
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (tex-env-name s)
+  (if (string? s) (string-replace s "-" "") s))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Interface for unicode output
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (uses-cyrillic? t)
+  (and tmtex-use-ascii?
+       (cond ((func? t '!widechar 1)
+              (with s (string-convert (symbol->string (cadr t)) "UTF-8" "LaTeX")
+                (or (string-starts? s "{\\cyr")
+                    (string-starts? s "{\\CYR"))))
+             ((pair? t) (list-or (map uses-cyrillic? (cdr t))))
+             (else #f))))
+
+(define (uses-xlatin? t)
+  (and tmtex-use-ascii?
+       (cond ((string? t)
+              (with s (string-convert t "UTF-8" "LaTeX")
+                (and (!= s t)
+                     (string-occurs? "{\\k " s)
+                     (or (string-occurs? "{\\k a}" s)
+                         (string-occurs? "{\\k e}" s)
+                         (string-occurs? "{\\k A}" s)
+                         (string-occurs? "{\\k E}" s)))))
+             ((pair? t) (list-or (map uses-xlatin? (cdr t))))
+             (else #f))))
 
 (define (output-tex s)
   (output-text (if tmtex-use-ascii? (string-convert s "UTF-8" "LaTeX") s)))
@@ -59,7 +88,11 @@
          (has-end?      (latex-stree-contains? doc-body "\\end{document}"))
 	 (styles (if (null? (cadr l)) (list "article") (cadr l)))
 	 (style (car styles))
-	 (prelan (caddr l))
+         (style* (if (nlist? style) style (cAr style)))
+	 (needs (caddr l))
+	 (prelan (car needs))
+	 (colors (cadr needs))
+	 (colormaps (caddr needs))
 	 (lan (if (== prelan "") "english" prelan))
 	 (init (collection->ahash-table (cadddr l)))
 	 (doc-preamble (car (cddddr l)))
@@ -72,27 +105,43 @@
       (begin
         (set! doc-body (detach-macros doc-body))
         (receive
-          (tm-style-options tm-uses tm-init tm-preamble)
-          (latex-preamble doc-misc style lan init)
+            (tm-style-options tm-uses tm-init tm-preamble)
+            (latex-preamble doc-misc style lan init colors colormaps)
           (output-verbatim "\\documentclass")
           (output-verbatim tm-style-options)
-          (output-verbatim "{" (if (nlist? style) style (cAr style)) "}\n")
-          (cond ((== lan "korean")
-                 (output-verbatim "\\usepackage{hangul}\n"))
-                ((in? lan '("chinese" "taiwanese" "japanese"))
-                 (with opt (cond ((== lan "japanese")  "{min}")
-                                 ((== lan "taiwanese") "{bsmi}")
-                                 ((== lan "chinese")   "{gbsn}"))
-                   (set! post-begin (string-append "\\begin{CJK*}{UTF8}" opt "\n"))
-                   (set! pre-end "\n\\end{CJK*}")
-                   (output-verbatim "\\usepackage{CJK}\n")))
-                (else
-                  (output-verbatim "\\usepackage[" lan "]{babel}\n")
-                  (if tmtex-use-unicode?
-                    (output-verbatim "\\usepackage[utf8]{inputenc}\n"))))
+          (output-verbatim "{" style* "}\n")
+          (with main-lang (cAr lan)
+            (cond ((== main-lang "korean")
+                   (output-verbatim "\\usepackage{hangul}\n"))
+                  ((in? main-lang '("chinese" "taiwanese" "japanese"))
+                   (with opt (cond ((== main-lang "japanese")  "{min}")
+                                   ((== main-lang "taiwanese") "{bsmi}")
+                                   ((== main-lang "chinese")   "{gbsn}"))
+                     (set! post-begin
+                       (string-append "\\begin{CJK*}{UTF8}" opt "\n"))
+                     (set! pre-end "\n\\end{CJK*}")
+                     (output-verbatim "\\usepackage{CJK}\n")))
+                  (else
+                    (cond ((or (uses-cyrillic? doc-preamble)
+                               (uses-cyrillic? doc-body))
+                           (output-verbatim "\\usepackage[T2A,T1]{fontenc}\n"))
+                          ((or (uses-xlatin? doc-preamble)
+                               (uses-xlatin? doc-body))
+                           (output-verbatim "\\usepackage[T1]{fontenc}\n")))
+                    (with langs
+                      (apply string-append (list-intersperse lan ", "))
+                      (output-verbatim "\\usepackage[" langs "]{babel}\n"))
+                    (if tmtex-use-unicode?
+                        (output-verbatim "\\usepackage[utf8]{inputenc}\n")))))
+          (when (and (string? style*)
+                     (or (string-starts? style* "acm")
+                         (string-starts? style* "sig"))
+                     (string? tm-uses)
+                     (string-occurs? "amssymb" tm-uses))
+            (output-verbatim "\\let\\Bbbk\\relax\n"))
           (output-verbatim tm-uses)
           (if (string-occurs? "makeidx" (latex-use-package-command doc-body))
-            (output-verbatim "\\makeindex"))
+            (output-verbatim "\\makeindex\n"))
           (output-verbatim tm-init)
 
           (if (!= tm-preamble "")
@@ -138,14 +187,22 @@
 (tm-define (texout-preamble l)
   (output-verbatim l))
 
+(define (empty-line? x)
+  (or (== x "")
+      (func? x '!marker)
+      (and (func? x '!concat)
+           (list-and (map empty-line? (cdr x))))))
+
 (tm-define (texout-document l)
   (if (nnull? l)
       (begin
-	(texout (car l))
+        (texout (car l))
+        (if (empty-line? (car l))
+            (output-tex "\\ "))
 	(if (nnull? (cdr l))
 	    (begin
 	      (output-lf)
-	      (output-lf)))
+              (output-lf)))
 	(texout-document (cdr l)))))
 
 (define (texout-paragraph l)
@@ -188,8 +245,12 @@
   (texout-row l))
 
 (define (texout-want-space x1 x2) ;; spacing rules
-  (and (not (or (in? x1 '("(" "[" ({) (nobreak)))
-		(in? x2 '("," ")" "]" (}) (nobreak)))
+  (and (not (or (and (string? x1) (!= x1 "")
+                     (in? (string-take-right x1 1) '("(" "[")))
+                (in? x1 '(({) (nobreak)))
+		(and (string? x2) (!= x2 "")
+                     (in? (string-take x2 1) '("," ")" "]")))
+                (in? x2 '((}) (nobreak)))
 		(== x1 " ") (== x2 " ")
 		(func? x2 '!nextline)
 		(== x2 "'") (func? x2 '!sub) (func? x2 '!sup)
@@ -205,16 +266,22 @@
                 (string? x2) (> (string-length x2) 0))
 	   (and (nlist? x1) (nlist? x2)))))
 
-(define (texout-concat l)
+(define (texout-concat-sub prev l)
   (when (nnull? l)
-    (texout (car l))
-    (if (nnull? (cdr l))
-	(texout-concat (if (texout-want-space (car l) (cadr l))
-			   (cons " " (cdr l))
-			   (cdr l))))))
+    (if (func? (car l) '!marker)
+        (begin
+          (texout (car l))
+          (texout-concat-sub prev (cdr l)))
+        (begin
+          (if (and prev (texout-want-space prev (car l))) (texout " "))
+          (texout (car l))
+          (texout-concat-sub (car l) (cdr l))))))
 
-(define (texout-multiline? x)
-  (cond ((nlist? x) #f)
+(define (texout-concat l)
+  (texout-concat-sub #f l))
+
+(tm-define (texout-multiline? x)
+  (cond ((npair? x) #f)
         ((in? (car x) '(!begin !nextline !newline !linefeed !eqn !table)) #t)
         ((and (in? (car x) '(!document !paragraph)) (> (length (cdr x)) 1)) #t)
         ((npair? (cdr x)) #f)
@@ -269,10 +336,17 @@
 (define (texout-verbatim* x)
   (output-lf-verbatim x))
 
+(define (texout-invariant x)
+  (output-invariant x))
+
 (define (texout-group x)
   (output-tex "{")
   (texout x)
   (output-tex "}"))
+
+(define (texout-marker tag arg)
+  (with s (string-append "{\\" (symbol->string tag) "{" arg "}}")
+    (output-marker s)))
 
 (define (texout-empty? x)
   (cond ((== x "") #t)
@@ -334,17 +408,24 @@
     (if (string? what) what (string-append "\\" (symbol->string what))))
   (texout-args args))
 
+(define (texout-protect? env)
+  (in? env (list "tmparmod" "tmparsep")))
+
 (define (texout-begin* what args inside)
+  (set! what (tex-env-name what))
   (output-tex (string-append "\\begin{" what "}"))
   (texout-args args)
+  (if (texout-protect? what) (output-tex "%"))
   (output-lf)
   (texout inside)
   (output-lf)
   (output-tex (string-append "\\end{" what "}")))
 
 (define (texout-begin what args inside)
+  (set! what (tex-env-name what))
   (output-tex (string-append "\\begin{" what "}"))
   (texout-args args)
+  (if (texout-protect? what) (output-tex "%"))
   (output-indent 2)
   (output-lf)
   (texout inside)
@@ -353,19 +434,27 @@
   (output-tex (string-append "\\end{" what "}")))
 
 (define (texout-script where l)
-  (output-tex where)
   (let ((x (car l)))
-    (cond ((and (string? x) (= (string-length x) 1)) (output-tex x))
-	  (else (texout-args l)))))
+    (cond ((and (== x '(prime)) (== where "^"))
+           (output-tex "'"))
+          ((and (func? x '!concat) (== where "^")
+                (pair? (cdr x)) (== (cadr x) '(prime))
+                (list-and (map (cut == <> '(prime)) (cdr x))))
+           (output-tex (apply string-append (map (lambda a "'") (cdr x)))))
+          ((and (string? x) (= (string-length x) 1) (nin? x (list "<" ">")))
+           (output-tex where)
+           (output-tex x))
+	  (else
+           (output-tex where)
+           (texout-args l)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main output routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (texout x)
-  ;; (display* "texout " x "\n")
   (cond ((string? x) (output-tex x))
-        ((nlist>0? x) (display* "TeXmacs] bad formated stree:\n" x "\n"))
+        ((nlist>0? x) (display* "TeXmacs] badly formatted stree:\n" x "\n"))
 	((== (car x) '!widechar) (output-tex (symbol->string (cadr x))))
 	((== (car x) '!file) (texout-file (cdr x)))
 	((== (car x) '!preamble) (texout-preamble (cadr x)))
@@ -386,12 +475,16 @@
 	((== (car x) '!verb) (texout-verb (cadr x)))
 	((== (car x) '!verbatim) (texout-verbatim (cadr x)))
 	((== (car x) '!verbatim*) (texout-verbatim* (cadr x)))
+	((== (car x) '!invariant) (texout-invariant (cadr x)))
 	((== (car x) '!arg) (texout-arg (cadr x)))
 	((== (car x) '!group) (texout-group (cons '!append (cdr x))))
+	((== (car x) '!marker) (texout-marker (cadr x) (caddr x)))
 	((== (car x) '!math) (texout-math (cadr x)))
 	((== (car x) '!eqn) (texout-eqn (cadr x)))
 	((== (car x) '!sub) (texout-script "_" (cdr x)))
 	((== (car x) '!sup) (texout-script "^" (cdr x)))
+	((== (car x) '!annotate) (texout (cadr x)))
+	((== (car x) '!ignore) (noop))
 	((and (list? (car x)) (== (caar x) '!begin))
 	 (texout-begin (cadar x) (cddar x) (cadr x)))
 	((and (list? (car x)) (== (caar x) '!begin*))

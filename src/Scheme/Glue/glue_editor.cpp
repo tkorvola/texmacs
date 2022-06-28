@@ -75,8 +75,21 @@ tmg_selection_tree () {
 }
 
 tmscm
-tmg_path_2tree (tmscm arg1) {
-  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "path->tree");
+tmg_path_existsP (tmscm arg1) {
+  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "path-exists?");
+
+  path in1= tmscm_to_path (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= get_current_editor()->test_subtree (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_cpp_path_2tree (tmscm arg1) {
+  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "cpp-path->tree");
 
   path in1= tmscm_to_path (arg1);
 
@@ -200,8 +213,8 @@ tmg_insideP (tmscm arg1) {
 }
 
 tmscm
-tmg_insert (tmscm arg1) {
-  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "insert");
+tmg_cpp_insert (tmscm arg1) {
+  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "cpp-insert");
 
   content in1= tmscm_to_content (arg1);
 
@@ -213,9 +226,9 @@ tmg_insert (tmscm arg1) {
 }
 
 tmscm
-tmg_insert_go_to (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "insert-go-to");
-  TMSCM_ASSERT_PATH (arg2, TMSCM_ARG2, "insert-go-to");
+tmg_cpp_insert_go_to (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "cpp-insert-go-to");
+  TMSCM_ASSERT_PATH (arg2, TMSCM_ARG2, "cpp-insert-go-to");
 
   content in1= tmscm_to_content (arg1);
   path in2= tmscm_to_path (arg2);
@@ -287,8 +300,8 @@ tmg_remove_structure_upwards () {
 }
 
 tmscm
-tmg_make (tmscm arg1) {
-  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "make");
+tmg_cpp_make (tmscm arg1) {
+  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "cpp-make");
 
   tree_label in1= tmscm_to_tree_label (arg1);
 
@@ -300,9 +313,9 @@ tmg_make (tmscm arg1) {
 }
 
 tmscm
-tmg_make_arity (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "make-arity");
-  TMSCM_ASSERT_INT (arg2, TMSCM_ARG2, "make-arity");
+tmg_cpp_make_arity (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "cpp-make-arity");
+  TMSCM_ASSERT_INT (arg2, TMSCM_ARG2, "cpp-make-arity");
 
   tree_label in1= tmscm_to_tree_label (arg1);
   int in2= tmscm_to_int (arg2);
@@ -380,9 +393,9 @@ tmg_remove_argument_at (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_make_with (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "make-with");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "make-with");
+tmg_cpp_make_with (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-make-with");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "cpp-make-with");
 
   string in1= tmscm_to_string (arg1);
   string in2= tmscm_to_string (arg2);
@@ -423,7 +436,7 @@ tmg_make_style_with (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_make_hybrid () {
+tmg_cpp_make_hybrid () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_hybrid ();
   // TMSCM_ALLOW_INTS;
@@ -692,21 +705,279 @@ tmg_init_hasP (tmscm arg1) {
 }
 
 tmscm
-tmg_get_page_width () {
+tmg_get_page_count () {
   // TMSCM_DEFER_INTS;
-  int out= get_current_editor()->get_page_width ();
+  int out= get_current_editor()->get_page_count ();
   // TMSCM_ALLOW_INTS;
 
   return int_to_tmscm (out);
 }
 
 tmscm
-tmg_get_page_height () {
+tmg_get_page_width (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "get-page-width");
+
+  bool in1= tmscm_to_bool (arg1);
+
   // TMSCM_DEFER_INTS;
-  int out= get_current_editor()->get_page_height ();
+  int out= get_current_editor()->get_page_width (in1);
   // TMSCM_ALLOW_INTS;
 
   return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_pages_width (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "get-pages-width");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_pages_width (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_page_height (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "get-page-height");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_page_height (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_total_width (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "get-total-width");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_total_width (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_total_height (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "get-total-height");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_total_height (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_reference (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "get-reference");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->get_ref (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_set_reference (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "set-reference");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "set-reference");
+
+  string in1= tmscm_to_string (arg1);
+  content in2= tmscm_to_content (arg2);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->set_ref (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_reset_reference (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "reset-reference");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->reset_ref (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_find_references (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "find-references");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->find_refs (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_list_references () {
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_refs ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_list_references_dot (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "list-references*");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_refs (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_get_auxiliary (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "get-auxiliary");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->get_aux (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_set_auxiliary (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "set-auxiliary");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "set-auxiliary");
+
+  string in1= tmscm_to_string (arg1);
+  content in2= tmscm_to_content (arg2);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->set_aux (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_reset_auxiliary (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "reset-auxiliary");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->reset_aux (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_list_auxiliaries () {
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_auxs ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_list_auxiliaries_dot (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "list-auxiliaries*");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_auxs (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_get_attachment (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "get-attachment");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->get_att (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_set_attachment (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "set-attachment");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "set-attachment");
+
+  string in1= tmscm_to_string (arg1);
+  content in2= tmscm_to_content (arg2);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->set_att (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_reset_attachment (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "reset-attachment");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->reset_att (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_list_attachments () {
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_atts ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
+}
+
+tmscm
+tmg_list_attachments_dot (tmscm arg1) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "list-attachments*");
+
+  bool in1= tmscm_to_bool (arg1);
+
+  // TMSCM_DEFER_INTS;
+  array_string out= get_current_editor()->list_atts (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return array_string_to_tmscm (out);
 }
 
 tmscm
@@ -894,6 +1165,51 @@ tmg_length_add (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
+tmg_length_sub (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "length-sub");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "length-sub");
+
+  string in1= tmscm_to_string (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  string out= get_current_editor()->sub_lengths (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_length_max (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "length-max");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "length-max");
+
+  string in1= tmscm_to_string (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  string out= get_current_editor()->max_lengths (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_length_min (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "length-min");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "length-min");
+
+  string in1= tmscm_to_string (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  string out= get_current_editor()->min_lengths (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
 tmg_length_mult (tmscm arg1, tmscm arg2) {
   TMSCM_ASSERT_DOUBLE (arg1, TMSCM_ARG1, "length-mult");
   TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "length-mult");
@@ -937,7 +1253,7 @@ tmg_length_divide (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_make_rigid () {
+tmg_cpp_make_rigid () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_rigid ();
   // TMSCM_ALLOW_INTS;
@@ -946,8 +1262,8 @@ tmg_make_rigid () {
 }
 
 tmscm
-tmg_make_lprime (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "make-lprime");
+tmg_cpp_make_lprime (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-make-lprime");
 
   string in1= tmscm_to_string (arg1);
 
@@ -959,8 +1275,8 @@ tmg_make_lprime (tmscm arg1) {
 }
 
 tmscm
-tmg_make_rprime (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "make-rprime");
+tmg_cpp_make_rprime (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-make-rprime");
 
   string in1= tmscm_to_string (arg1);
 
@@ -972,7 +1288,7 @@ tmg_make_rprime (tmscm arg1) {
 }
 
 tmscm
-tmg_make_below () {
+tmg_cpp_make_below () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_below ();
   // TMSCM_ALLOW_INTS;
@@ -981,7 +1297,7 @@ tmg_make_below () {
 }
 
 tmscm
-tmg_make_above () {
+tmg_cpp_make_above () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_above ();
   // TMSCM_ALLOW_INTS;
@@ -990,9 +1306,9 @@ tmg_make_above () {
 }
 
 tmscm
-tmg_make_script (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "make-script");
-  TMSCM_ASSERT_BOOL (arg2, TMSCM_ARG2, "make-script");
+tmg_cpp_make_script (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_BOOL (arg1, TMSCM_ARG1, "cpp-make-script");
+  TMSCM_ASSERT_BOOL (arg2, TMSCM_ARG2, "cpp-make-script");
 
   bool in1= tmscm_to_bool (arg1);
   bool in2= tmscm_to_bool (arg2);
@@ -1005,7 +1321,7 @@ tmg_make_script (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_make_fraction () {
+tmg_cpp_make_fraction () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_fraction ();
   // TMSCM_ALLOW_INTS;
@@ -1014,7 +1330,7 @@ tmg_make_fraction () {
 }
 
 tmscm
-tmg_make_sqrt () {
+tmg_cpp_make_sqrt () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_sqrt ();
   // TMSCM_ALLOW_INTS;
@@ -1023,8 +1339,8 @@ tmg_make_sqrt () {
 }
 
 tmscm
-tmg_make_wide (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "make-wide");
+tmg_cpp_make_wide (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-make-wide");
 
   string in1= tmscm_to_string (arg1);
 
@@ -1036,8 +1352,8 @@ tmg_make_wide (tmscm arg1) {
 }
 
 tmscm
-tmg_make_wide_under (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "make-wide-under");
+tmg_cpp_make_wide_under (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-make-wide-under");
 
   string in1= tmscm_to_string (arg1);
 
@@ -1049,7 +1365,7 @@ tmg_make_wide_under (tmscm arg1) {
 }
 
 tmscm
-tmg_make_var_sqrt () {
+tmg_cpp_make_var_sqrt () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_var_sqrt ();
   // TMSCM_ALLOW_INTS;
@@ -1058,7 +1374,7 @@ tmg_make_var_sqrt () {
 }
 
 tmscm
-tmg_make_neg () {
+tmg_cpp_make_neg () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_neg ();
   // TMSCM_ALLOW_INTS;
@@ -1067,7 +1383,7 @@ tmg_make_neg () {
 }
 
 tmscm
-tmg_make_tree () {
+tmg_cpp_make_tree () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->make_tree ();
   // TMSCM_ALLOW_INTS;
@@ -1173,6 +1489,15 @@ tmg_table_nr_columns () {
 }
 
 tmscm
+tmg_table_get_extents () {
+  // TMSCM_DEFER_INTS;
+  array_int out= get_current_editor()->table_get_extents ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_int_to_tmscm (out);
+}
+
+tmscm
 tmg_table_set_extents (tmscm arg1, tmscm arg2) {
   TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "table-set-extents");
   TMSCM_ASSERT_INT (arg2, TMSCM_ARG2, "table-set-extents");
@@ -1203,6 +1528,15 @@ tmg_table_which_column () {
   // TMSCM_ALLOW_INTS;
 
   return int_to_tmscm (out);
+}
+
+tmscm
+tmg_table_which_cells () {
+  // TMSCM_DEFER_INTS;
+  array_int out= get_current_editor()->table_which_cells ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_int_to_tmscm (out);
 }
 
 tmscm
@@ -1248,6 +1582,15 @@ tmg_table_set_format (tmscm arg1, tmscm arg2) {
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_table_get_format_all () {
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->table_get_format ();
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
 }
 
 tmscm
@@ -1724,6 +2067,19 @@ tmg_go_end_paragraph () {
 }
 
 tmscm
+tmg_label_2path (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "label->path");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  path out= get_current_editor()->search_label (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return path_to_tmscm (out);
+}
+
+tmscm
 tmg_go_to_label (tmscm arg1) {
   TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "go-to-label");
 
@@ -1734,6 +2090,15 @@ tmg_go_to_label (tmscm arg1) {
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_cursor_accessibleP () {
+  // TMSCM_DEFER_INTS;
+  bool out= get_current_editor()->cursor_is_accessible ();
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
 }
 
 tmscm
@@ -1767,6 +2132,15 @@ tmscm
 tmg_select_from_cursor () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->select_from_cursor ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_select_from_cursor_if_active () {
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->select_from_cursor_if_active ();
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
@@ -1894,6 +2268,24 @@ tmg_selection_get_end () {
 }
 
 tmscm
+tmg_selection_get_start_dot () {
+  // TMSCM_DEFER_INTS;
+  path out= get_current_editor()->selection_var_get_start ();
+  // TMSCM_ALLOW_INTS;
+
+  return path_to_tmscm (out);
+}
+
+tmscm
+tmg_selection_get_end_dot () {
+  // TMSCM_DEFER_INTS;
+  path out= get_current_editor()->selection_var_get_end ();
+  // TMSCM_ALLOW_INTS;
+
+  return path_to_tmscm (out);
+}
+
+tmscm
 tmg_selection_path () {
   // TMSCM_DEFER_INTS;
   path out= get_current_editor()->selection_get_path ();
@@ -1931,8 +2323,36 @@ tmg_selection_set_range_set (tmscm arg1) {
 }
 
 tmscm
-tmg_clipboard_copy (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "clipboard-copy");
+tmg_clipboard_set (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "clipboard-set");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "clipboard-set");
+
+  string in1= tmscm_to_string (arg1);
+  content in2= tmscm_to_content (arg2);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->selection_set (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_clipboard_get (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "clipboard-get");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->selection_get (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_cpp_clipboard_copy (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-clipboard-copy");
 
   string in1= tmscm_to_string (arg1);
 
@@ -1944,8 +2364,8 @@ tmg_clipboard_copy (tmscm arg1) {
 }
 
 tmscm
-tmg_clipboard_cut (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "clipboard-cut");
+tmg_cpp_clipboard_cut (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-clipboard-cut");
 
   string in1= tmscm_to_string (arg1);
 
@@ -1985,8 +2405,8 @@ tmg_clipboard_cut_between (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_clipboard_paste (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "clipboard-paste");
+tmg_cpp_clipboard_paste (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "cpp-clipboard-paste");
 
   string in1= tmscm_to_string (arg1);
 
@@ -2304,6 +2724,15 @@ tmg_show_history () {
 }
 
 tmscm
+tmg_archive_state () {
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->archive_state ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
 tmg_start_editing () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->start_editing ();
@@ -2546,6 +2975,19 @@ tmg_custom_complete (tmscm arg1) {
 }
 
 tmscm
+tmg_keyboard_focus_on (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "keyboard-focus-on");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->keyboard_focus_on (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
 tmg_view_set_property (tmscm arg1, tmscm arg2) {
   TMSCM_ASSERT_SCHEME_TREE (arg1, TMSCM_ARG1, "view-set-property");
   TMSCM_ASSERT_SCHEME_TREE (arg2, TMSCM_ARG2, "view-set-property");
@@ -2592,6 +3034,60 @@ tmg_get_window_height () {
 }
 
 tmscm
+tmg_get_window_x () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_window_x ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_window_y () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_window_y ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_canvas_x () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_canvas_x ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_canvas_y () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_canvas_y ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_scroll_x () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_scroll_x ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_get_scroll_y () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->get_scroll_y ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
 tmg_clear_buffer () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->clear_buffer ();
@@ -2628,6 +3124,15 @@ tmg_refresh_window () {
 }
 
 tmscm
+tmg_update_forced () {
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->typeset_forced ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
 tmg_update_path (tmscm arg1) {
   TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "update-path");
 
@@ -2644,6 +3149,21 @@ tmscm
 tmg_update_current_buffer () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->typeset_invalidate_all ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_update_players (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "update-players");
+  TMSCM_ASSERT_BOOL (arg2, TMSCM_ARG2, "update-players");
+
+  path in1= tmscm_to_path (arg1);
+  bool in2= tmscm_to_bool (arg2);
+
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->typeset_invalidate_players (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
@@ -2694,6 +3214,19 @@ tmg_notify_change (tmscm arg1) {
 }
 
 tmscm
+tmg_notified_changeP (tmscm arg1) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "notified-change?");
+
+  int in1= tmscm_to_int (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= get_current_editor()->has_changed (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
 tmg_get_metadata (tmscm arg1) {
   TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "get-metadata");
 
@@ -2704,6 +3237,15 @@ tmg_get_metadata (tmscm arg1) {
   // TMSCM_ALLOW_INTS;
 
   return string_to_tmscm (out);
+}
+
+tmscm
+tmg_cpp_nr_pages () {
+  // TMSCM_DEFER_INTS;
+  int out= get_current_editor()->nr_pages ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
 }
 
 tmscm
@@ -2761,15 +3303,17 @@ tmg_print_pages (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_print_snippet (tmscm arg1, tmscm arg2) {
+tmg_print_snippet (tmscm arg1, tmscm arg2, tmscm arg3) {
   TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "print-snippet");
   TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "print-snippet");
+  TMSCM_ASSERT_BOOL (arg3, TMSCM_ARG3, "print-snippet");
 
   url in1= tmscm_to_url (arg1);
   content in2= tmscm_to_content (arg2);
+  bool in3= tmscm_to_bool (arg3);
 
   // TMSCM_DEFER_INTS;
-  array_int out= get_current_editor()->print_snippet (in1, in2);
+  array_int out= get_current_editor()->print_snippet (in1, in2, in3);
   // TMSCM_ALLOW_INTS;
 
   return array_int_to_tmscm (out);
@@ -2845,6 +3389,19 @@ tmg_texmacs_exec (tmscm arg1) {
 }
 
 tmscm
+tmg_texmacs_exec_dot (tmscm arg1) {
+  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "texmacs-exec*");
+
+  content in1= tmscm_to_content (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->var_texmacs_exec (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
 tmg_texmacs_expand (tmscm arg1) {
   TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "texmacs-expand");
 
@@ -2897,6 +3454,32 @@ tmg_html_expand (tmscm arg1) {
 }
 
 tmscm
+tmg_animate_checkout (tmscm arg1) {
+  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "animate-checkout");
+
+  content in1= tmscm_to_content (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->checkout_animation (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_animate_commit (tmscm arg1) {
+  TMSCM_ASSERT_CONTENT (arg1, TMSCM_ARG1, "animate-commit");
+
+  content in1= tmscm_to_content (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_current_editor()->commit_animation (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
 tmg_idle_time () {
   // TMSCM_DEFER_INTS;
   int out= get_current_editor()->idle_time ();
@@ -2927,6 +3510,15 @@ tmscm
 tmg_menu_after_action () {
   // TMSCM_DEFER_INTS;
   get_current_editor()->after_menu_action ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_update_menus () {
+  // TMSCM_DEFER_INTS;
+  get_current_editor()->update_menus ();
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
@@ -3013,7 +3605,8 @@ initialize_glue_editor () {
   tmscm_install_procedure ("cursor-path",  tmg_cursor_path, 0, 0, 0);
   tmscm_install_procedure ("cursor-path*",  tmg_cursor_path_dot, 0, 0, 0);
   tmscm_install_procedure ("selection-tree",  tmg_selection_tree, 0, 0, 0);
-  tmscm_install_procedure ("path->tree",  tmg_path_2tree, 1, 0, 0);
+  tmscm_install_procedure ("path-exists?",  tmg_path_existsP, 1, 0, 0);
+  tmscm_install_procedure ("cpp-path->tree",  tmg_cpp_path_2tree, 1, 0, 0);
   tmscm_install_procedure ("path-correct-old",  tmg_path_correct_old, 1, 0, 0);
   tmscm_install_procedure ("path-insert-with",  tmg_path_insert_with, 3, 0, 0);
   tmscm_install_procedure ("path-remove-with",  tmg_path_remove_with, 2, 0, 0);
@@ -3022,24 +3615,24 @@ initialize_glue_editor () {
   tmscm_install_procedure ("position-set",  tmg_position_set, 2, 0, 0);
   tmscm_install_procedure ("position-get",  tmg_position_get, 1, 0, 0);
   tmscm_install_procedure ("inside?",  tmg_insideP, 1, 0, 0);
-  tmscm_install_procedure ("insert",  tmg_insert, 1, 0, 0);
-  tmscm_install_procedure ("insert-go-to",  tmg_insert_go_to, 2, 0, 0);
+  tmscm_install_procedure ("cpp-insert",  tmg_cpp_insert, 1, 0, 0);
+  tmscm_install_procedure ("cpp-insert-go-to",  tmg_cpp_insert_go_to, 2, 0, 0);
   tmscm_install_procedure ("insert-raw-go-to",  tmg_insert_raw_go_to, 2, 0, 0);
   tmscm_install_procedure ("insert-raw-return",  tmg_insert_raw_return, 0, 0, 0);
   tmscm_install_procedure ("remove-text",  tmg_remove_text, 1, 0, 0);
   tmscm_install_procedure ("remove-structure",  tmg_remove_structure, 1, 0, 0);
   tmscm_install_procedure ("remove-structure-upwards",  tmg_remove_structure_upwards, 0, 0, 0);
-  tmscm_install_procedure ("make",  tmg_make, 1, 0, 0);
-  tmscm_install_procedure ("make-arity",  tmg_make_arity, 2, 0, 0);
+  tmscm_install_procedure ("cpp-make",  tmg_cpp_make, 1, 0, 0);
+  tmscm_install_procedure ("cpp-make-arity",  tmg_cpp_make_arity, 2, 0, 0);
   tmscm_install_procedure ("activate",  tmg_activate, 0, 0, 0);
   tmscm_install_procedure ("insert-argument",  tmg_insert_argument, 1, 0, 0);
   tmscm_install_procedure ("remove-argument",  tmg_remove_argument, 1, 0, 0);
   tmscm_install_procedure ("insert-argument-at",  tmg_insert_argument_at, 2, 0, 0);
   tmscm_install_procedure ("remove-argument-at",  tmg_remove_argument_at, 2, 0, 0);
-  tmscm_install_procedure ("make-with",  tmg_make_with, 2, 0, 0);
+  tmscm_install_procedure ("cpp-make-with",  tmg_cpp_make_with, 2, 0, 0);
   tmscm_install_procedure ("make-mod-active",  tmg_make_mod_active, 1, 0, 0);
   tmscm_install_procedure ("make-style-with",  tmg_make_style_with, 2, 0, 0);
-  tmscm_install_procedure ("make-hybrid",  tmg_make_hybrid, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-hybrid",  tmg_cpp_make_hybrid, 0, 0, 0);
   tmscm_install_procedure ("activate-latex",  tmg_activate_latex, 0, 0, 0);
   tmscm_install_procedure ("activate-hybrid",  tmg_activate_hybrid, 1, 0, 0);
   tmscm_install_procedure ("activate-symbol",  tmg_activate_symbol, 0, 0, 0);
@@ -3062,8 +3655,28 @@ initialize_glue_editor () {
   tmscm_install_procedure ("context-has?",  tmg_context_hasP, 1, 0, 0);
   tmscm_install_procedure ("style-has?",  tmg_style_hasP, 1, 0, 0);
   tmscm_install_procedure ("init-has?",  tmg_init_hasP, 1, 0, 0);
-  tmscm_install_procedure ("get-page-width",  tmg_get_page_width, 0, 0, 0);
-  tmscm_install_procedure ("get-page-height",  tmg_get_page_height, 0, 0, 0);
+  tmscm_install_procedure ("get-page-count",  tmg_get_page_count, 0, 0, 0);
+  tmscm_install_procedure ("get-page-width",  tmg_get_page_width, 1, 0, 0);
+  tmscm_install_procedure ("get-pages-width",  tmg_get_pages_width, 1, 0, 0);
+  tmscm_install_procedure ("get-page-height",  tmg_get_page_height, 1, 0, 0);
+  tmscm_install_procedure ("get-total-width",  tmg_get_total_width, 1, 0, 0);
+  tmscm_install_procedure ("get-total-height",  tmg_get_total_height, 1, 0, 0);
+  tmscm_install_procedure ("get-reference",  tmg_get_reference, 1, 0, 0);
+  tmscm_install_procedure ("set-reference",  tmg_set_reference, 2, 0, 0);
+  tmscm_install_procedure ("reset-reference",  tmg_reset_reference, 1, 0, 0);
+  tmscm_install_procedure ("find-references",  tmg_find_references, 1, 0, 0);
+  tmscm_install_procedure ("list-references",  tmg_list_references, 0, 0, 0);
+  tmscm_install_procedure ("list-references*",  tmg_list_references_dot, 1, 0, 0);
+  tmscm_install_procedure ("get-auxiliary",  tmg_get_auxiliary, 1, 0, 0);
+  tmscm_install_procedure ("set-auxiliary",  tmg_set_auxiliary, 2, 0, 0);
+  tmscm_install_procedure ("reset-auxiliary",  tmg_reset_auxiliary, 1, 0, 0);
+  tmscm_install_procedure ("list-auxiliaries",  tmg_list_auxiliaries, 0, 0, 0);
+  tmscm_install_procedure ("list-auxiliaries*",  tmg_list_auxiliaries_dot, 1, 0, 0);
+  tmscm_install_procedure ("get-attachment",  tmg_get_attachment, 1, 0, 0);
+  tmscm_install_procedure ("set-attachment",  tmg_set_attachment, 2, 0, 0);
+  tmscm_install_procedure ("reset-attachment",  tmg_reset_attachment, 1, 0, 0);
+  tmscm_install_procedure ("list-attachments",  tmg_list_attachments, 0, 0, 0);
+  tmscm_install_procedure ("list-attachments*",  tmg_list_attachments_dot, 1, 0, 0);
   tmscm_install_procedure ("make-htab",  tmg_make_htab, 1, 0, 0);
   tmscm_install_procedure ("make-space",  tmg_make_space, 1, 0, 0);
   tmscm_install_procedure ("make-var-space",  tmg_make_var_space, 3, 0, 0);
@@ -3076,22 +3689,25 @@ initialize_glue_editor () {
   tmscm_install_procedure ("make-image",  tmg_make_image, 6, 0, 0);
   tmscm_install_procedure ("length-decode",  tmg_length_decode, 1, 0, 0);
   tmscm_install_procedure ("length-add",  tmg_length_add, 2, 0, 0);
+  tmscm_install_procedure ("length-sub",  tmg_length_sub, 2, 0, 0);
+  tmscm_install_procedure ("length-max",  tmg_length_max, 2, 0, 0);
+  tmscm_install_procedure ("length-min",  tmg_length_min, 2, 0, 0);
   tmscm_install_procedure ("length-mult",  tmg_length_mult, 2, 0, 0);
   tmscm_install_procedure ("length?",  tmg_lengthP, 1, 0, 0);
   tmscm_install_procedure ("length-divide",  tmg_length_divide, 2, 0, 0);
-  tmscm_install_procedure ("make-rigid",  tmg_make_rigid, 0, 0, 0);
-  tmscm_install_procedure ("make-lprime",  tmg_make_lprime, 1, 0, 0);
-  tmscm_install_procedure ("make-rprime",  tmg_make_rprime, 1, 0, 0);
-  tmscm_install_procedure ("make-below",  tmg_make_below, 0, 0, 0);
-  tmscm_install_procedure ("make-above",  tmg_make_above, 0, 0, 0);
-  tmscm_install_procedure ("make-script",  tmg_make_script, 2, 0, 0);
-  tmscm_install_procedure ("make-fraction",  tmg_make_fraction, 0, 0, 0);
-  tmscm_install_procedure ("make-sqrt",  tmg_make_sqrt, 0, 0, 0);
-  tmscm_install_procedure ("make-wide",  tmg_make_wide, 1, 0, 0);
-  tmscm_install_procedure ("make-wide-under",  tmg_make_wide_under, 1, 0, 0);
-  tmscm_install_procedure ("make-var-sqrt",  tmg_make_var_sqrt, 0, 0, 0);
-  tmscm_install_procedure ("make-neg",  tmg_make_neg, 0, 0, 0);
-  tmscm_install_procedure ("make-tree",  tmg_make_tree, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-rigid",  tmg_cpp_make_rigid, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-lprime",  tmg_cpp_make_lprime, 1, 0, 0);
+  tmscm_install_procedure ("cpp-make-rprime",  tmg_cpp_make_rprime, 1, 0, 0);
+  tmscm_install_procedure ("cpp-make-below",  tmg_cpp_make_below, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-above",  tmg_cpp_make_above, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-script",  tmg_cpp_make_script, 2, 0, 0);
+  tmscm_install_procedure ("cpp-make-fraction",  tmg_cpp_make_fraction, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-sqrt",  tmg_cpp_make_sqrt, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-wide",  tmg_cpp_make_wide, 1, 0, 0);
+  tmscm_install_procedure ("cpp-make-wide-under",  tmg_cpp_make_wide_under, 1, 0, 0);
+  tmscm_install_procedure ("cpp-make-var-sqrt",  tmg_cpp_make_var_sqrt, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-neg",  tmg_cpp_make_neg, 0, 0, 0);
+  tmscm_install_procedure ("cpp-make-tree",  tmg_cpp_make_tree, 0, 0, 0);
   tmscm_install_procedure ("make-subtable",  tmg_make_subtable, 0, 0, 0);
   tmscm_install_procedure ("table-deactivate",  tmg_table_deactivate, 0, 0, 0);
   tmscm_install_procedure ("table-extract-format",  tmg_table_extract_format, 0, 0, 0);
@@ -3101,12 +3717,15 @@ initialize_glue_editor () {
   tmscm_install_procedure ("table-remove-column",  tmg_table_remove_column, 1, 0, 0);
   tmscm_install_procedure ("table-nr-rows",  tmg_table_nr_rows, 0, 0, 0);
   tmscm_install_procedure ("table-nr-columns",  tmg_table_nr_columns, 0, 0, 0);
+  tmscm_install_procedure ("table-get-extents",  tmg_table_get_extents, 0, 0, 0);
   tmscm_install_procedure ("table-set-extents",  tmg_table_set_extents, 2, 0, 0);
   tmscm_install_procedure ("table-which-row",  tmg_table_which_row, 0, 0, 0);
   tmscm_install_procedure ("table-which-column",  tmg_table_which_column, 0, 0, 0);
+  tmscm_install_procedure ("table-which-cells",  tmg_table_which_cells, 0, 0, 0);
   tmscm_install_procedure ("table-cell-path",  tmg_table_cell_path, 2, 0, 0);
   tmscm_install_procedure ("table-go-to",  tmg_table_go_to, 2, 0, 0);
   tmscm_install_procedure ("table-set-format",  tmg_table_set_format, 2, 0, 0);
+  tmscm_install_procedure ("table-get-format-all",  tmg_table_get_format_all, 0, 0, 0);
   tmscm_install_procedure ("table-get-format",  tmg_table_get_format, 1, 0, 0);
   tmscm_install_procedure ("table-del-format",  tmg_table_del_format, 1, 0, 0);
   tmscm_install_procedure ("table-row-decoration",  tmg_table_row_decoration, 1, 0, 0);
@@ -3148,11 +3767,14 @@ initialize_glue_editor () {
   tmscm_install_procedure ("go-page-down",  tmg_go_page_down, 0, 0, 0);
   tmscm_install_procedure ("go-start-paragraph",  tmg_go_start_paragraph, 0, 0, 0);
   tmscm_install_procedure ("go-end-paragraph",  tmg_go_end_paragraph, 0, 0, 0);
+  tmscm_install_procedure ("label->path",  tmg_label_2path, 1, 0, 0);
   tmscm_install_procedure ("go-to-label",  tmg_go_to_label, 1, 0, 0);
+  tmscm_install_procedure ("cursor-accessible?",  tmg_cursor_accessibleP, 0, 0, 0);
   tmscm_install_procedure ("cursor-show-if-hidden",  tmg_cursor_show_if_hidden, 0, 0, 0);
   tmscm_install_procedure ("select-all",  tmg_select_all, 0, 0, 0);
   tmscm_install_procedure ("select-line",  tmg_select_line, 0, 0, 0);
   tmscm_install_procedure ("select-from-cursor",  tmg_select_from_cursor, 0, 0, 0);
+  tmscm_install_procedure ("select-from-cursor-if-active",  tmg_select_from_cursor_if_active, 0, 0, 0);
   tmscm_install_procedure ("select-from-keyboard",  tmg_select_from_keyboard, 1, 0, 0);
   tmscm_install_procedure ("select-from-shift-keyboard",  tmg_select_from_shift_keyboard, 0, 0, 0);
   tmscm_install_procedure ("select-enlarge",  tmg_select_enlarge, 0, 0, 0);
@@ -3166,14 +3788,18 @@ initialize_glue_editor () {
   tmscm_install_procedure ("selection-set-end",  tmg_selection_set_end, 0, 0, 0);
   tmscm_install_procedure ("selection-get-start",  tmg_selection_get_start, 0, 0, 0);
   tmscm_install_procedure ("selection-get-end",  tmg_selection_get_end, 0, 0, 0);
+  tmscm_install_procedure ("selection-get-start*",  tmg_selection_get_start_dot, 0, 0, 0);
+  tmscm_install_procedure ("selection-get-end*",  tmg_selection_get_end_dot, 0, 0, 0);
   tmscm_install_procedure ("selection-path",  tmg_selection_path, 0, 0, 0);
   tmscm_install_procedure ("selection-set",  tmg_selection_set, 2, 0, 0);
   tmscm_install_procedure ("selection-set-range-set",  tmg_selection_set_range_set, 1, 0, 0);
-  tmscm_install_procedure ("clipboard-copy",  tmg_clipboard_copy, 1, 0, 0);
-  tmscm_install_procedure ("clipboard-cut",  tmg_clipboard_cut, 1, 0, 0);
+  tmscm_install_procedure ("clipboard-set",  tmg_clipboard_set, 2, 0, 0);
+  tmscm_install_procedure ("clipboard-get",  tmg_clipboard_get, 1, 0, 0);
+  tmscm_install_procedure ("cpp-clipboard-copy",  tmg_cpp_clipboard_copy, 1, 0, 0);
+  tmscm_install_procedure ("cpp-clipboard-cut",  tmg_cpp_clipboard_cut, 1, 0, 0);
   tmscm_install_procedure ("clipboard-cut-at",  tmg_clipboard_cut_at, 1, 0, 0);
   tmscm_install_procedure ("clipboard-cut-between",  tmg_clipboard_cut_between, 2, 0, 0);
-  tmscm_install_procedure ("clipboard-paste",  tmg_clipboard_paste, 1, 0, 0);
+  tmscm_install_procedure ("cpp-clipboard-paste",  tmg_cpp_clipboard_paste, 1, 0, 0);
   tmscm_install_procedure ("selection-move",  tmg_selection_move, 0, 0, 0);
   tmscm_install_procedure ("clipboard-clear",  tmg_clipboard_clear, 1, 0, 0);
   tmscm_install_procedure ("selection-cancel",  tmg_selection_cancel, 0, 0, 0);
@@ -3202,6 +3828,7 @@ initialize_glue_editor () {
   tmscm_install_procedure ("redo-possibilities",  tmg_redo_possibilities, 0, 0, 0);
   tmscm_install_procedure ("redo",  tmg_redo, 1, 0, 0);
   tmscm_install_procedure ("show-history",  tmg_show_history, 0, 0, 0);
+  tmscm_install_procedure ("archive-state",  tmg_archive_state, 0, 0, 0);
   tmscm_install_procedure ("start-editing",  tmg_start_editing, 0, 0, 0);
   tmscm_install_procedure ("end-editing",  tmg_end_editing, 0, 0, 0);
   tmscm_install_procedure ("cancel-editing",  tmg_cancel_editing, 0, 0, 0);
@@ -3224,39 +3851,54 @@ initialize_glue_editor () {
   tmscm_install_procedure ("spell-replace",  tmg_spell_replace, 1, 0, 0);
   tmscm_install_procedure ("session-complete-command",  tmg_session_complete_command, 1, 0, 0);
   tmscm_install_procedure ("custom-complete",  tmg_custom_complete, 1, 0, 0);
+  tmscm_install_procedure ("keyboard-focus-on",  tmg_keyboard_focus_on, 1, 0, 0);
   tmscm_install_procedure ("view-set-property",  tmg_view_set_property, 2, 0, 0);
   tmscm_install_procedure ("view-get-property",  tmg_view_get_property, 1, 0, 0);
   tmscm_install_procedure ("get-window-width",  tmg_get_window_width, 0, 0, 0);
   tmscm_install_procedure ("get-window-height",  tmg_get_window_height, 0, 0, 0);
+  tmscm_install_procedure ("get-window-x",  tmg_get_window_x, 0, 0, 0);
+  tmscm_install_procedure ("get-window-y",  tmg_get_window_y, 0, 0, 0);
+  tmscm_install_procedure ("get-canvas-x",  tmg_get_canvas_x, 0, 0, 0);
+  tmscm_install_procedure ("get-canvas-y",  tmg_get_canvas_y, 0, 0, 0);
+  tmscm_install_procedure ("get-scroll-x",  tmg_get_scroll_x, 0, 0, 0);
+  tmscm_install_procedure ("get-scroll-y",  tmg_get_scroll_y, 0, 0, 0);
   tmscm_install_procedure ("clear-buffer",  tmg_clear_buffer, 0, 0, 0);
   tmscm_install_procedure ("tex-buffer",  tmg_tex_buffer, 0, 0, 0);
   tmscm_install_procedure ("clear-local-info",  tmg_clear_local_info, 0, 0, 0);
   tmscm_install_procedure ("refresh-window",  tmg_refresh_window, 0, 0, 0);
+  tmscm_install_procedure ("update-forced",  tmg_update_forced, 0, 0, 0);
   tmscm_install_procedure ("update-path",  tmg_update_path, 1, 0, 0);
   tmscm_install_procedure ("update-current-buffer",  tmg_update_current_buffer, 0, 0, 0);
+  tmscm_install_procedure ("update-players",  tmg_update_players, 2, 0, 0);
   tmscm_install_procedure ("generate-all-aux",  tmg_generate_all_aux, 0, 0, 0);
   tmscm_install_procedure ("generate-aux",  tmg_generate_aux, 1, 0, 0);
   tmscm_install_procedure ("notify-page-change",  tmg_notify_page_change, 0, 0, 0);
   tmscm_install_procedure ("notify-change",  tmg_notify_change, 1, 0, 0);
+  tmscm_install_procedure ("notified-change?",  tmg_notified_changeP, 1, 0, 0);
   tmscm_install_procedure ("get-metadata",  tmg_get_metadata, 1, 0, 0);
+  tmscm_install_procedure ("cpp-nr-pages",  tmg_cpp_nr_pages, 0, 0, 0);
   tmscm_install_procedure ("print-to-file",  tmg_print_to_file, 1, 0, 0);
   tmscm_install_procedure ("print-pages-to-file",  tmg_print_pages_to_file, 3, 0, 0);
   tmscm_install_procedure ("print",  tmg_print, 0, 0, 0);
   tmscm_install_procedure ("print-pages",  tmg_print_pages, 2, 0, 0);
-  tmscm_install_procedure ("print-snippet",  tmg_print_snippet, 2, 0, 0);
+  tmscm_install_procedure ("print-snippet",  tmg_print_snippet, 3, 0, 0);
   tmscm_install_procedure ("graphics-file-to-clipboard",  tmg_graphics_file_to_clipboard, 1, 0, 0);
   tmscm_install_procedure ("export-postscript",  tmg_export_postscript, 1, 0, 0);
   tmscm_install_procedure ("export-pages-postscript",  tmg_export_pages_postscript, 3, 0, 0);
   tmscm_install_procedure ("footer-eval",  tmg_footer_eval, 1, 0, 0);
   tmscm_install_procedure ("texmacs-exec",  tmg_texmacs_exec, 1, 0, 0);
+  tmscm_install_procedure ("texmacs-exec*",  tmg_texmacs_exec_dot, 1, 0, 0);
   tmscm_install_procedure ("texmacs-expand",  tmg_texmacs_expand, 1, 0, 0);
   tmscm_install_procedure ("verbatim-expand",  tmg_verbatim_expand, 1, 0, 0);
   tmscm_install_procedure ("latex-expand",  tmg_latex_expand, 1, 0, 0);
   tmscm_install_procedure ("html-expand",  tmg_html_expand, 1, 0, 0);
+  tmscm_install_procedure ("animate-checkout",  tmg_animate_checkout, 1, 0, 0);
+  tmscm_install_procedure ("animate-commit",  tmg_animate_commit, 1, 0, 0);
   tmscm_install_procedure ("idle-time",  tmg_idle_time, 0, 0, 0);
   tmscm_install_procedure ("change-time",  tmg_change_time, 0, 0, 0);
   tmscm_install_procedure ("menu-before-action",  tmg_menu_before_action, 0, 0, 0);
   tmscm_install_procedure ("menu-after-action",  tmg_menu_after_action, 0, 0, 0);
+  tmscm_install_procedure ("update-menus",  tmg_update_menus, 0, 0, 0);
   tmscm_install_procedure ("show-tree",  tmg_show_tree, 0, 0, 0);
   tmscm_install_procedure ("show-env",  tmg_show_env, 0, 0, 0);
   tmscm_install_procedure ("show-path",  tmg_show_path, 0, 0, 0);

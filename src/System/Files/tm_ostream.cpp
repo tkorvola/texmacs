@@ -11,7 +11,13 @@
 
 #include "tm_ostream.hpp"
 #include "tree.hpp"
-
+#ifdef OS_MINGW
+#include "Windows/win-utf8-compat.hpp"
+#include "Windows/nowide/iostream.hpp"
+#include "Windows/nowide/convert.hpp"
+FILE* fstdout;
+FILE* fstderr; 
+#endif
 /******************************************************************************
 * Routines for abstract base class
 ******************************************************************************/
@@ -19,9 +25,10 @@
 tm_ostream_rep::tm_ostream_rep (): ref_count (0) {}
 tm_ostream_rep::~tm_ostream_rep () {}
 void tm_ostream_rep::flush () {}
+void tm_ostream_rep::clear () {}
 bool tm_ostream_rep::is_writable () const { return false; }
 void tm_ostream_rep::write (const char*) {}
-void tm_ostream_rep::write (tree t) {}
+void tm_ostream_rep::write (tree t) { (void) t; }
 
 /******************************************************************************
 * Standard streams
@@ -55,6 +62,10 @@ std_ostream_rep::std_ostream_rep (char* fn):
 {
   file= fopen (fn, "w");
   if (file) {
+#ifdef OS_MINGW
+    if (strcmp(fn, "stdout") == 0) fstdout = file; 
+    if (strcmp(fn, "stderr") == 0) fstderr = file;
+#endif
     is_w= true;
     is_mine= true;
   }
@@ -84,6 +95,17 @@ std_ostream_rep::is_writable () const {
 
 void
 std_ostream_rep::write (const char* s) {
+#ifdef OS_MINGW
+  if (file == fstdout) {
+      nowide::cout<<s ;
+      nowide::cout.flush();
+     }
+  else if (file == fstderr) {
+      nowide::cerr<<s ;
+      nowide::cerr.flush();
+     }
+  else
+#endif
   if (file && is_w) {
     if (0 <= fprintf (file, "%s", s)) {
       const char* c= s;
@@ -91,7 +113,7 @@ std_ostream_rep::write (const char* s) {
       if (*c == '\n') flush ();
     }
     else is_w= false;
-  }    
+  }
 }
 
 void
@@ -146,6 +168,7 @@ public:
   bool is_writable () const;
   void write (const char*);
   void write (tree t);
+  void clear ();
 };
 
 debug_ostream_rep::debug_ostream_rep (string channel2): channel (channel2) {}
@@ -154,6 +177,11 @@ debug_ostream_rep::~debug_ostream_rep () {}
 bool
 debug_ostream_rep::is_writable () const {
   return true;
+}
+
+void
+debug_ostream_rep::clear () {
+  clear_debug_messages (channel);
 }
 
 void
@@ -194,6 +222,11 @@ tm_ostream& tm_ostream::operator = (tm_ostream x) {
   this->rep=x.rep; return *this; }
 bool tm_ostream::operator == (tm_ostream& out) {
   return (&out == this); }
+
+void
+tm_ostream::clear () {
+  rep->clear ();
+}
 
 void
 tm_ostream::flush () {
@@ -347,8 +380,8 @@ tm_ostream::operator << (formatted f) {
 tm_ostream  tm_ostream::private_cout (stdout);
 tm_ostream  tm_ostream::private_cerr (stderr);
 
-tm_ostream& tm_ostream::cout= private_cout;
-tm_ostream& tm_ostream::cerr= private_cerr;
+tm_ostream& cout= tm_ostream::private_cout;
+tm_ostream& cerr= tm_ostream::private_cerr;
 
 tm_ostream std_error       = debug_ostream ("std-error");
 tm_ostream failed_error    = debug_ostream ("failed-error");
@@ -358,6 +391,7 @@ tm_ostream widkit_error    = debug_ostream ("widkit-error");
 tm_ostream aqua_error      = debug_ostream ("aqua-error");
 tm_ostream font_error      = debug_ostream ("font-error");
 tm_ostream convert_error   = debug_ostream ("convert-error");
+tm_ostream bibtex_error    = debug_ostream ("bibtex-error");
 tm_ostream io_error        = debug_ostream ("io-error");
 
 tm_ostream std_warning     = debug_ostream ("std-warning");
@@ -365,6 +399,7 @@ tm_ostream convert_warning = debug_ostream ("convert-warning");
 tm_ostream typeset_warning = debug_ostream ("typeset-warning");
 tm_ostream io_warning      = debug_ostream ("io-warning");
 tm_ostream widkit_warning  = debug_ostream ("widkit-warning");
+tm_ostream bibtex_warning  = debug_ostream ("bibtex-warning");
 
 tm_ostream debug_std       = debug_ostream ("debug-std");
 tm_ostream debug_qt        = debug_ostream ("debug-qt");

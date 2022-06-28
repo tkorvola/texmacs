@@ -12,7 +12,55 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (source macro-widgets)
-  (:use (source macro-edit)))
+  (:use (source macro-edit)
+	(version version-edit) ;; FIXME: for selection-trees
+	(generic format-edit)
+        (generic document-part)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Major operation mode
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define macro-major-mode :global)
+(tm-define macro-major-focus #f)
+(tm-define macro-major-history (list))
+
+(define (initialize-macro-editor l mode)
+  (terminate-macro-editor)
+  (set! macro-major-mode mode)
+  (set! macro-major-history (list))
+  (when (func? mode :local)
+    (set! macro-major-focus (tree->tree-pointer (focus-tree)))))
+
+(define (terminate-macro-editor)
+  (when macro-major-focus
+    (tree-pointer-detach macro-major-focus)
+    (set! macro-major-focus #f)))
+
+(define (macro-editor-get l)
+  (cond ((== macro-major-mode :global)
+         (get-definition l))
+        ((func? macro-major-mode :local)
+         (and-with t (tree-pointer->tree macro-major-focus)
+           (with val (tree-with-get t l)
+             (if val (tm->tree `(assign ,l ,val)) (get-definition l)))))
+        (else #f)))
+
+(define (macro-editor-set l val u)
+  (when (symbol? l) (set! l (symbol->string l)))
+  (cond ((== macro-major-mode :global)
+         (macro-set-value l val u))
+        ((func? macro-major-mode :local)
+         (and-with t (tree-pointer->tree macro-major-focus)
+           (tree-with-set t l val)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Global variables
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define macro-current-macro  "")
+(tm-define macro-current-filter "")
+(tm-define macro-current-mode "Text")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for macro editing widgets
@@ -27,24 +75,33 @@
   (and-with t (macro-retrieve* u)
     (cond ((tm-is? (tree-ref t :last) 'inactive*)
            `(,(tm-label t) ,@(cDr (tm-children t)) ,(tree-ref t :last 0)))
+          ((tm-is? (tree-ref t :last) 'edit-math)
+           `(,(tm-label t) ,@(cDr (tm-children t)) ,(tree-ref t :last 0)))
           (else t))))
 
+(define (macro-retrieve-name u)
+  (and-with t (macro-retrieve u)
+    (tree->string (tm-ref t 0))))
+
+(define (get-macro-mode)
+  macro-current-mode)
+
 (define (set-macro-mode u mode)
+  (set! macro-current-mode mode)
   (and-with t (macro-retrieve u)
     (with t* (macro-retrieve* u)
       (cond ((== mode "Source")
              (tree-set t* :last `(inactive* ,(cAr (tm-children t)))))
+            ((== mode "Mathematics")
+             (tree-set t* :last `(edit-math ,(cAr (tm-children t)))))
             (else
-             (tree-set t* :last (cAr (tm-children t))))))))
+              (tree-set t* :last (cAr (tm-children t)))))
+      (refresh-now "macro-editor-mode"))))
 
-(define (buffer-has-preamble? buf)
-  (tree-in? (tree-ref buf 0)
-            '(show-preamble hide-preamble)))
-
-(define (buffer-get-preamble buf)
-  (if (buffer-has-preamble? buf)
-      (tree-ref buf 0 0)
-      `(document "")))
+(tm-define (toggle-source-mode)
+  (:require (has-style-package? "macro-editor"))
+  (with mode (if (!= (get-macro-mode) "Source") "Source" "Text")
+    (set-macro-mode (current-buffer) mode)))
 
 (define (preamble-insert pre ass)
   (with m (list-find (reverse (tree-children pre))
@@ -55,85 +112,230 @@
         (tree-set m ass)
         (tree-insert pre (tree-arity pre) (list ass)))))
 
-(define (macro-apply* u t)
+(define (macro-set-value l mac u)
   (let* ((b   (buffer-get-master u))
          (m   (buffer-get-master b))
          (buf (buffer-get-body b))
-         (l   (tree->string (tm-ref t 0)))
          (old (get-definition* l buf))
-         (mac (if (tm-is? t 'edit-macro)
-                  `(macro ,@(cdr (tm-children t)))
-                  (tm-ref t 1)))
          (new `(assign ,l ,mac)))
     (cond ((or (not (buffer-exists? u)) (not (buffer-exists? b))) #f)
           ((and old (tree->path old)) (tree-set old 1 mac))
           (else
-            (when (not (buffer-has-preamble? buf))
+            (when (not (document-has-preamble? buf))
               (tree-insert! buf 0 '((hide-preamble (document "")))))
-            (when (buffer-has-preamble? buf)
+            (when (document-has-preamble? buf)
               (with pre (tree-ref buf 0 0)
                 (preamble-insert pre new)))
             (when (!= m b)
-              (macro-apply* b t))))))
+              (macro-set-value l mac b))))))
+
+(define (macro-value t)
+  (if (tm-is? t 'edit-macro)
+      `(macro ,@(cdr (tm-children t)))
+      (tm-ref t 1)))
 
 (define (macro-apply u)
   (and-with t (macro-retrieve u)
-    (macro-apply* u t)))
+    (macro-editor-set (tree->string (tm-ref t 0)) (macro-value t) u)))
+
+(define (build-macro-document* l def)
+  (when (and (tm-func? def 'assign 2)
+	     (tm-equal? (tm-ref def 1) '(uninit)))
+    (set! def `(assign ,(tm-ref def 0) (macro ""))))
+  (when (and (tm-func? def 'assign 2)
+             (tm-in? (tm-ref def 1) '(inactive* edit-math))
+             (tm-func? (tm-ref def 1 0) 'macro))
+    (set! def `(assign ,(tm-ref def 0) ,(tm-ref def 1 0))))
+  (let* ((mac (if (tm-func? (tm-ref def 1) 'macro)
+		  `(edit-macro ,l ,@(tm-children (tm-ref def 1)))
+		  `(edit-tag ,l ,(tm-ref def 1))))
+         (mac* (if (!= macro-current-mode "Source") mac
+                   `(,@(cDr mac) (inactive* ,(cAr mac)))))
+         (mac** (if (!= macro-current-mode "Mathematics") mac*
+                    `(,@(cDr mac*) (edit-math ,(cAr mac*)))))
+	 (pre (document-get-preamble (buffer-tree)))
+	 (doc `(document (hide-preamble ,pre) ,mac**)))
+    doc))
 
 (define (build-macro-document l)
-  (and-with def (get-definition l)
-    (when (and (tm-func? def 'assign 2)
-               (tm-equal? (tm-ref def 1) '(uninit)))
-      (set! def `(assign ,(tm-ref def 0) (macro ""))))
-    (let* ((mac (if (tm-func? (tm-ref def 1) 'macro)
-                    `(edit-macro ,l ,@(tm-children (tm-ref def 1)))
-                    `(edit-tag ,l ,(tm-ref def 1))))
-           (pre (buffer-get-preamble (buffer-tree)))
-           (doc `(document (hide-preamble ,pre) ,mac)))
-      doc)))
+  (cond ((and (== l "") (selection-active-any?))
+         (build-macro-document* l `(assign ,l (macro ,(selection-tree)))))
+        (else (and-with def (macro-editor-get l)
+                (build-macro-document* l def)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Editing a single macro
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-widget ((macro-editor u packs doc) quit)
+(tm-widget ((macro-editor u packs doc mode) quit)
   (padded
+    ===
     (resize "600px" "300px"
       (texmacs-input doc `(style (tuple ,@packs)) u))
-    ===
+    ======
     (hlist
-      (enum (set-macro-mode u answer)
-            '("Text" "Source")
-            "Text" "6em")
+      (refreshable "macro-editor-mode"
+        (enum (set-macro-mode u answer)
+              '("Text" "Source" "Mathematics")
+              (get-macro-mode) "12em"))
       >>
       (explicit-buttons
+        ("Shortcut" (and-with t (macro-retrieve u)
+                      (let* ((s (tree->string (tm-ref t 0)))
+                             (sh (string-append "(make '" s ")"))
+                             (sh* (if (== s "") "" sh)))
+                        (open-shortcuts-editor "" sh*))))
+        // //
         ("Apply" (macro-apply u))
         // //
-        ("Ok" (macro-apply u) (quit))))))
+        ("Ok" (macro-apply u) (quit))))
+    ===))
 
 (tm-define (editable-macro? l)
   (if (symbol? l) (set! l (symbol->string l)))
-  (get-definition l))
+  (and (tree-label-extension? (string->symbol l))
+       (nin? l (list "edit-macro" "edit-tag"))
+       (get-definition l)))
 
-(tm-define (open-macro-editor l)
+(tm-define (open-macro-editor l mode)
   (:interactive #t)
   (if (symbol? l) (set! l (symbol->string l)))
+  (initialize-macro-editor l mode)
   (let* ((b (current-buffer-url))
-         (u (string-append "tmfs://aux/edit-" l))
+         (u (string->url (string-append "tmfs://aux/edit-" l)))
          (packs (get-style-list))
-         (styps (list-remove-duplicates (append packs (list "macro-editor")))))
+         (styps (list-remove-duplicates (append packs (list "macro-editor"))))
+         (macro-mode (if (in-math?) "Mathematics" "Text")))
+    (set! macro-current-mode macro-mode)
     (and-with doc (build-macro-document l)
-      (dialogue-window (macro-editor u styps doc)
-                       (lambda x (noop))
-                       "Macro editor")
+      (dialogue-window (macro-editor u styps doc macro-mode)
+                       (lambda x (terminate-macro-editor))
+                       "Macro editor" u)
       (buffer-set-master u b))))
+
+(tm-define (edit-focus-macro)
+  (:interactive #t)
+  (with l (symbol->string (macro-label (focus-tree)))
+    (when (editable-macro? l)
+      (if (has-style-package? "macro-editor")
+          (with old (macro-retrieve-name (current-buffer))
+            (macros-editor-select (current-buffer) l "")
+            (set! macro-major-history (cons old macro-major-history)))
+          (open-macro-editor l :global)))))
+
+(tm-define (edit-previous-macro)
+  (when (and (nnull? macro-major-history)
+             (has-style-package? "macro-editor"))
+    (macros-editor-select (current-buffer) (car macro-major-history) "")
+    (set! macro-major-history (cdr macro-major-history))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Contextual with-like macros
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (unary-tree? t)
+  (and (== (tree-arity t) 1)
+       (== (tree-minimal-arity t) 1)
+       (== (tree-maximal-arity t) 1)))
+
+(define (add-context t body)
+  (with p (tree-up t)
+    (cond ((tree-is-buffer? t) body)
+          ((and (tree-is? t 'document) (tree-is-buffer? p)) body)
+          ((tree-is? t 'document)
+           (add-context p `(document ,body)))
+          ((tree-is? t 'with)
+           (add-context p `(with ,@(cDr (tm-children t)) ,body)))
+          ((or (with-like? t) (unary-tree? t)
+               (tree-in? t '(tformat ornament ornamented)))
+           (add-context p `(,(tm-label t) ,@(cDr (tm-children t)) ,body)))
+          ((tree-in? t '(table row cell))
+           (add-context p `(,(tm-label t) ,body)))
+          (else (add-context (tree-up t) body)))))
+
+(tm-define (can-create-context-macro?)
+  (and (not (selection-active-any?))
+       (with a `(arg "body")
+         (!= (add-context (tree-up (cursor-tree)) a) a))))
+
+(tm-define (create-context-macro l mode)
+  (:interactive #t)
+  (when (can-create-context-macro?)
+    (if (symbol? l) (set! l (symbol->string l)))
+    (let* ((b (current-buffer-url))
+	   (u (string-append "tmfs://aux/edit-" l))
+	   (packs (get-style-list))
+	   (styps (list-remove-duplicates
+		   (append packs (list "macro-editor"))))
+           (body (add-context (tree-up (cursor-tree)) `(arg "body")))
+	   (def `(assign ,l (inactive* (macro "body" ,body)))))
+      (set! macro-current-mode "Source")
+      (and-with doc (build-macro-document* l def)
+	(dialogue-window (macro-editor u styps doc "Source")
+			 (lambda x (noop))
+			 "Macro editor")
+	(buffer-set-master u b)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Table macros
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (contains-table? t)
+  (or (and (tm-func? t 'table) t)
+      (and (tm-compound? t)
+	   (list-or (map contains-table? (tm-children t))))))
+
+(tm-define (can-create-table-macro?)
+  (or (inside? 'table)
+      (and (selection-active-any?)
+	   (list-or (map contains-table? (selection-trees))))))
+
+(define (position-inside-table)
+  (or (inside? 'table)
+      (and-with t (can-create-table-macro?)
+	(while (tm-in? t '(tformat table row cell))
+	  (set! t (tm-ref t 0)))
+	(tree-go-to t :start))))
+
+(define (tformat-subst-selection t tf)
+  (cond ((tm-atomic? t) t)
+	((tm-func? t 'tformat)
+	 (with r (tformat-subst-selection (cAr (tm-children t)) tf)
+	   (if (tm-func? r 'tformat) r
+	       (append (cDr (tm-children t)) (list r)))))
+	((tm-in? t '(table tabular tabular* wide-tabular
+			   block block* wide-block)) tf)
+	(else (cons (tm-label t)
+		    (map (cut tformat-subst-selection <> tf)
+			 (tm-children t))))))
+
+(tm-define (create-table-macro l mode)
+  (:interactive #t)
+  (when (can-create-table-macro?)
+    (position-inside-table)
+    (if (symbol? l) (set! l (symbol->string l)))
+    (let* ((b (current-buffer-url))
+	   (u (string-append "tmfs://aux/edit-" l))
+	   (packs (get-style-list))
+	   (styps (list-remove-duplicates
+		   (append packs (list "macro-editor"))))
+	   (fm (table-get-format-all))
+	   (tf `(tformat ,@(tree-children fm) (arg "body")))
+	   (body (if (selection-active-any?)
+		     (with sel (tm->stree (selection-tree))
+		       (tformat-subst-selection sel tf))
+		     tf))
+	   (def `(assign ,l (inactive* (macro "body" ,body)))))
+      (set! macro-current-mode "Source")
+      (and-with doc (build-macro-document* l def)
+	(dialogue-window (macro-editor u styps doc "Source")
+			 (lambda x (noop))
+			 "Macro editor")
+	(buffer-set-master u b)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Editing a macro chosen from the list of all defined macros
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-define macro-current-macro  "")
-(tm-define macro-current-filter "")
 
 (tm-define (macros-editor-select u macro filter)
   (set! macro-current-macro  macro)
@@ -174,16 +376,23 @@
             (refreshable "macros-editor-documentation"
               (texmacs-output
                `(document
-                  (paragraph-box "480px" ,(macros-editor-current-help)))
+                  (mini-paragraph "476guipx" ,(macros-editor-current-help)))
                '(style "tmdoc"))))
           (glue #t #f 0 0))))
     ======
     (hlist
-      (enum (set-macro-mode u answer)
-            '("Text" "Source")
-            "Text" "6em")
+      (refreshable "macro-editor-mode"
+        (enum (set-macro-mode u answer)
+              '("Text" "Source" "Mathematics")
+              (get-macro-mode) "12em"))
       >>
       (explicit-buttons
+        ("Shortcut" (and-with t (macro-retrieve u)
+                      (let* ((s (tree->string (tm-ref t 0)))
+                             (sh (string-append "(make '" s ")"))
+                             (sh* (if (== s "") "" sh)))
+                        (open-shortcuts-editor "" sh*))))
+        // //
         ("Apply" (macro-apply u))
 	// //
 	("Ok" (macro-apply u) (quit))))))
@@ -202,14 +411,16 @@
                                  "wide-std-framed-colored"))
           string<=?)))
 
-(tm-define (open-macros-editor)
+(tm-define (open-macros-editor mode)
   (:interactive #t)
+  (initialize-macro-editor :all mode)
   (let* ((b (current-buffer-url))
-	 (u "tmfs://aux/macro-editor")
+	 (u (string->url "tmfs://aux/macro-editor"))
 	 (names (all-defined-macros))
          (packs (get-style-list))
          (styps (list-remove-duplicates (append packs (list "macro-editor")))))
+    (set! macro-current-mode "Text")
     (dialogue-window (macros-editor u styps names)
-		     (lambda x (noop))
-		     "Macros editor")
+		     (lambda x (terminate-macro-editor))
+		     "Macros editor" u)
     (buffer-set-master u b)))

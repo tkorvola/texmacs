@@ -26,7 +26,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (get-score-sub file keyword-list)
-  (with r (system-search-score (unix->url file) keyword-list)
+  (with r (system-search-score (system->url file) keyword-list)
     (cons file r)))
 
 (define (get-score-list keyword-list file-list)
@@ -43,16 +43,20 @@
 
 (define (build-doc-search-results keyword the-result)
   ($tmdoc
-    ($tmdoc-title (replace "Search results for ``%1''" `(verbatim ,keyword)))
+    ($tmdoc-title (replace "Search results for \x10%1\x11"
+                           `(verbatim ,keyword)))
     ($when (null? the-result)
-      (replace "No matches found for ``%1''." keyword))
+      (replace "No matches found for \x10%1\x11." keyword))
     ($when (nnull? the-result)
       ($with highest-score (cdar the-result)
         ($description-aligned
           ($for (x the-result)
             ($describe-item
                 ($inline (quotient (* (cdr x) 100) highest-score) "%")
-              ($link (car x) (help-file-title (car x)))
+                (let* ((path (car x))
+                       (title (help-file-title path))
+                       (text (if (null? title) (car x) title)))
+                 ($link path text))
               '(htab "")
               ($ismall
                 ($verbatim
@@ -66,10 +70,8 @@
     (tm->stree (build-doc-search-results keyword the-result))))
 
 (define (src-file-short-name s) 
-  (let ((p1 (string-append 
-             (url->string (unix->url "$TEXMACS_PATH")) "/"))
-        (p2 (string-append 
-             (url->string (unix->url "$TEXMACS_SOURCE_PATH")) "/")))
+  (let ((p1 (url->system (unix->url "$TEXMACS_PATH/")))
+        (p2 (url->system (unix->url "$TEXMACS_SOURCE_PATH/"))))
     (cond ((nstring? s) s)  ;; wtf?
           ((string-starts? s p1) (string-drop s (string-length p1)))
           ((string-starts? s p2) (string-drop s (string-length p2)))
@@ -77,9 +79,10 @@
 
 (define (build-src-search-results keyword the-result)
   ($tmdoc
-    ($tmdoc-title (replace "Search results for ``%1''" `(verbatim ,keyword)))
+    ($tmdoc-title (replace "Search results for \x10%1\x11"
+                           `(verbatim ,keyword)))
     ($when (null? the-result)
-      (replace "No matches found for ``%1''." keyword))
+      (replace "No matches found for \x10%1\x11." keyword))
     ($when (nnull? the-result)
       ($with highest-score (cdar the-result)
         ($description-aligned
@@ -112,14 +115,20 @@
 
 (define (docgrep what path . patterns)
   (let* ((l1 (map (lambda (pat) (url-collect path pat)) patterns))
-         (l2 (map url->unix l1))
+         (l2 (map url->system l1))
+         (l3 (append-map (cut string-tokenize-by-char <> path-separator) l2)))
+    (build-doc-link-page what l3)))
+
+(define (txtgrep what docs)
+  (let* ((l1 (list-filter docs (cut url-rooted-protocol? <> "default")))
+         (l2 (map url->system (list-filter l1 url-exists?)))
          (l3 (append-map (cut string-tokenize-by-char <> path-separator) l2)))
     (build-doc-link-page what l3)))
 
 ; TODO: include results from the code indexer when available
 (define (srcgrep what path . patterns)
   (let* ((l1 (map (lambda (pat) (url-collect path pat)) patterns))
-         (l2 (map url->unix l1))
+         (l2 (map url->system l1))
          (l3 (append-map (cut string-tokenize-by-char <> path-separator) l2)))
     (build-src-link-page what l3)))
 
@@ -142,28 +151,37 @@
                     "*.scm" "*.hpp" "*.cpp" "*.ts"))
           ((== type "texts")
            (docgrep what "$TEXMACS_FILE_PATH" "*.tm"))
+          ((== type "recent")
+           (txtgrep what (recent-file-list 50)))
           ((== type "doc")
-           (docgrep what "$TEXMACS_DOC_PATH" (string-append "*." lan ".tm")))
+           (docgrep what "$TEXMACS_DOC_PATH"
+            (string-append "*." lan ".tm")
+            (string-append "*." lan ".tmml")))
           (else
            (docgrep what "$TEXMACS_DOC_PATH" "*.en.tm")))))
 
 (tmfs-title-handler (grep query doc)
   (with what (query-ref query "what")
-    (replace "Help - Search results for ``%1''" what)))
+    (replace "Help - Search results for \x10%1\x11" what)))
 
 (tm-define (docgrep-in-doc what)
   (:argument what "Search words in the documentation")
   (with query (list->query (list (cons "type" "doc") (cons "what" what)))
-    (load-buffer (string-append "tmfs://grep/" query))))
+    (load-document (string-append "tmfs://grep/" query))))
 
 (tm-define (docgrep-in-src what where)
   (:argument what "Search words")
   (:argument where "In")
   (:proposals where '("Scheme" "Styles" "C++" "All code"))
   (with query (list->query (list (cons "type" where) (cons "what" what)))
-    (load-buffer (string-append "tmfs://grep/" query))))
+    (load-document (string-append "tmfs://grep/" query))))
 
 (tm-define (docgrep-in-texts what)
   (:argument what "Search words in my documents")
   (with query (list->query (list (cons "type" "texts") (cons "what" what)))
-    (load-buffer (string-append "tmfs://grep/" query))))
+    (load-document (string-append "tmfs://grep/" query))))
+
+(tm-define (docgrep-in-recent what)
+  (:argument what "Search words in recent documents")
+  (with query (list->query (list (cons "type" "recent") (cons "what" what)))
+    (load-document (string-append "tmfs://grep/" query))))

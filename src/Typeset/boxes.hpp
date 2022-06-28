@@ -16,7 +16,7 @@
 #include "rectangles.hpp"
 #include "path.hpp"
 #include "renderer.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "font.hpp"
 #include "language.hpp"
 #include "hashmap.hpp"
@@ -30,6 +30,9 @@
 #define SCROLL_BOX    4
 #define TEXT_BOX      5
 #define SHORTER_BOX   6
+#define BIG_OP_BOX    7
+
+class player;
 
 /******************************************************************************
 * The cursor class
@@ -135,19 +138,24 @@ public:
   virtual void      pre_display (renderer& ren);
   virtual void      post_display (renderer& ren);
   virtual void      display (renderer ren) = 0;
+  virtual void      display_background (renderer ren);
   virtual void      clear_incomplete (rectangles& rs, SI pixel,
 				      int i, int i1, int i2);
-  virtual int       subnr ();
-  virtual box       subbox (int i);
-  virtual tree      action (tree t, SI x, SI y, SI delta);
-  virtual void      loci (SI x, SI y, SI d, list<string>& ids, rectangles& rs);
-  virtual void      position_at (SI x, SI y, rectangles& change_log);
-  virtual void      collect_page_numbers (hashmap<string,tree>& h, tree page);
-  virtual path      find_tag (string name);
+  virtual int  subnr ();
+  virtual box  subbox (int i);
+  virtual tree action (tree t, SI x, SI y, SI delta);
+  virtual void loci (SI x, SI y, SI d, list<string>& ids, rectangles& rs);
+  virtual void display_links (renderer ren);
+  virtual void position_at (SI x, SI y, rectangles& change_log);
+  virtual void collect_page_numbers (hashmap<string,tree>& h, tree page);
+  virtual void collect_page_colors (array<brush>& bs, array<rectangle>& rs);
+  virtual path find_tag (string name);
 
   virtual int  reindex (int i, int item, int n);
   virtual void redraw (renderer ren, path p, rectangles& l);
+  virtual void redraw_background (renderer ren);
   void redraw (renderer ren, path p, rectangles& l, SI x, SI y);
+  void clear (renderer ren, SI x1, SI y1, SI x2, SI y2);
 
   /*************************** positioning routines **************************/
 
@@ -173,6 +181,7 @@ public:
   bool contains_rectangle (SI x1, SI y1, SI x2, SI y2);
 
   virtual box  adjust_kerning (int mode, double factor);
+  virtual box  expand_glyphs (int mode, double factor);
   virtual void get_cell_extents (SI& l, SI& r);
   virtual box  adjust_cell_geometry (SI dx, SI dl, SI dr);
 
@@ -182,7 +191,7 @@ public:
   virtual path      find_rip ();
   virtual path      find_left_box_path ();
   virtual path      find_right_box_path ();
-  virtual path      find_box_path (SI x, SI y, SI delta, bool force);
+  virtual path      find_box_path (SI x, SI y, SI d, bool force, bool& found);
   virtual cursor    find_cursor (path bp);
   virtual selection find_selection (path lbp, path rbp);
   virtual path      find_tree_path (path bp);
@@ -207,6 +216,8 @@ public:
   virtual SI        sup_lo_lim  (int level);
   virtual SI        sup_lo_base (int level);
   virtual SI        sup_hi_lim  (int level);
+  virtual SI        wide_correction (int mode);
+  virtual void      get_bracket_extents (SI& lo, SI& hi);
 
   /*************************** for graphical boxes ***************************/
 
@@ -239,14 +250,12 @@ public:
 
   /******************************** animations *******************************/
 
-  virtual int    anim_length ();
-  virtual bool   anim_started ();
-  virtual bool   anim_finished ();
-  virtual void   anim_start_at (time_t at);
-  virtual void   anim_finish_now ();
-  virtual time_t anim_next_update ();
-          void   anim_check_invalid (bool& flag, time_t& at, rectangles& rs);
-  virtual void   anim_get_invalid (bool& flag, time_t& at, rectangles& rs);
+  virtual player     anim_player ();
+  virtual double     anim_delay ();
+  virtual double     anim_duration ();
+  virtual void       anim_position (double delay);
+  virtual double     anim_next ();
+  virtual rectangles anim_invalid ();
 
   /********************************* obsolete ********************************/
 
@@ -254,8 +263,9 @@ public:
   friend struct lazy_paragraph_rep;
   friend class  phrase_box_rep;
   friend class  remember_box_rep;
-  friend class  effect_box_rep;
-  friend void make_eps (url dest, box b, int dpi= 600);
+  friend struct effect_box_rep;
+  friend void make_eps (url dest, box b, int dpi);
+  friend void make_raster_image (url dest, box b, double zoom);
 };
 ABSTRACT_NULL_CODE(box);
 
@@ -284,15 +294,12 @@ inline int N (box b) { return b.rep->subnr(); }
 tm_ostream& operator << (tm_ostream& out, box b);
 SI   get_delta (SI x, SI x1, SI x2);
 bool outside (SI x, SI delta, SI x1, SI x2);
-void make_eps (url dest, box b, int dpi);
+void make_eps (url dest, box b, int dpi= 600);
+void make_raster_image (url dest, box b, double zoom);
 path find_innermost_scroll (box b, path p);
 path find_scrolled_tree_path (box b, path sp, SI x, SI y, SI delta);
 void find_canvas_info (box b, path sp, SI& x, SI& y, SI& sx, SI& sy,
 		       rectangle& outer, rectangle& inner);
-
-extern bool   refresh_needed;
-extern time_t refresh_next;
-void          refresh_at (time_t t);
 
 #define DECORATION        (-1)
 #define DECORATION_LEFT   (-2)

@@ -31,11 +31,12 @@
   paragraph* subparagraph*)
 
 (logic-group tmpre-theorem-env%
-  theorem proposition lemma corollary axiom definition notation conjecture
-  remark note example exercise warning convention acknowledgments
-  theorem* proposition* lemma* corollary* axiom* definition* notation*
-  conjecture* remark* note* example* exercise* warning*
-  convention* acknowledgments*)
+  theorem proposition lemma corollary axiom definition
+  notation conjecture remark note example
+  warning convention acknowledgments exercise
+  theorem* proposition* lemma* corollary* axiom* definition*
+  notation* conjecture* remark* note* example*
+  warning* convention* acknowledgments* exercise*)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Preprocessing
@@ -52,7 +53,9 @@
 	   (= (length l) 2)
 	   (logic-in? (car l) tmpre-inline-env%)
 	   (pair? (cadr l))
-	   (in? (caadr l) '(document tformat table)))))
+	   (in? (caadr l) '(document tformat table)))
+      (and (func? l 'mtm 2)
+           (tmpre-glueable? (caddr l)))))
 
 (define (tmpre-para x l)
   (cond ((func? (car l) 'para)

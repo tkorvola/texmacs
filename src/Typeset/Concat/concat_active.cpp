@@ -17,6 +17,7 @@
 #include "scheme.hpp"
 #include "packrat.hpp"
 #include "convert.hpp"
+#include "converter.hpp"
 
 /******************************************************************************
 * Typesetting executable markup
@@ -97,32 +98,43 @@ build_locus (edit_env env, tree t, list<string>& ids, string& col, string &ref, 
     for (i=0; i<last; i++) {
       tree arg= env->exec (t[i]);
       if (is_compound (arg, "id", 1)) {
-	string id= as_string (arg[0]);
-	if (accessible) env->link_env->insert_locus (id, body);
-	else if (N (obtain_ip (body)) > 1) {
-	  extern tree get_subtree (path p);
-	  path p= path_up (reverse (descend_decode (obtain_ip (body), 1)));
-	  env->link_env->insert_locus ("&" * id, get_subtree (p));
-	}
-	ids= list<string> (id, ids);
-	visited= visited || has_been_visited ("id:" * id);
+        string id= as_string (arg[0]);
+        if (accessible) env->link_env->insert_locus (id, body);
+        else if (N (obtain_ip (body)) > 1) {
+          extern tree get_subtree (path p);
+          path p= path_up (reverse (descend_decode (obtain_ip (body), 1)));
+          env->link_env->insert_locus ("&" * id, get_subtree (p));
+        }
+        ids= list<string> (id, ids);
+        visited= visited || has_been_visited ("id:" * id);
       }
-      if (is_compound (arg, "link") && N(arg) >= 2) {
-	if (is_func (arg[1], ATTR)) arg= copy (arg);
-	else arg= arg (0, 1) * tree (LINK, tree (ATTR)) * arg (1, N(arg));
-	arg[1] << tree ("secure")
-	       << (env->secure? tree ("true"): tree ("false"));
-	env->link_env->insert_link (arg);
-	for (j=2; j<N(arg); j++) {
-	  if (is_compound (arg[j], "id", 1) && is_atomic (arg[j][0])) {
-	    visited= visited || has_been_visited ("id:" * arg[j][0]->label);
-	    anchor = arg[j][0]->label;
-	  }
-	  if (is_compound (arg[j], "url", 1) && is_atomic (arg[j][0])) {
-	    visited= visited || has_been_visited ("url:" * arg[j][0]->label);
-	    ref = arg[j][0]->label;
-	  }
-	}
+      else if (is_compound (arg, "link") && N(arg) >= 2) {
+        if (is_func (arg[1], ATTR)) arg= copy (arg);
+        else arg= arg (0, 1) * tree (LINK, tree (ATTR)) * arg (1, N(arg));
+        arg[1] << tree ("secure")
+               << (env->secure? tree ("true"): tree ("false"));
+        env->link_env->insert_link (arg);
+        for (j=2; j<N(arg); j++) {
+          if (is_compound (arg[j], "id", 1) && is_atomic (arg[j][0])) {
+            visited= visited || has_been_visited ("id:" * arg[j][0]->label);
+            anchor = arg[j][0]->label;
+          }
+          if (is_compound (arg[j], "url", 1) && is_atomic (arg[j][0])) {
+            visited= visited || has_been_visited ("url:" * arg[j][0]->label);
+            ref = arg[j][0]->label;
+          }
+        }
+      }
+      else if (is_compound (arg, "observer", 2)) {
+        string id= as_string (arg[0]);
+        string cb= cork_to_utf8 (as_string (arg[1]));
+        if (accessible) {
+          if (env->secure ||
+              as_bool (eval ("(secure? '(" * cb * " #f #f #f))")))
+            env->link_env->insert_locus (id, body, cb);
+        }
+        ids= list<string> (id, ids);
+        visited= visited || has_been_visited ("id:" * id);
       }
     }
   }
@@ -145,37 +157,88 @@ bool
 build_locus (edit_env env, tree t, list<string>& ids, string& col) {
   string ref;
   string anchor;
-  return build_locus(env, t, ids, col, ref, anchor);
+  return build_locus (env, t, ids, col, ref, anchor);
+}
+
+static box
+produce_concat (path ip, array<line_item> a) {
+  if (N(a) == 1) return a[0]->b;
+  int i, n=N(a);
+  if (n == 0) return empty_box (ip); // FIXME: n=0 should never happen
+  array<box> items (n);
+  array<SI>  spc (n);
+  if (n>0) {
+    spc[0]=0;
+    for (i=0; i<n-1; i++) {
+      items[i]  = a[i]->b;
+      spc  [i+1]= a[i]->spc->def;
+    }
+    items[i]= a[i]->b;
+  }
+  return concat_box (ip, items, spc);
 }
 
 void
 concater_rep::typeset_locus (tree t, path ip) {
-  string ref;
-  string anchor;
-
   if (N(t) == 0) { typeset_error (t, ip); return; }
   int last= N(t)-1;
   list<string> ids;
-  string col;
-  if (build_locus (env, t, ids, col, ref, anchor)) {
-    marker (descend (ip, 0));
-    tree old= env->local_begin (COLOR, col);
-    typeset (t[last], descend (ip, last));
-    env->local_end (COLOR, old);
-    marker (descend (ip, 1));
+  string col, ref, anchor;
+  bool ok= build_locus (env, t, ids, col, ref, anchor);
+  marker (descend (ip, 0));
+  tree old= env->local_begin (COLOR, col);
+  int pos= N(a);
+  typeset (t[last], descend (ip, last));
+  if (!ok) {
+    path dip= decorate_middle (descend (ip, N(t) - 1));
+    array<line_item> new_a;
+    array<line_item> tmp_a;
+    for (int i=pos; i<N(a); i++) {
+      if ((a[i]->type == STD_ITEM ||
+           a[i]->type == STRING_ITEM ||
+           a[i]->type == CONTROL_ITEM) &&
+          !a[i]->limits) {
+        tmp_a << a[i];
+        int j= i;
+        while (true) {
+          j++;
+          while (j<N(a) &&
+                 a[j]->type == CONTROL_ITEM &&
+                 a[j]->spc == space(0)) j++;
+          if (j<N(a) &&
+              (a[j]->type == RSUB_ITEM || a[j]->type == RSUP_ITEM)) {
+            while (i<j) { i++; tmp_a << a[i]; }
+          }
+          else break;
+        }
+        if (i+1 == N(a) ||
+            (a[i+1]->type != STD_ITEM && a[i+1]->type != STRING_ITEM) ||
+            a[i+1]->limits ||
+            a[i]->spc != space (0) ||
+            a[i]->penalty < HYPH_PANIC ||
+            a[i]->op_type != a[i+1]->op_type) {
+          path sip= (N(tmp_a)==1? a[i]->b->ip: dip);
+          box cc= produce_concat (dip, tmp_a);
+          box lb= locus_box (sip, cc, ids, env->pixel, ref, anchor);
+          line_item item (STD_ITEM, a[i]->op_type, lb, a[i]->penalty);
+          item->spc= a[i]->spc;
+          new_a << item;
+          tmp_a= array<line_item> ();
+        }
+      }
+      else new_a << a[i];
+    }
+    a->resize (pos);
+    a << new_a;
   }
-  else {
-    tree old= env->local_begin (COLOR, col);
-    box b= typeset_as_concat (env, t[last], descend (ip, last));
-    env->local_end (COLOR, old);
-    print (locus_box (ip, b, ids, env->pixel, ref, anchor));
-  }
+  env->local_end (COLOR, old);
+  marker (descend (ip, 1));
 }
 
 void
 concater_rep::typeset_set_binding (tree t, path ip) {
   tree keys= env->exec (t);
-  if (L(keys) == HIDDEN) {
+  if (L(keys) == HIDDEN_BINDING || L(keys) == HIDDEN) {
     keys= keys[0];
     flag ("set binding", ip, blue);
     if (N(keys) > 0) {
@@ -229,8 +292,8 @@ concater_rep::typeset_write (tree t, path ip) {
 void
 concater_rep::typeset_toc_notify (tree t, path ip) {
   if (N(t) != 2) { typeset_error (t, ip); return; }
-  string kind = tree_to_verbatim (env->exec (t[0]));
-  string title= tree_to_verbatim (env->exec (t[1]));
+  string kind = tree_to_verbatim (env->exec (t[0]), false, "cork");
+  string title= tree_to_verbatim (env->exec (t[1]), false, "cork");
   title= replace (title, "T_EX_MACS", "TeXmacs");
   title= replace (title, "L^AT_EX", "LaTeX");
   title= replace (title, "T_EX", "TeX");
@@ -248,6 +311,8 @@ void
 concater_rep::typeset_specific (tree t, path ip) {
   if (N(t) != 2) { typeset_error (t, ip); return; }
   string which= env->exec_string (t[0]);
+  bool keep_size= ends (which, "*");
+  if (keep_size) which= which (0, N(which)-1);
   if (which == "texmacs" || which == "image") {
     marker (descend (ip, 0));
     typeset (t[1], descend (ip, 1));
@@ -257,7 +322,7 @@ concater_rep::typeset_specific (tree t, path ip) {
   else if (which == "screen" || which == "printer" ||
            which == "even" || which == "odd") {
     box  sb= typeset_as_concat (env, attach_middle (t[1], ip));
-    box  b = specific_box (decorate_middle (ip), sb, which, env->fn);
+    box  b = specific_box (decorate_middle (ip), sb, which, env->fn, keep_size);
     marker (descend (ip, 0));
     print (b);
     marker (descend (ip, 1));
@@ -282,6 +347,20 @@ concater_rep::typeset_flag (tree t, path ip) {
   }
 }
 
+void
+concater_rep::typeset_hyphenate_as (tree t, path ip) {
+  if (N(t) != 1 && N(t) != 2) { typeset_error (t, ip); return; }
+  tree pat= env->exec (t[0]);
+  if (N(t) == 1 && !is_atomic (pat)) { typeset_error (t, ip); return; }
+  language old_lan= env->lan;
+  env->lan= ad_hoc_language (env->lan, pat);
+  marker (descend (ip, 0));
+  if (N(t) == 1) typeset (replace (pat->label, "-", ""), decorate_middle (ip));
+  else typeset (t[1], descend (ip, 1));
+  marker (descend (ip, 1));
+  env->lan= old_lan;
+}
+
 /******************************************************************************
 * Typesetting images
 ******************************************************************************/
@@ -300,8 +379,12 @@ concater_rep::typeset_image (tree t, path ip) {
   if (is_atomic (image_tree)) {
     if (N (image_tree->label) == 0)
       error_image (tree (WITH, "color", "red", "no image"));
-    url im= image_tree->label;
+    url im= cork_to_utf8( image_tree->label);
     image= resolve (relative (env->base_file_name, im));
+    if (is_none (image) && suffix (im) == "")
+      image= resolve (relative (env->base_file_name, ::glue (im, ".eps")));
+    if (is_none (image) && suffix (im) == "")
+      image= resolve (relative (env->base_file_name, ::glue (im, ".pdf")));
     if (is_none (image)) image= "$TEXMACS_PATH/misc/pixmaps/unknown.ps";
   }
   else if (is_func (image_tree, TUPLE, 2) &&
@@ -328,6 +411,7 @@ concater_rep::typeset_image (tree t, path ip) {
     imw= (SI) ((iw * ((double) imh)) / ih);
   if (t[1] != "" && t[2] == "" && iw != 0)
     imh= (SI) ((ih * ((double) imw)) / iw);
+  if (imw <= 0 || imh <= 0) { imw= w / 4; imh= h / 4; }
   if (imw <= 0 || imh <= 0)
     error_image (tree (WITH, "color", "red", "null box"));
   env->local_end ("w-length", old_w);

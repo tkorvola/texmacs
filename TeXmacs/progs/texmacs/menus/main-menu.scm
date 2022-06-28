@@ -29,6 +29,7 @@
 (menu-bind bookmarks-menu)
 (menu-bind test-menu)
 (menu-bind help-icons (if (in-session?) (link session-help-icons)))
+(menu-bind comment-menu)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The TeXmacs main menu
@@ -49,8 +50,12 @@
           (=> "Source" (link source-menu)))
       (if (with-linking-tool?)
           (=> "Link" (link link-menu)))
+      (if (in-comment?)
+          (=> "Comment" (link comment-menu)))
       (if (in-presentation?)
           (=> "Dynamic" (link dynamic-menu)))
+      (if (style-has? "icourse-dtd")
+          (=> "Icourse" (link calc-icourse-menu)))
       (link plugin-menu)
       (link texmacs-extra-menu)
       (=> "Focus" (link focus-menu))
@@ -65,7 +70,9 @@
   (=> "View" (link view-menu))
   (=> "Go" (link go-menu))
   (if (detailed-menus?) (=> "Tools" (link tools-menu)))
-  (if (nnull? remote-list)
+  (if (with-database-tool?)
+      (=> "Data" (link db-menu)))
+  (if (with-remote-tool?)
       (=> "Remote" (link remote-menu)))
   (if (with-debugging-tool?)
       (=> "Debug" (link debug-menu)))
@@ -76,12 +83,24 @@
   (=> "Help" (link help-menu)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; The TeXmacs popup menu
+;; The TeXmacs popup menus
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(menu-bind presentation-popup-menu
+  ("Presentation mode" (toggle-full-screen-mode))
+  ("Show panorama" (toggle-panorama-mode))
+  ("Remote control" (toggle-remote-control-mode)))
+
 (menu-bind texmacs-popup-menu
-  (link focus-menu)
+  (link focus-menu))
+
+(tm-menu (texmacs-popup-menu)
+  (:require (full-screen?))
+  (link presentation-popup-menu)
   ---
+  (former))
+
+(menu-bind texmacs-alternative-popup-menu
   (-> "File" (link file-menu))
   (-> "Edit" (link edit-menu))
   (if (in-graphics?)
@@ -97,6 +116,9 @@
           (-> "Link" (link link-menu)))
       (if (in-presentation?)
           (-> "Dynamic" (link dynamic-menu)))
+      (if (style-has? "icourse-dtd")
+          (-> "Icourse" (link calc-icourse-menu)))
+      (-> "Focus" (link focus-menu))
       (-> "Format" (link format-menu)))
   (-> "Document" (link document-menu))
   (if (== (get-init-tree "sectional-short-style") (tree 'macro "false"))
@@ -106,25 +128,35 @@
   (-> "View" (link view-menu))
   (-> "Go" (link go-menu))
   (if (detailed-menus?) (-> "Tools" (link tools-menu)))
-  (if (nnull? remote-list) (-> "Remote" (link remote-menu)))
+  (if (with-database-tool?) (-> "Data" (link db-menu)))
+  (if (with-remote-tool?) (-> "Remote" (link remote-menu)))
   (if (with-debugging-tool?) (-> "Debug" (link debug-menu)))
   (if (nnull? (test-menu)) (-> "Test" (link test-menu)))
   ---
   (-> "Help" (link help-menu)))
+
+(tm-menu (texmacs-alternative-popup-menu)
+  (:require (full-screen?))
+  (link presentation-popup-menu)
+  ---
+  (former))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The main icon bar
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind texmacs-main-icons
-  (=> (balloon (icon "tm_new.xpm") "Create a new document")
-      (link new-file-menu))
+  (if (window-per-buffer?)
+      ((balloon (icon "tm_new.xpm") "Create a new document")
+       (new-document)))
+  (if (not (window-per-buffer?))
+      (=> (balloon (icon "tm_new.xpm") "Create a new document")
+          (link new-file-menu)))
   (=> (balloon (icon "tm_open.xpm") "Load a file") (link load-menu))
   (=> (balloon (icon "tm_save.xpm") "Save this buffer") (link save-menu))
-  (if (experimental-qt-gui?)
-      ((balloon (icon "tm_print.xpm") "Print") (interactive-print-buffer)))
-  (if (not (experimental-qt-gui?))
-      (=> (balloon (icon "tm_print.xpm") "Print") (link print-menu)))
+  ((balloon (icon "tm_build.xpm") "Update this buffer")
+   (update-document "all"))
+  (=> (balloon (icon "tm_print.xpm") "Print") (link print-menu-inline))
   (if (use-menus?)
       (=> (balloon (icon "tm_preferences.xpm") "Change the TeXmacs preferences")
           (link preferences-menu)))
@@ -138,29 +170,26 @@
       ;;(link global-language-menu))
       )
   (=> (balloon (icon "tm_cancel.xpm") "Close") (link close-menu))
-  |
+  /
   ((balloon (icon "tm_cut.xpm") "Cut text")
-   (clipboard-cut "primary"))
+   (kbd-cut))
   ((balloon (icon "tm_copy.xpm") "Copy text")
-   (clipboard-copy "primary"))
+   (kbd-copy))
   ((balloon (icon "tm_paste.xpm") "Paste text")
-   (clipboard-paste "primary"))
-  (if (not (in-search-mode?))
-      ((balloon (icon "tm_find.xpm") "Find text") (search-start #t)))
-  (if (in-search-mode?)
-      ((balloon (icon "tm_find_next.xpm") "Find next match")
-       (search-button-next)))
+   (kbd-paste))
+  ((balloon (icon "tm_find.xpm") "Find text")
+   (interactive-search))
   ((balloon (icon "tm_replace.xpm") "Query replace")
-   (interactive replace-start-forward))
+   (interactive-replace))
   (if (not (in-math?))
       ((balloon (icon "tm_spell.xpm") "Check text for spelling errors")
-       (spell-start)))
+       (interactive-spell)))
   (if (in-math?)
       (=> (balloon (icon "tm_spell.xpm") "Correct mathematical formulas")
           (link math-correct-menu)))
   ((balloon (icon "tm_undo.xpm") "Undo last changes") (undo 0))
   ((balloon (icon "tm_redo.xpm") "Redo undone changes") (redo 0))
-  |
+  /
   ((balloon (icon "tm_back.xpm") "Browse back")
    (cursor-history-backward))
   ((balloon (icon "tm_reload.xpm") "Reload")
@@ -168,31 +197,49 @@
   ((balloon (icon "tm_forward.xpm") "Browse forward")
    (cursor-history-forward))
   (if (in-presentation?)
-    |
-    (link dynamic-icons)))
+    /
+    (link dynamic-icons))
+  (if (with-remote-tool?)
+    /
+    (link remote-icons))
+)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The TeXmacs side tools
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-widget (texmacs-side-tools win)
+  (for (tool (window->tools win))
+    (dynamic (texmacs-side-tool win tool)))
+  ===
+  (glue #t #t 300 1))
 
 (tm-define (upward-context-trees t)
   (cond ((tree-is-buffer? t) (list t))
         ((tree-atomic? t) (upward-context-trees (tree-up t)))
         (else (cons t (upward-context-trees (tree-up t))))))
 
-(tm-widget (texmacs-side-tool t)
-  (horizontal
-    (mini #t
+(tm-tool (context-tool win)
+  (:name "Context tool")
+  (for (t (reverse (upward-context-trees (cursor-tree))))
+    ===
+    (horizontal
       ((eval (symbol->string (tree-label t)))
-       (tree-select t)))
-    >>>))
+       (tree-select t)))))
 
-(tm-widget (texmacs-side-tools)
-  (for (t (upward-context-trees (cursor-tree)))
-    (dynamic (texmacs-side-tool t))
-    ===)
-  (glue #t #t 0 0)
-  ("                              " (noop)))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; The TeXmacs bottom tools
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-widget (texmacs-bottom-tools)
+  (if (qt-gui?)
+      (link texmacs-bottom-toolbars))
+  (if (not (qt-gui?))
+      (glue #f #f 0 2)
+      (horizontal
+        (link texmacs-bottom-toolbars))
+      (glue #f #f 0 1)
+      ---))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The mode dependent icon bar

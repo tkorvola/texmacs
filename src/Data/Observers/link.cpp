@@ -116,6 +116,15 @@ link_repository_rep::insert_locus (string id, tree t) {
 }
 
 void
+link_repository_rep::insert_locus (string id, tree t, string cb) {
+  observer obs= scheme_observer (t, cb);
+  register_pointer (id, obs);
+  attach_observer (t, obs);
+  ids= list<string> (id, ids);
+  loci= list<observer> (obs, loci);
+}
+
+void
 link_repository_rep::insert_link (soft_link ln) {
   register_link (ln);
   links= list<soft_link> (ln, links);
@@ -215,7 +224,7 @@ get_reference (tree& t) {
 list<tree>
 not_done (list<tree> l) {
   if (is_nil (l)) return l;
-  else if (versioning_busy || busy_tree (get_reference (l->item)))
+  else if (busy_modifying || busy_tree (get_reference (l->item)))
     return not_done (l->next);
   return list<tree> (l->item, not_done (l->next));
 }
@@ -248,6 +257,6 @@ link_announce (observer obs, modification mod) {
   for (list<string> ids= pointer_resolve [obs];
        !is_nil (ids); ids= ids->next)
     for (list<tree> lns= get_links (compound ("id", ids->item));
-	 !is_nil (lns); lns= lns->next)
+         !is_nil (lns); lns= lns->next)
       link_announce (lns->item, ids->item, mod);
 }

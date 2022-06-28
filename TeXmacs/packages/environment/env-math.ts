@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.20>
+<TeXmacs|1.99.20>
 
 <style|source>
 
@@ -64,6 +64,8 @@
 
   <assign|eq-number|<value|req-number>>
 
+  <assign|eq-lab|<macro|lab|<htab|5mm><with|mode|text|font-shape|right|(<arg|lab>)>>>
+
   <assign|no-number|<macro|>>
 
   <assign|eqref|<macro|id|(<reference|<arg|id>>)>>
@@ -101,7 +103,7 @@
   </active*>
 
   <assign|equations-base|<\macro|body>
-    <\with|mode|math|math-display|true|par-mode|center|par-sep|<eqn-row-sep>>
+    <\with|mode|math|math-display|true|par-mode|center|par-sep|<eqn-row-sep>|par-first|0em|par-swell|<value|math-swell>>
       <style-with|src-compact|none|<surround|<no-page-break*><vspace*|<eqn-long-above>>|<vspace|<eqn-long-below>><no-indent*>|<arg|body>>>
     </with>
   </macro>>
@@ -112,7 +114,11 @@
     </equations-base>
   </macro>>
 
-  <assign|eqnarray|<macro|body|<eqnarray*|<tformat|<arg|body>>>>>
+  <assign|rcl-table|<macro|body|<tformat|<cwith|1|-1|1|-1|cell-bsep|0sep>|<cwith|1|-1|1|-1|cell-tsep|0sep>|<cwith|1|-2|1|-1|cell-bsep|<over|<eqn-row-sep>|2>>|<cwith|2|-1|1|-1|cell-tsep|<over|<eqn-row-sep>|2>>|<cwith|1|-1|1|1|cell-hpart|1>|<cwith|1|-1|-1|-1|cell-hpart|1>|<cwith|1|-1|1|1|cell-halign|r>|<cwith|1|-1|1|1|cell-hyphen|b>|<cwith|1|-1|2|-2|cell-halign|c>|<cwith|1|-1|-1|-1|cell-halign|l>|<cwith|1|-1|-1|-1|cell-hyphen|t>|<cwith|1|-1|1|-1|cell-block|no>|<arg|body>>>>
+
+  <assign|eqnarray|<\macro|body>
+    <eqnarray*|<tformat|<arg|body>>>
+  </macro>>
 
   <assign|leqnarray*|<\macro|body>
     <\equations-base>
@@ -130,7 +136,31 @@
     </equations-base>
   </macro>>
 
-  <assign|flalign|<\macro|body>
+  <assign|align|<\macro|body>
+    <align*|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|alignat*|<\macro|ncol|body>
+    <align*|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|alignat|<\macro|ncol|body>
+    <align|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|aligned*|<\macro|body>
+    <align*|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|aligned|<\macro|body>
+    <aligned*|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|alignedat*|<\macro|ncol|body>
+    <align*|<tformat|<arg|body>>>
+  </macro>>
+
+  <assign|alignedat|<\macro|ncol|body>
     <align|<tformat|<arg|body>>>
   </macro>>
 
@@ -138,24 +168,8 @@
     <align*|<tformat|<arg|body>>>
   </macro>>
 
-  <assign|alignedat|<\macro|ncol|body>
-    <align|<arg|body>>
-  </macro>>
-
-  <assign|aligned|<\macro|body>
-    <align|<arg|body>>
-  </macro>>
-
-  <assign|alignat|<\macro|ncol|body>
-    <align|<arg|body>>
-  </macro>>
-
-  <assign|alignat*|<\macro|ncol|body>
-    <align|<arg|body>>
-  </macro>>
-
-  <assign|align|<\macro|body>
-    <align*|<tformat|<arg|body>>>
+  <assign|flalign|<\macro|body>
+    <align|<tformat|<arg|body>>>
   </macro>>
 
   <assign|multline*|<\macro|body>
@@ -180,7 +194,7 @@
 
   <assign|eqsplit*|<\macro|body>
     <\equations-base>
-      <tformat|<twith|table-hyphen|y>|<twith|table-width|1par>|<twith|table-min-cols|1>|<twith|table-max-cols|1>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0spc>|<cwith|1|-1|1|-1|cell-tsep|0spc>|<cwith|1|-1|1|-1|cell-hpart|1>|<cwith|1|-1|1|-1|cell-hyphen|b>|<cwith|-1|-1|1|1|cell-halign|r>|<cwith|2|-2|1|1|cell-halign|c>|<cwith|1|1|1|1|cell-halign|l>|<cwith|1|-1|1|-1|cell-block|no>|<arg|body>>
+      <tformat|<twith|table-xhyphen|y>|<twith|table-xwidth|1par>|<twith|table-xhmode|min>|<twith|table-min-cols|1>|<twith|table-max-cols|3>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0spc>|<cwith|1|-1|1|-1|cell-tsep|0spc>|<cwith|1|-1|1|-1|cell-hpart|1>|<cwith|1|-1|1|-1|cell-hyphen|b>|<cwith|1|-1|1|1|cell-halign|r>|<cwith|1|-1|2|-2|cell-halign|c>|<cwith|1|-1|-1|-1|cell-halign|l>|<cwith|1|-1|1|-1|cell-block|no>|<arg|body>>
     </equations-base>
   </macro>>
 
@@ -188,9 +202,37 @@
     <eqsplit*|<tformat|<arg|body>>>
   </macro>>
 
-  <assign|subequations|<macro|<arg|body>><arg|body>>
+  <assign|subequations|<\macro|body>
+    <arg|body>
+  </macro>>
 
-  \;
+  <\active*>
+    <\src-comment>
+      Html export of equation arrays.
+    </src-comment>
+  </active*>
+
+  <assign|big-math|<macro|x|<math|<with|math-display|true|<arg|x>>>>>
+
+  <assign|rclx-base|<\macro|body>
+    <\with|par-first|0em>
+      <style-with|src-compact|none|<surround|<no-page-break*><vspace*|<eqn-long-above>>|<vspace|<eqn-long-below>><no-indent*>|<arg|body>>>
+    </with>
+  </macro>>
+
+  <assign|cx-table|<\macro|body>
+    <\rclx-base>
+      <tformat|<twith|table-width|1par>|<twith|table-min-cols|2>|<twith|table-max-cols|2>|<cwith|1|-1|1|1|cell-lsep|0spc>|<cwith|1|-1|-1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0sep>|<cwith|1|-1|1|-1|cell-tsep|0sep>|<cwith|1|-1|1|1|cell-hpart|1>|<cwith|1|-1|1|1|cell-halign|c>|<cwith|1|-1|-1|-1|cell-halign|r>|<cwith|1|-1|1|-1|cell-block|no>|<arg|body>>
+    </rclx-base>
+  </macro>>
+
+  <assign|rclx-table|<\macro|body>
+    <\rclx-base>
+      <tformat|<twith|table-width|1par>|<twith|table-min-cols|4>|<twith|table-max-cols|4>|<cwith|1|-1|1|1|cell-lsep|0spc>|<cwith|1|-1|-1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0sep>|<cwith|1|-1|1|-1|cell-tsep|0sep>|<cwith|1|-2|1|-1|cell-bsep|<eqn-row-sep>>|<cwith|1|-1|1|1|cell-hpart|1>|<cwith|1|-1|-2|-2|cell-hpart|2>|<cwith|1|-1|1|1|cell-halign|r>|<cwith|1|-1|1|1|cell-hyphen|b>|<cwith|1|-1|2|-2|cell-halign|c>|<cwith|1|-1|-2|-2|cell-halign|l>|<cwith|1|-1|-2|-2|cell-hyphen|t>|<cwith|1|-1|-1|-1|cell-halign|r>|<cwith|1|-1|1|-1|cell-block|no>|<arg|body>>
+    </rclx-base>
+  </macro>>
+
+  <assign|tmhtml-eqnarray*|<macro|body|<extern|ext-tmhtml-eqnarray*|<arg|body>>>>
 
   \;
 </body>

@@ -22,8 +22,8 @@
 
 string
 selection_encode (string lan, string s) {
-  if ((lan == "czech") || (lan == "hungarian") ||
-      (lan == "polish") || (lan == "slovene"))
+  if ((lan == "croatian") || (lan == "czech") || (lan == "hungarian") ||
+      (lan == "polish") || (lan == "slovak") || (lan == "slovene"))
     return cork_to_il2 (s);
   else if (lan == "spanish")
     return spanish_to_ispanish (s);
@@ -34,8 +34,8 @@ selection_encode (string lan, string s) {
 
 string
 selection_decode (string lan, string s) {
-  if ((lan == "czech") || (lan == "hungarian") ||
-      (lan == "polish") || (lan == "slovene"))
+  if ((lan == "croatian") || (lan == "czech") || (lan == "hungarian") ||
+      (lan == "polish") || (lan == "slovak") || (lan == "slovene"))
     return il2_to_cork (s);
   else if (lan == "spanish")
     return ispanish_to_spanish (s);
@@ -107,6 +107,7 @@ edit_select_rep::semantic_select (path p, path& q1, path& q2, int mode) {
   path cp= (p <= tp? tp / p: path ());
   tree st= subtree (et, p);
   bool ret= packrat_select (lan, "Main", st, cp, p1, p2, mode);
+  p1= correct_right_most_inside (p1, st);
   if (ret) {
     q1= p * p1;
     q2= p * p2;
@@ -241,7 +242,7 @@ edit_select_rep::select_enlarge_text () {
 
     if (i1 < i2 && (i1 != j1 || i2 != j2)) {
       if (is_concat (subtree (et, q)) && i1 == 0 && i2 == N(s))
-	select (q * 0, q * 1);
+        select (q * 0, q * 1);
       else select (p * i1, p * i2);
       return;
     }
@@ -380,8 +381,7 @@ void
 edit_select_rep::selection_correct (path i1, path i2, path& o1, path& o2) {
   ASSERT (rp <= i1 && rp <= i2, "paths not inside document");
   int old_mode= get_access_mode ();
-  if (get_init_string (MODE) == "src")
-    set_access_mode (DRD_ACCESS_SOURCE);
+  if (in_source ()) set_access_mode (DRD_ACCESS_SOURCE);
   ::selection_correct (subtree (et, rp), i1 / rp, i2 / rp, o1, o2);
   set_access_mode (old_mode);
   o1= rp * o1; o2= rp * o2;
@@ -409,19 +409,19 @@ edit_select_rep::compute_selection (path p1, path p2) {
     rectangle r (0, 0, 0, 0);
     for (i=row1; i<=row2; i++)
       for (j=col1; j<=col2; j++) {
-	path cp= fp * ::table_search_cell (st, i, j);
-	selection sel= eb->find_check_selection (cp * 0, cp * 1);
-	if (sel->valid) {
-	  rectangles rs= sel->rs;
-	  if (r != rectangle (0, 0, 0, 0)) rs= rectangles (r, rs);
-	  r= least_upper_bound (rs);
-	}
+        path cp= fp * ::table_search_cell (st, i, j);
+        selection sel= eb->find_check_selection (cp * 0, cp * 1);
+        if (sel->valid) {
+          rectangles rs= sel->rs;
+          if (r != rectangle (0, 0, 0, 0)) rs= rectangles (r, rs);
+          r= least_upper_bound (rs);
+        }
       }
     return selection (rectangles (r), fp * 0, fp * 1);
   }
   else {
     path p_start, p_end;
-    //cout << "Find " << cur_sel << "\n";
+    //cout << "Find " << p1 << " -- " << p2 << "\n";
     selection_correct (p1, p2, p_start, p_end);
     //cout << "Find " << p_start << " -- " << p_end << "\n";
     selection sel= eb->find_check_selection (p_start, p_end);
@@ -433,11 +433,20 @@ edit_select_rep::compute_selection (path p1, path p2) {
 selection
 edit_select_rep::compute_selection (range_set sel) {
   if (is_empty (sel)) return selection ();
+  int old_mode= set_access_mode (DRD_ACCESS_SOURCE);
+  // FIXME: instead of changing the access mode,
+  // we should already start with setting the correct DRD.
+  // For instance, when searching text using a popup window,
+  // the DRD is incorrect.  Consequently, matching text inside
+  // certain macros can become inaccessible, after which
+  // the entire macro is erroneously highlighted.
+  // Similar remark for the main routine for computing selections
   rectangles rs;
   for (int i=0; i+1<N(sel); i+=2) {
     selection ssel= compute_selection (sel[i], sel[i+1]);
     if (ssel->valid) rs << ssel->rs;
   }
+  set_access_mode (old_mode);
   return selection (rs, start (sel), end (sel));
 }
 
@@ -470,6 +479,20 @@ edit_select_rep::selection_get_start () {
 path
 edit_select_rep::selection_get_end () {
   return end (cur_sel);
+}
+
+path
+edit_select_rep::selection_var_get_start () {
+  path p1, p2;
+  selection_get (p1, p2);
+  return p1;
+}
+
+path
+edit_select_rep::selection_var_get_end () {
+  path p1, p2;
+  selection_get (p1, p2);
+  return p2;
 }
 
 tree
@@ -599,9 +622,10 @@ edit_select_rep::selection_set (tree t) {
 
 void
 edit_select_rep::selection_copy (string key) {
+  bool emacs= (get_preference ("look and feel", "default") == "emacs");
   if (inside_active_graphics ()) {
     tree t= as_tree (eval ("(graphics-copy)"));
-    selection_set (key, t);
+    selection_set (key, t, !emacs);
     return;
   }
   if (selection_active_any ()) {
@@ -610,9 +634,16 @@ edit_select_rep::selection_copy (string key) {
     go_to (sel->end);
     tree t= selection_get ();
     go_to (sel->start);
-    selection_set (key, t);
+    selection_set (key, t, !emacs);
     go_to (old_tp);
   }
+}
+
+tree
+edit_select_rep::selection_get (string key) {
+  tree t; string s;
+  (void) ::get_selection (key, t, s, selection_import);
+  return t;
 }
 
 void
@@ -639,7 +670,8 @@ edit_select_rep::selection_paste (string key) {
           s= "$" * s * "$";
       }
     string fm;
-    if (selection_import == "default") fm= "texmacs-snippet";
+    if (selection_import == "verbatim" && mode == "prog") fm= "code-snippet";
+    else if (selection_import == "default") fm= "texmacs-snippet";
     else fm= selection_import * "-snippet";
     tree doc= generic_to_tree (s, fm);
     if (is_func (doc, DOCUMENT, 1)) doc= doc[0]; // temporary fix
@@ -662,7 +694,7 @@ edit_select_rep::selection_paste (string key) {
     }
     else {
       if ((t[2] != mode) && (t[2] != "src") && (mode != "src") &&
-	  ((t[2] == "math") || (mode == "math"))) {
+  ((t[2] == "math") || (mode == "math"))) {
         if (t[2] == "math")
           insert_tree (compound ("math", ""), path (0, 0));
         else if (t[2] == "text")
@@ -671,10 +703,10 @@ edit_select_rep::selection_paste (string key) {
           insert_tree (tree (WITH, copy (MODE), copy (t[2]), ""), path (2, 0));
       }
       if (is_func (t[1], TFORMAT) || is_func (t[1], TABLE)) {
-	int row, col;
-	path fp= search_format (row, col);
-	if (is_nil (fp)) insert_tree (compound (copy (TABULAR), t[1]));
-	else table_write_subtable (fp, row, col, t[1]);
+        int row, col;
+        path fp= search_format (row, col);
+        if (is_nil (fp)) insert_tree (compound (copy (TABULAR), t[1]));
+        else table_write_subtable (fp, row, col, t[1]);
       }
       else insert_tree (t[1]);
     }
@@ -758,11 +790,12 @@ edit_select_rep::raw_cut (path p1, path p2) {
   if (is_func (t, TFORMAT) || is_func (t, TABLE) || is_func (t, ROW)) {
     path fp= ::table_search_format (et, p);
     tree st= subtree (et, fp);
-    int row1, col1, row2, col2;
+    int row1, col1, row2, col2, nr_rows, nr_cols;
     table_search_coordinates (st, tail (p1, N(fp)), row1, col1);
     table_search_coordinates (st, tail (p2, N(fp)), row2, col2);
     if (row1>row2) { int tmp= row1; row1= row2; row2= tmp; }
     if (col1>col2) { int tmp= col1; col1= col2; col2= tmp; }
+    table_get_extents (fp, nr_rows, nr_cols);
 
     int i, j;
     for (i=row1; i<=row2; i++)
@@ -778,6 +811,10 @@ edit_select_rep::raw_cut (path p1, path p2) {
       table_del_format (fp, row1+1, col1+1, row2+1, col2+1, "");
 
     if (fp == search_format ()) {
+      if (col1 == 0 && col2 == nr_cols-1 && row2 > row1)
+        table_remove (fp, row1 + 1, col1, row2 - row1, 0);      
+      else if (row1 == 0 && row2 == nr_rows-1 && col2 > col1)
+        table_remove (fp, row1, col1 + 1, 0, col2 - col1);      
       table_correct_block_content ();
       table_resize_notify ();
     }
@@ -907,6 +944,11 @@ edit_select_rep::focus_search (path p, bool skip_flag, bool up_flag) {
       is_func (st, CELL) ||
       is_compound (st, "shown") ||
       is_func (st, HIDDEN) ||
+      is_compound (st, "shared") ||
+      is_compound (st, "slide") ||
+      is_compound (st, "with-screen-color") ||
+      is_compound (st, "mc-field") ||
+      is_compound (st, "live-io*") ||
       up_flag)
     return focus_search (path_up (p), skip_flag, false);
   return p;
@@ -919,8 +961,21 @@ edit_select_rep::focus_get (bool skip_flag) {
     return focus_search (focus_p, skip_flag, false);
   if (selection_active_any ())
     return focus_search (selection_get_path (), skip_flag, false);
-  else
+  else {
+    tree st= subtree (et, path_up (tp));
+    if (is_compound (st, "draw-over")) skip_flag= false;
+    if (is_compound (st, "draw-under")) skip_flag= false;
+    if (is_compound (st, "float")) skip_flag= false;
+    if (is_compound (st, "wide-float")) skip_flag= false;
+    if (is_compound (st, "footnote")) skip_flag= false;
+    if (is_compound (st, "footnote-anchor")) skip_flag= false;
+    if (is_compound (st, "wide-footnote")) skip_flag= false;
+    if (is_compound (st, "note-footnote")) skip_flag= false;
+    if (is_compound (st, "note-footnote*")) skip_flag= false;
+    if (is_compound (st, "folded-comment")) skip_flag= false;
+    if (is_compound (st, "cite-detail")) skip_flag= false;
     return focus_search (path_up (tp), skip_flag, true);
+  }
 }
 
 /******************************************************************************
@@ -938,6 +993,11 @@ edit_select_rep::set_alt_selection (string name, range_set sel) {
 range_set
 edit_select_rep::get_alt_selection (string name) {
   return alt_sels[name];
+}
+
+range_set
+current_alt_selection (string name) {
+  return get_current_editor()->get_alt_selection (name);
 }
 
 void

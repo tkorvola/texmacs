@@ -36,6 +36,7 @@
 
 (define-toggle picture-mixed source-mixed)
 (define-toggle folded-subsession unfolded-subsession)
+(define-toggle folded-reverse unfolded-reverse)
 
 (define-fold folded unfolded)
 (define-fold folded-plain unfolded-plain)
@@ -96,16 +97,24 @@
 ;; overlays
 
 (define-group variant-tag
-  (overlays-tag) (unary-overlay-tag) (binary-overlay-tag))
+  (std-overlays-tag)
+  (nullary-overlay-tag) (unary-overlay-tag) (binary-overlay-tag))
 
 (define-group similar-tag
-  (overlays-tag) (unary-overlay-tag) (binary-overlay-tag))
+  (std-overlays-tag)
+  (nullary-overlay-tag) (unary-overlay-tag) (binary-overlay-tag))
 
 (define-group overlays-tag
+  (std-overlays-tag) gr-overlays)
+
+(define-group std-overlays-tag
   overlays overlays-compressed overlays-phantoms overlays-greyed)
 
 (define-group overlay-tag
-  (unary-overlay-tag) (binary-overlay-tag))
+  (nullary-overlay-tag) (unary-overlay-tag) (binary-overlay-tag))
+
+(define-group nullary-overlay-tag
+  show-always show-from show-until show-this show-other)
 
 (define-group unary-overlay-tag
   overlay-from overlay-until overlay-this overlay-other)
@@ -120,3 +129,31 @@
 
 (define-group hidden-tag
   hidden-deleted hidden-invisible hidden-greyed)
+
+;; animation tags
+
+(define-group variant-tag
+  (appear-tag) (disappear-tag) (smooth-tag) (anim-emphasize-tag))
+
+(define-group similar-tag
+  (appear-tag) (disappear-tag) (smooth-tag) (anim-emphasize-tag))
+
+(define-group anim-tag
+  (appear-tag) (disappear-tag) (smooth-tag) (anim-emphasize-tag))
+
+(define-group appear-tag
+  translate-in progressive-in fade-in zoom-in)
+
+(define-group disappear-tag
+  translate-out progressive-out fade-out zoom-out)
+
+(define-group smooth-tag
+  translate-smooth progressive-smooth fade-smooth zoom-smooth)
+
+(define-group anim-emphasize-tag
+  shadowed-smooth emboss-smooth outlined-emboss-smooth)
+
+(define-group animation-tag
+  anim-constant anim-compose anim-repeat
+  anim-translate anim-progressive
+  (anim-tag))

@@ -14,6 +14,8 @@
 (texmacs-module (kernel gui menu-define)
   (:use (kernel gui gui-markup)))
 
+(define use-minibars? (== (cpp-get-preference "use minibars" "off") "on"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Definition of dynamic menus
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -46,10 +48,13 @@
   (require-format x '(:%1 :%2 :*))
   `(,(car x) ,(cadr x) ,(caddr x) (menu-dynamic ,@(cdddr x))))
 
-(define (gui-make-for x)
-  (require-format x '(for (:%1 :%1) :*))
-  (with fun `(lambda (,(caadr x)) (menu-dynamic ,@(cddr x)))
-    `($dynamic (append-map ,fun ,(cadadr x)))))
+(define (gui-make-push-focus x)
+  (require-format x '(push-focus :%1 :*))
+  `(with pushed-tree ,(cadr x)
+     (with pushed-focus (tree->fingerprint pushed-tree)
+       (menu-dynamic
+         (invisible (tree->path pushed-tree))
+         ,@(cddr x)))))
 
 (define (gui-make-cond x)
   (require-format x '(cond :*))
@@ -57,6 +62,11 @@
               (with (pred? . body) x
                 (list pred? (cons* 'menu-dynamic body))))
     `(cond ,@(map fun (cdr x)))))
+
+(define (gui-make-loop x)
+  (require-format x '(loop (:%1 :%1) :*))
+  (with fun `(lambda (,(caadr x)) (menu-dynamic ,@(cddr x)))
+    `($dynamic (append-map ,fun ,(cadadr x)))))
 
 (define (gui-make-refresh x)
   (require-format x '(refresh :%1 :*))
@@ -71,6 +81,10 @@
   (require-format x '(refreshable :%1 :*))
   `($refreshable ,(cadr x) ,@(map gui-make (cddr x))))
 
+(define (gui-make-cached x)
+  (require-format x '(cached :%1 :%1 :*))
+  `($cached ,(cadr x) ,(caddr x) ,@(map gui-make (cdddr x))))
+
 (define (gui-make-group x)
   (require-format x '(group :%1))
   `($menu-group ,(cadr x)))
@@ -78,6 +92,10 @@
 (define (gui-make-text x)
   (require-format x '(text :%1))
   `($menu-text ,(cadr x)))
+
+(define (gui-make-invisible x)
+  (require-format x '(invisible :%1))
+  `($menu-invisible ,(cadr x)))
 
 (define (gui-make-glue x)
   (require-format x '(glue :%4))
@@ -115,6 +133,14 @@
   (require-format x '(filtered-choice :%4))
   `($filtered-choice ,@(cdr x)))
 
+(define (gui-make-color-input x)
+  (require-format x '(color-input :%3))
+  `($color-input ,@(cdr x)))
+
+(define (gui-make-tree-view x)
+  (require-format x '(tree-view :%3))
+  `($tree-view ,@(cdr x)))
+
 (define (gui-make-toggle x)
   (require-format x '(toggle :%2))
   `($toggle ,@(cdr x)))
@@ -138,6 +164,10 @@
 (define (gui-make-check x)
   (require-format x '(check :%3))
   `($check ,(gui-make (cadr x)) ,(caddr x) ,(cadddr x)))
+
+(define (gui-make-shortcut x)
+  (require-format x '(shortcut :%2))
+  `($shortcut* ,(gui-make (cadr x)) ,(caddr x)))
 
 (define (gui-make-balloon x)
   (require-format x '(balloon :%2))
@@ -167,6 +197,14 @@
   (require-format x '(vlist :*))
   `($vlist ,@(map gui-make (cdr x))))
 
+(define (gui-make-division x)
+  (require-format x '(division :%1 :*))
+  `($division ,(cadr x) ,@(map gui-make (cddr x))))
+
+(define (gui-make-class x)
+  (require-format x '(class :%1 :*))
+  `($class ,(cadr x) ,@(map gui-make (cddr x))))
+
 (define (gui-make-aligned x)
   (require-format x '(aligned :*))
   `($aligned ,@(map gui-make (cdr x))))
@@ -195,6 +233,10 @@
   (require-format x '(icon-tab :%2 :*))
   `($icon-tab ,@(map gui-make (cdr x))))
 
+(define (gui-make-plain-style x)
+  (require-format x '(plain-style :*))
+  `($widget-style 0 ,@(map gui-make (cdr x))))
+
 (define (gui-make-inert x)
   (require-format x '(inert :*))
   `($widget-style ,widget-style-inert ,@(map gui-make (cdr x))))
@@ -210,6 +252,14 @@
 (define (gui-make-grey x)
   (require-format x '(grey :*))
   `($widget-style ,widget-style-grey ,@(map gui-make (cdr x))))
+
+(define (gui-make-monospaced x)
+  (require-format x '(mono :*))
+  `($widget-style ,widget-style-monospaced ,@(map gui-make (cdr x))))
+
+(define (gui-make-verb x)
+  (require-format x '(verb :*))
+  `($widget-style ,widget-style-verb ,@(map gui-make (cdr x))))
 
 (define (gui-make-tile x)
   (require-format x '(tile :integer? :*))
@@ -233,7 +283,9 @@
 
 (define (gui-make-minibar x)
   (require-format x '(minibar :*))
-  `(gui$minibar ,@(map gui-make (cdr x))))
+  (if use-minibars?
+      `(gui$minibar ,@(map gui-make (cdr x)))
+      `($when #t ,@(map gui-make (cdr x)))))
 
 (define (gui-make-extend x)
   (require-format x '(extend :%1 :*))
@@ -283,9 +335,15 @@
   (require-format x '(when :%1 :*))
   `($assuming ,(cadr x) ,@(map gui-make (cddr x))))
 
+(define (gui-make-for x)
+  (require-format x '(for (:%1 :%1) :*))
+  `($for* ,(cadr x) ,@(map gui-make (cddr x))))
+
 (define (gui-make-mini x)
   (require-format x '(mini :%1 :*))
-  `($mini ,(cadr x) ,@(map gui-make (cddr x))))
+  (if use-minibars?
+      `($mini ,(cadr x) ,@(map gui-make (cddr x)))
+      `($when #t ,@(map gui-make (cddr x)))))
 
 (define (gui-make-symbol x)
   (require-format x '(symbol :string? :*))
@@ -319,6 +377,10 @@
   (require-format x '(form-choices :%3))
   `($form-choices ,@(cdr x)))
 
+(define (gui-make-form-toggle x)
+  (require-format x '(form-toggle :%2))
+  `($form-toggle ,@(cdr x)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Table with Gui primitives and dispatching
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -331,13 +393,16 @@
   (let ,gui-make-let)
   (let* ,gui-make-let)
   (with ,gui-make-with)
+  (push-focus ,gui-make-push-focus)
   (receive ,gui-make-with)
-  (for ,gui-make-for)
   (cond ,gui-make-cond)
+  (loop ,gui-make-loop)
   (refresh ,gui-make-refresh)
   (refreshable ,gui-make-refreshable)
+  (cached ,gui-make-cached)
   (group ,gui-make-group)
   (text ,gui-make-text)
+  (invisible ,gui-make-invisible)
   (glue ,gui-make-glue)
   (color ,gui-make-color)
   (texmacs-output ,gui-make-texmacs-output)
@@ -346,13 +411,16 @@
   (enum ,gui-make-enum)
   (choice ,gui-make-choice)
   (choices ,gui-make-choices)
+  (tree-view ,gui-make-tree-view)
   (filtered-choice ,gui-make-filtered-choice)
+  (color-input ,gui-make-color-input)
   (toggle ,gui-make-toggle)
   (icon ,gui-make-icon)
   (replace ,gui-make-replace)
   (concat ,gui-make-concat)
   (verbatim ,gui-make-verbatim)
   (check ,gui-make-check)
+  (shortcut ,gui-make-shortcut)
   (balloon ,gui-make-balloon)
   (-> ,gui-make-submenu)
   (=> ,gui-make-top-submenu)
@@ -360,6 +428,8 @@
   (vertical ,gui-make-vertical)
   (hlist ,gui-make-hlist)
   (vlist ,gui-make-vlist)
+  (division ,gui-make-division)
+  (class ,gui-make-class)
   (aligned ,gui-make-aligned)
   (item ,gui-make-item)
   (meti ,gui-make-meti)
@@ -367,10 +437,13 @@
   (tab ,gui-make-tab)
   (icon-tabs ,gui-make-icon-tabs)
   (icon-tab ,gui-make-icon-tab)
+  (plain-style ,gui-make-plain-style)
   (inert ,gui-make-inert)
   (explicit-buttons ,gui-make-explicit-buttons)
   (bold ,gui-make-bold)
   (grey ,gui-make-grey)
+  (mono ,gui-make-monospaced)
+  (verb ,gui-make-verb)
   (tile ,gui-make-tile)
   (scrollable ,gui-make-scrollable)
   (resize ,gui-make-resize)
@@ -384,6 +457,7 @@
   (assuming ,gui-make-assuming)
   (if ,gui-make-if)
   (when ,gui-make-when)
+  (for ,gui-make-for)
   (mini ,gui-make-mini)
   (symbol ,gui-make-symbol)
   (promise ,gui-make-promise)
@@ -392,7 +466,8 @@
   (form-input ,gui-make-form-input)
   (form-enum ,gui-make-form-enum)
   (form-choice ,gui-make-form-choice)
-  (form-choices ,gui-make-form-choices))
+  (form-choices ,gui-make-form-choices)
+  (form-toggle ,gui-make-form-toggle))
 
 (tm-define (gui-make x)
   ;;(display* "x= " x "\n")
@@ -458,30 +533,21 @@
     "dark green" "dark yellow" "dark orange" "dark brown"
     "red" "magenta" "blue" "cyan"
     "green" "yellow" "orange" "brown"
+    "#faa" "#faf" "#aaf" "#aff"
+    "#afa" "#ffa" "#fa6" "#a66"
     "pastel red" "pastel magenta" "pastel blue" "pastel cyan"
     "pastel green" "pastel yellow" "pastel orange" "pastel brown"))
 
 (define (standard-grey-list)
-  '("black" "darker grey" "dark grey" "light grey"
-    "pastel grey" "white"))
+  '("black" "darker grey" "dark grey" "#a0a0a0"
+    "light grey" "pastel grey" "#f0f0f0" "white"))
 
 (tm-menu (standard-color-menu cmd)
   (tile 8
-    (for (col (standard-color-list))
+    (for (col (append (standard-color-list) (standard-grey-list)))
       (explicit-buttons
         ((color col #f #f 32 24)
-         (cmd col)))))
-  (glue #f #f 0 5)
-  (tile 8
-    (for (col (standard-grey-list))
-      (explicit-buttons
-        ((color col #f #f 32 24)
-         (cmd col))))
-    (for (i (.. 0 2))
-      (when #f
-        (explicit-buttons
-          ((color "#fff0" #f #f 32 24)
-           (noop)))))))
+         (cmd col))))))
 
 (define (gui-make-pick-color x)
   `(menu-dynamic
@@ -494,22 +560,99 @@
 ;; Basic pattern picker
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (standard-pattern-list scale)
-  (with d (url-read-directory "$TEXMACS_PATH/misc/patterns" "*.png")
-    (map (lambda (x) `(pattern ,(url->unix x) ,scale "")) d)))
+(define-public (get-preferred-list type nr)
+  (with l (get-preference type)
+    (when (string? l) (set! l (string->object l)))
+    (cond ((nlist? l) (list))
+          ((> (length l) nr) (sublist l 0 nr))
+          (else l))))
 
-(tm-menu (standard-pattern-menu cmd scale)
+(define-public (insert-preferred-list type what nr)
+  (let* ((l (get-preferred-list type nr))
+         (i (list-find-index l (cut == <> what)))
+         (r l))
+    (if i (set! r (append (sublist r 0 i)
+                          (sublist r (+ i 1) (length r)))))
+    (set! r (cons what r))
+    (when (> (length r) nr)
+      (set! r (sublist r 0 nr)))
+    (when (!= r l)
+      (set-preference type r))))
+
+(define-public (tm-pattern name . args)
+  (cond ((url-exists? (url-append "$TEXMACS_PATTERN_PATH" (url-tail name)))
+         `(pattern ,(url->unix (url-tail name)) ,@args))
+        ((string-starts? (url->unix (url->delta-unix name)) "../")
+         (when (url? name) (set! name (url->system name)))
+         `(pattern ,name ,@args))
+        (else
+         `(pattern ,(url->unix (url->delta-unix name)) ,@args))))
+
+(tm-menu (my-pattern-menu cmd)
   (tile 8
-    (for (col (standard-pattern-list scale))
-      (explicit-buttons
-        ((color col #f #f 32 24)
-         (cmd col))))))
+    (for (col (get-preferred-list "my patterns" 32))
+      (with args (cons* (cadr col) "100%" "100@" (cddddr col))
+        (with col2 (apply tm-pattern args)
+          (explicit-buttons
+            ((color col2 #f #f 32 32)
+             (cmd col))))))))
+
+(define (standard-pattern-list dir scale)
+  (let* ((l1 (url-read-directory dir "*.png"))
+         (l2 (url-read-directory dir "*.jpg"))
+         (l3 (url-read-directory dir "*.gif"))
+         (l (append l1 l2 l3))
+         (d (map (cut url-delta (string-append dir "/x") <>) l))
+         (f (map (lambda (x) (string-append dir "/" (url->unix x))) d)))
+    (map (lambda (x) (tm-pattern x scale "")) f)))
+
+(tm-menu (standard-pattern-menu cmd dir scale)
+  (tile 8
+    (for (col (standard-pattern-list dir scale))
+      (with col2 (tm-pattern (cadr col) "100%" "100@")
+        (explicit-buttons
+          ((color col2 #f #f 32 32)
+           (cmd col)))))))
+
+(tm-menu (big-pattern-menu cmd dir scale)
+  (tile 6
+    (for (col (standard-pattern-list dir scale))
+      (with col2 (tm-pattern (cadr col) "100%" "100@")
+        (explicit-buttons
+          ((color col2 #f #f 90 90)
+           (cmd col)))))))
+
+(define-public (clipart-list)
+  (list-filter
+   (list (list "Dot hatches" "$TEXMACS_PATH/misc/patterns/dots-hatches")
+         (list "Line hatches" "$TEXMACS_PATH/misc/patterns/lines-default")
+         (list "Artistic hatches" "$TEXMACS_PATH/misc/patterns/lines-artistic")
+         (list "Textile" "$TEXMACS_PATH/misc/patterns/textile")
+         (list "Hatch" "/opt/local/share/openclipart/special/patterns")
+         (list "Personal" "~/patterns")
+         (list "Simple" "~/simple-tiles"))
+   (lambda (p) (url-exists? (cadr p)))))
+
+(tm-menu (clipart-pattern-menu cmd scale)
+  (for (p (clipart-list))
+    (-> (eval (car p))
+        (dynamic (big-pattern-menu cmd (cadr p) scale)))))
 
 (define (gui-make-pick-background x)
   `(menu-dynamic
      (dynamic (standard-color-menu (lambda (answer) ,@(cddr x))))
-     (glue #f #f 0 5)
-     (dynamic (standard-pattern-menu (lambda (answer) ,@(cddr x)) ,(cadr x)))))
+     ---
+     (dynamic (standard-pattern-menu (lambda (answer) ,@(cddr x))
+                                     "$TEXMACS_PATH/misc/patterns/vintage"
+                                     ,(cadr x)))
+     (when (nnull? (get-preferred-list "my patterns" 32))
+       ---
+       (dynamic (my-pattern-menu (lambda (answer) ,@(cddr x)))))
+     ;;(assuming (nnull? (clipart-list))
+     ;;  ---
+     ;;  (dynamic (clipart-pattern-menu (lambda (answer) ,@(cddr x))
+     ;;                                 ,(cadr x))))
+     ))
 
 (extend-table gui-make-table
   (pick-background ,gui-make-pick-background))

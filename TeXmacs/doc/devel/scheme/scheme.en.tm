@@ -1,9 +1,9 @@
-<TeXmacs|1.0.7.15>
+<TeXmacs|1.99.9>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing>>
 
 <\body>
-  <tmdoc-title|Programming <scheme> extensions to <TeXmacs>>
+  <tmdoc-title|<TeXmacs> <name|Scheme> developer guide>
 
   <\traverse>
     <branch|Overview of the <scheme> extension
@@ -26,7 +26,7 @@
     <branch|Writing <TeXmacs> bibliography
     styles|bibliography/bibliography.en.tm>
 
-    <branch|Other topics (tmfs, links,...)|api/api.en.tm>
+    <branch|Other topics (tmfs, links, glue symbols...)|api/api.en.tm>
   </traverse>
 
   <tmdoc-copyright|2005|Joris van der Hoeven>
@@ -39,8 +39,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

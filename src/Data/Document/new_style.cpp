@@ -57,13 +57,17 @@ preprocess_style (tree st, url name) {
   if (is_rooted_tmfs (name)) return st;
   if (is_atomic (st)) st= tree (TUPLE, st);
   if (!is_tuple (st)) return st;
+  //if (is_rooted_web (name)) return st;
+  bool remote= is_rooted_web (name);
   tree r (TUPLE, N(st));
   for (int i=0; i<N(st); i++) {
     r[i]= st[i];
     if (!is_atomic (st[i])) continue;
     string pack= st[i]->label * ".ts";
-    url stf= resolve (expand (head (name) * url_ancestor () * pack));
-    if (!is_none (stf)) r[i]= as_string (stf);
+    if (!remote || is_none (resolve (url ("$TEXMACS_STYLE_PATH") * pack))) {
+      url stf= resolve (expand (head (name) * url_ancestor () * pack));
+      if (!is_none (stf)) r[i]= as_string (stf);
+    }
   }
   //if (r != st) cout << "old: " << st << "\nnew: " << r << "\n";
   return r;
@@ -75,7 +79,13 @@ preprocess_style (tree st, url name) {
 
 static string
 cache_file_name (tree t) {
-  if (is_atomic (t)) return replace (t->label, "/", "%");
+  if (is_atomic (t)) {
+    string s= t->label;
+    if (ends (s, ".ts")) s= s (0, N(s) - 3);
+    s= replace (s, "/", "%");
+    s= replace (s, ":", "_");
+    return s;
+  }
   else {
     string s;
     int i, n= N(t);
@@ -158,7 +168,9 @@ compute_env_and_drd (tree style) {
   hashmap<string,tree> gref;
   hashmap<string,tree> laux;
   hashmap<string,tree> gaux;
-  edit_env env (drd, none, lref, gref, laux, gaux);
+  hashmap<string,tree> latt;
+  hashmap<string,tree> gatt;
+  edit_env env (drd, none, lref, gref, laux, gaux, latt, gatt);
   if (!busy) {
     tree t;
     bool ok;
@@ -246,7 +258,9 @@ get_document_drd (tree doc) {
     hashmap<string,tree> gref;
     hashmap<string,tree> laux;
     hashmap<string,tree> gaux;
-    edit_env env (drd, none, lref, gref, laux, gaux);
+    hashmap<string,tree> latt;
+    hashmap<string,tree> gatt;
+    edit_env env (drd, none, lref, gref, laux, gaux, latt, gatt);
     hashmap<string,tree> H;
     env->exec (tree (USE_PACKAGE, A (style)));
     env->exec (p);
@@ -272,10 +286,12 @@ ignore_dir (string dir) {
     (dir == "Latex") ||
     (dir == "Miscellaneous") ||
     (dir == "Obsolete") ||
+    (dir == "Poster") ||
     (dir == "Section") ||
     (dir == "Session") ||
     (dir == "Standard") ||
-    (dir == "Test");
+    (dir == "Test") ||
+    (dir == "Themes");
 }
 
 static bool
@@ -290,8 +306,9 @@ hidden_package (url u, string name, bool hidden) {
   }
   if (hidden && is_atomic (u)) {
     string l= as_string (u);
-    if (!ends (l, ".ts")) return false;
-    l= l(0, N(l)-3);
+    if (ends (l, ".ts")) l= l (0, N(l)-3);
+    else if (ends (l, ".hook")) l= l (0, N(l)-5);
+    else return false;
     return name == l;
   }
   return false;
@@ -299,6 +316,7 @@ hidden_package (url u, string name, bool hidden) {
 
 bool
 hidden_package (string name) {
+  if (name == "std-latex") return false;
   if (!hidden_packages->contains (name)) {
     url pck_u= descendance ("$TEXMACS_PACKAGE_ROOT");
     hidden_packages (name)= hidden_package (pck_u, name, false);
@@ -326,8 +344,9 @@ compute_style_menu (url u, int kind) {
   }
   if (is_atomic (u)) {
     string l  = as_string (u);
-    if (!ends (l, ".ts")) return "";
-    l= l(0, N(l)-3);
+    if (ends (l, ".ts")) l= l (0, N(l)-3);
+    else if (ends (l, ".hook")) l= l (0, N(l)-5);
+    else return "";
     string cmd ("set-main-style");
     if (kind == 1) cmd= "add-style-package";
     if (kind == 2) cmd= "remove-style-package";

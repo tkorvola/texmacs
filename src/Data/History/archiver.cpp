@@ -185,9 +185,12 @@ archiver_rep::apply (patch p) {
   // cout << "Apply " << p << "\n";
   ASSERT (is_applicable (p, the_et), "invalid history");
   bool old= versioning;
+  bool global_old= busy_versioning;
   versioning= true;
+  busy_versioning= true;
   ::apply (p, the_et);
   versioning= old;
+  busy_versioning= global_old;
 }
 
 void
@@ -394,16 +397,16 @@ archiver_rep::simplify () {
       bool r= join (p1, p2, the_et);
       //cout << "pr= " << p1 << "\n";
       if (r) {
-	//cout << "\n\nSimplify\n";
-	//show_all ();
-	patch un= patch (p1, cdr (get_undo (cdr (get_undo (archive)))));
-	patch re= get_redo (archive);
-	archive= make_history (un, re);
-	//show_all ();
-	//cout << "\n";
-	if (depth == last_autosave + 1) last_autosave= -1;
-	depth--;
-	simplify ();
+        //cout << "\n\nSimplify\n";
+        //show_all ();
+        patch un= patch (p1, cdr (get_undo (cdr (get_undo (archive)))));
+        patch re= get_redo (archive);
+        archive= make_history (un, re);
+        //show_all ();
+        //cout << "\n";
+        if (depth == last_autosave + 1) last_autosave= -1;
+        depth--;
+        simplify ();
       }
     }
 }
@@ -459,7 +462,7 @@ archiver_rep::redo_one (int i) {
     //cout << "q= " << q << "\n";
     apply (p);
     patch other= make_branches (append (branches (re, 0, i),
-					branches (re, i+1, n)));
+                                        branches (re, i+1, n)));
     //cout << "other= " << other << "\n";
     patch nx= make_history (un, other);
     archive= make_history (patch (q, nx), cdr (branch (re, i)));
@@ -525,7 +528,40 @@ is_marker (patch p, double m, bool birth) {
 }
 
 static patch
-remove_marker (patch archive, double m) {
+compress (patch archive1) {
+  if (nr_undo (archive1) == 0) return archive1;
+  patch un1= get_undo (archive1);
+  patch re1= get_redo (archive1);
+  if (!is_author (car (un1))) return archive1;
+  if (is_birth (car (un1) [0])) return archive1;
+  if (!is_branch (re1) || N(re1) != 0) return archive1;
+  patch archive2= compress (cdr (un1));
+  if (nr_undo (archive2) == 0) return archive1;
+  patch un2= get_undo (archive2);
+  patch re2= get_redo (archive2);
+  if (!is_author (car (un2))) return archive1;
+  if (is_birth (car (un2) [0])) return archive1;
+  if (!is_branch (re2) || N(re2) != 0) return archive1;
+  if (get_author (car (un1)) != get_author (car (un2))) return archive1;
+  //cout << "cun1= " << car (un1) << LF;
+  //cout << "cun2= " << car (un2) << LF;
+  patch cun= compactify (patch (car (un1), car (un2)));
+  //cout << "cun = " << cun << LF;
+  //return archive1;
+  return make_history (patch (cun, cdr (un2)), re2);
+}
+
+static bool
+has_marker (patch archive, double m) {
+  if (nr_undo (archive) == 0) return false;
+  //if (is_marker (car (get_undo (archive)), m, false))
+  //  return nr_redo (archive) == 0;
+  if (is_marker (car (get_undo (archive)), m, false)) return true;
+  return has_marker (cdr (get_undo (archive)), m);
+}
+
+static patch
+remove_marker_bis (patch archive, double m) {
   ASSERT (nr_undo (archive) != 0, "marker not found");
   if (is_marker (car (get_undo (archive)), m, false)) {
     ASSERT (nr_redo (archive) == 0, "cannot remove marker");
@@ -534,8 +570,20 @@ remove_marker (patch archive, double m) {
   else {
     patch un= get_undo (archive);
     patch re= get_redo (archive);
-    return make_history (patch (car (un), remove_marker (cdr (un), m)), re);
+    patch rem= remove_marker_bis (cdr (un), m);
+    return make_history (patch (car (un), rem), re);
   }
+}
+
+static patch
+remove_marker (patch archive, double m) {
+  archive= compress (archive);
+  if (!has_marker (archive, m)) {
+    // NOTE: temporary fix of bug #60743: turn fatal error into warning
+    cout << "TeXmacs] warning, marker not found\n";
+    return make_compound (0);
+  }
+  return remove_marker_bis (compress (archive), m);
 }
 
 void

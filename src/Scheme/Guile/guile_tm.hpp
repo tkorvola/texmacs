@@ -11,13 +11,13 @@
 
 #ifndef GUILE_TM_H
 #define GUILE_TM_H
-#include "tm_configure.hpp"
 
+#include "tm_configure.hpp"
 #include "blackbox.hpp"
 #include "array.hpp"
 
 
-#ifdef __MINGW32__
+#ifdef OS_MINGW
 // we redefine some symbols to avoid name clashes with Windows headers (included by Guile)
 #define PATTERN WIN_PATTERN
 #define STRING WIN_STRING
@@ -34,15 +34,23 @@
 #define MY_MENU_EVENT MENU_EVENT
 #undef MENU_EVENT
 #endif
-#endif // __MINGW32__
+#endif // OS_MINGW
 
 #if defined(GUILE_D) || defined(GUILE_C) 
+#ifdef GUILE_HEADER_18
+#include <libguile18.h>
+#else
 #include <libguile.h>
+#endif
+#else
+#ifdef GUILE_HEADER_16
+#include <guile16/gh.h>
 #else
 #include <guile/gh.h>
 #endif
+#endif
 
-#ifdef __MINGW32__
+#ifdef OS_MINGW
 // put things back
 #undef STRING
 #undef ERROR
@@ -63,7 +71,7 @@
 #define OUT MY_OUT
 #undef MY_OUT
 #endif
-#endif // __MINGW32__
+#endif // OS_MINGW
 
 #ifdef GUILE_D
 

@@ -1,8 +1,8 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; MODULE      : link-navigate.scm
-;; DESCRIPTION : navigation routines for links
+;; MODULE      : link-extract.scm
+;; DESCRIPTION : extract routines for links
 ;; COPYRIGHT   : (C) 2006  Joris van der Hoeven
 ;;
 ;; This software falls under the GNU general public license version 3 or later.
@@ -17,12 +17,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define (tree-search t pred?)
-  (with me (if (pred? t) (list t) '())
-    (if (tree-atomic? t) me
-	(append me (append-map (cut tree-search <> pred?)
-			       (tree-children t))))))
 
 (define (locified? x)
   (cond ((list? x) (list-and (map locified? x)))
@@ -64,11 +58,11 @@
 	 (l (append-map (cut tree-search (buffer-tree) <>) pred-l)))
     (with cont
 	(lambda ()
-	  (let* ((name (string-append (buffer-get-title (current-buffer))
-                                      " - " env))
+	  (let* ((base (current-buffer))
+                 (name (string-append (buffer-get-title base) " - " env))
                  (style `(tuple ,@(get-style-list)))
 		 (r (filter-map environment->locus l)))
-	    (delayed (:pause 25) (build-locus-page-sub name style r #f))))
+	    (delayed (:pause 25) (build-locus-page-sub base name style r #f))))
       (if (locified? l) (cont)
 	  (user-confirm "Locify environments?" #f 
 	    (lambda (answ) 

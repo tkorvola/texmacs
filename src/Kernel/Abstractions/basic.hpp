@@ -15,20 +15,17 @@
 #include <math.h>
 
 #ifdef HAVE_INTPTR_T
-#ifdef OS_SUN
+#ifdef HAVE_INTTYPES_H
 #include <inttypes.h>
-#else
+#endif
+#ifdef HAVE_STDINT_H
 #include <stdint.h>
 #endif
 #else
 typedef long intptr_t;
 #endif
 
-#ifdef OS_WIN32
-#define LESSGTR
-#else
 #define LESSGTR <>
-#endif
 
 #define TM_DEBUG(x)
 typedef int SI;
@@ -37,13 +34,8 @@ typedef short HI;
 typedef unsigned short HN;
 typedef char QI;
 typedef unsigned char QN;
-#ifdef OS_WIN32
-typedef __int64 DI;
-typedef unsigned __int64 DN;
-#else
 typedef long long int DI;
 typedef unsigned long long int DN;
-#endif
 typedef void* pointer;
 typedef unsigned int color;
 #define MAX_SI 0x7fffffff
@@ -53,7 +45,7 @@ typedef unsigned int color;
 * debugging
 ******************************************************************************/
 
-#if (defined OS_WIN32 || defined __SUNPRO_CC || defined __clang__)
+#if (defined __SUNPRO_CC || defined __clang__)
 #define STACK_NEW_ARRAY(name,T,size) T* name= tm_new_array<T> (size)
 #define STACK_DELETE_ARRAY(name) tm_delete_array (name)
 #else
@@ -65,7 +57,8 @@ enum { DEBUG_FLAG_AUTO, DEBUG_FLAG_VERBOSE, DEBUG_FLAG_EVENTS,
        DEBUG_FLAG_STD, DEBUG_FLAG_IO, DEBUG_FLAG_BENCH,
        DEBUG_FLAG_HISTORY, DEBUG_FLAG_QT, DEBUG_FLAG_QT_WIDGETS,
        DEBUG_FLAG_KEYBOARD, DEBUG_FLAG_PACKRAT, DEBUG_FLAG_FLATTEN,
-       DEBUG_FLAG_CORRECT };
+       DEBUG_FLAG_PARSER, DEBUG_FLAG_CORRECT, DEBUG_FLAG_CONVERT,
+       DEBUG_FLAG_REMOTE, DEBUG_FLAG_LIVE };
 bool debug (int which, bool write_flag= false);
 int  debug_off ();
 void debug_on (int status);
@@ -84,7 +77,11 @@ bool debug_get (string s);
 #define DEBUG_KEYBOARD (debug (DEBUG_FLAG_KEYBOARD))
 #define DEBUG_PACKRAT (debug (DEBUG_FLAG_PACKRAT))
 #define DEBUG_FLATTEN (debug (DEBUG_FLAG_FLATTEN))
+#define DEBUG_PARSER (debug (DEBUG_FLAG_PARSER))
 #define DEBUG_CORRECT (debug (DEBUG_FLAG_CORRECT))
+#define DEBUG_CONVERT (debug (DEBUG_FLAG_CONVERT))
+#define DEBUG_REMOTE (debug (DEBUG_FLAG_REMOTE))
+#define DEBUG_LIVE (debug (DEBUG_FLAG_LIVE))
 #define DEBUG_AQUA (debug (DEBUG_FLAG_QT))
 #define DEBUG_AQUA_WIDGETS (debug (DEBUG_FLAG_QT_WIDGETS))
 
@@ -112,6 +109,7 @@ void debug_message (string channel, string msg);
 void debug_formatted (string channel, tree msg);
 tree get_debug_messages (string kind, int max_number);
 void clear_debug_messages ();
+void clear_debug_messages (string channel);
 
 /******************************************************************************
 * miscellaneous routines
@@ -155,12 +153,21 @@ const char* default_look_and_feel ();
 template<typename T>
 struct type_helper {
   static int id;
-  static T   init;
+  static T init;
+  static inline T init_val () { return T (); }
 };
 
 int new_type_identifier ();
 template<typename T> int type_helper<T>::id  = new_type_identifier ();
 template<typename T> T   type_helper<T>::init= T ();
+
+#ifdef QTTEXMACS
+//#define QT_CPU_FIX 1
+#ifdef QT_CPU_FIX
+void tm_wake_up ();
+void tm_sleep ();
+#endif
+#endif
 
 /******************************************************************************
 * concrete and abstract base structures

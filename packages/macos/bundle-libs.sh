@@ -1,195 +1,169 @@
-#!/bin/bash
-###############################################################################
-# bundle-libs.sh
+#!/bin/bash -O extglob -O nocasematch -O nocaseglob -O nullglob
 #
-# Copies frameworks into the application bundle and rewrites the loading
-# in the .dylib files. (Qt and Sparkle as of Aug. 2013)
+# denis RAUX  CNRS/LIX 2015-2021
 #
-# Some Qt plugins are copied as well, but we need some way to narrow down the
-# copy to the strictly necessary (TODO)
+# Copies frameworks and lib into the application bundle and rewrites the loading
+# information in the .dylib files.
 #
-# This script relies on the variables QT_FRAMEWORKS_PATH, QT_PLUGINS_PATH and,
-# eventually, SPARKLE_FRAMEWORK_PATH. (See Makefile.in), but we try some
-# default values too.
+# Qt plugins list are copied as specified within configure --enable-QtPlugins
+# This script relies on the variables environment variables  QT_PLUGINS_PATH 
+# and QT_PLUGINS_LIST
 #
 # NOTE that all paths are relative to BASEDIR=TeXmacs.app/Contents/MacOS
-###############################################################################
+# Some assumptions to keep in mind :
+# - Framework is identified by name.framework in the pathname
+# - Qt expects plugins in Whatever.app/Contents/plugins
+# - id setting is silently ignored for non dll file
+#
 
-BASEDIR=$(dirname $1)
-EXECUTABLE=$(basename $1)
-BUNDLE_RESOURCES=../Resources
-BUNDLE_FRAMEWORKS=../Frameworks
-BUNDLE_PLUGINS=../plugins # Qt expects plugins in Whatever.app/Contents/plugins
+typeset absLibPath #if there is only relative path
 
-###############################################################################
+function bundle_all_libs {
+# $1   executable  or library path (relative to Contents directory)
+  local libdest="Resources/lib"
 
-function bundle_install_lib
-{
-  local target=$1
-  local libpath=$2
-  local libdest="$BUNDLE_RESOURCES/lib/$(basename $2)"
-  local newidname="@executable_path/$libdest"
-
-  echo "Bundling [$libpath] in [$libdest] for [$target]"
-
-  [ ! -f "$libdest" ] && cp "$libpath" "$BUNDLE_RESOURCES/lib";
-
-  install_name_tool -id "$newidname" "$libdest"
-  install_name_tool -change "$libpath" "$newidname" "$target"
-  bundle_all_libs "$libdest"
+  echo "Bundling all libraries for [$1]"
+  bundle_lib "$1"
 }
+  
 
-function bundle_all_libs
-{
-  local target=$1
-  echo "Bundling all libraries for [$target]"
-  for lib in $( otool -L "$target"  | \
-                grep -o '/\(opt\|sw\|Users\|usr/local\)/.*/lib[^/]*dylib' )
-  do 
-    bundle_install_lib "$target" "$lib"
-  done
 
-  # Force bundling of (system) libltdl (changed in OSX 10.8)
-  for lib in $( otool -L $target | grep -o '/usr/lib/libltdl[^/]*dylib' ); do 
-    bundle_install_lib "$target" "$lib"
-  done
-}
-
-function bundle_install_plugin
-{
-  local target=$1
-  local pluginpath=$2
-  local pluginname=$(basename $2)
-  local newidname="@executable_path/$pluginpath"
-
-  echo "Bundling plugin [$pluginname] for [$target]"
-
-  install_name_tool -id "$newidname" "$pluginpath"
-  install_name_tool -change "$pluginpath" "$newidname" "$target"
-
-  bundle_all_libs "$pluginpath"
-  bundle_qt_frameworks "$pluginpath"
-}
-
-function bundle_qt_plugins
-{
-  local target=$1
-  local subs=$2
-
-  for group in $subs; do
-    echo "Bundling Qt plugins in group [$group] for [$target]"
-    mkdir -p "$BUNDLE_PLUGINS/$group"
-    if [ -r "$QT_PLUGINS_PATH/$group" ]; then
-      find "$QT_PLUGINS_PATH/$group/" -type f -not -iname '*_debug.dylib' \
-           -exec cp \{\} "$BUNDLE_PLUGINS/$group" \;
-      for lib in $(find "$BUNDLE_PLUGINS/$group" -name \*.dylib -print); do
-        bundle_install_plugin "$1" "$lib"
-      done
-    fi
-  done
-}
-
-function bundle_framework
-{
-  local target=$1
-  local fpath=$2
-  local flinked=$3
-
-  local ffullname=${fpath##*/}
-  local fbasename=${ffullname%.framework}
-  local tmp=${flinked#*Versions/}
-  local fversion=${tmp%/*}
-  local dest="$ffullname/Versions/$fversion/$fbasename"
-  local newid="@executable_path/../Frameworks/$dest"
-
-  if [ ! "$fbasename" == "${target##*/}" ]; then
-    echo "Bundling framework [$fpath] to [$BUNDLE_FRAMEWORKS/$ffullname] for [$target]"
-    if [ ! -r "$BUNDLE_FRAMEWORKS/$ffullname/Versions/$fversion" ]; then
-      mkdir -p "$BUNDLE_FRAMEWORKS/$ffullname/Versions/$fversion"
-      ln -s "$fversion" "$BUNDLE_FRAMEWORKS/$ffullname/Versions/Current"
-      #lipo -thin $ARCH $fpath/Versions/$fversion/$fbasename 
-      #     -output $BUNDLE_FRAMEWORKS/$fname/Versions/$fversion/$fbasename
-      cp "$fpath/Versions/$fversion/$fbasename" "$BUNDLE_FRAMEWORKS/$dest"
-      if [ -r "$fpath/Versions/$fversion/Resources" ]; then
-        cp -R "$fpath/Versions/$fversion/Resources" \
-              "$BUNDLE_FRAMEWORKS/$ffullname/Versions/$fversion/Resources"
-        ln -s "Versions/$fversion/Resources" \
-              "$BUNDLE_FRAMEWORKS/$ffullname/Resources"
-      fi
-      bundle_qt_frameworks "$BUNDLE_FRAMEWORKS/$dest"
-    fi
-    install_name_tool -id "$newid" "$BUNDLE_FRAMEWORKS/$dest"
-    install_name_tool -change "$flinked" "$newid" "$target"
+function bundle_qt_plugins { 
+# $2 Qt plugin path $1 subdir list
+# Plugins is the directory where we store them
+  [ -z $1 ] && return 0
+  local oplug dplug
+  if [[ $1 =~ , ]]
+  then oplug="$(eval echo $2/{$1})"
+  else oplug="$2/$1"
   fi
+  for d in $oplug
+  do test -d $d && mkdir Plugins/$(basename $d) && \
+    test -n "$(echo $d/*dylib)" && cp $d/*dylib Plugins/$(basename $d)/
+  done
+  
+  for p in $(eval echo Plugins/*/*dylib)
+  do bundle_all_libs $p || return $?
+  done
 }
 
-function bundle_qt_frameworks
-{
-  local target=$1
+function bundle_lib {
+# $1 lib to pack
+# for rpath location : 
+#  return 11 if framework not found
+#  return 12 if lib not found
 
-  echo "Bundling Qt frameworks for [$target]"
-  for f in $(otool -L "$1"  | grep -o '\(.*Qt.*\.framework/Versions/[^: ]*\)')
+  local file=$1
+  local -i state=0 step=0 setrpath=0
+  local -a tlibs trpath
+  local lib change
+
+  while read -r cmd arg
   do
-    local fpath=${f%%/Versions/*}
-    if [ ! -r "$fpath" ] && [ -r "$QT_FRAMEWORKS_PATH/$fpath" ]; then
-      local fpath="$QT_FRAMEWORKS_PATH/$fpath"
-    fi
-    if [ -r "$fpath" ]; then
-      bundle_framework "$target" "$fpath" "$f"
-    fi
-  done
-}
+    arg=${arg% (offset*)}
+    case $cmd in
+    Load) set $arg
+          test $1 == command -a $2 -ne $step && exit 11
+          step+=1
+          state=1;;
+    cmd)  test $state -ne 1 && continue
+          case  $arg in
+          LC_LOAD_DYLIB) state=2;;
+          LC_RPATH) state=3;;
+          *) state=0
+          esac;;
+    name) test $state -ne 2 && continue
+          tlibs+=("$arg")
+          state=0;;
+    path) test $state -ne 3 && continue
+          trpath+=("$arg")
+          [[ $arg =~ ^/ ]] && absLibPath="$arg"
+          state=0;;
+    esac 
+  done <<< "$(otool -lX $1)"
 
-function bundle_other_frameworks
-{
-  local target=$1
-  local fbasename=$2
-
-  for f in $(otool -L $target  | \
-             grep -o ".*${fbasename}.framework/Versions/[^: ]* ") ; do
-    local fpath=${f%%/Versions/*}
-    local replace=@loader_path/../Frameworks
-    local fpath=${fpath/$replace/$SPARKLE_FRAMEWORK_PATH}
-    if [ -r "$fpath" ]; then
-      bundle_framework "$target" "$fpath" "$f"
+  test ${#tlibs[*]} -eq 0 && exit 12
+  
+  for lib in "${tlibs[@]}"
+  do 
+    case $lib in
+    /System*) ;;
+    /Library*) ;;
+    /+(opt/local|sw|Users|usr/local)/*/lib*.dylib|/usr/lib/libltdl.*.dylib)
+    local blib="$(basename $lib)"
+    if ! test -f "$libdest/$blib"
+    then 
+      cp "$lib" "$libdest" && chmod u+w "$libdest/$blib" || return 11
+      bundle_lib "$libdest/$blib" || return $?
+      change="$change -change $lib  @executable_path/../Resources/lib/$blib"
     fi
+    ;; 
+    @rpath/*.framework/*)
+    # we don't scan the framework lib they might be well built
+    # be carrefull with space in file names
+    for p in "${trpath[@]}" $absLibPath
+    do fullname=${lib/@rpath/$p}
+      if test -f "$fullname"
+      then 
+        local frwkroot="${fullname%.framework/*}.framework" frwkname="${fullname##*/}"
+        if test ! -d "Frameworks/$frwkname"
+        then rsync -az "$frwkroot" Frameworks/
+             bundle_lib "Frameworks/$frwkname${fullname#*$frwkname}" || return $?
+             setrpath=$(($setrpath|1))
+        fi
+        continue 2
+      fi
+    done
+    echo Framework $lib not found >&2
+    return 11
+    ;;
+    @rpath/*) #some extra libs
+    for p in "${rpath[@]}"
+    do fullname=${lib/@rpath\//$p}
+      if test -f "$fullname"
+      then 
+        local blib=$(basename $lib)
+        if test ! -f "$libdest/$blib"
+        then 
+          cp "$fullname" "$libdest" 
+          bundle_lib "$libdest/$blib" || return $?
+          setrpath=$(($setrpath|2))
+        fi
+        continue 2
+      fi
+    done
+    echo Library $lib not found >&2
+    return 12
+    ;;
+    esac
   done
+  #fix the rpath
+  for r in "${trpath[@]}"
+  do case "$r" in 
+      @executable_path/../Resources/lib) setrpath=$((($setrpath|2)^2));;
+      @executable_path/../Frameworks) setrpath=$((($setrpath|1)^1));;
+      @loader_path/*) ;;
+      *) # install_name_tool doesn't support duplicate commands
+         # may be some duplicates in the files
+         install_name_tool -delete_rpath $r "$file"
+      
+    esac
+  done
+  # adjust rpath in the library
+  test $(($setrpath&1)) -ne 0 && 
+    change+=" -add_rpath @executable_path/../Frameworks"
+  test $(($setrpath&2)) -ne 0 && 
+    change+=" -add_rpath @executable_path/../Resources/lib"
+  [ -z "$change" ] && return 0
+  eval install_name_tool $change "$file" || return 33
+  return 0
 }
 
 ###############################################################################
 
-echo -n "Qt Frameworks path: "
-for d in "$QT_FRAMEWORKS_PATH \
-          /Library/Frameworks \
-          /Developer/QtSDK/Desktop/Qt/4.8.1/gcc"; do
-  if [ -r "$d" ]; then QT_FRAMEWORKS_PATH="$d"; break; fi
-done
 
-if [ ! -r "$QT_FRAMEWORKS_PATH" ]; then
-  echo " WARNING: QT_FRAMEWORKS_PATH not readable. Bundling might be wrong."
-else
-  echo "[$QT_FRAMEWORKS_PATH]"
-fi
-
-echo -n "Qt Plugins path: "
-for d in "$QT_PLUGINS_PATH \
-          $QT_FRAMEWORKS_PATH/plugins \
-          /Developer/Applications/Qt/plugins \
-          /Developer/QtSDK/Desktop/Qt/4.8.1/gcc/plugins"; do
- if [ -r "$d" ]; then QT_PLUGINS_PATH="$d"; break; fi
-done
-
-if [ ! -r "$QT_PLUGINS_PATH" ]; then
-  echo "WARNING: QT_PLUGINS_PATH not readable. Bundling might be wrong."
-else
-  echo "[$QT_PLUGINS_PATH]"
-fi
-
-cd "$BASEDIR"
-mkdir -p "$BUNDLE_FRAMEWORKS"
-
-bundle_all_libs "$EXECUTABLE"
-bundle_qt_frameworks "$EXECUTABLE"
-bundle_qt_plugins "$EXECUTABLE" "imageformats accessible"
-bundle_other_frameworks "$EXECUTABLE" "Sparkle"
-
+test -f "$1" || exit 1
+cd "$(dirname $1)/.." || exit 10
+bundle_all_libs "MacOS/$(basename $1)"  || exit $?
+[ -z "$QT_PLUGINS_LIST" ] && exit 0
+bundle_qt_plugins "$QT_PLUGINS_LIST" "$QT_PLUGINS_PATH"

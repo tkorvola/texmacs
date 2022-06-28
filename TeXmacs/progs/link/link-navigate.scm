@@ -145,7 +145,8 @@
 (define (filter-on-event event)
   (lambda (item)
     ;;(display* "Filter: " item " on " event "\n")
-    (or (== event "click")
+    (or (and (== event "click") (!= (link-item-type item) "mouse-over"))
+        (== event "hover")
         (== (link-item-type item) event))))
 
 (define (filter-link-list l event)
@@ -165,7 +166,7 @@
   (with l (if (and filter? (not (navigation-external?)))
               (exact-link-list-local t)
               (exact-link-list-global t))
-    (if filter? (filter-link-list l "click") l)))
+    (if filter? (filter-link-list l "hover") l)))
 
 (tm-define (upward-link-list t filter?)
   (:synopsis "Build possibly filtered link list for @t and its ancestors.")
@@ -208,7 +209,7 @@
 
 (tm-define (link-active-ids l)
   (:synopsis "Return list of identifiers in @l which admit an active link.")
-  (with r (filter-link-list (ids->link-list l) "click")
+  (with r (filter-link-list (ids->link-list l) "hover")
     (list-remove-duplicates (map link-item-id r))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -372,10 +373,10 @@
 
 (define (url->item u)
   (with (base qry) (process-url u)
-    (let* ((file (url->string u))
+    (let* ((file (url->system u))
            (help? (and (== "texmacs-file" (file-format u)) 
                        (url-exists-in-help? file)))
-           (text (if help? (help-file-title u) (basename (url->string base)))))
+           (text (if help? (help-file-title u) (url->system (url-tail base)))))
       ($link file text))))
 
 (define (url-list->document l)
@@ -402,13 +403,13 @@
 (define (default-root-disambiguator u)
  (with l (list-filter (url->list u) default-filter-url)
     (cond ((null? l) 
-           (set-message `(verbatim ,(url->string u)) "Not found"))
+           (set-message `(verbatim ,(url->system u)) "Not found"))
           ((== 1 (length l)) (load-browse-buffer (car l)))
           (else (build-disambiguation-page l)))))
 
 (define (process-url u)
   "Split a simple (not or'ed!!) url in base and query"
-  (let* ((s (url->string u))
+  (let* ((s (url->system u))
          (m (string-length s))
          (h (or (string-index s #\#) m))
          (a (or (string-index s #\?) m))
@@ -416,7 +417,7 @@
          (base (substring s 0 i))
          (qry (substring s (min m (+ 1 i)) m)))
     (if (< i m)  ; was there either a '?' or a '#' (with args)?
-        (list (string->url (string-drop-right s (+ 1 (string-length qry))))
+        (list (system->url (string-drop-right s (+ 1 (string-length qry))))
               (unescape-link-args qry))
         (list u ""))))
 
@@ -445,12 +446,17 @@
 (define (default-post-handler u)
   (with (base qry) (process-url u)
     (with fm (file-format base)
-      (cond ((== fm "texmacs-file") (texmacs-file-post qry))
+      (cond ((== qry "") (noop))
+            ((== fm "texmacs-file") (texmacs-file-post qry))
             ((== fm "generic-file") (generic-file-post qry))
             ((== fm "scheme-file") (source-file-post qry))
             ((== fm "cpp-file") (source-file-post qry))
+            ((== fm "java-file") (source-file-post qry))
+            ((== fm "scala-file") (source-file-post qry))
+            ((== fm "python-file") (source-file-post qry))
+            ((== fm "julia-file") (source-file-post qry))
             ((== fm "html-file") (html-file-post qry))
-            (else 
+            (else
               (display* "Unhandled format for default queries: " fm "\n"))))))
 
 (define (http-post-handler u)
@@ -458,11 +464,14 @@
   (noop))
 
 (define (default-root-handler u)
-  (if (url-or? (url-expand u))
-      (default-root-disambiguator (url-expand u))
-      (with (base qry) (process-url u)
-        (if (!= "" (url->string base))
-            (load-browse-buffer base)))))
+  (cond ((and (url-rooted-protocol? u "default")
+              (url-rooted-web? (current-buffer)))
+         (default-root-handler (url-relative (current-buffer) u)))
+        ((url-or? (url-expand u))
+         (default-root-disambiguator (url-expand u)))
+        (else (with (base qry) (process-url u)
+                (if (!= "" (url->system base))
+                    (load-browse-buffer base))))))
 
 (define (tmfs-root-handler u)
   (load-browse-buffer u))
@@ -476,6 +485,8 @@
            (list default-root-handler default-post-handler))
           ((== root "tmfs") 
            (list tmfs-root-handler (lambda (x) (noop))))
+          ((== root "file") ;; TODO: to be refined
+           (list http-root-handler http-post-handler))
           ((or (== root "http") (== root "https"))
            (list http-root-handler http-post-handler))
           (else (display* "Unhandled url root: " root "\n")
@@ -501,7 +512,7 @@
   (:synopsis "Jump to the url @u")
   (:argument opt-from "Optional path for the cursor history")
   (if (nnull? opt-from) (cursor-history-add (car opt-from)))
-  (if (string? u) (set! u (string->url u)))
+  (if (string? u) (set! u (system->url u)))
   (with (action post) (url-handlers u) 
     (action u) (post u))
   (if (nnull? opt-from) (cursor-history-add (cursor-path))))
@@ -546,9 +557,9 @@
 
 (define (go-to-vertex v attrs)
   (cond ((func? v 'id 1)
-	 (go-to-id (cadr v) (cursor-path)))
+         (go-to-id (cadr v) (cursor-path)))
         ((func? v 'url 1)
-	 (go-to-url (escape-link-args (cadr v)) (cursor-path)))
+         (go-to-url (escape-link-args (cork->utf8 (cadr v))) (cursor-path)))
         ((func? v 'script)
          (with ok? (== (assoc-ref attrs "secure") "true")
            (apply execute-script (cons* (cadr v) ok? (cddr v)))))

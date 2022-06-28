@@ -3,7 +3,7 @@
 ;;
 ;; MODULE      : plain.scm
 ;; DESCRIPTION : plain style for BibTeX files
-;; COPYRIGHT   : (C) 2010  David MICHEL
+;; COPYRIGHT   : (C) 2010, 2015  David MICHEL, Joris van der Hoeven
 ;;
 ;; This software falls under the GNU general public license version 3 or later.
 ;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
@@ -31,12 +31,37 @@
 
 (tm-define (bib-preprocessing t) (:mode bib-plain?) `())
 
+(define (bib-non-breaking x)
+  (cond ((tm-func? x 'concat)
+         (with l (map bib-non-breaking (tm-children x))
+           (apply tmconcat l)))
+        ((string? x)
+         (let* ((l (string-tokenize-by-char x #\space))
+                (r (list-intersperse l '(nbsp))))
+           (apply tmconcat r)))
+        (else x)))
+
+(tm-define (bib-name-ends? x s)
+  (cond ((tm-func? x 'concat) (bib-name-ends? (cAr x) s))
+        ((string? x) (string-ends? x s))
+        (else #f)))
+
+(tm-define (bib-format-first-name x)
+  (if (bib-null? (list-ref x 1)) ""
+      (with f (bib-non-breaking (list-ref x 1))
+        (if (bib-name-ends? f ".")
+            (tmconcat f '(nbsp))
+            (tmconcat f " ")))))
+
 (tm-define (bib-format-name x)
   ;; (:mode bib-plain?)
-  (let* ((ff (if (bib-null? (list-ref x 1)) "" `(concat ,(list-ref x 1) (nbsp))))
-	 (vv (if (bib-null? (list-ref x 2)) "" `(concat ,(list-ref x 2) (nbsp))))
-	 (ll (if (bib-null? (list-ref x 3)) "" (bib-purify (list-ref x 3))))
-	 (jj (if (bib-null? (list-ref x 4)) "" `(concat ", " ,(list-ref x 4)))))
+  (let* ((ff (bib-format-first-name x))
+	 (vv (if (bib-null? (list-ref x 2)) ""
+                 `(concat ,(list-ref x 2) (nbsp))))
+	 (ll (if (bib-null? (list-ref x 3)) ""
+                 (bib-purify (list-ref x 3))))
+	 (jj (if (bib-null? (list-ref x 4)) ""
+                 `(concat ", " ,(list-ref x 4)))))
     `(concat ,ff ,vv ,ll ,jj)))
 
 (define (bib-format-names-rec n lim a)
@@ -45,6 +70,12 @@
       `(concat ", "
 	       ,(bib-format-name (list-ref a n))
 	       ,(bib-format-names-rec (+ n 1) lim a))))
+
+(tm-define (bib-last-name-sep a)
+  ;; (:mode bib-plain?)
+  (if (<= (length a) 3)
+      (bib-translate " and ")
+      (bib-translate ", and ")))
 
 (tm-define (bib-format-names a)
   ;; (:mode bib-plain?)
@@ -58,7 +89,7 @@
 		   (e (if (or (== (list-ref (list-ref a (- n 1)) 3) "others")
                               (== (list-ref (list-ref a (- n 1)) 4) "others"))
 			  `(concat " et" (nbsp) "al")
-			  `(concat ,(bib-translate " and ")
+			  `(concat ,(bib-last-name-sep a)
 				   ,(bib-format-name (list-ref a (- n 1)))))))
 	      `(concat ,b ,m ,e))))))
 
@@ -125,7 +156,7 @@
        `(concat ,(bib-translate "page ") ,(list-ref p 1)))
       (else
 	`(concat ,(bib-translate "pages ")
-		 ,(list-ref p 1) "--" ,(list-ref p 2))))))
+		 ,(list-ref p 1) ,bib-range-symbol ,(list-ref p 2))))))
 
 (tm-define (bib-format-chapter-pages x)
   ;; (:mode bib-plain?)
@@ -152,8 +183,11 @@
 		    ((equal? 1 (length p)) "")
 		    ((equal? 2 (length p)) `(concat ":" ,(list-ref p 1)))
 		    (else
-		      `(concat ":" ,(list-ref p 1) "--" ,(list-ref p 2)))))))
-    `(concat ,vol ,num ,pag)))
+		      `(concat ":" ,(list-ref p 1)
+                               ,bib-range-symbol ,(list-ref p 2)))))))
+    (if (and (== vol "") (== num ""))
+        (bib-format-pages x)
+        `(concat ,vol ,num ,pag))))
 
 (tm-define (bib-format-date x)
   ;; (:mode bib-plain?)
@@ -181,7 +215,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -201,7 +235,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block
 	   (if (bib-empty? x "author")
@@ -234,7 +268,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -249,7 +283,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (if (bib-empty? x "author") (bib-format-editor x)
 			 (bib-format-author x)))
@@ -279,7 +313,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -305,7 +339,7 @@
   ;; (:mode bib-plain?)
   `(concat
     ,(bib-format-bibitem n x)
-    (label ,(string-append "bib-" (list-ref x 2)))
+    ,(bib-label (list-ref x 2))
     ,(bib-new-list-spc
       `(,(bib-new-block (bib-format-author x))
 	,(bib-new-block (bib-format-field-Locase x "title"))
@@ -339,7 +373,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block
 	   (if (bib-empty? x "author")
@@ -363,7 +397,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -381,7 +415,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -395,7 +429,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-emphasize (bib-format-field x "title")))
@@ -413,7 +447,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block
 	   (if (bib-empty? x "editor")
@@ -445,7 +479,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -461,7 +495,7 @@
   ;; (:mode bib-plain?)
   `(concat
      ,(bib-format-bibitem n x)
-     (label ,(string-append "bib-" (list-ref x 2)))
+     ,(bib-label (list-ref x 2))
      ,(bib-new-list-spc
        `(,(bib-new-block (bib-format-author x))
 	 ,(bib-new-block (bib-format-field-Locase x "title"))
@@ -512,8 +546,10 @@
   (if (bib-empty? x "author")
       (if (bib-empty? x "editor")
 	  (list-ref x 2)
-	  (author-sort-format (bib-cdr (bib-field x "editor"))))
-      (author-sort-format (bib-cdr (bib-field x "author")))))
+	  (string-upcase (author-sort-format
+                          (bib-cdr (bib-field x "editor")))))
+      (string-upcase (author-sort-format
+                      (bib-cdr (bib-field x "author"))))))
 
 (define (author-sort-key x ae)
   (if (bib-empty? x ae)

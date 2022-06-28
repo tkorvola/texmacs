@@ -19,6 +19,10 @@
 #include "new_document.hpp"
 #include "drd_std.hpp"
 
+#ifdef OS_MINGW
+#define WINPATHS
+#endif
+
 /******************************************************************************
 * Associating URLs to views
 ******************************************************************************/
@@ -46,9 +50,19 @@ static url
 decode_url (string s) {
   int i= search_forwards ("/", 0, s);
   if (i < 0) return url_none ();
+#ifdef WINPATHS
+  int j= 0;
+  if (s (0, i) == "here") j= i+1;
+  if (s (0, i) == "default") j= i;
+  if (j != 0) {
+    if (s[j+1] == ':') return url (s (j, N(s)));
+    else return url_root ("default") * url (s (j, N(s)));
+  }
+#else
   if (s (0, i) == "here") return url (s (i+1, N(s)));
   if (s (0, i) == "default") return url (s (i, N(s)));
-  return url_root (s (0, i)) * url (s (i+1, N(s)));
+#endif
+  return url_root (s (0, i)) * url_general (s (i+1, N(s)), URL_CLEAN_UNIX);
 }
 
 url
@@ -72,10 +86,10 @@ concrete_view (url u) {
   url name= decode_url (s (i+1, N(s)));
   //cout << s (i+1, N(s)) << " -> " << name << "\n";
   tm_buffer buf= concrete_buffer (name);
-  if (is_nil (buf)) return NULL;
-  for (i=0; i<N(buf->vws); i++)
-    if (buf->vws[i]->nr == nr)
-      return buf->vws[i];
+  if (!is_nil (buf))
+    for (i=0; i<N(buf->vws); i++)
+      if (buf->vws[i]->nr == nr)
+        return buf->vws[i];
   return NULL;
 }
 
@@ -113,9 +127,20 @@ get_current_view_safe () {
   return abstract_view (the_view);
 }
 
+void notify_delete_view (url u);
+
 editor
 get_current_editor () {
-  tm_view vw= concrete_view (get_current_view ());
+  url u= get_current_view();
+  tm_view vw= concrete_view (u);
+  if (vw == NULL) { // HACK: shouldn't happen!
+    FAILED ("Current view is NULL");
+    notify_delete_view (u);
+    array<url> history = get_all_views();
+    if (history == NULL || N(history) == 0)
+      FAILED("View history is empty")
+    return view_to_editor (history[N(history)-1]);
+  }
   return vw->ed;
 }
 
@@ -147,6 +172,7 @@ editor
 view_to_editor (url u) {
   tm_view vw= concrete_view (u);
   if (vw == NULL) {
+    notify_delete_view (u); // HACK: returns to valid (?) state.
     failed_error << "View is " << u << "\n";
     FAILED ("View admits no editor");
   }
@@ -238,7 +264,7 @@ get_new_view (url name) {
   if (exists (my_init_buffer_file)) exec_file (my_init_buffer_file);
   set_current_view (temp);
 
-  //cout << "View created\n";
+  //cout << "View created " << abstract_view (vw) << "\n";
   return abstract_view (vw);
 }
 
@@ -285,11 +311,12 @@ delete_view (url u) {
     if (buf->vws[i] == vw) {
       array<tm_view> a (n-1);
       for (j=0; j<n-1; j++)
-	if (j<i) a[j]= buf->vws[j];
-	else a[j]= buf->vws[j+1];
+        if (j<i) a[j]= buf->vws[j];
+        else a[j]= buf->vws[j+1];
       buf->vws= a;
     }
   notify_delete_view (u);
+  vw->ed->buf= NULL;
   tm_delete (vw);
 }
 
@@ -377,7 +404,14 @@ switch_to_buffer (url name) {
   tm_window nwin= vw->win;
   if (nwin != NULL)
     nwin->set_window_zoom_factor (nwin->get_window_zoom_factor ());
-  //cout << "Switched to buffer " << new_vw->buf->buf->name << "\n";
+  //cout << "Switched to buffer " << vw->buf->buf->name << "\n";
+}
+
+void
+set_current_drd (url name) {
+  url u= get_passive_view (name);
+  tm_view vw= concrete_view (u);
+  if (vw != NULL) the_drd = vw->ed->drd;
 }
 
 void
@@ -386,9 +420,9 @@ focus_on_editor (editor ed) {
   for (int i=0; i<N(bufs); i++) {
     array<url> vs= buffer_to_views (bufs[i]);
     for (int j=0; j<N(vs); j++)
-      if (view_to_editor (vs[j]) == ed) {
-	set_current_view (vs[j]);
-	return;
+      if (concrete_view (vs[j]) != NULL && view_to_editor (vs[j]) == ed) {
+        set_current_view (vs[j]);
+        return;
       }
   }
 

@@ -46,6 +46,14 @@
   "Convert @c to a string"
   (list->string (list c)))
 
+(define-public (tm-char-whitespace? c)
+  "Is @c a whitespace character?"
+  ;; NOTE: this routine is implemented in an incorrect way in certain
+  ;; versions of Guile.  These erroneous versions incorrectly recognize
+  ;; characters such as A0 (hexadecimal), which breaks certain routines
+  ;; involving unicode or cork.
+  (in? c '(#\space #\ht #\newline #\return)))
+
 (define-public (string-tail s n)
   "Return all but the first @n chars of @s."
   (substring s n (string-length s)))
@@ -94,23 +102,28 @@
   "Return the first @n chars of @s."
   (substring s 0 n))
 
-(provide-public (string-trim s)		; srfi-13 (subset)
+(provide-public (string-take-right s n)
+  "Return the first @n chars of @s."
+  (let ((l (string-length s)))
+    (substring s (- l n) l)))
+
+(define-public (tm-string-trim s)		; srfi-13 (subset)
   "Remove whitespace at start of @s."
-  (list->string (list-drop-while (string->list s) char-whitespace?)))
+  (list->string (list-drop-while (string->list s) tm-char-whitespace?)))
 
 (define-public (list-drop-right-while l pred)
   (reverse! (list-drop-while (reverse l) pred)))
 
-(provide-public (string-trim-right s)	; srfi-13 (subset)
+(define-public (tm-string-trim-right s)	; srfi-13 (subset)
   "Remove whitespace at end of @s."
-  (list->string (list-drop-right-while (string->list s) char-whitespace?)))
+  (list->string (list-drop-right-while (string->list s) tm-char-whitespace?)))
 
-(provide-public (string-trim-both s)		; srfi-13 (subset)
+(define-public (tm-string-trim-both s)		; srfi-13 (subset)
   "Remove whitespace at start and end of @s."
   (list->string
    (list-drop-right-while
-    (list-drop-while (string->list s) char-whitespace?)
-    char-whitespace?)))
+    (list-drop-while (string->list s) tm-char-whitespace?)
+    tm-char-whitespace?)))
 
 (provide-public (string-concatenate ss)	; srfi-13
   "Append the elements of @ss toghether."
@@ -153,9 +166,10 @@
     (if (or (= n 0) (not d))
 	(list s)
 	(cons (substring s 0 d)
-	      (string-tokenize-by-char-n (substring s (+ 1 d) (string-length s))
-				 sep
-				 (- n 1))))))
+	      (string-tokenize-by-char-n
+               (substring s (+ 1 d) (string-length s))
+               sep
+               (- n 1))))))
 
 (define-public (string-decompose s sep)
   (with d (string-search-forwards sep 0 s)
@@ -174,7 +188,7 @@
 
 (define-public (string-tokenize-comma s)
   "Cut string @s into pieces using comma as a separator and remove whitespace."
-  (map string-trim-both (string-tokenize-by-char s #\,)))
+  (map tm-string-trim-both (string-tokenize-by-char s #\,)))
 
 (define-public (string-recompose-comma l)
   "Turn list @l of strings into comma separated string."
@@ -196,6 +210,9 @@
 (define-public (alist->string l)
   "Pretty print the association list @l as a string."
   (string-recompose (map property-pair->string l) "/"))
+
+(define-public (raw-quote s)
+  (string-append (string-append "\"" s "\"")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Some string-like functions on symbols
@@ -287,6 +304,31 @@
   (with d (url-expand (url-complete (url-append u (url-wildcard wc)) "r"))
     (url->list d)))
 
+(define-public (url-remove u)
+  (system-remove u))
+
+(define-public (url-autosave u suf)
+  (and (not (url-rooted-web? u))
+       (not (url-rooted-tmfs? u))
+       (url-glue u suf)))
+
+(define-public (url-wrap u)
+  #f)
+
+(define-public (url->delta-unix u)
+  (with base (buffer-get-master (current-buffer))
+    (when (and (url-rooted? u) (not (url-none? base)))
+      (set! u (url-delta base u))))
+  (url->unix u))
+
+(define-public (first-in-path . l)
+  (cond ((null? l) #f)
+        ((url-exists-in-path? (car l)) (car l))
+        (else (apply first-in-path (cdr l)))))
+
+(define-public (python-command)
+  (first-in-path "python3" "python" "python2"))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Buffers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -318,7 +360,8 @@
   (buffer-get-master (current-buffer)))
 
 (define-public (buffer-in-recent-menu? u)
-  (not (url-rooted-tmfs? u)))
+  (or (not (url-rooted-tmfs? u))
+      (string-starts? (url->unix u) "tmfs://part/")))
 
 (define-public (buffer-in-menu? u)
   (or (buffer-in-recent-menu? u)
@@ -329,6 +372,10 @@
 (define-public (window->buffer win)
   (with u (window-to-buffer win)
     (and (not (url-none? u)) u)))
+
+(define-public (buffer->window buf)
+  (with l (buffer->windows buf)
+    (and (nnull? l) (car l))))
 
 (define-public (current-view)
   (with u (current-view-url)

@@ -121,14 +121,30 @@
 (define (user-page-size? u)
   (== (initial-get u "page-type") "user"))
 
+(define (encode-rendering s)
+  (cond ((== s "screen") "automatic")
+        (else s)))
+
+(define (decode-rendering s)
+  (cond ((== s "automatic") "screen")
+        (else s)))
+
+(define (encode-crop-marks s)
+  (cond ((== s "none") "")
+        (else s)))
+
+(define (decode-crop-marks s)
+  (cond ((== s "") "none")
+        (else s)))
+
 (tm-widget (page-formatter-format u quit)
   (centered
     (refreshable "page-format-settings"
       (aligned
-        (item (text "Screen rendering:")
-          (enum (initial-set u "page-medium" answer)
-                '("paper" "papyrus" "automatic" "beamer")
-                (initial-get u "page-medium") "10em"))
+        (item (text "Page rendering:")
+          (enum (initial-set-page-rendering u (encode-rendering answer))
+                '("paper" "papyrus" "screen" "beamer" "book" "panorama")
+                (decode-rendering (initial-get-page-rendering u)) "10em"))
         (item (text "Page type:")
           (enum (begin
                   (initial-set u "page-type" answer)
@@ -141,7 +157,16 @@
         (item (text "Orientation:")
           (enum (initial-set u "page-orientation" answer)
                 '("portrait" "landscape")
-                (initial-get u "page-orientation") "10em")))))
+                (initial-get u "page-orientation") "10em"))
+        (item (text "First page:")
+          (enum (initial-set u "page-first" answer)
+                (list (initial-get u "page-first") "")
+                (initial-get u "page-first") "10em"))
+        (item (text "Crop marks:")
+          (enum (initial-set u "page-crop-marks" (encode-crop-marks answer))
+                '("none" "a3" "a4" "letter")
+                (decode-crop-marks (initial-get u "page-crop-marks"))
+                "10em")))))
   ===
   (centered
     (refreshable "page-user-format-settings"
@@ -163,7 +188,8 @@
      >>>
      ("Reset"
       (initial-default u "page-medium" "page-type" "page-orientation"
-                         "page-width" "page-height")
+                         "page-border" "page-packet" "page-offset"
+                         "page-width" "page-height" "page-crop-marks")
       (refresh-now "page-format-settings")
       (refresh-now "page-user-format-settings"))
      // //
@@ -178,13 +204,13 @@
     (refreshable "page-margin-toggles"
       (centered
         (aligned
-          (meti (text "Determine margins from text width")
+          (meti (hlist // (text "Determine margins from text width"))
             (toggle (begin
                       (initial-set u "page-width-margin"
                                    (if answer "true" "false"))
                       (refresh-now "page-margin-settings"))
                     (== (initial-get u "page-width-margin") "true")))
-          (meti (text "Same screen margins as on paper")
+          (meti (hlist // (text "Same screen margins as on paper"))
             (toggle (begin
                       (initial-set u "page-screen-margin"
                                    (if answer "false" "true"))
@@ -266,6 +292,102 @@
      // //
      ("Ok" (quit)))))
 
+(tm-widget (page-formatter-margins u quit)
+  (:require (style-has? "std-latex-dtd"))
+  (padded
+    (centered
+      (text "This style specifies page margins in the TeX way"))
+    ===
+    (refreshable "page-margin-toggles"
+      (centered
+        (aligned
+          (meti (hlist // (text "Same screen margins as on paper"))
+            (toggle (begin
+                      (initial-set u "page-screen-margin"
+                                   (if answer "false" "true"))
+                      (refresh-now "page-screen-margin-settings"))
+                    (!= (initial-get u "page-screen-margin") "true"))))))
+    ======
+    (hlist
+      (refreshable "page-tex-hor-margins"
+        (hlist (bold (text "Horizontal margins")))
+        === ===
+	(aligned
+	  (item (text "oddsidemargin:")
+	    (input (initial-set u "tex-odd-side-margin" answer) "string"
+		   (list (initial-get u "tex-odd-side-margin")) "6em"))
+	  (item (text "evensidemargin:")
+	    (input (initial-set u "tex-even-side-margin" answer) "string"
+		   (list (initial-get u "tex-even-side-margin")) "6em"))
+	  (item (text "textwidth:")
+	    (input (initial-set u "tex-text-width" answer) "string"
+		   (list (initial-get u "tex-text-width")) "6em"))
+	  (item (text "linewidth:")
+	    (input (initial-set u "tex-line-width" answer) "string"
+		   (list (initial-get u "tex-line-width")) "6em"))
+	  (item (text "columnwidth:")
+	    (input (initial-set u "tex-column-width" answer) "string"
+		   (list (initial-get u "tex-column-width")) "6em")))
+        (glue #f #t 0 0))
+      /// ///
+      (refreshable "page-tex-ver-margins"
+        (hlist (bold (text "Vertical margins")))
+        === ===
+	(aligned
+	  (item (text "topmargin:")
+	    (input (initial-set u "tex-top-margin" answer) "string"
+		   (list (initial-get u "tex-top-margin")) "6em"))
+	  (item (text "headheight:")
+	    (input (initial-set u "tex-head-height" answer) "string"
+		   (list (initial-get u "tex-head-height")) "6em"))
+	  (item (text "headsep:")
+	    (input (initial-set u "tex-head-sep" answer) "string"
+		   (list (initial-get u "tex-head-sep")) "6em"))
+	  (item (text "textheight:")
+	    (input (initial-set u "tex-text-height" answer) "string"
+		   (list (initial-get u "tex-text-height")) "6em"))
+	  (item (text "footskip:")
+	    (input (initial-set u "tex-foot-skip" answer) "string"
+		   (list (initial-get u "tex-foot-skip")) "6em")))
+        (glue #f #t 0 0))
+      /// ///
+      (refreshable "page-screen-margin-settings"
+        (when (== (initial-get u "page-screen-margin") "true")
+          (hlist (bold (text "Margins on screen")))
+          === ===
+          (aligned
+            (item (text "Left:")
+              (input (initial-set u "page-screen-left" answer) "string"
+                     (list (initial-get u "page-screen-left")) "6em"))
+            (item (text "Right:")
+              (input (initial-set u "page-screen-right" answer) "string"
+                     (list (initial-get u "page-screen-right")) "6em"))
+            (item (text "Top:")
+              (input (initial-set u "page-screen-top" answer) "string"
+                     (list (initial-get u "page-screen-top")) "6em"))
+            (item (text "Bottom:")
+              (input (initial-set u "page-screen-bot" answer) "string"
+                     (list (initial-get u "page-screen-bot")) "6em")))
+          (glue #f #t 0 0)))))
+  ======
+  (explicit-buttons
+   (hlist
+     >>>
+     ("Reset"
+      (initial-default u "tex-odd-side-margin" "tex-even-side-margin"
+		         "tex-text-width" "tex-line-width" "tex-column-width"
+                         "tex-top-margin" "tex-head-height" "tex-head-sep"
+                         "tex-text-height" "tex-foot-skip"
+                         "page-screen-left" "page-screen-right"
+                         "page-screen-top" "page-screen-bot"
+                         "page-width-margin" "page-screen-margin")
+      (refresh-now "page-margin-toggles")
+      (refresh-now "page-tex-hor-margins")
+      (refresh-now "page-tex-ver-margins")
+      (refresh-now "page-screen-margin-settings"))
+     // //
+     ("Ok" (quit)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Document -> Page / Breaking
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -276,7 +398,7 @@
       (aligned
         (item (text "Page breaking algorithm:")
           (enum (initial-set u "page-breaking" answer)
-                '("sloppy" "medium" "professional")
+                '("sloppy" "professional")
                 (initial-get u "page-breaking") "10em"))
         (item (text "Allowed page height reduction:")
           (enum (initial-set u "page-shrink" answer)
@@ -312,6 +434,12 @@
   (list "page-odd-header" "page-even-header"
         "page-odd-footer" "page-even-footer"))
 
+(define (header-buffer var)
+  (string->url (string-append "tmfs://aux/" var)))
+
+(define (header-buffers)
+  (map header-buffer header-parameters))
+
 (define (get-field-contents u)
   (and-with t (tm->stree (buffer-get-body u))
     (when (tm-func? t 'document 1)
@@ -343,7 +471,7 @@
         (resize "600px" "60px"
           (texmacs-input `(document ,(initial-get-tree u var))
                          `(style (tuple ,@style))
-                         (string-append "tmfs://aux/" var)))
+                         (header-buffer var)))
         ===)))
   === ===
   (explicit-buttons
@@ -384,8 +512,10 @@
   (:interactive #t)
   (let* ((u  (current-buffer))
          (st (list-remove-duplicates (rcons (get-style-list) "macro-editor"))))
-    (dialogue-window (document-page-formatter u st)
-                     noop "Document page format")))
+    (apply dialogue-window
+           (cons* (document-page-formatter u st)
+                  noop "Document page format"
+                  (header-buffers)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Document -> Metadata

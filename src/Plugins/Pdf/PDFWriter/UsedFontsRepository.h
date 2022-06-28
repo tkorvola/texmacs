@@ -45,6 +45,8 @@ public:
 	~UsedFontsRepository(void);
 
 	void SetObjectsContext(ObjectsContext* inObjectsContext);
+	void SetEmbedFonts(bool inEmbedFonts);
+
 
 	PDFUsedFont* GetFontForFile(const std::string& inFontFilePath,long inFontIndex);
 	// second overload is for type 1, when an additional metrics file is available
@@ -63,4 +65,5 @@ private:
 	FreeTypeWrapper* mInputFontsInformation;
 	StringAndLongToPDFUsedFontMap mUsedFonts;
 	StringToStringMap mOptionaMetricsFiles;
+	bool mEmbedFonts;
 };

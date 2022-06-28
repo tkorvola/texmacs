@@ -19,6 +19,7 @@ array<string> remove_other (array<string> a, bool keep_glyphs= true);
 bool same_kind (string s1, string s2);
 bool is_glyphs (string s);
 bool is_category (string s);
+string upgrade_family_name (string f);
 
 /******************************************************************************
 * Basic subroutines
@@ -112,6 +113,7 @@ normalize_feature (string s) {
   if (s == "ultralight") s= "thin";
   if (s == "nonextended") s= "unextended";
   if (s == "extended") s= "wide";
+  if (s == "caption") s= "wide";
   return s;
 }
 
@@ -146,6 +148,8 @@ family_features (string f) {
   else if (occurs ("Condensed", f) ||
            occurs ("Narrow", f))
     r << string ("Condensed");
+  else if (occurs ("Caption", f))
+    r << string ("Wide");
   for (int i=0; i<N(r); i++)
     r[i]= normalize_feature (r[i]);
   return remove_duplicates (r);
@@ -156,9 +160,9 @@ style_features (string s) {
   s= replace (s, "-", " ");
   string r;
   for (int i=0; i<N(s); i++)
-    if ((s[i] >= 'A' && s[i] <= 'Z') &&
+    if (is_upcase (s[i]) &&
         (i+1 < N(s)) &&
-        (s[i+1] >= 'a' && s[i+1] <= 'z'))
+        is_locase (s[i+1]))
       r << ' ' << s[i];
     else r << s[i];
   array<string> v= tokenize (r, " ");
@@ -169,6 +173,7 @@ style_features (string s) {
         v[i] == "Regular" &&
         (v[i+1] == "Thin" ||
          v[i+1] == "Light" ||
+         v[i+1] == "Heavy" ||
          v[i+1] == "Black"))
       continue;
     if (N(r) == 0 ||
@@ -190,6 +195,7 @@ style_features (string s) {
     else if (v[i] == "Book"); // for DejaVu fonts
     else if (v[i] == "Slanted") r << "Oblique";
     else if (v[i] == "Inclined") r << "Italic";
+    else if (v[i] == "Versalitas") r << "SmallCaps";
     else r << v[i];
   }
   v= tokenize (r, " ");
@@ -263,8 +269,11 @@ Replace (string s, string w, string b) {
 
 string
 family_to_master (string f) {
+  if (occurs (",", f) && occurs ("=", f)) f= main_family (f);
+  f= upgrade_family_name (f);
   font_database_load ();
-  if (!font_features->contains (tree (f))) {
+  if (!font_features->contains (tree (f)) &&
+      f != "tcx" && f != "tc") {
     cout << "TeXmacs] missing '" << f << "' family\n";
     font_database_global_load ();
   }
@@ -295,6 +304,8 @@ family_to_master (string f) {
   f= Replace (f, "Condensed", "");
   f= replace (f, " Narrow", "");
   f= Replace (f, "Narrow", "");
+  f= replace (f, " Caption", "");
+  f= Replace (f, "Caption", "");
   f= replace (f, " Thin", "");
   f= Replace (f, "Thin", "");
   f= replace (f, " Light", "");
@@ -303,6 +314,8 @@ family_to_master (string f) {
   f= Replace (f, "Medium", "");
   f= replace (f, " Bold", "");
   f= Replace (f, "Bold", "");
+  f= replace (f, " Heavy", "");
+  f= Replace (f, "Heavy", "");
   f= replace (f, " Black", "");
   f= Replace (f, "Black", "");
   return f;
@@ -310,8 +323,11 @@ family_to_master (string f) {
 
 array<string>
 master_to_families (string m) {
+  if (occurs (",", m) && occurs ("=", m)) m= main_family (m);
+  m= upgrade_family_name (m);
   font_database_load ();
-  if (!font_variants->contains (tree (m))) {
+  if (!font_variants->contains (tree (m)) &&
+      m != "tcx" && m != "tc") {
     cout << "TeXmacs] missing '" << m << "' master\n";
     font_database_global_load ();
   }
@@ -353,7 +369,8 @@ is_stretch (string s) {
   return
     ends (s, "condensed") ||
     ends (s, "unextended") ||
-    ends (s, "wide");
+    ends (s, "wide") ||
+    ends (s, "caption");
 }
 
 bool
@@ -364,6 +381,7 @@ is_weight (string s) {
     s == "regular" ||
     s == "medium" ||
     ends (s, "bold") ||
+    ends (s, "heavy") ||
     ends (s, "black");
 }
 
@@ -485,6 +503,7 @@ same_kind (string s1, string s2) {
 #define D_STRETCH         30
 #define S_WEIGHT          100
 #define S_SLANT           100
+#define N_WEIGHT          200
 #define Q_WEIGHT          300
 #define D_WEIGHT          1000
 #define D_SLANT           1000
@@ -511,6 +530,8 @@ distance (string s1, string s2, bool asym) {
     if (ends (s1, "condensed") && ends (s2, "condensed")) return S_STRETCH;
     if (ends (s1, "unextended") && ends (s2, "unextended")) return S_STRETCH;
     if (ends (s1, "wide") && ends (s2, "wide")) return S_STRETCH;
+    if (ends (s1, "wide") && ends (s2, "caption")) return S_STRETCH;
+    if (ends (s1, "caption") && ends (s2, "wide")) return S_STRETCH;
     return D_STRETCH;
   }
   if (is_weight (s1) || is_weight (s2)) {
@@ -520,6 +541,10 @@ distance (string s1, string s2, bool asym) {
     if (ends (s1, "black") && ends (s2, "black")) return S_WEIGHT;
     if (ends (s1, "light") && ends (s2, "thin")) return Q_WEIGHT;
     if (ends (s1, "thin") && ends (s2, "light") && !asym) return Q_WEIGHT;
+    if (ends (s1, "bold") && ends (s2, "heavy")) return N_WEIGHT;
+    if (ends (s1, "heavy") && ends (s2, "bold") && !asym) return N_WEIGHT;
+    if (ends (s1, "heavy") && ends (s2, "black")) return N_WEIGHT;
+    if (ends (s1, "black") && ends (s2, "heavy") && !asym) return N_WEIGHT;
     if (ends (s1, "bold") && ends (s2, "black")) return Q_WEIGHT;
     if (ends (s1, "black") && ends (s2, "bold") && !asym) return Q_WEIGHT;
     return D_WEIGHT;
@@ -652,6 +677,7 @@ search_font_among (array<string> v, array<string> fams, array<string> avoid,
   array<string> vx= logical_font_enrich (v);
   if (!strict) v = remove_other (v);
   if (!strict) vx= remove_other (vx);
+  //cout << "    Searching " << v << ", " << vx << "\n";
   best_d1= D_INFINITY;
   int best_d2= D_INFINITY + 1;
   double best_d3= 1000000.0;

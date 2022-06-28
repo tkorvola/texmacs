@@ -163,14 +163,14 @@ operator * (list<T> l1, list<T> l2) {
 template<class T> list<T>
 head (list<T> l, int n) {
   if (n==0) return list<T> ();
-  ASSERT (!is_nil (l), "list too short");
+  ASSERT (!is_nil (l), "list too short to get the head");
   return list<T> (l->item, head (l->next, n-1));
 }
 
 template<class T> list<T>
 tail (list<T> l, int n) {
   for (; n>0; n--) {
-    ASSERT (!is_nil (l), "list too short");
+    ASSERT (!is_nil (l), "list too short to get the tail");
     l=l->next;
   }
   return l;
@@ -189,8 +189,8 @@ reverse (list<T> l) {
 template<class T> list<T>
 remove (list<T> l, T what) {
   if (is_nil (l)) return l;
-  else if (l->item == what) return remove (l->next, what);
-  else return list<T> (l->item, remove (l->next, what));
+  else if (l->item == what) return remove<T> (l->next, what);
+  else return list<T> (l->item, remove<T> (l->next, what));
 }
 
 template<class T> bool

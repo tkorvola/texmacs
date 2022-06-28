@@ -24,6 +24,7 @@ lazy make_lazy_paragraph (edit_env env, tree t, path ip);
 lazy make_lazy_table (edit_env env, tree t, path ip);
 lazy make_lazy_canvas (edit_env env, tree t, path ip);
 lazy make_lazy_ornament (edit_env env, tree t, path ip);
+lazy make_lazy_art_box (edit_env env, tree t, path ip);
 
 /******************************************************************************
 * Documents
@@ -79,6 +80,7 @@ lazy_document_rep::produce (lazy_type request, format fm) {
       format tmp_fm= make_format_vstream (width,
         i==0  ? before: array<line_item> (),
 	i==n-1? after : array<line_item> ());
+      if (i > 0) par[i]->propagate ();
       lazy tmp= par[i]->produce (request, tmp_fm);
       lazy_vstream tmp_vs= (lazy_vstream) tmp;
       if (i == 0) {
@@ -90,6 +92,11 @@ lazy_document_rep::produce (lazy_type request, format fm) {
     return lazy_vstream (ip, "", l, sb);
   }
   return lazy_rep::produce (request, fm);
+}
+
+void
+lazy_document_rep::propagate () {
+  if (N(par) > 0) par[0]->propagate ();
 }
 
 /******************************************************************************
@@ -143,6 +150,11 @@ lazy_surround_rep::produce (lazy_type request, format fm) {
     return par->produce (request, ret_fm);
   }
   return lazy_rep::produce (request, fm);
+}
+
+void
+lazy_surround_rep::propagate () {
+  par->propagate ();
 }
 
 /******************************************************************************
@@ -301,7 +313,12 @@ make_lazy_rewrite (edit_env env, tree t, path ip) {
 
 lazy
 make_lazy_eval (edit_env env, tree t, path ip) {
-  tree r= env->exec (is_func (t, EVAL, 1)? t[0]: tree (QUASIQUOTE, t[0]));
+  tree r;
+  if (is_func (t, EVAL, 1))
+    r= env->exec (t[0]);
+  else if (is_func (t, QUASI, 1))
+    r= env->exec (tree (QUASIQUOTE, t[0]));
+  else r= env->exec (t);
   array<line_item> a= typeset_marker (env, descend (ip, 0));
   array<line_item> b= typeset_marker (env, descend (ip, 1));
   lazy par= make_lazy (env, attach_right (r, ip));
@@ -527,8 +544,8 @@ make_lazy (edit_env env, tree t, path ip) {
   case COMPOUND:
     return make_lazy_compound (env, t, ip);
   case EXTERN:
-    return make_lazy_rewrite (env, t, ip);
-  case INCLUDE:
+  case VAR_INCLUDE:
+  case WITH_PACKAGE:
     return make_lazy_rewrite (env, t, ip);
   case STYLE_ONLY:
   case VAR_STYLE_ONLY:
@@ -546,10 +563,15 @@ make_lazy (edit_env env, tree t, path ip) {
   case HLINK:
   case ACTION:
     return make_lazy_compound (env, t, ip);
+  case ANIM_STATIC:
+  case ANIM_DYNAMIC:
+    return make_lazy_eval (env, t, ip);
   case CANVAS:
     return make_lazy_canvas (env, t, ip);
   case ORNAMENT:
     return make_lazy_ornament (env, t, ip);
+  case ART_BOX:
+    return make_lazy_art_box (env, t, ip);
   default:
     if (L(t) < START_EXTENSIONS) return make_lazy_paragraph (env, t, ip);
     else return make_lazy_compound (env, t, ip);

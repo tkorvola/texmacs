@@ -43,6 +43,8 @@
 	(cond ((string-number? x) `(m:mn ,x))
 	      ((logic-ref tm->mathml-constant% x) => (lambda (y) `(m:mn ,y)))
 	      ((logic-ref tm->mathml-operator% x) => (lambda (y) `(m:mo ,y)))
+              ((and (string-starts? x "<up-") (== (string-length x) 6))
+               `(m:mo ,(substring x 4 5)))
 	      ((in? type '("unknown" "symbol")) `(m:mi ,(cork->utf8* x)))
 	      (else `(m:mo ,(cork->utf8* x)))))
       (tmmath x)))
@@ -144,6 +146,23 @@
 (define (tmmath-wide* l)
   (with acc (or (logic-ref tm->mathml-wide% (cadr l)) "")
     `(m:munder ,(tmmath (car l)) (m:mo ,acc))))
+
+(define (tmmath-long-arrow l)
+  (let* ((a (car l))
+         (above (if (>= (length l) 2) (cadr l) ""))
+         (below (if (>= (length l) 3) (caddr l) "")))
+    (when (and (string? a) (string-starts? a "<rubber-"))
+      (set! a (string-append "<" (substring a 8 (string-length a)))))
+    (let* ((mo (tmmath a))
+           (mo* (if (func? mo 'm:mo)
+                    `(m:mo (@ (stretchy "true")) ,@(cdr mo))
+                    mo)))
+      (cond ((and (!= above "") (== below ""))
+             `(m:mover ,mo* ,(tmmath above)))
+            ((and (== above "") (!= below ""))
+             `(m:munder ,mo* ,(tmmath below)))
+            (else
+              `(m:munderover ,mo* ,(tmmath below) ,(tmmath above)))))))
 
 (define (tmmath-above l)
   `(m:mover ,(tmmath (car l)) ,(tmmath (cadr l))))
@@ -267,6 +286,17 @@
     (if (null? attrs-3) body
 	`(m:mstyle (@ ,@attrs-3) ,body))))
 
+(define (tmmath-text x)
+  ;; we protect via non-breaking spaces the initial and final whitespaces 
+  ;; which are otherwise stripped by the MathML processor from <mtext> tags
+  ;; see https://www.xmlmind.com/tutorials/MathML/
+  (let* ((s (texmacs->code x  "utf-8"))
+         (s (if (string-starts? s " ") 
+            (string-append "&#xA0; " (substring s 1 (string-length s))) s))
+         (s (if (string-ends? s " ") 
+            (string-append (substring s 0 (- (string-length s) 1)) " &#xA0;") s)))
+    `(m:mtext ,s)))
+       
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main conversion routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -277,10 +307,12 @@
 	 (x (cdr l)))))
 
 (define (tmmath x)
-  (cond ((!= (ahash-ref tmmath-env "mode") "math")
-	 `(m:mtext ,(texmacs->code x  "utf-8")))
-	((string? x) (tmmath-concat (list x)))
-	(else (or (tmmath-dispatch 'tmmath-primitives% x) ""))))
+  (if (!= (ahash-ref tmmath-env "mode") "math")
+      (cond ((string? x) (tmmath-text x))
+            ((== (car x) 'with) (tmmath-with (cdr x)))
+            (else `(m:mrow ,@(map tmmath (cdr x)))))
+      (cond ((string? x) (tmmath-concat (list x)))
+            (else (or (tmmath-dispatch 'tmmath-primitives% x) "")))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Dispatching
@@ -298,6 +330,7 @@
   (mid tmmath-mid)
   (right tmmath-right)
   (big tmmath-big)
+  (long-arrow tmmath-long-arrow)
   (lprime tmmath-lsup)
   (rprime tmmath-rsup)
   (below tmmath-below)
@@ -318,6 +351,7 @@
   (wide* tmmath-wide*)
   (neg tmmath-neg)
   (tree tmmath-noop)
+  (syntax tmmath-first)
 
   ;; Tabular markup
   (tformat tmmath-tformat)

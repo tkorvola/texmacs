@@ -16,6 +16,7 @@
 #include "tm_window.hpp"
 #include "Metafont/tex_files.hpp"
 #include "data_cache.hpp"
+#include "drd_std.hpp"
 #include "drd_mode.hpp"
 #include "message.hpp"
 #include "tree_traverse.hpp"
@@ -26,6 +27,8 @@
 #include "gui.hpp" // for gui_interrupted
 
 extern void (*env_next_prog)(void);
+extern void set_snap_mode (tree t);
+extern void set_snap_distance (SI d);
 
 /*static*/ string
 MODE_LANGUAGE (string mode) {
@@ -41,18 +44,29 @@ MODE_LANGUAGE (string mode) {
 * Main edit_interface routines
 ******************************************************************************/
 
+static double
+get_zoom (editor_rep* ed, tm_buffer buf) {
+  if (!is_nil (buf) && buf->data->init->contains ("no-zoom"))
+    return as_double (buf->data->init [ZOOM_FACTOR]);
+  else return retina_zoom * ed->sv->get_default_zoom_factor ();
+}
+
 edit_interface_rep::edit_interface_rep ():
+  editor_rep (), // NOTE: ignored by the compiler, but suppresses warning
   env_change (0),
   last_change (texmacs_time()), last_update (last_change-1),
-  do_animate (false), next_animate (last_change-1),
+  last_event (texmacs_time()),
+  anim_next (1.0e12),
   full_screen (false), got_focus (false),
-  sh_s (""), sh_mark (0), pre_edit_s (""), pre_edit_mark (0),
+  sh_s (""), sh_mark (0),
+  pre_edit_skip (false), pre_edit_s (""), pre_edit_mark (0),
   popup_win (),
   message_l (""), message_r (""), last_l (""), last_r (""),
-  zoomf (sv->get_default_zoom_factor ()),
+  zoomf (get_zoom (this, buf)),
   magf (zoomf / std_shrinkf),
   pixel ((SI) tm_round ((std_shrinkf * PIXEL) / zoomf)), copy_always (),
   last_x (0), last_y (0), last_t (0),
+  tremble_count (0), tremble_right (false),
   table_selection (false), mouse_adjusting (false),
   oc (0, 0), temp_invalid_cursor (false),
   shadow (NULL), stored (NULL),
@@ -75,11 +89,13 @@ edit_interface_rep::operator tree () {
 
 void
 edit_interface_rep::suspend () {
+  //cout << "Suspend " << buf->buf->name << LF;
   if (got_focus) {
     interrupt_shortcut ();
     set_message ("", "", false);
   }
   got_focus= false;
+  env_change= env_change & (~THE_FREEZE);
   notify_change (THE_FOCUS);
   if (shadow != NULL) tm_delete (shadow);
   if (stored != NULL) tm_delete (stored);
@@ -89,20 +105,44 @@ edit_interface_rep::suspend () {
 
 void
 edit_interface_rep::resume () {
+  //cout << "Resume " << buf->buf->name << LF;
   got_focus= true;
   SERVER (menu_main ("(horizontal (link texmacs-menu))"));
   SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
   SERVER (menu_icons (1, "(horizontal (link texmacs-mode-icons))"));
   SERVER (menu_icons (2, "(horizontal (link texmacs-focus-icons))"));
   SERVER (menu_icons (3, "(horizontal (link texmacs-extra-icons))"));
-  if (use_side_tools)
-    { SERVER (side_tools (0, "(vertical (link texmacs-side-tools))")); }
+  array<url> a= buffer_to_windows (buf->buf->name);
+  if (N(a) > 0) {
+    string win= "(string->url \"" * as_string (a[0]) * "\")";
+    string dyn= "(dynamic (texmacs-side-tools " * win * "))";
+    SERVER (side_tools (0, "(vertical " * dyn * ")"));
+  }
+  SERVER (bottom_tools (0, "(vertical (link texmacs-bottom-tools))"));
   cur_sb= 2;
+  env_change= env_change & (~THE_FREEZE);
   notify_change (THE_FOCUS + THE_EXTENTS);
+  drd_info old_drd= the_drd;
+  the_drd= drd;
   path new_tp= make_cursor_accessible (tp, true);
   if (new_tp != tp) {
     notify_change (THE_CURSOR);
     tp= new_tp;
+  }
+  the_drd= old_drd;
+#ifdef QTTEXMACS
+  // FIXME: dirty hack in order to correct a bug introduced
+  // after a bugfix by Massimiliano during summer 2016
+  eval ("(delayed (:idle 1) (refresh-window))");
+#endif
+}
+
+void
+edit_interface_rep::keyboard_focus_on (string field) {
+  array<url> a= buffer_to_windows (buf->buf->name);
+  if (N(a) >= 1) {
+    tm_window win= concrete_window (a[0]);
+    send_keyboard_focus_on (win->wid, field);
   }
 }
 
@@ -132,7 +172,7 @@ void
 edit_interface_rep::invalidate (rectangles rs) {
   while (!is_nil (rs)) {
     invalidate (rs->item->x1-pixel, rs->item->y1-pixel,
-		rs->item->x2+pixel, rs->item->y2+pixel);
+                rs->item->x2+pixel, rs->item->y2+pixel);
     rs= rs->next;
   }
 }
@@ -186,6 +226,9 @@ edit_interface_rep::get_window_width () {
     if (medium == "automatic" || medium == "beamer") sb= false;
   }
   if (sb) w -= scrollbar_width ();
+#if defined(QTTEXMACS) && !defined(Q_OS_MAC) && (QT_VERSION < 0x050000)
+  w= (SI) (w / retina_zoom);
+#endif
   return w;
 }
 
@@ -194,7 +237,58 @@ edit_interface_rep::get_window_height () {
   SI w, h;
   widget me= ::get_canvas (widget (cvw));
   ::get_size (me, w, h);
+#if defined(QTTEXMACS) && !defined(Q_OS_MAC) && (QT_VERSION < 0x050000)
+  h= (SI) (h / retina_zoom);
+#endif
   return h;
+}
+
+SI
+edit_interface_rep::get_window_x () {
+  SI wx, wy;
+  ::get_position (get_window (this), wx, wy);
+  return wx;
+}
+
+SI
+edit_interface_rep::get_window_y () {
+  SI wx, wy;
+  ::get_position (get_window (this), wx, wy);
+  return wy;
+}
+
+SI
+edit_interface_rep::get_canvas_x () {
+  SI ox, oy;
+  widget me= ::get_canvas (widget (cvw));
+  ::get_position (me, ox, oy);
+  return ox;
+}
+
+SI
+edit_interface_rep::get_canvas_y () {
+  SI ox, oy;
+  widget me= ::get_canvas (widget (cvw));
+  ::get_position (me, ox, oy);
+  return oy;
+}
+
+SI
+edit_interface_rep::get_scroll_x () {
+  SI scx, scy;
+  SERVER (scroll_where (scx, scy));
+  scx= (SI) (scx / magf);
+  scy= (SI) (scy / magf);
+  return scx;
+}
+
+SI
+edit_interface_rep::get_scroll_y () {
+  SI scx, scy;
+  SERVER (scroll_where (scx, scy));
+  scx= (SI) (scx / magf);
+  scy= (SI) (scy / magf);
+  return scy;
 }
 
 void
@@ -216,6 +310,8 @@ edit_interface_rep::set_extents (SI x1, SI y1, SI x2, SI y2) {
 * Scroll so as to make the cursor and the selection visible
 ******************************************************************************/
 
+static SI absval (SI x) { return max (x, -x); }
+
 void
 edit_interface_rep::cursor_visible () {
   path sp= find_innermost_scroll (eb, tp);
@@ -223,60 +319,116 @@ edit_interface_rep::cursor_visible () {
   if (is_nil (sp)) {
     update_visible ();
     cu->y1 -= 2*pixel; cu->y2 += 2*pixel;
-    if ((cu->ox+ ((SI) (cu->y1 * cu->slope)) <  vx1) ||
-	(cu->ox+ ((SI) (cu->y2 * cu->slope)) >= vx2) ||
-	(cu->oy+ cu->y1 <  vy1) ||
-	(cu->oy+ cu->y2 >= vy2))
-      {
-	scroll_to (cu->ox, cu->oy);
-	send_invalidate_all (this);
+    bool must_update=
+      (cu->ox+ ((SI) (cu->y1 * cu->slope)) <  vx1) ||
+      (cu->ox+ ((SI) (cu->y2 * cu->slope)) >= vx2) ||
+      (cu->oy+ cu->y1 <  vy1) ||
+      (cu->oy+ cu->y2 >= vy2);
+
+    if (get_user_preference ("snap to pages", "off") == "on") {
+      box pages= eb[0];
+      if (N(pages) > 1) {
+        SI vw= vx2 - vx1, vh= vy2 - vy1;
+        for (int i=0; i<N(pages); i++) {
+          SI scx, scy;
+          SERVER (scroll_where (scx, scy));
+          scx= (SI) (scx / magf);
+          scy= (SI) (scy / magf);
+          SI x1= eb->sy(0)+ pages->sx1 (i);
+          SI x2= eb->sy(0)+ pages->sx2 (i);
+          SI y1= eb->sy(0)+ pages->sy1 (i);
+          SI y2= eb->sy(0)+ pages->sy2 (i);
+          SI pw= x2 - x1, ph= y2 - y1;
+          if (cu->ox >= x1 && x2 > cu->ox &&
+              cu->oy >= y1 && y2 > cu->oy &&
+              5*vw > 3*pw && 5*vh > 3*ph) {
+            if (!must_update) {
+              SI d= 5*pixel;
+              if (pw >= vw) {
+                if (vx1 > x1 + d && absval (x2 - vx2) > d) must_update= true;
+                if (x2 > vx2 + d && absval (x1 - vx1) > d) must_update= true;
+              }
+              else if (vx1 > x1 + d || x2 > vx2 + d) must_update= true;
+              if (ph >= vh) {
+                if (vy1 > y1 + d && absval (y2 - vy2) > d) must_update= true;
+                if (y2 > vy2 + d && absval (y1 - vy1) > d) must_update= true;
+              }
+              else if (vy1 > y1 + d || y2 > vy2 + d) must_update= true;
+            }
+            if (must_update) {
+              //cout << "Cursor on page " << i << LF;
+              //cout << "Visual " << vx1/PIXEL << ", " << vy1/PIXEL
+              //     << "; " << vx2/PIXEL << ", " << vy2/PIXEL << LF;
+              //cout << "Page " << x1/PIXEL << ", " << y1/PIXEL
+              //     << "; " << x2/PIXEL << ", " << y2/PIXEL << LF;
+              SI mx= (x1 + x2) >> 1, my= (y1 + y2) >> 1;
+              if (pw >= vw) {
+                if (cu->ox > mx) mx= x2 - ((vx2 - vx1) >> 1);
+                else             mx= x1 + ((vx2 - vx1) >> 1);
+              }
+              if (ph >= vh) {
+                if (cu->oy > my) my= y2 - ((vy2 - vy1) >> 1);
+                else             my= y1 + ((vy2 - vy1) >> 1);
+              }
+              scroll_to (mx, my);
+              send_invalidate_all (this);
+              return;
+            }
+          }
+        }
       }
+    }
+
+    if (must_update) {
+      scroll_to (cu->ox, cu->oy);
+      send_invalidate_all (this);
+    }
   }
   else {
     SI x, y, sx, sy;
     rectangle outer, inner;
     find_canvas_info (eb, sp, x, y, sx, sy, outer, inner);
     if ((cu->ox+ ((SI) (cu->y1 * cu->slope)) < x + outer->x1) ||
-	(cu->ox+ ((SI) (cu->y2 * cu->slope)) > x + outer->x2))
+        (cu->ox+ ((SI) (cu->y2 * cu->slope)) > x + outer->x2))
       {
-	SI tx= inner->x2 - inner->x1;
-	SI cx= outer->x2 - outer->x1;
-	if (tx > cx) {
-	  SI outer_cx= cu->ox - x;
-	  SI inner_cx= outer_cx - sx;
-	  SI dx= inner_cx - inner->x1;
-	  double p= 100.0 * ((double) (dx - (cx>>1))) / ((double) (tx-cx));
-	  p= max (min (p, 100.0), 0.0);
-	  tree old_xt= eb[path_up (sp)]->get_info ("scroll-x");
-	  tree new_xt= as_string (p) * "%";
-	  if (new_xt != old_xt && is_accessible (obtain_ip (old_xt))) {
-	    object fun= symbol_object ("tree-set");
-	    object cmd= list_object (fun, old_xt, new_xt);
-	    exec_delayed (scheme_cmd (cmd));
-	    temp_invalid_cursor= true;
-	  }
-	}
+        SI tx= inner->x2 - inner->x1;
+        SI cx= outer->x2 - outer->x1;
+        if (tx > cx) {
+          SI outer_cx= cu->ox - x;
+          SI inner_cx= outer_cx - sx;
+          SI dx= inner_cx - inner->x1;
+          double p= 100.0 * ((double) (dx - (cx>>1))) / ((double) (tx-cx));
+          p= max (min (p, 100.0), 0.0);
+          tree old_xt= eb[path_up (sp)]->get_info ("scroll-x");
+          tree new_xt= as_string (p) * "%";
+          if (new_xt != old_xt && is_accessible (obtain_ip (old_xt))) {
+            object fun= symbol_object ("tree-set");
+            object cmd= list_object (fun, old_xt, new_xt);
+            exec_delayed (scheme_cmd (cmd));
+            temp_invalid_cursor= true;
+          }
+        }
       }
     if ((cu->oy+ cu->y1 < y + outer->y1) ||
-	(cu->oy+ cu->y2 > y + outer->y2))
+        (cu->oy+ cu->y2 > y + outer->y2))
       {
-	SI ty= inner->y2 - inner->y1;
-	SI cy= outer->y2 - outer->y1;
-	if (ty > cy) {
-	  SI outer_cy= cu->oy + ((cu->y1 + cu->y2) >> 1) - y;
-	  SI inner_cy= outer_cy - sy;
-	  SI dy= inner_cy - inner->y1;
-	  double p= 100.0 * ((double) (dy - (cy>>1))) / ((double) (ty-cy));
-	  p= max (min (p, 100.0), 0.0);
-	  tree old_yt= eb[path_up (sp)]->get_info ("scroll-y");
-	  tree new_yt= as_string (p) * "%";
-	  if (new_yt != old_yt && is_accessible (obtain_ip (old_yt))) {
-	    object fun= symbol_object ("tree-set");
-	    object cmd= list_object (fun, old_yt, new_yt);
-	    exec_delayed (scheme_cmd (cmd));
-	    temp_invalid_cursor= true;
-	  }
-	}
+        SI ty= inner->y2 - inner->y1;
+        SI cy= outer->y2 - outer->y1;
+        if (ty > cy) {
+          SI outer_cy= cu->oy + ((cu->y1 + cu->y2) >> 1) - y;
+          SI inner_cy= outer_cy - sy;
+          SI dy= inner_cy - inner->y1;
+          double p= 100.0 * ((double) (dy - (cy>>1))) / ((double) (ty-cy));
+          p= max (min (p, 100.0), 0.0);
+          tree old_yt= eb[path_up (sp)]->get_info ("scroll-y");
+          tree new_yt= as_string (p) * "%";
+          if (new_yt != old_yt && is_accessible (obtain_ip (old_yt))) {
+            object fun= symbol_object ("tree-set");
+            object cmd= list_object (fun, old_yt, new_yt);
+            exec_delayed (scheme_cmd (cmd));
+            temp_invalid_cursor= true;
+          }
+        }
       }
   }
 }
@@ -287,14 +439,23 @@ edit_interface_rep::selection_visible () {
   if ((vx2 - vx1 <= 80*pixel) || (vy2 - vy1 <= 80*pixel)) return;
 
   SI extra= (cur_sb == 1? 20 * pixel: 0);
+  /*
   bool scroll_x= (end_x < vx1 + extra) || (end_x >= vx2 - extra);
   bool scroll_y= (end_y < vy1 + extra) || (end_y >= vy2 - extra);
-  SI new_x= vx1;
-  if (scroll_x) new_x= end_x - ((vx2-vx1)>>1);
-  SI new_y= vy2;
-  if (scroll_y) new_y= end_y + ((vy2-vy1)>>1);
-
   if (scroll_x || scroll_y) {
+    SI new_x = (scroll_x)? end_x : (vx1+vx2)/2;
+    SI new_y = (scroll_y)? end_y : (vy1+vy2)/2;
+  */
+  // trying a "proportional" scroll 
+  SI mx = max (-end_x + vx1 + extra, max (end_x - vx2 + extra, 0));
+  SI my = max (-end_y + vy1 + extra, max (end_y - vy2 + extra, 0));
+
+  if ((mx>0) || (my>0)) {
+    SI vxc = (vx1+vx2)/2, dx = end_x - vxc;
+    SI vyc = (vy1+vy2)/2, dy = end_y - vyc;
+    SI new_x = vxc+ ((extra)? (mx*dx)/extra: dx);
+    SI new_y = vyc+ ((extra)? (my*dy)/extra: dy);
+    //end change
     scroll_to (new_x, new_y);
     send_invalidate_all (this);
     SI old_vx1= vx1, old_vy1= vy1;
@@ -314,7 +475,9 @@ is_graphical (tree t) {
     is_func (t, _POINT) ||
     is_func (t, LINE) || is_func (t, CLINE) ||
     is_func (t, ARC) || is_func (t, CARC) ||
-    is_func (t, SPLINE) || is_func (t, CSPLINE);
+    is_func (t, SPLINE) || is_func (t, CSPLINE) ||
+    is_func (t, BEZIER) || is_func (t, CBEZIER) ||
+    is_func (t, SMOOTH) || is_func (t, CSMOOTH);
 }
 
 static void
@@ -338,6 +501,7 @@ correct_adjacent (rectangles& rs1, rectangles& rs2) {
 void
 edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
   if (p == rp) return;
+  tree pt= subtree (et, path_up (p));
   tree st= subtree (et, p);
   if ((is_func (st, TABLE) || is_func (st, SUBTABLE)) &&
       recurse && get_preference ("show table cells") == "on") {
@@ -373,6 +537,11 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
            is_graphical (st) ||
            (is_func (st, WITH) && is_graphical (st[N(st)-1])) ||
            (is_func (st, WITH) && is_graphical_text (st[N(st)-1])) ||
+           (is_func (pt, GRAPHICS) &&
+            (is_compound (st, "anim-edit") ||
+             is_compound (st, "anim-static") ||
+             is_compound (st, "anim-dynamic"))) ||
+           is_compound (st, "shared", 3) ||
            (is_compound (st, "math", 1) &&
             is_compound (subtree (et, path_up (p)), "input")))
     compute_env_rects (path_up (p), rs, recurse);
@@ -396,7 +565,7 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
       selection sel= eb->find_check_selection (q1, q2);
       if (N(focus_get ()) >= N(p))
         if (!recurse || get_preference ("show full context") == "on")
-          rs << outline (sel->rs, pixel);
+          rs << outlines (sel->rs, pixel);
     }
     set_access_mode (old_mode);
     if (recurse || N(rs) == 0)
@@ -437,37 +606,109 @@ edit_interface_rep::change_time () {
 }
 
 void
+edit_interface_rep::update_menus () {
+  SERVER (menu_main ("(horizontal (link texmacs-menu))"));
+  SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
+  SERVER (menu_icons (1, "(horizontal (link texmacs-mode-icons))"));
+  SERVER (menu_icons (2, "(horizontal (link texmacs-focus-icons))"));
+  SERVER (menu_icons (3, "(horizontal (link texmacs-extra-icons))"));
+  array<url> a= buffer_to_windows (buf->buf->name);
+  if (N(a) > 0) {
+    string win= "(string->url \"" * as_string (a[0]) * "\")";
+    string dyn= "(dynamic (texmacs-side-tools " * win * "))";
+    SERVER (side_tools (0, "(vertical " * dyn * ")"));
+  }
+  SERVER (bottom_tools (0, "(vertical (link texmacs-bottom-tools))"));
+  set_footer ();
+  if (has_current_window ()) {
+    array<url> ws= buffer_to_windows (
+                     window_to_buffer (
+                       abstract_window (concrete_window ())));
+    int n= N(ws);
+    bool ns= need_save ();
+    for (int i=0; i<n; i++)
+      concrete_window (ws[i])->set_modified (ns);
+  }
+  if (!gui_interrupted ()) drd_update ();
+  cache_memorize ();
+  last_update= last_change;
+  save_user_preferences ();
+}
+
+int
+edit_interface_rep::find_alt_selection_index
+  (range_set alt_sel, SI y, int b, int e) {
+  if (e - b <= 2) return b;
+  int half= ((b + e) >> 2) << 1;
+  int h= half;
+  SI sy;
+  while (h < e) {
+    range_set sub_sel= simple_range (alt_sel[h], alt_sel[h+1]);
+    selection sel= compute_selection (sub_sel);
+    if (is_nil (sel->rs)) { h += 2; continue; }
+    sy= (sel->rs->item->y1 + sel->rs->item->y2) >> 1;
+    break;
+  }
+  if (h >= e || y > sy)
+    return find_alt_selection_index (alt_sel, y, b, half);
+  else
+    return find_alt_selection_index (alt_sel, y, h, e);
+}
+
+void
 edit_interface_rep::apply_changes () {
   //cout << "Apply changes\n";
   //cout << "et= " << et << "\n";
   //cout << "tp= " << tp << "\n";
   //cout << HRULE << "\n";
+
+  update_visible ();
+  rectangle new_visible= rectangle (vx1, vy1, vx2, vy2);  
+
+  if (kbd_show_keys && N(kbd_last_times) > 0) {
+    if (got_focus) {
+      time_t last= kbd_last_times[N(kbd_last_times)-1];
+      if (last + kbd_hide_delay < texmacs_time ()) {
+        kbd_last_keys = array<string> ();
+        kbd_last_times= array<time_t> ();
+      }
+      bool change= (env_change != 0);
+      if (kbd_shown_keys != kbd_last_keys) {
+        kbd_shown_keys= copy (kbd_last_keys);
+        change= true;
+      }
+      rectangles rs (rectangle (vx1, vy1, vx2, vy1 + 100 * pixel));
+      if (rs != keys_rects) { invalidate (keys_rects); change= true; }
+      keys_rects= rs;
+      if (change) invalidate (keys_rects);
+    }
+    else {
+      if (!is_nil (keys_rects)) invalidate (keys_rects);
+      keys_rects= rectangles ();
+    }
+  }
+
+  if (tremble_count > 0 &&
+      last_change-last_update > 0 &&
+      (idle_time (INTERRUPTED_EVENT) >= 80 ||
+       texmacs_time() - last_event >= 3000)) {
+    tremble_count--;
+    if (tremble_count > 2) {
+      env_change = env_change | (THE_CURSOR + THE_FREEZE);
+      last_change= texmacs_time ();
+    }
+    //cout << "Tremble- " << tremble_count << LF;
+  }
+  
   if (env_change == 0) {
     if (last_change-last_update > 0 &&
         idle_time (INTERRUPTED_EVENT) >= 1000/6)
-    {
-      SERVER (menu_main ("(horizontal (link texmacs-menu))"));
-      SERVER (menu_icons (0, "(horizontal (link texmacs-main-icons))"));
-      SERVER (menu_icons (1, "(horizontal (link texmacs-mode-icons))"));
-      SERVER (menu_icons (2, "(horizontal (link texmacs-focus-icons))"));
-      SERVER (menu_icons (3, "(horizontal (link texmacs-extra-icons))"));
-      if (use_side_tools)
-        { SERVER (side_tools (0, "(vertical (link texmacs-side-tools))")); }
-      set_footer ();
-      if (has_current_window ()) concrete_window()->set_modified (need_save());
-      if (!gui_interrupted ()) drd_update ();
-      cache_memorize ();
-      last_update= last_change;
-      save_user_preferences ();
-    }
-    return;
+      update_menus ();
+    if (new_visible == last_visible) return;
   }
-  
+
   // cout << "Applying changes " << env_change << " to " << get_name() << "\n";
   // time_t t1= texmacs_time ();
-  
-  // cout << "Always\n";
-  update_visible ();
   
   // cout << "Handling automatic resizing\n";
   int sb= 1;
@@ -490,10 +731,10 @@ edit_interface_rep::apply_changes () {
       if (get_server () -> in_full_screen_mode ()) sb= 0;
       if (sb) wx -= scrollbar_width();
       if (wx != cur_wx || wy != cur_wy) {
-	cur_wx= wx; cur_wy= wy;
-	init_env (PAGE_SCREEN_WIDTH, as_string ((SI) (wx/magf)) * "tmpt");
-	init_env (PAGE_SCREEN_HEIGHT, as_string ((SI) (wy/magf)) * "tmpt");
-	notify_change (THE_ENVIRONMENT);
+        cur_wx= wx; cur_wy= wy;
+        init_env (PAGE_SCREEN_WIDTH, as_string ((SI) (wx/magf)) * "tmpt");
+        init_env (PAGE_SCREEN_HEIGHT, as_string ((SI) (wy/magf)) * "tmpt");
+        notify_change (THE_ENVIRONMENT);
       }
     }
   if (get_init_string (PAGE_MEDIUM) == "beamer" && full_screen) sb= 0;
@@ -502,7 +743,8 @@ edit_interface_rep::apply_changes () {
     if (has_current_window ())
       concrete_window () -> set_scrollbars (sb);
   }
-  
+  init_env ("full-screen-mode", string (full_screen? "true": "false"));
+
   // window decorations (menu bar, icon bars, footer)
   int wb= 2;
   if (is_attached (this)) {
@@ -532,7 +774,8 @@ edit_interface_rep::apply_changes () {
       rectangles visible (rectangle (vx1, vy1, vx2, vy2));
       for (int i=0; i<N(alt_selection_rects); i++)
         invalidate (alt_selection_rects[i] & visible);
-      range_set alt_sel= get_alt_selection ("alternate");
+      range_set alt_sel= append (get_alt_selection ("alternate"),
+                                 get_alt_selection ("brackets"));
       if (is_empty (alt_sel))
         alt_selection_rects= array<rectangles> ();
     }
@@ -584,8 +827,7 @@ edit_interface_rep::apply_changes () {
     if (cur_sb && ey2 - ey1 > h) w -= scrollbar_width ();
     if (cur_sb && ex2 - ex1 > w) h -= scrollbar_width ();
     if (ex2 - ex1 <= w + 2*PIXEL) {
-      if (medium == "automatic" ||
-          (medium == "beamer" && full_screen))
+      if (medium == "automatic")
         ex2= ex1 + w;
       else {
 #ifdef X11TEXMACS
@@ -596,8 +838,7 @@ edit_interface_rep::apply_changes () {
       }
     }
     if (ey2 - ey1 <= h + 2*PIXEL) {
-      if (medium == "papyrus" || medium == "automatic" ||
-          (medium == "beamer" && full_screen))
+      if (medium == "papyrus" || medium == "automatic")
         ey1= ey2 - h;
       else {
 #ifdef X11TEXMACS
@@ -619,17 +860,26 @@ edit_interface_rep::apply_changes () {
     int THE_CURSOR_BAK= env_change & THE_CURSOR;
     go_to_here ();
     env_change= (env_change & (~THE_CURSOR)) | THE_CURSOR_BAK;
-    if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS+THE_CURSOR))
+    if ((env_change & (THE_TREE+THE_ENVIRONMENT+
+                       THE_CURSOR+THE_SELECTION+THE_FOCUS)) != 0)
       if (!inside_active_graphics ())
-        cursor_visible ();
-    
+        if ((env_change & THE_FREEZE) == 0 ||
+            (env_change & THE_SELECTION) != 0)
+          cursor_visible ();
+
+    SI dw= 0;
+    if (tremble_count > 3) dw= (1 + min (tremble_count - 3, 25)) * 2 * pixel;
     cursor cu= get_cursor();
-    rectangle ocr (oc->ox+ ((SI) (oc->y1*oc->slope))- P3, oc->oy+ oc->y1- P3,
-                   oc->ox+ ((SI) (oc->y2*oc->slope))+ P2, oc->oy+ oc->y2+ P3);
+    rectangle ocr (oc->ox+ ((SI) ((oc->y1-dw)*oc->slope))- P3 - dw,
+                   oc->oy+ (oc->y1-dw)- P3,
+                   oc->ox+ ((SI) ((oc->y2+dw)*oc->slope))+ P2 + dw,
+                   oc->oy+ (oc->y2+dw)+ P3);
     copy_always= rectangles (ocr, copy_always);
     invalidate (ocr->x1, ocr->y1, ocr->x2, ocr->y2);
-    rectangle ncr (cu->ox+ ((SI) (cu->y1*cu->slope))- P3, cu->oy+ cu->y1- P3,
-                   cu->ox+ ((SI) (cu->y2*cu->slope))+ P2, cu->oy+ cu->y2+ P3);
+    rectangle ncr (cu->ox+ ((SI) ((cu->y1-dw)*cu->slope))- P3 - dw,
+                   cu->oy+ (cu->y1-dw)- P3,
+                   cu->ox+ ((SI) ((cu->y2+dw)*cu->slope))+ P2 + dw,
+                   cu->oy+ (cu->y2+dw)+ P3);
     invalidate (ncr->x1, ncr->y1, ncr->x2, ncr->y2);
     copy_always= rectangles (ncr, copy_always);
     oc= copy (cu);
@@ -684,7 +934,7 @@ edit_interface_rep::apply_changes () {
       path q1, q2;
       selection_correct (p1, p2, q1, q2);
       selection sel= eb->find_check_selection (q1, q2);
-      sem_rects << outline (sel->rs, pixel);
+      sem_rects << outlines (sel->rs, pixel);
     }
     if (sem_rects != old_sem_rects || sem_correct != old_sem_correct) {
       invalidate (old_sem_rects);
@@ -707,10 +957,19 @@ edit_interface_rep::apply_changes () {
       selection_rects= rs;
       invalidate (selection_rects);
     }
-    range_set alt_sel= get_alt_selection ("alternate");
+  }
+
+  // cout << "Handling alternative selection\n";
+  if ((env_change & THE_SELECTION) || new_visible != last_visible) {
+    range_set alt_sel= append (get_alt_selection ("alternate"),
+                               get_alt_selection ("brackets"));
     if (!is_empty (alt_sel)) {
-      alt_selection_rects= array<rectangles> ();
-      for (int i=0; i+1<N(alt_sel); i+=2) {
+      alt_selection_rects= array<rectangles> (); int b= 0, e= N(alt_sel);
+      if (e - b >= 200) {
+        b= max (find_alt_selection_index (alt_sel, vy2, b, e) - 100, b);
+        e= min (find_alt_selection_index (alt_sel, vy1, b, e) + 100, e);
+      }
+      for (int i=b; i+1<e; i+=2) {
         range_set sub_sel= simple_range (alt_sel[i], alt_sel[i+1]);
         selection sel= compute_selection (sub_sel);
         rectangles rs= thicken (sel->rs, pixel, 3*pixel);
@@ -719,7 +978,7 @@ edit_interface_rep::apply_changes () {
 #endif
         if (N(rs) != 0) alt_selection_rects << rs;
       }
-      rectangles visible (rectangle (vx1, vy1, vx2, vy2));
+      rectangles visible (new_visible);
       for (int i=0; i<N(alt_selection_rects); i++)
         invalidate (alt_selection_rects[i] & visible);
     }
@@ -751,17 +1010,30 @@ edit_interface_rep::apply_changes () {
         invalidate (gx1, gy1, gx2, gy2);
     }
   }
+
+  // cout << "Graphics snapping\n";
+  if (inside_active_graphics () && is_current_editor ()) {
+    tree t= as_tree (call ("graphics-get-snap-mode"));
+    set_snap_mode (t);
+    string val= as_string (call ("graphics-get-snap-distance"));
+    set_snap_distance (as_length (val));
+  }
   
   // cout << "Handling environment changes\n";
   if (env_change & THE_ENVIRONMENT)
     send_invalidate_all (this);
-  
+
+  // cout << "Handling menus\n";
+  if (env_change & THE_MENUS)
+    update_menus ();
+
   // cout << "Applied changes\n";
   // time_t t2= texmacs_time ();
   // if (t2 - t1 >= 10) cout << "apply_changes took " << t2-t1 << "ms\n";
   env_change  = 0;
   last_change = texmacs_time ();
   last_update = last_change-1;
+  last_visible= new_visible;
   manual_focus_release ();
 }
 
@@ -771,16 +1043,10 @@ edit_interface_rep::apply_changes () {
 
 void
 edit_interface_rep::animate () {
-  // cout << do_animate << ", " << next_animate << "\n";
-  if (do_animate && texmacs_time () - next_animate >= 0) {
-    bool flag= false;
-    time_t at= 0;
-    rectangles rs;
-    eb->anim_get_invalid (flag, at, rs);
-    if (flag && texmacs_time () - at >= 0)
-      invalidate (rs);
-    do_animate  = flag;
-    next_animate= at;
+  if (((double) texmacs_time ()) >= anim_next) {
+    rectangles rs= eb->anim_invalid ();
+    invalidate (rs);
+    stored_rects= rectangles ();
   }
 }
 
@@ -856,7 +1122,8 @@ edit_interface_rep::handle_get_size_hint (SI& w, SI& h) {
 void
 edit_interface_rep::handle_notify_resize (SI w, SI h) {
   (void) w; (void) h;
-  notify_change (THE_TREE);
+  if (is_nil (buf)) return;
+  notify_change (THE_TREE+THE_FREEZE);
 }
 
 void
