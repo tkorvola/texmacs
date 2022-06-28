@@ -15,8 +15,8 @@
 #include "image_files.hpp"
 #include "file.hpp"
 
-//#include "aqua_rgb.h"
 #include "aqua_utilities.h"
+#include "MacOS/mac_images.h"
 
 
 
@@ -232,7 +232,7 @@ aqua_renderer_rep::polygon (array<SI> x, array<SI> y, bool convex) {
  * Image rendering
  ******************************************************************************/
 struct aqua_cache_image_rep: cache_image_element_rep {
-	aqua_cache_image_rep (int w2, int h2, int time2, NSImage *ptr2) :
+	aqua_cache_image_rep (int w2, int h2, time_t time2, NSImage *ptr2) :
   cache_image_element_rep(w2,h2,time2,ptr2) {  [(NSImage*)ptr retain]; };
 	virtual ~aqua_cache_image_rep() {   [(NSImage*)ptr release]; };
 };
@@ -272,7 +272,8 @@ aqua_renderer_rep::image (url u, SI w, SI h, SI x, SI y,
                suffix (u) == "eps" ||
                suffix (u) == "pdf") {
       url temp= url_temp (".png");
-      system ("convert", u, temp);
+      mac_image_to_png (u, temp); 
+//      system ("convert", u, temp);
       string suu = as_string (temp);
       pm = [[NSImage alloc] initWithContentsOfFile:to_nsstring(suu)];
       remove (temp);

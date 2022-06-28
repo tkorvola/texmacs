@@ -9,7 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "widget.hpp" 
+#include "widget.hpp"
 #include "message.hpp"
 #include "qt_dialogues.hpp"
 #include "qt_utilities.hpp"
@@ -25,12 +25,12 @@ extern char  *slot_name(slot s); // in qt_widget.cpp
 
 #define TYPE_CHECK(b) ASSERT (b, "type mismatch")
 #define NOT_IMPLEMENTED \
-  { if (DEBUG_EVENTS) cout << "STILL NOT IMPLEMENTED\n";  }
+  { if (DEBUG_QT) cout << "STILL NOT IMPLEMENTED\n";  }
 
 #pragma mark qt_chooser_widget_rep
 
 class qt_chooser_widget_rep: public qt_widget_rep {
-protected:	
+protected:      
   command cmd;
   string type;
   string mgn;
@@ -39,7 +39,7 @@ protected:
   coord2 position;
   coord2 size;
   string file;
-	
+        
 public:
   qt_chooser_widget_rep (command, string, string);
   ~qt_chooser_widget_rep ();
@@ -62,24 +62,24 @@ qt_chooser_widget_rep::qt_chooser_widget_rep
     mgn (_mgn), position (coord2 (0, 0)), size (coord2 (100, 100)),
     file ("")
 {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_chooser_widget_rep::qt_chooser_widget_rep type=\""
-	 << type << "\" mgn=\"" << mgn << "\"" << LF; 
+         << type << "\" mgn=\"" << mgn << "\"" << LF;
 }
 
 qt_chooser_widget_rep::~qt_chooser_widget_rep() {}
 
 void
 qt_chooser_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_chooser_widget_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_VISIBILITY:
-    {	
+    {   
       check_type<bool> (val, "SLOT_VISIBILITY");
       bool flag = open_box<bool> (val);
       (void) flag;
-      NOT_IMPLEMENTED 
+      NOT_IMPLEMENTED
     }
     break;
   case SLOT_SIZE:
@@ -87,16 +87,18 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
     size = open_box<coord2> (val);
     break;
   case SLOT_POSITION:
-    TYPE_CHECK (type_box (val) == type_helper<coord2>::id); 
+    TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
     position = open_box<coord2> (val);
     break;
   case SLOT_KEYBOARD_FOCUS:
     TYPE_CHECK (type_box (val) == type_helper<bool>::id);
     perform_dialog ();
-    break;		
+    break;              
   case SLOT_STRING_INPUT:
     // send_string (THIS, "input", val);
-      NOT_IMPLEMENTED 
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
+    if (DEBUG_QT) cout << "string input: " << open_box<string> (val) << LF;
+    NOT_IMPLEMENTED
     break;
   case SLOT_INPUT_TYPE:
     TYPE_CHECK (type_box (val) == type_helper<string>::id);
@@ -105,19 +107,21 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
 #if 0
   case SLOT_INPUT_PROPOSAL:
     //send_string (THIS, "default", val);
-      NOT_IMPLEMENTED 
+      NOT_IMPLEMENTED
     break;
 #endif
   case SLOT_FILE:
     //send_string (THIS, "file", val);
-      NOT_IMPLEMENTED 
+      TYPE_CHECK (type_box (val) == type_helper<string>::id);
+      if (DEBUG_QT) cout << "file: " << open_box<string> (val) << LF;
+      file = open_box<string> (val);
     break;
   case SLOT_DIRECTORY:
     TYPE_CHECK (type_box (val) == type_helper<string>::id);
     directory = open_box<string> (val);
     directory = as_string (url_pwd () * url_system (directory));
     break;
-      
+
   default:
     qt_widget_rep::send (s, val);
   }
@@ -125,10 +129,10 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_chooser_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_chooser_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
-  case SLOT_POSITION:  
+  case SLOT_POSITION:
     {
       typedef pair<SI,SI> coord2;
       TYPE_CHECK (type_id == type_helper<coord2>::id);
@@ -143,7 +147,7 @@ qt_chooser_widget_rep::query (slot s, int type_id) {
   case SLOT_STRING_INPUT:
     {
       TYPE_CHECK (type_id == type_helper<string>::id);
-      if (DEBUG_EVENTS) cout << "String: " << file << LF;
+      if (DEBUG_QT) cout << "String: " << file << LF;
       return close_box<string> (file);
     }
   default:
@@ -153,7 +157,7 @@ qt_chooser_widget_rep::query (slot s, int type_id) {
 
 void
 qt_chooser_widget_rep::notify (slot s, blackbox new_val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "[qt_chooser_widget_rep ]";
   switch (s) {
   default: ;
@@ -163,7 +167,7 @@ qt_chooser_widget_rep::notify (slot s, blackbox new_val) {
 
 widget
 qt_chooser_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_chooser_widget_rep::read " << slot_name(s) << LF;
   switch (s) {
   case SLOT_WINDOW:
@@ -185,7 +189,7 @@ qt_chooser_widget_rep::read (slot s, blackbox index) {
 
 void
 qt_chooser_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "[qt_chooser_widget] ";
   switch (s) {
   default:
@@ -212,11 +216,25 @@ void
 qt_chooser_widget_rep::perform_dialog () {
   // int result;
   // FIXME: the chooser dialog is widely incomplete
-  QFileDialog dialog (NULL);
+
+  QFileDialog dialog (NULL, to_qstring (win_title), to_qstring(directory * "/" * file));
+
+  QPoint pos = to_qpoint(position);
+  //cout << "Size :" << size.x1 << "," << size.x2 << LF;
+  if (DEBUG_QT) {
+    cout << "Position :" << pos.x() << "," << pos.y() << LF;
+    cout << "Dir: " << directory * "/" * file << LF;
+  }
+  
+  dialog.updateGeometry();
+  QSize sz = dialog.sizeHint();
+  QRect r; r.setSize(sz);
+  r.moveCenter(pos);
+  dialog.setGeometry(r);
+    
   //dialog.setFileMode (QFileDialog::AnyFile);
   //dialog.setNameFilter ("TeXmacs file (*.tm)");
   dialog.setViewMode (QFileDialog::Detail);
-  dialog.setWindowTitle (to_qstring (win_title));
   if (type == "directory") {
     dialog.setFileMode(QFileDialog::Directory);
   } else if (type == "image") {
@@ -225,20 +243,8 @@ qt_chooser_widget_rep::perform_dialog () {
     dialog.setFileMode(QFileDialog::AnyFile);
   }
 
-  dialog.setDirectory(to_qstring(directory));
-  cout << "Dir: " << directory << LF;
-  
-  QPoint pos = to_qpoint(position);
-  //cout << "Size :" << size.x1 << "," << size.x2 << LF;
-  cout << "Position :" << pos.x() << "," << pos.y() << LF;
-  
-  dialog.updateGeometry();
-  QSize sz = dialog.sizeHint();
-  QRect r; r.setSize(sz);
-  r.moveCenter(pos);
-  dialog.setGeometry(r);
-  
-  
+  dialog.setLabelText(QFileDialog::Accept, "Ok");
+
   QStringList fileNames;
   if (dialog.exec ()) {
     fileNames = dialog.selectedFiles();
@@ -247,8 +253,8 @@ qt_chooser_widget_rep::perform_dialog () {
       url u = url_system (scm_unquote (file));
       if (type == "image")
         file = "(list (url-system " *
-	  scm_quote (as_string (u)) *
-	  ") \"100\" \"100\" \"0\" \"0\" \"10\" \"10\")";
+          scm_quote (as_string (u)) *
+          ") \"100\" \"100\" \"0\" \"0\" \"10\" \"10\")";
       //FIXME: fake image dimensions
       else
         file = "(url-system " * scm_quote (as_string (u)) * ")";
@@ -256,7 +262,7 @@ qt_chooser_widget_rep::perform_dialog () {
   } else {
     file = "#f";
   }
-  cmd ();	
+  cmd ();       
 }
 
 #pragma mark qt_input_widget_rep
@@ -264,15 +270,15 @@ qt_chooser_widget_rep::perform_dialog () {
 class qt_field_widget;
 
 class qt_input_widget_rep: public qt_widget_rep {
-protected:	
+protected:      
   command cmd;
   array<qt_field_widget> fields;
   coord2 size, position;
-  string win_title; 	
+  string win_title;     
 public:
   qt_input_widget_rep (command, array<string>);
   ~qt_input_widget_rep ();
-	
+        
   virtual void send (slot s, blackbox val);
   virtual blackbox query (slot s, int type_id);
   virtual widget read (slot s, blackbox index);
@@ -302,7 +308,7 @@ public:
 
 void
 qt_field_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_field_widget_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
@@ -329,7 +335,7 @@ qt_field_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_field_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_field_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
@@ -364,17 +370,17 @@ qt_input_widget_rep::~qt_input_widget_rep()  {}
 
 void
 qt_input_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_input_widget_rep::send " << slot_name(s) << LF;
 
   switch (s) {
   case SLOT_VISIBILITY:
-    {	
+    {   
       check_type<bool> (val, "SLOT_VISIBILITY");
       bool flag = open_box<bool> (val);
       (void) flag;
-      NOT_IMPLEMENTED 
-    }	
+      NOT_IMPLEMENTED
+    }   
     break;
   case SLOT_SIZE:
     TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
@@ -396,10 +402,10 @@ qt_input_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_input_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_input_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
-  case SLOT_POSITION:  
+  case SLOT_POSITION:
     {
       typedef pair<SI,SI> coord2;
       TYPE_CHECK (type_id == type_helper<coord2>::id);
@@ -420,7 +426,7 @@ qt_input_widget_rep::query (slot s, int type_id) {
 
 void
 qt_input_widget_rep::notify (slot s, blackbox new_val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "[qt_input_widget_rep] ";
   switch (s) {
   default: ;
@@ -430,7 +436,7 @@ qt_input_widget_rep::notify (slot s, blackbox new_val) {
 
 widget
 qt_input_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_input_widget_rep::read " << slot_name(s) << LF;
   switch (s) {
   case SLOT_WINDOW:
@@ -446,7 +452,7 @@ qt_input_widget_rep::read (slot s, blackbox index) {
 
 void
 qt_input_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "[qt_input_widget_rep] ";
   switch (s) {
   default:
@@ -464,44 +470,53 @@ void
 qt_input_widget_rep::perform_dialog() {
   QDialog d (0, Qt::Sheet);
   QVBoxLayout* vl = new QVBoxLayout(&d);
-  
+
   QVector<QComboBox*> cbs (N (fields));
-  
+
   for(int i=0; i<N(fields); i++) {
-    QHBoxLayout *hl = new QHBoxLayout(&d);
+    QHBoxLayout *hl = new QHBoxLayout();
+
     QLabel *lab = new QLabel (to_qstring (fields[i]->prompt),&d);
     cbs[i] = new QComboBox(&d);
-    cbs[i]->setSizeAdjustPolicy (QComboBox::AdjustToMinimumContentsLength);
-    cbs[i]->setEditText (to_qstring (fields[i]->input));
+    cbs[i] -> setSizeAdjustPolicy (QComboBox::AdjustToMinimumContentsLength);
+    cbs[i] -> setEditText (to_qstring (fields[i]->input));
     int minlen = 0;
     for(int j=0; j < N(fields[i]->proposals); j++) {
       QString str = to_qstring (fields[i]->proposals[j]);
-      cbs[i]->addItem (str);
+      cbs[i] -> addItem (str);
       int c = str.count();
       if (c > minlen) minlen = c;
     }
-    cbs[i]->setMinimumContentsLength (minlen>50 ? 50 : (minlen < 2 ? 10 : minlen));
-    cbs[i]->setEditable (true);
-    lab->setBuddy (cbs[i]);
-    hl->addWidget (lab);
-    hl->addWidget (cbs[i]);
-    vl->addLayout (hl);
+    cbs[i] -> setMinimumContentsLength (minlen>50 ? 50 : (minlen < 2 ? 10 : minlen));
+    cbs[i] -> setEditable (true);
+    lab -> setBuddy (cbs[i]);
+    hl -> addWidget (lab);
+    hl -> addWidget (cbs[i]);
+    vl -> addLayout (hl);
+    
+    if (ends (fields[i]->type, "file") || fields[i]->type == "directory") {
+      // autocompletion
+      QCompleter *completer = new QCompleter(cbs[i]);
+      QDirModel *dirModel = new QDirModel(completer);
+      completer->setModel(dirModel);
+      cbs[i]->setCompleter(completer);
+    }
   }
 
   {
     QDialogButtonBox* buttonBox =
       new QDialogButtonBox (QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-			    Qt::Horizontal, &d);
+                            Qt::Horizontal, &d);
     QObject::connect (buttonBox, SIGNAL (accepted()), &d, SLOT (accept()));
     QObject::connect (buttonBox, SIGNAL (rejected()), &d, SLOT (reject()));
-    vl->addWidget (buttonBox);
+    vl -> addWidget (buttonBox);
   }
-  d.setLayout (vl);
+//  d.setLayout (vl);
   d.setWindowTitle(to_qstring(win_title));
   QPoint pos = to_qpoint(position);
   //cout << "Size :" << size.x1 << "," << size.x2 << LF;
   //cout << "Position :" << pos.x() << "," << pos.y() << LF;
-  
+
   d.updateGeometry();
   QSize sz = d.sizeHint();
   QRect r; r.setSize(sz);
@@ -512,21 +527,21 @@ qt_input_widget_rep::perform_dialog() {
   if (result == QDialog::Accepted) {
     for(int i=0; i<N(fields); i++) {
       QString item = cbs[i]->currentText();
-      fields[i]->input = scm_quote (from_qstring (item));
+      fields[i] -> input = scm_quote (from_qstring (item));
     }
   } else {
     for(int i=0; i<N(fields); i++) {
-      fields[i]->input = "#f";
+      fields[i] -> input = "#f";
     }
   }
-  cmd ();  
+  cmd ();
 }
 
 widget
 inputs_list_widget (command call_back, array<string> prompts) {
   // a dialogue widget with Ok and Cancel buttons and a series of textual
   // input widgets with specified prompts
-  if (DEBUG_EVENTS) cout << "inputs_list_widget\n";
+  if (DEBUG_QT) cout << "inputs_list_widget\n";
   return tm_new<qt_input_widget_rep> (call_back, prompts);
 }
 
@@ -537,6 +552,7 @@ input_text_widget (command call_back, string type, array<string> def) {
   return tm_new<qt_input_text_widget_rep> (call_back, type, def);
 }
 
+#if 0
 void
 qt_tm_widget_rep::do_interactive_prompt () {
   QStringList items;
@@ -547,10 +563,77 @@ qt_tm_widget_rep::do_interactive_prompt () {
   bool ok;
   QString item =
     QInputDialog::getItem (NULL, "Interactive Prompt", label,
-			   items, 0, true, &ok );
+                           items, 0, true, &ok );
   if (ok && !item.isEmpty()) {
     ((qt_input_text_widget_rep*) int_input.rep) -> text=
       scm_quote (from_qstring (item));
     ((qt_input_text_widget_rep*) int_input.rep) -> cmd ();
   }
 }
+#else
+void
+qt_tm_widget_rep::do_interactive_prompt () {
+  QStringList items;
+  QString label= to_qstring_utf8 (((qt_text_widget_rep*) int_prompt.rep)->str);
+  qt_input_text_widget_rep* it = (qt_input_text_widget_rep*) (int_input.rep);
+  if ( N(it->def) == 0) {
+   items << "";
+  } else {
+    for (int j=0; j < N(it->def); j++) {
+      items << to_qstring(it->def[j]);
+    }
+  }
+  QDialog d (0, Qt::Sheet);
+  QVBoxLayout* vl = new QVBoxLayout(&d);
+  
+  QHBoxLayout *hl = new QHBoxLayout();
+    
+  QLabel *lab = new QLabel (label,&d);
+  QComboBox *cb = new QComboBox(&d);
+  cb -> setSizeAdjustPolicy (QComboBox::AdjustToMinimumContentsLength);
+  cb -> setEditText (items[0]);
+  int minlen = 0;
+  for(int j=0; j < items.count(); j++) {
+    cb -> addItem (items[j]);
+    int c = items[j].count();
+    if (c > minlen) minlen = c;
+  }
+  cb -> setMinimumContentsLength (minlen>50 ? 50 : (minlen < 2 ? 10 : minlen));
+  cb -> setEditable (true);
+  lab -> setBuddy (cb);
+  hl -> addWidget (lab);
+  hl -> addWidget (cb);
+  vl -> addLayout (hl);
+    
+  if (ends (it->type, "file") || it->type == "directory") {
+    // autocompletion
+    QCompleter *completer = new QCompleter(&d);
+    QDirModel *dirModel = new QDirModel(&d);
+    completer->setModel(dirModel);
+    cb->setCompleter(completer);
+  }
+
+  
+  {
+    QDialogButtonBox* buttonBox =
+    new QDialogButtonBox (QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                          Qt::Horizontal, &d);
+    QObject::connect (buttonBox, SIGNAL (accepted()), &d, SLOT (accept()));
+    QObject::connect (buttonBox, SIGNAL (rejected()), &d, SLOT (reject()));
+    vl -> addWidget (buttonBox);
+  }
+  //  d.setLayout (vl);
+  d.setWindowTitle("Interactive Prompt");
+  d.updateGeometry();
+  
+  int result = d.exec ();
+  if (result == QDialog::Accepted) {
+    QString item = cb->currentText();
+    ((qt_input_text_widget_rep*) int_input.rep) -> text=
+    scm_quote (from_qstring (item));
+    ((qt_input_text_widget_rep*) int_input.rep) -> cmd ();
+  } else {
+//    ((qt_input_text_widget_rep*) int_input.rep) -> text="#f";
+  }
+}
+#endif

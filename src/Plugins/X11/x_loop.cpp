@@ -26,6 +26,12 @@
 #include <unistd.h>
 #endif
 
+
+#if defined(X11TEXMACS) && defined(MACOSX_EXTENSIONS)
+#include "MacOS/mac_app.h"
+#endif
+
+
 extern hashmap<Window,pointer> Window_to_window;
 int  nr_windows= 0;
 
@@ -36,13 +42,13 @@ static bool request_partial_redraw= false;
 * Hack for getting the remote time
 ******************************************************************************/
 
-static bool time_initialized= false;
-static long time_difference = 0;
+static bool   time_initialized= false;
+static time_t time_difference = 0;
 
 static void
 synchronize_time (Time t) {
   if (time_initialized && time_difference == 0) return;
-  long d= texmacs_time () - ((time_t) t);
+  time_t d= texmacs_time () - ((time_t) t);
   if (time_initialized) {
     if (d < time_difference)
       time_difference= d;
@@ -310,7 +316,8 @@ x_gui_rep::process_event (x_window win, XEvent* ev) {
   case SelectionClear:
     {
       XSelectionClearEvent& req= ev->xselectionclear;
-      if (req.selection == XA_PRIMARY) clear_selection ("mouse");
+      if (selection_w == req.window) selection_w= (Window) 0;
+      else if (req.selection == XA_PRIMARY) clear_selection ("mouse");
       else if (req.selection == XA_CLIPBOARD) clear_selection ("primary");
     }
     break;
@@ -414,5 +421,11 @@ x_gui_rep::event_loop () {
       }
       messages= not_ready;
     }
+    
+#if defined(X11TEXMACS) && defined (MACOSX_EXTENSIONS)
+    process_mac_events ();
+#endif
+    
+    
   }
 }

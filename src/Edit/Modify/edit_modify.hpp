@@ -12,16 +12,20 @@
 #ifndef EDIT_MODIFY_H
 #define EDIT_MODIFY_H
 #include "editor.hpp"
+#include "archiver.hpp"
 
 path inner_paragraph (tree t, path p);
 
 class edit_modify_rep: virtual public editor_rep {
 protected:
   observer cur_pos;  // tree_position corresponding to tp
+  double   author;   // the author identifier associated to this view
+  archiver arch;     // archiver attached to the editor
 
 public:
   edit_modify_rep ();
   ~edit_modify_rep ();
+  double this_author ();
 
   void notify_assign      (path p, tree u);
   void notify_insert      (path p, tree u);
@@ -33,15 +37,25 @@ public:
   void notify_remove_node (path p);
   void post_notify        (path p);
 
-  void mark_undo_blocks ();
-  void remove_undo_mark ();
+  void clear_undo_history ();
+  void start_editing ();
+  void end_editing ();
+  void start_slave (double a);
+  void mark_start (double a);
+  bool mark_cancel (double a);
+  void mark_end (double a);
   void add_undo_mark ();
+  void remove_undo_mark ();
+  int  undo_possibilities ();
   void undo (bool redoable);
   void unredoable_undo ();
-  void forget_undo ();
-  void undo ();
-  void redo ();
-  void perform_undo_redo (tree x);
+  void undo (int i);
+  int  redo_possibilities ();
+  void redo (int i);
+  void require_save ();
+  void notify_save (bool real_save= true);
+  bool need_save (bool real_save= true);
+  void show_history ();
 
   observer position_new (path p);
   void position_delete (observer o);

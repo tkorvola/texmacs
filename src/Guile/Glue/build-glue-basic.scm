@@ -44,12 +44,16 @@
   (math-symbol-type math_symbol_type (string string))
   (object->command as_command (command object))
   (exec-delayed exec_delayed (void object))
+  (exec-delayed-pause exec_delayed_pause (void object))
   (set-input-language set_input_language (void string))
   (get-input-language get_input_language (string))
   (set-output-language gui_set_output_language (void string))
   (get-output-language get_output_language (string))
   (translate translate (string string string string))
   (color named_color (int string))
+  (new-author new_author (double))
+  (set-author set_author (void double))
+  (get-author get_author (double))
 
   ;; routines for trees
   (tree->stree tree_to_scheme_tree (scheme_tree tree))
@@ -154,6 +158,10 @@
   (xml-name->tm xml_name_to_tm (string string))
   (old-xml-cdata->tm old_xml_cdata_to_tm (string string))
   (xml-unspace xml_unspace (string string bool bool))
+
+  ;; Packrat grammar and parsing tools
+  (define-grammar-rule define_grammar_rule (void tree tree))
+  (grammar-parse grammar_parse (int tree string))
 
   ;; further conversion routines for trees and strings
   (parse-texmacs texmacs_document_to_tree (tree string))

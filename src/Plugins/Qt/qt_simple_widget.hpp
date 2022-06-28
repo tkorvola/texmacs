@@ -14,11 +14,12 @@
 
 #include "widget.hpp"
 #include "qt_widget.hpp"
+#include "QTMWidget.hpp"
 
 class simple_widget_rep: public qt_view_widget_rep {
 public:
   simple_widget_rep ();
-	
+        
   virtual void handle_get_size_hint (SI& w, SI& h);
   virtual void handle_notify_resize (SI w, SI h);
   virtual void handle_keypress (string key, time_t t);
@@ -40,6 +41,8 @@ public:
 
   virtual QAction* as_qaction();
   // virtual TMMenuItem* as_menuitem();
+  inline QTMWidget* tm_canvas () { return qobject_cast <QTMWidget*>(view); }
+
 };
 
 #endif // defined QT_SIMPLE_WIDGET_HPP

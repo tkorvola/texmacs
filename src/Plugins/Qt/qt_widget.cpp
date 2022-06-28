@@ -17,7 +17,7 @@
 #include "qt_menu.hpp"
 
 #include "gui.hpp"
-#include "widget.hpp" 
+#include "widget.hpp"
 #include "message.hpp"
 #include "promise.hpp"
 #include "analyze.hpp"
@@ -31,14 +31,18 @@
 #include <QToolButton>
 #include <QHBoxLayout>
 #include <QScrollBar>
+#include <QTimer>
 
 #include "QTMWidget.hpp"
-#include "QTMGuiHelper.hpp"
+#include "QTMWindow.hpp"
+//#include "QTMGuiHelper.hpp"
 #include "QTMStyle.hpp"
 
 #define TYPE_CHECK(b) ASSERT (b, "type mismatch")
 #define NOT_IMPLEMENTED \
-  { if (DEBUG_EVENTS) cout << "STILL NOT IMPLEMENTED\n"; }
+  { if (DEBUG_QT) cout << "STILL NOT IMPLEMENTED\n"; }
+
+extern int nr_windows; // the run-loop should exit when the number of windows is zero
 
 widget the_keyboard_focus (NULL);
 
@@ -66,12 +70,12 @@ qt_widget_rep::popup_window_widget (string s) {
 ostream&
 operator << (ostream& out, QRect rect) {
   return out << "(" << rect.x() << "," << rect.y() << ","
-	     << rect.width() << "," << rect.height() << ")";
+             << rect.width() << "," << rect.height() << ")";
 }
 
-char*
+const char *
 slot_name (slot s) {
-  static char * slot_names[]= {
+  static const char * slot_names[]= {
     "SLOT_IDENTIFIER",
     "SLOT_WINDOW",
     "SLOT_RENDERER",
@@ -91,14 +95,14 @@ slot_name (slot s) {
     "SLOT_REPAINT",
     "SLOT_DELAYED_MESSAGE",
     "SLOT_DESTROY",
-    
+
     "SLOT_SHRINKING_FACTOR",
     "SLOT_EXTENTS",
     "SLOT_VISIBLE_PART",
     "SLOT_SCROLLBARS_VISIBILITY",
     "SLOT_SCROLL_POSITION",
     "SLOT_CANVAS",
-    
+
     "SLOT_HEADER_VISIBILITY",
     "SLOT_MAIN_MENU",
     "SLOT_MAIN_ICONS_VISIBILITY",
@@ -113,7 +117,7 @@ slot_name (slot s) {
     "SLOT_INTERACTIVE_MODE",
     "SLOT_INTERACTIVE_PROMPT",
     "SLOT_INTERACTIVE_INPUT",
-    
+
     "SLOT_FORM_FIELD",
     "SLOT_STRING_INPUT",
     "SLOT_INPUT_TYPE",
@@ -129,34 +133,42 @@ slot_name (slot s) {
 ******************************************************************************/
 
 // policy: qt_view_widget_rep owns the QWidget
- 
+
 qt_view_widget_rep::qt_view_widget_rep (QWidget* v):
   qt_widget_rep(), view(v), current_renderer(NULL)  {}
 
-qt_view_widget_rep::~qt_view_widget_rep() { 
+qt_view_widget_rep::~qt_view_widget_rep() {
   if (view) delete view;
-  if (DEBUG_EVENTS) 
+  //FIXME: I'm (MG) not sure if we should delete manually all the QWidgets we create
+  //       or exclusively the top level ones (the windows)
+  //       - Qt spectify that widgets with a parent are deleted by the parent.
+  //       - Out policy is that qt_view_widget_rep owns the QWidget (so it is responsible to delete it)
+  //       are these two requirements compatible ?
+  if (DEBUG_QT)
     cout << "qt_view_widget_rep::~qt_view_widget_rep()\n";
 }
 
 void
 qt_view_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_view_widget_rep::send " << slot_name (s) << LF;
   switch (s) {
   case SLOT_NAME:
-    {	
+    {   
       check_type<string> (val, "SLOT_NAME");
       string name = open_box<string> (val);
       view->window() -> setWindowTitle (to_qstring (name));
     }
     break;
+#if 0
+  // these messages are apriori relevant only to simple_widget_rep
+  // so they are handled there.
   case SLOT_INVALIDATE:
     {
       TYPE_CHECK (type_box (val) == type_helper<coord4>::id);
       coord4 p= open_box<coord4> (val);
       QRect rect = to_qrect(p);
-      if (DEBUG_EVENTS) cout << "Invalidating rect " << rect << LF;
+      if (DEBUG_QT) cout << "Invalidating rect " << rect << LF;
       view->update (rect);
     }
     break;
@@ -164,7 +176,7 @@ qt_view_widget_rep::send (slot s, blackbox val) {
     ASSERT (is_nil (val), "type mismatch");
     view->update(); // [view setNeedsDisplay:YES];
     break;
-    
+#endif
   case SLOT_MOUSE_GRAB:
     NOT_IMPLEMENTED;
     //send_mouse_grab (THIS, val);
@@ -179,9 +191,9 @@ qt_view_widget_rep::send (slot s, blackbox val) {
     //send_keyboard_focus (THIS, val);
     TYPE_CHECK (type_box (val) == type_helper<bool>::id);
     if (open_box<bool> (val)) the_keyboard_focus = this;
-      if (DEBUG_EVENTS) cout << "Ignored!\n";
+      if (DEBUG_QT) cout << "Ignored!\n";
     break;
-    			
+                        
   default:
     FAILED ("unhandled slot type");
   }
@@ -193,44 +205,47 @@ qt_view_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_view_widget_rep::query (slot s, int type_id) {
-  if ((DEBUG_EVENTS) && (s != SLOT_RENDERER))
+  if ((DEBUG_QT) && (s != SLOT_RENDERER))
     cout << "qt_view_widget_rep::query " << slot_name(s) << LF;
-  
+
   switch (s) {
   case SLOT_IDENTIFIER:
     TYPE_CHECK (type_id == type_helper<int>::id);
     // return close_box<int> ((int)view->window());
     // we need only to know if the widget is attached to some gui window
     return close_box<int> (view->window() ? 1 : 0);
-  case SLOT_RENDERER:
-    {
-      TYPE_CHECK (type_id == type_helper<renderer>::id);
-      renderer r = get_current_renderer();
-      //FIXME: sometimes the renderer is queried outside repaint events (see e.g. edit_interface_rep::idle_time)
-      if (!r) r = the_qt_renderer();
-      return close_box<renderer> (r);
-    }
-  case SLOT_POSITION:  
+    case SLOT_POSITION:
     {
       typedef pair<SI,SI> coord2;
       TYPE_CHECK (type_id == type_helper<coord2>::id);
       QPoint pt= view->pos();
-      if (DEBUG_EVENTS)
-	cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
+      if (DEBUG_QT)
+        cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
       return close_box<coord2> (from_qpoint (pt));
     }
-      
+
 #if 0
-  case SLOT_VISIBLE_PART:
+    // these messages are apriori relevant only to simple_widget_rep
+    // so they are handled there.
+    case SLOT_RENDERER:
+    {
+      TYPE_CHECK (type_id == type_helper<renderer>::id);
+      renderer r = get_current_renderer();
+      //FIXME: sometimes the renderer is queried outside repaint events (see e.g. edit_interface_rep::idle_time)
+      //       TeXmacs current policy is that we should return NULL only if the widget is not attached (in X11 sense)
+      if (!r) r = the_qt_renderer();
+      return close_box<renderer> (r);
+    }
+    case SLOT_VISIBLE_PART:
     {
       TYPE_CHECK (type_id == type_helper<coord4>::id);
       QRect rect = view->visibleRegion().boundingRect();
       coord4 c = from_qrect (rect);
-      if (DEBUG_EVENTS) cout << "visibleRegion " << rect << LF;
+      if (DEBUG_QT) cout << "visibleRegion " << rect << LF;
       return close_box<coord4> (c);
     }
 #endif
-      
+
   default:
     FAILED ("cannot handle slot type");
     return blackbox ();
@@ -245,7 +260,7 @@ qt_view_widget_rep::query (slot s, int type_id) {
 
 void
 qt_view_widget_rep::notify (slot s, blackbox new_val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_view_widget_rep::notify " << slot_name(s) << LF;
   qt_widget_rep::notify (s, new_val);
 }
@@ -256,20 +271,20 @@ qt_view_widget_rep::notify (slot s, blackbox new_val) {
 
 widget
 qt_view_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_view_widget_rep::read " << slot_name(s) << LF;
 
   switch (s) {
-    case SLOT_WINDOW: 
-      {    
-	check_type_void (index, "SLOT_WINDOW");
-	QWidget* qwin = view->window();
-	QVariant v= qwin->property ("texmacs_window_widget");
-	if (v.canConvert<void*> ()) 
-	  return (widget_rep*) (v.value<void*> ());
-	else FAILED ("QWidget property not set");
+    case SLOT_WINDOW:
+      {
+        check_type_void (index, "SLOT_WINDOW");
+        QWidget* qwin = view->window();
+        QVariant v= qwin->property ("texmacs_window_widget");
+        if (v.canConvert<void*> ())
+          return (widget_rep*) (v.value<void*> ());
+        else FAILED ("QWidget property not set");
       }
-      break; // not reached	
+      break; // not reached     
     default:
       FAILED ("cannot handle slot type");
       return widget();
@@ -279,7 +294,7 @@ qt_view_widget_rep::read (slot s, blackbox index) {
 void
 qt_view_widget_rep::write (slot s, blackbox index, widget w) {
   (void) index; (void) w;
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_view_widget_rep::write " << slot_name (s) << LF;
   switch (s) {
   default:
@@ -295,12 +310,12 @@ qt_view_widget_rep::plain_window_widget (string s) {
   //return this;
   widget wid= tm_new<qt_window_widget_rep> (view);
   //FIXME: is this the right thing to do?
-  return wid; 
+  return wid;
 }
 
 
-qt_tm_widget_rep::qt_tm_widget_rep(int mask):
-  qt_view_widget_rep (new QMainWindow ()), helper (this)
+qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit):
+  qt_view_widget_rep (new QTMWindow (this)), helper (this), quit(_quit)
 {
   // decode mask
   visibility[0] = (mask & 1)  == 1;  // header
@@ -308,12 +323,17 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask):
   visibility[2] = (mask & 4)  == 4;  // context
   visibility[3] = (mask & 8)  == 8;  // user
   visibility[4] = (mask & 16) == 16; // footer
-  
-  
+
+
   QMainWindow* mw= tm_mainwindow ();
- 
-  QScrollArea* sa= new QScrollArea (mw);
+  mw->setStyle (qtmstyle ());
+  mw->menuBar()->setStyle (qtmstyle ());
+
+  QScrollArea* sa= new QTMScrollArea (this);
+  sa->setParent (mw);
   sa->setBackgroundRole (QPalette::Dark);
+  sa->setAlignment (Qt::AlignCenter);
+
   mw->setCentralWidget (sa);
 
   QStatusBar* bar= new QStatusBar(mw);
@@ -326,29 +346,29 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask):
   bar->setStyle (qtmstyle ());
   mw->setStatusBar (bar);
 
-  mainToolBar= new QToolBar ("main toolbar", mw);
-  contextToolBar= new QToolBar ("context toolbar", mw);
-  userToolBar= new QToolBar ("user toolbar", mw);
+  mainToolBar= mw->addToolBar ("main toolbar");
+  mw->addToolBarBreak ();
+  contextToolBar= mw->addToolBar ("context toolbar");
+  mw->addToolBarBreak ();
+  userToolBar= mw->addToolBar ("user toolbar");
+  mw->addToolBarBreak ();
+
   mainToolBar->setStyle (qtmstyle ());
   contextToolBar->setStyle (qtmstyle ());
   userToolBar->setStyle (qtmstyle ());
-  mw->addToolBar (mainToolBar);
-  mw->addToolBarBreak ();
-  mw->addToolBar (contextToolBar);
-  mw->addToolBarBreak ();
-  mw->addToolBar (userToolBar);
-  mw->addToolBarBreak ();
 
   updateVisibility();
-  
+
   mw->setIconSize (QSize (17, 17));
 
   mw->setFocusPolicy (Qt::NoFocus);
   sa->setFocusPolicy (Qt::NoFocus);
+
+
 }
 
 qt_tm_widget_rep::~qt_tm_widget_rep () {
-  if (DEBUG_EVENTS) 
+  if (DEBUG_QT)
     cout << "qt_tm_widget_rep::~qt_tm_widget_rep\n";
 }
 
@@ -366,7 +386,7 @@ void qt_tm_widget_rep::updateVisibility()
 
 void
 qt_tm_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_tm_widget_rep::send " << slot_name (s) << LF;
 
   switch (s) {
@@ -378,7 +398,9 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       QSize sz= to_qrect (p).size ();
       QSize ws= tm_scrollarea () -> size ();
       sz.setHeight (max (sz.height (), ws.height () - 4));
-      tm_scrollarea () -> setAlignment (Qt::AlignCenter);
+      //FIXME: the above adjustment is not very nice and useful only in papyrus mode.
+      //       When setting the size we should ask the GUI of some preferred max size
+      //       and set that without post-processing.
       tm_canvas () -> setFixedSize (sz);
     }
     break;
@@ -439,7 +461,7 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       rightLabel->update ();
     }
     break;
-			
+
   case SLOT_SCROLL_POSITION:
     {
       TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
@@ -448,22 +470,22 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       // convert from main widget to canvas coordinates
       // QPoint pt2= tm_mainwindow()->mapToGlobal (pt);
       // pt= tm_scrollarea()->widget()->mapFromGlobal (pt2);
-      if (DEBUG_EVENTS)
-	cout << "Position (" << pt.x() << "," << pt.y() << ")\n ";
+      if (DEBUG_QT)
+        cout << "Position (" << pt.x() << "," << pt.y() << ")\n ";
 #if 0
       cout << "scrollarea ("
-	   << tm_scrollarea()->x() << ","
-	   << tm_scrollarea()->y() << "," 
-	   << tm_scrollarea()->width() << ","
-	   << tm_scrollarea()->height() << ")\n";
+           << tm_scrollarea()->x() << ","
+           << tm_scrollarea()->y() << ","
+           << tm_scrollarea()->width() << ","
+           << tm_scrollarea()->height() << ")\n";
       cout << "widget     ("
-	   << tm_scrollarea()->widget()->x() << ","
-	   << tm_scrollarea()->widget()->y() << "," 
-	   << tm_scrollarea()->widget()->width() << ","
-	   << tm_scrollarea()->widget()->height() << ")\n";		
+           << tm_scrollarea()->widget()->x() << ","
+           << tm_scrollarea()->widget()->y() << ","
+           << tm_scrollarea()->widget()->width() << ","
+           << tm_scrollarea()->widget()->height() << ")\n";
       cout << "GOING TO ("
-	   << pt.x()+tm_scrollarea()->width()/2 << ","
-	   << pt.y()+tm_scrollarea()->height()/2 << ")\n";
+           << pt.x()+tm_scrollarea()->width()/2 << ","
+           << pt.y()+tm_scrollarea()->height()/2 << ")\n";
 #endif
       // It is still not very clear to me because this shift of half h/w size works...
       int sx= pt.x () + tm_scrollarea () -> width  () / 2;
@@ -474,12 +496,12 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       tm_scrollarea () -> update();
     }
     break;
-      
+
   case SLOT_SCROLLBARS_VISIBILITY:
     // ignore this: qt handles scrollbars independently
-    //			send_int (THIS, "scrollbars", val);
+    //                send_int (THIS, "scrollbars", val);
     break;
-      
+
   case SLOT_INTERACTIVE_MODE:
     {
       TYPE_CHECK (type_box (val) == type_helper<bool>::id);
@@ -494,11 +516,11 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
     TYPE_CHECK (type_box (val) == type_helper<int>::id);
     if (QTMWidget* tmw= qobject_cast<QTMWidget*> (tm_canvas())) {
       int new_sf = open_box<int> (val);
-      if (DEBUG_EVENTS) cout << "New shrinking factor :" << new_sf << LF;
+      if (DEBUG_QT) cout << "New shrinking factor :" << new_sf << LF;
       tmw->tm_widget()->handle_set_shrinking_factor (new_sf);
     }
     break;
-    
+
   default:
     qt_view_widget_rep::send (s, val);
   }
@@ -509,10 +531,9 @@ QTMInteractiveInputHelper::doit () {
   wid->do_interactive_prompt();
 }
 
-
 blackbox
 qt_tm_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_tm_widget_rep::query " << slot_name (s) << LF;
 
   switch (s) {
@@ -520,8 +541,8 @@ qt_tm_widget_rep::query (slot s, int type_id) {
     {
       TYPE_CHECK (type_id == type_helper<coord2>::id);
       QPoint pt= tm_canvas()->pos();
-      if (DEBUG_EVENTS)
-	cout << "Position (" << pt.x() << "," << pt.y() << ")\n"; 
+      if (DEBUG_QT)
+        cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
       return close_box<coord2> (from_qpoint (pt));
     }
 
@@ -530,7 +551,7 @@ qt_tm_widget_rep::query (slot s, int type_id) {
       TYPE_CHECK (type_id == type_helper<coord4>::id);
       QRect rect= tm_canvas()->geometry();
       coord4 c= from_qrect (rect);
-      if (DEBUG_EVENTS) cout << "Canvas geometry " << rect << LF;
+      if (DEBUG_QT) cout << "Canvas geometry " << rect << LF;
       return close_box<coord4> (c);
     }
 
@@ -539,10 +560,10 @@ qt_tm_widget_rep::query (slot s, int type_id) {
       TYPE_CHECK (type_id == type_helper<coord4>::id);
       QRect rect= tm_canvas()->visibleRegion().boundingRect();
       coord4 c= from_qrect (rect);
-      if (DEBUG_EVENTS) cout << "Visible Region " << rect << LF;
+      if (DEBUG_QT) cout << "Visible Region " << rect << LF;
       return close_box<coord4> (c);
     }
-			
+                        
   case SLOT_USER_ICONS_VISIBILITY:
     TYPE_CHECK (type_id == type_helper<bool>::id);
     return close_box<bool> (visibility[3]);
@@ -550,11 +571,11 @@ qt_tm_widget_rep::query (slot s, int type_id) {
   case SLOT_CONTEXT_ICONS_VISIBILITY:
     TYPE_CHECK (type_id == type_helper<bool>::id);
     return close_box<bool> (visibility[2]);
-      
+
   case SLOT_MAIN_ICONS_VISIBILITY:
     TYPE_CHECK (type_id == type_helper<bool>::id);
     return close_box<bool> (visibility[1]);
-      
+
   case SLOT_HEADER_VISIBILITY:
     TYPE_CHECK (type_id == type_helper<bool>::id);
     return close_box<bool> (visibility[0]);
@@ -568,7 +589,7 @@ qt_tm_widget_rep::query (slot s, int type_id) {
     return close_box<string>
       (((qt_input_text_widget_rep*) int_input.rep) -> text);
     // return close_box<string> ("FIXME");
- 
+
   case SLOT_INTERACTIVE_MODE:
     TYPE_CHECK (type_id == type_helper<bool>::id);
     return close_box<bool> (false); // FIXME: who needs this info?
@@ -580,34 +601,24 @@ qt_tm_widget_rep::query (slot s, int type_id) {
 
 widget
 qt_tm_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_EVENTS) cout << "[qt_tm_widget_rep] ";
+  if (DEBUG_QT) cout << "[qt_tm_widget_rep] ";
   return qt_view_widget_rep::read (s, index);
 }
 
 void
 replaceActions (QWidget* dest, QWidget* src) {
+  //NOTE: the parent hierachy of the actions is not modified while installing
+  //      the menu in the GUI (see qt_menu.cpp for this memory management policy)
   QList<QAction *> list = dest->actions();
   while (!list.isEmpty()) {
     QAction* a= list.takeFirst();
     dest->removeAction (a);
-    delete a;
-//    a->deleteLater();
   }
-  // cout << "replaceActions n:" << src->actions().count() << LF;
   list = src->actions();
   while (!list.isEmpty()) {
     QAction* a= list.takeFirst();
     dest->addAction (a);
-    a->setParent (dest);
   }
-
-  // dest->addActions(src->actions());
-#if 0
-  for(int i=0; i<list.count(); i++)
-  {
-    list[i]->setMenuRole (QAction::ApplicationSpecificRole);
-  }
-#endif
 }
 
 extern void
@@ -623,16 +634,16 @@ replaceButtons(QToolBar* dest, QWidget* src) {
 
 void
 qt_tm_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_tm_widget_rep::write " << slot_name (s) << LF;
 
   switch (s) {
-  case SLOT_CANVAS: 
+  case SLOT_CANVAS:
     {
       check_type_void (index, "SLOT_CANVAS");
       QWidget* qw= ((qt_view_widget_rep*) w.rep)->view;
-      QWidget* old_canvas= tm_scrollarea()->takeWidget(); 
-      tm_scrollarea()->setWidget (qw);			
+      QWidget* old_canvas= tm_scrollarea()->takeWidget();
+      tm_scrollarea()->setWidget (qw);                  
       (void) old_canvas;
       // old_canvas will be deleted when the corresponding qt_view_widget_rep is destroyed
       qw->setFocusPolicy (Qt::StrongFocus);
@@ -643,51 +654,52 @@ qt_tm_widget_rep::write (slot s, blackbox index, widget w) {
   case SLOT_MAIN_MENU:
     check_type_void (index, "SLOT_MAIN_MENU");
     {
+      main_menu_widget = w;
       QMenu* m= to_qmenu (w);
-      QMenuBar* b= new QMenuBar ();
-      replaceActions (b, m);
-      tm_mainwindow()->setMenuBar (b);
-      delete m;
+      if (m) {
+        replaceActions (tm_mainwindow()->menuBar (), m);
+      }
     }
     break;
-  
+
   case SLOT_MAIN_ICONS:
     check_type_void (index, "SLOT_MAIN_ICONS");
     {
+      //cout << "widget :" << (void*)w.rep << LF;
+      main_icons_widget = w;
       QMenu* m= to_qmenu (w);
       replaceButtons (mainToolBar, m);
-      delete m;
     }
     break;
-  
+
   case SLOT_CONTEXT_ICONS:
     check_type_void (index, "SLOT_CONTEXT_ICONS");
-    {	
+    {   
+      context_icons_widget = w;
       QMenu* m= to_qmenu (w);
       replaceButtons (contextToolBar, m);
-      delete m;
     }
     break;
-  
+
   case SLOT_USER_ICONS:
     check_type_void (index, "SLOT_USER_ICONS");
-    {	
+    {   
+      user_icons_widget = w;
       QMenu* m= to_qmenu (w);
       replaceButtons (userToolBar, m);
-      delete m;
     }
     break;
 
   case SLOT_INTERACTIVE_PROMPT:
     check_type_void (index, "SLOT_INTERACTIVE_PROMPT");
-    int_prompt= concrete (w); 
+    int_prompt= concrete (w);
     break;
-  
+
   case SLOT_INTERACTIVE_INPUT:
     check_type_void (index, "SLOT_INTERACTIVE_INPUT");
     int_input= concrete (w);
     break;
-  
+
   default:
     qt_view_widget_rep::write (s, index, w);
   }
@@ -706,14 +718,18 @@ qt_window_widget_rep::qt_window_widget_rep (QWidget* _wid):
   widget_rep(), wid(_wid)
 {
   wid->setProperty ("texmacs_window_widget",
-		    QVariant::fromValue ((void*) this));
+                    QVariant::fromValue ((void*) this));
+  nr_windows++;
 }
 
-qt_window_widget_rep::~qt_window_widget_rep () {}
+qt_window_widget_rep::~qt_window_widget_rep ()
+{
+  nr_windows--;
+}
 
 void
 qt_window_widget_rep::send (slot s, blackbox val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_window_widget_rep::send " << slot_name (s) << LF;
 
   switch (s) {
@@ -722,8 +738,8 @@ qt_window_widget_rep::send (slot s, blackbox val) {
       TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
       coord2 p= open_box<coord2> (val);
       if (wid) {
-	      QSize size= to_qsize (p);
-	      wid->resize (size);
+              QSize size= to_qsize (p);
+              wid->resize (size);
       }
     }
     break;
@@ -732,29 +748,29 @@ qt_window_widget_rep::send (slot s, blackbox val) {
     {
       TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
       coord2 p= open_box<coord2> (val);
-      if (wid) { 
-	      QPoint pt = to_qpoint (p); 
-	      pt.ry() += 40;
+      if (wid) {
+              QPoint pt = to_qpoint (p);
+              pt.ry() += 40;
         // to avoid window under menu bar on MAC when moving at (0,0)
-	      if (DEBUG_EVENTS) cout << "Moving to (" << pt.x() << "," << pt.y() << ")" << LF; 
+              if (DEBUG_QT) cout << "Moving to (" << pt.x() << "," << pt.y() << ")" << LF;
         wid->move (pt);
       }
     }
     break;
-      
+
   case SLOT_VISIBILITY:
     {
       check_type<bool> (val, "SLOT_VISIBILITY");
       bool flag = open_box<bool> (val);
       if (wid) {
-	      if (flag) wid->show();
-	      else wid->hide();
+              if (flag) wid->show();
+              else wid->hide();
       }
     }
     break;
 
   case SLOT_NAME:
-    {	
+    {   
       check_type<string> (val, "SLOT_NAME");
       string name = open_box<string> (val);
       if (wid) wid->setWindowTitle (to_qstring (name));
@@ -774,7 +790,7 @@ qt_window_widget_rep::send (slot s, blackbox val) {
     //win->set_full_screen (open_box<bool> (val));
     }
     break;
-      
+
   case SLOT_UPDATE:
     NOT_IMPLEMENTED ;
     //send_update (THIS, val);
@@ -787,7 +803,7 @@ qt_window_widget_rep::send (slot s, blackbox val) {
 
 blackbox
 qt_window_widget_rep::query (slot s, int type_id) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_window_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
   case SLOT_IDENTIFIER:
@@ -795,13 +811,13 @@ qt_window_widget_rep::query (slot s, int type_id) {
     // we need only to know if the widget is attached to some gui window
     return close_box<int> (wid? 1: 0);
     // return close_box<int> ((int)wid);
-  case SLOT_POSITION:  
+  case SLOT_POSITION:
     {
       typedef pair<SI,SI> coord2;
       TYPE_CHECK (type_id == type_helper<coord2>::id);
       QPoint pt= wid->pos();
-      if (DEBUG_EVENTS)
-	cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
+      if (DEBUG_QT)
+        cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
       return close_box<coord2> (from_qpoint (pt));
     }
   case SLOT_SIZE:
@@ -823,15 +839,15 @@ qt_window_widget_rep::query (slot s, int type_id) {
 
 void
 qt_window_widget_rep::notify (slot s, blackbox new_val) {
-  if (DEBUG_EVENTS)
+  if (DEBUG_QT)
     cout << "qt_window_widget_rep::notify " << slot_name(s) << LF;
   widget_rep::notify (s, new_val);
 }
 
 widget
 qt_window_widget_rep::read (slot s, blackbox index) {
-  (void) index; 
-  if (DEBUG_EVENTS)
+  (void) index;
+  if (DEBUG_QT)
     cout << "qt_window_widget_rep::read " << slot_name(s) << LF;
   switch (s) {
   default:
@@ -843,7 +859,7 @@ qt_window_widget_rep::read (slot s, blackbox index) {
 void
 qt_window_widget_rep::write (slot s, blackbox index, widget w) {
   (void) w; (void) index;
-  if (DEBUG_EVENTS)    
+  if (DEBUG_QT)
     cout << "qt_window_widget_rep::write " << slot_name(s) << LF;
 
   switch (s) {
@@ -857,8 +873,8 @@ qt_window_widget_rep::write (slot s, blackbox index, widget w) {
 ******************************************************************************/
 
 simple_widget_rep::simple_widget_rep ():
-  qt_view_widget_rep (new QTMWidget (this)) 
-{ 
+  qt_view_widget_rep (new QTMWidget (this))
+{
   // view->setProperty ("texmacs_widget", QVariant::fromValue ((void*) this));
 }
 
@@ -869,12 +885,12 @@ simple_widget_rep::simple_widget_rep ():
 
 void
 simple_widget_rep::handle_get_size_hint (SI& w, SI& h) {
-  gui_root_extents (w, h);  
+  gui_root_extents (w, h);
 }
 
 void
 simple_widget_rep::handle_notify_resize (SI w, SI h) {
-  (void) w; (void) h; 
+  (void) w; (void) h;
 }
 
 void
@@ -909,22 +925,53 @@ simple_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2) {
 
 void
 simple_widget_rep::send (slot s, blackbox val) {
-  // if (DEBUG_EVENTS) cout << "qt_simple_widget_rep::send " << slot_name(s) << LF;
-  if (DEBUG_EVENTS) cout << "[qt_simple_widget_rep] ";
-  qt_view_widget_rep::send (s, val);
+  // if (DEBUG_QT) cout << "qt_simple_widget_rep::send " << slot_name(s) << LF;
+  if (DEBUG_QT) cout << "[qt_simple_widget_rep] ";
+  switch (s) {
+    case SLOT_INVALIDATE:
+    {
+      TYPE_CHECK (type_box (val) == type_helper<coord4>::id);
+      coord4 p= open_box<coord4> (val);
+      QRect rect = to_qrect(p);
+      if (DEBUG_QT) cout << "Invalidating rect " << rect << LF;
+      view->update (rect);
+    }
+      break;
+    case SLOT_INVALIDATE_ALL:
+      ASSERT (is_nil (val), "type mismatch");
+      view->update(); // [view setNeedsDisplay:YES];
+      break;
+      
+    default:
+      qt_view_widget_rep::send (s, val);
+  }
+  
 }
 
 
 blackbox
 simple_widget_rep::query (slot s, int type_id) {
-  if ((DEBUG_EVENTS) && (s != SLOT_RENDERER))
+  if ((DEBUG_QT) && (s != SLOT_RENDERER))
     cout << "[qt_simple_widget_rep] ";
-  return qt_view_widget_rep::query (s, type_id);
+  switch (s) {
+    case SLOT_RENDERER:
+    {
+      TYPE_CHECK (type_id == type_helper<renderer>::id);
+      renderer r = get_current_renderer();
+      //FIXME: sometimes the renderer is queried outside repaint events (see e.g. edit_interface_rep::idle_time)
+      //       TeXmacs current policy is that we should return NULL only if the widget is not attached (in X11 sense)
+      if (!r) r = the_qt_renderer();
+      return close_box<renderer> (r);
+    }
+    default:
+      return qt_view_widget_rep::query (s, type_id);
+  }
+  
 }
 
 void
 simple_widget_rep::notify (slot s, blackbox new_val) {
-  if (DEBUG_EVENTS) cout << "[qt_simple_widget_rep] ";
+  if (DEBUG_QT) cout << "[qt_simple_widget_rep] ";
   qt_view_widget_rep::notify (s, new_val);
 }
 
@@ -934,13 +981,13 @@ simple_widget_rep::notify (slot s, blackbox new_val) {
 
 widget
 simple_widget_rep::read (slot s, blackbox index) {
-  if (DEBUG_EVENTS) cout << "[qt_simple_widget_rep] ";
+  if (DEBUG_QT) cout << "[qt_simple_widget_rep] ";
   return qt_view_widget_rep::read (s, index);
 }
 
 void
 simple_widget_rep::write (slot s, blackbox index, widget w) {
-  if (DEBUG_EVENTS) cout << "[qt_simple_widget_rep] ";
+  if (DEBUG_QT) cout << "[qt_simple_widget_rep] ";
   qt_view_widget_rep::write (s, index, w);
 }
 
@@ -960,11 +1007,16 @@ popup_window_widget (widget w, string s) {
   return concrete(w)->popup_window_widget (s);
 }
 
+
 void
 destroy_window_widget (widget w) {
   // FIXME: Handle correcly
   // destroys a window as created by the above routines
   (void) w;
+
+  // In the QT implementation explicitly destroying window widgets should not be necessary
+  // since the widget itself destroy the Qt widget as soon as its destructor is called.
+  // No memory leak should be caused by this trivial implementation.
 }
 
 /******************************************************************************
@@ -978,8 +1030,8 @@ texmacs_widget (int mask, command quit) {
   // the mask variable indicates whether the menu, icon bars, status bar, etc.
   // are visible or not
   (void) mask; (void) quit; // FIXME: handle correctly mask and quit
-  widget w= tm_new<qt_tm_widget_rep> (mask);
-  return w; 
+  widget w= tm_new<qt_tm_widget_rep> (mask, quit);
+  return w;
 }
 
 widget
@@ -1013,9 +1065,9 @@ glue_widget (bool hx, bool vx, SI w, SI h) {
 }
 
 widget
-wait_widget (SI width, SI height, string message) { 
+wait_widget (SI width, SI height, string message) {
   // a widget of a specified width and height, displaying a wait message
   // this widget is only needed when using the X11 plugin
   (void) width; (void) height; (void) message;
-  return widget(); 
+  return widget();
 }

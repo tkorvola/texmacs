@@ -42,6 +42,7 @@
 class tm_buffer_rep;
 typedef tm_buffer_rep* tm_buffer;
 class server_rep;
+class modification;
 
 class editor_rep: public simple_widget_rep {
 public:
@@ -56,6 +57,7 @@ protected:
   path        tp;   // path of cursor in tree
 #ifdef EXPERIMENTAL
   environment ste;  // environment for style rewriting
+  tree        cct;  // clean copy of the document tree
   memorizer   mem;  // style converted document tree
 #endif
 
@@ -137,6 +139,7 @@ public:
   virtual bool in_search_mode () = 0;
   virtual bool in_replace_mode () = 0;
   virtual bool in_spell_mode () = 0;
+  virtual void interrupt_shortcut () = 0;
   virtual bool kbd_get_command (string cmd_s, string& help, command& cmd) = 0;
   virtual void key_press (string key) = 0;
   virtual void emulate_keyboard (string keys, string action= "") = 0;
@@ -263,13 +266,25 @@ public:
   virtual void notify_insert_node (path p, tree t) = 0;
   virtual void notify_remove_node (path p) = 0;
   virtual void post_notify (path p) = 0;
-  virtual void mark_undo_blocks () = 0;
-  virtual void remove_undo_mark () = 0;
+  virtual void clear_undo_history () = 0;
+  virtual double this_author () = 0;
+  virtual void start_editing () = 0;
+  virtual void end_editing () = 0;
+  virtual void start_slave (double a) = 0;
+  virtual void mark_start (double a) = 0;
+  virtual bool mark_cancel (double a) = 0;
+  virtual void mark_end (double a) = 0;
   virtual void add_undo_mark () = 0;
+  virtual void remove_undo_mark () = 0;
+  virtual int  undo_possibilities () = 0;
   virtual void unredoable_undo () = 0;
-  virtual void forget_undo () = 0;
-  virtual void undo () = 0;
-  virtual void redo () = 0;
+  virtual void undo (int i=0) = 0;
+  virtual int  redo_possibilities () = 0;
+  virtual void redo (int i=0) = 0;
+  virtual void require_save () = 0;
+  virtual void notify_save (bool real_save= true) = 0;
+  virtual bool need_save (bool real_save= true) = 0;
+  virtual void show_history () = 0;
   virtual observer position_new (path p) = 0;
   virtual void position_delete (observer o) = 0;
   virtual void position_set (observer o, path p) = 0;
@@ -485,6 +500,8 @@ public:
   friend class tm_data_rep;
   friend class tm_server_rep;
   friend class server_command_rep;
+  friend void  edit_announce (editor_rep* ed, modification mod);
+  friend void  edit_done (editor_rep* ed, modification mod);
 };
 
 class editor {

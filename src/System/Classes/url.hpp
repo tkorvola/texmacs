@@ -60,11 +60,7 @@ url url_standard (string dir, string name);
 inline url url_none () { return as_url (tuple ("none")); }
 inline url url_here () { return as_url (tree (".")); }
 inline url url_parent () { return as_url (tree ("..")); }
-#ifdef __MINGW32__
-inline url url_pwd () { return url_system ("$TEXMACS_PWD"); }
-#else
 inline url url_pwd () { return url_system ("$PWD"); }
-#endif
 
 url url_root (string protocol);       // root url
 url url_ramdisc (string contents);    // ramdisc with contents contents
@@ -82,7 +78,7 @@ inline url url_parent (url u) { return u * url_parent (); }
 * predicates
 ******************************************************************************/
 
-inline bool is_none (url u) { return u->t == tuple ("none"); }
+inline bool is_none (url u) { return is_tuple (u->t, "none", 0); }
 inline bool is_here (url u) { return u->t == "."; }
 inline bool is_parent (url u) { return u->t == ".."; }
 inline bool is_atomic (url u) { return is_atomic (u->t); }
