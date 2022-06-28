@@ -10,28 +10,133 @@
 ******************************************************************************/
 
 #include "QTMWindow.hpp"
+#include "window.hpp"
+#include "qt_utilities.hpp"
 
 #include <QCloseEvent>
 
 void QTMPlainWindow::closeEvent (QCloseEvent* event)
 {
   if (DEBUG_QT) cout << "Close QTMPlainWindow" << LF;
-
-  if (tmwid->ref_count != 0) {
-    tmwid->send (SLOT_DESTROY, NULL);
-      // Tell QT not to close the window, qt_window_widget_rep will.
-    event->ignore ();
-  }
+  // Tell QT not to close the window, qt_window_widget_rep will if need be.
+  event->ignore ();
   emit closed();
+}
+
+void QTMPlainWindow::moveEvent (QMoveEvent* event)
+{
+  string name= from_qstring (windowTitle ());
+    // FIXME: rather use a slot for this
+  int x= event->pos().x();
+  int y= event->pos().y();
+  if (DEBUG_QT)
+    cout << "Move QTMPlainWindow " << name << ": " << x << ", " << y << LF;
+  notify_window_move (name, x*PIXEL, -y*PIXEL);
+  QWidget::moveEvent (event);
+}
+
+void QTMPlainWindow::resizeEvent (QResizeEvent* event)
+{
+  string name= from_qstring (windowTitle ());
+    // FIXME: rather use a slot for this
+  int w= event->size().width();
+  int h= event->size().height();
+  if (DEBUG_QT)
+    cout << "Resize QTMPlainWindow " << name << ": " << w << ", " << h << LF;
+  notify_window_resize (name, w*PIXEL, h*PIXEL);
+  QWidget::resizeEvent (event);
 }
 
 void QTMWindow::closeEvent (QCloseEvent* event)
 {
-  if (DEBUG_QT) cout << "Close QTMWindow" << LF;
-	
- if (tmwid->ref_count != 0) {
-    tmwid->send (SLOT_DESTROY, NULL);
-    event->ignore ();
+  widget tmwid = qt_window_widget_rep::widget_from_qwidget(this);
+  string name= ( !is_nil(tmwid) ? concrete(tmwid)->get_nickname () : "QTMWindow");
+  if (DEBUG_QT) cout << "Close QTMWindow " << name << LF;
+  event->ignore ();
+  notify_window_destroy (name);
+  emit closed();
+}
+
+void QTMWindow::moveEvent (QMoveEvent * event)
+{
+  widget tmwid = qt_window_widget_rep::widget_from_qwidget(this);
+  string name= ( !is_nil(tmwid) ? concrete(tmwid)->get_nickname () : "QTMWindow");
+  QPoint p = event->pos();
+  // FIXME: rather use a slot for this
+  if (DEBUG_QT)
+    cout << "Move QTMWindow " << name << ": " << p.x() << ", " << p.y() << LF;
+  coord2 pt = from_qpoint(p);
+  notify_window_move (name, pt.x1, pt.x2);
+  QMainWindow::moveEvent (event);
+}
+
+void QTMWindow::resizeEvent (QResizeEvent * event)
+{
+  widget tmwid = qt_window_widget_rep::widget_from_qwidget(this);
+  string name= ( !is_nil(tmwid) ? concrete(tmwid)->get_nickname () : "QTMWindow");
+  // FIXME: rather use a slot for this
+  QSize s = event->size();
+  if (DEBUG_QT)
+      cout << "Resize QTMWindow " << name << ": " << s.width() << ", " << s.height() << LF;
+  coord2 sz = from_qsize(s);
+  notify_window_resize (name, sz.x1, sz.x2);
+  QMainWindow::resizeEvent (event);
+}
+
+  ////////////////////
+
+
+QTMPopupWidget::QTMPopupWidget(QWidget* contents) {
+  
+  QHBoxLayout* l = new QHBoxLayout();
+  l->addWidget(contents);
+  l->setContentsMargins(0,0,0,0);
+  l->setEnabled(false);   // Tell the layout not to adjust itself (!)
+  setLayout(l);
+
+  resize(contents->size());
+  setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+  setWindowFlags(Qt::Popup);
+  setAttribute(Qt::WA_NoSystemBackground);
+  setMouseTracking(true);            // Receive mouse events
+  setFocusPolicy(Qt::StrongFocus);   // Receive key events
+    //setWindowOpacity(0.9);
+
+    //cout << "QTMPopupWidget created with size: " << size().width() 
+    // << " x " << size().height() << LF;
+}
+
+
+/*
+ If our contents QWidget is of type QTMWidget it will capture mouse events
+ and we won't get called until the cursor exits the contents, so the check 
+ inside is unnecessary unless the contents are of another kind.
+ 
+ NOTE that this is intended for popups which appear under the cursor!
+ */
+void
+QTMPopupWidget::mouseMoveEvent(QMouseEvent* event) {
+  
+  /* It'd be nice to have something like this...
+  if (! drawArea().contains(event->globalPos())) {
+    hide();
+    emit closed();
+  } else {
+    move(event->globalPos());
   }
+   */
+
+  if (! this->rect().contains(QCursor::pos())) {
+    hide();
+    emit closed();
+  }
+
+  event->ignore();
+}
+
+void
+QTMPopupWidget::keyPressEvent(QKeyEvent* event) {
+  (void) event;
+  hide();
   emit closed();
 }

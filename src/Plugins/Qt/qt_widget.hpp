@@ -19,12 +19,27 @@ class QWidget;
 class QLayoutItem;
 class QAction;
 class QMenu;
+class qt_widget;
 
 /*! The base class of all TeXmacs widgets in the QT interface.
 
  Every TeXmacs Widget is an entity which can be manipulated from within scheme.
  The interface to this is provided by widget_rep, which we extend. The methods
  here declared must be implemented by the QT wrappers.
+ 
+ We must distinguish between three stages of widget creation:
+ 
+  1) Scheme widgets: these are scheme trees describing the widgets. These trees
+     are the result of several macro expansions on the code given by the user in
+     scheme (see under progs/kernel/gui) and are wholly handled by the TeXmacs
+     core. The Qt side plays no role here.
+  2) Parsed widgets: the C++ interpretation of the scheme widget. Merely a
+     collection of qt_widget instances, without any (visible) QWidgets
+     instantiated.
+  3) Compiled widgets: The Qt rendering of the parsed widgets. The outermost
+     widget receives a message to display which possibly translates to the
+     instantiation of a QWidget using as_qwidget(). This call will in turn
+     call this method for children widgets and so on down the chain.
 
  Additionally, we provide several methods to cope with the fact that TeXmacs
  expects widgets to behave in three different ways: as embedded widgets,
@@ -45,15 +60,17 @@ class QMenu;
  * as_qwidget() returns a regular QWidget, for example to be embedded in a
    standalone window.
  
- Most of the UI items are implemented by qt_ui_element_rep, with some
- exceptions. Creation from the TeXmacs side is done using the global (yuk!)
- functions declared in Graphics/Gui/widget.hpp.
+ In all four cases a new instance of the QObject is created and ownership is
+ transferred to the caller. One reason why the underlying QWidget is NOT owned
+ by the qt_widget is that several qt_widgets may have the same underlying 
+ QWidget. The only exceptional qt_widgets are those whose compiled widgets are
+ windows to whom we leave the responsibility of deletion. They are the outmost
+ widget, typically a QTMPlainWindow or a QTMWindow, who should be the parent of
+ all the related QWidgets.
  
- The underlying QWidget is NOT owned by the qt_widget, because several
- qt_widgets may have the same underlying QWidget, so we cannot delete it here.
- We leave the responsibility of that to the outmost widget, which will usually
- be a qt_window_widget and whose QWidget, typically a QTMPlainWindow or a
- QTMWindow, should be the parent of all the related QWidgets.
+ Most of the UI items are implemented by qt_ui_element_rep, with some
+ exceptions. Creation from the TeXmacs side is done using the global functions
+ declared in Graphics/Gui/widget.hpp.
  */
 class qt_widget_rep : public widget_rep {
 public:
@@ -68,21 +85,23 @@ public:
    */
   enum types {
     none = 0,
-    input_widget,       file_chooser,      window_widget,   view_widget,
-    horizontal_menu,    vertical_menu,     horizontal_list, vertical_list,
-    tile_menu,          minibar_menu,      menu_separator,  menu_group, 
-    pulldown_button,    pullright_button,  menu_button,     balloon_widget,
-    text_widget,        xpm_widget,        toggle_widget,   enum_widget,
-    choice_widget,      scrollable_widget, hsplit_widget,   vsplit_widget,
-    aligned_widget,     tabs_widget,       wrapped_widget,  refresh_widget,
-    glue_widget,        resize_widget,     texmacs_widget,  simple_widget,
-    embedded_tm_widget, popup_widget
+    input_widget,    file_chooser,       window_widget,    view_widget,
+    horizontal_menu, vertical_menu,      horizontal_list,  vertical_list,
+    tile_menu,       minibar_menu,       menu_separator,   menu_group, 
+    pulldown_button, pullright_button,   menu_button,      balloon_widget,
+    text_widget,     xpm_widget,         toggle_widget,    enum_widget,
+    choice_widget,   scrollable_widget,  hsplit_widget,    vsplit_widget,
+    aligned_widget,  tabs_widget,        icon_tabs_widget, wrapped_widget,
+    refresh_widget,  glue_widget,        resize_widget,    texmacs_widget,
+    simple_widget,   embedded_tm_widget, popup_widget,     field_widget,
+    filtered_choice_widget
   } ;
   
   types type;
   
   qt_widget_rep(types _type=none, QWidget* _qwid=0);
   virtual ~qt_widget_rep ();
+  virtual inline string get_nickname () { return "popup"; }
   
   virtual widget plain_window_widget (string title, command quit);
   virtual widget make_popup_widget ();
@@ -101,23 +120,47 @@ public:
   string type_as_string() { 
     static const char* qt_widget_type_strings[] = {
       "none",
-      "input_widget",    "file_chooser",      "window_widget",   "view_widget",
-      "horizontal_menu", "vertical_menu",     "horizontal_list", "vertical_list",
-      "tile_menu",       "minibar_menu",      "menu_separator",  "menu_group", 
-      "pulldown_button", "pullright_button",  "menu_button",     "balloon_widget",
-      "text_widget",     "xpm_widget",        "toggle_widget",   "enum_widget",
-      "choice_widget",   "scrollable_widget", "hsplit_widget",   "vsplit_widget", 
-      "aligned_widget",  "tabs_widget",       "wrapped_widget",  "refresh_widget",
-      "glue_widget",     "resize_widget",     "texmacs_widget",  "simple_widget",
-      "embedded_tm_widget", "popup_widget"
+      "input_widget",       "file_chooser",     "window_widget",
+      "view_widget",        "horizontal_menu",  "vertical_menu",
+      "horizontal_list",    "vertical_list",    "tile_menu",
+      "minibar_menu",       "menu_separator",   "menu_group", 
+      "pulldown_button",    "pullright_button", "menu_button",
+      "balloon_widget",     "text_widget",      "xpm_widget",
+      "toggle_widget",      "enum_widget",      "choice_widget",
+      "scrollable_widget",  "hsplit_widget",    "vsplit_widget", 
+      "aligned_widget",     "tabs_widget",      "icon_tabs_widget",
+      "wrapped_widget",     "refresh_widget",   "glue_widget",
+      "resize_widget",      "texmacs_widget",   "simple_widget",
+      "embedded_tm_widget", "popup_widget",     "field_widget",
+      "filtered_choice_widget"
     };
     return string(qt_widget_type_strings[type]) * "\t id: " * as_string(id);
   }
   
   ////////////////////// Handling of TeXmacs' messages
-	
-	/// This might be just temporary, in order to see which slots are unhandled
   
+    /// Storage of sent messages (used by qt_simple_widget_rep)
+    /// FIXME: don't burden every widget with the construction of sent_slots
+  
+  typedef struct t_slot_entry {
+    int seq;
+    slot_id id;
+    blackbox val;
+    t_slot_entry() : seq(-1), id(slot_id__LAST), val(blackbox()) {}
+    t_slot_entry(const t_slot_entry& other) : seq(other.seq), id(other.id), val(other.val) { }; 
+    bool operator< (const t_slot_entry& b) const { return this->seq < b.seq; }
+  } t_slot_entry;
+  
+  t_slot_entry sent_slots[slot_id__LAST];
+  
+  int sequencer;
+  
+  virtual void save_send_slot (slot s, blackbox val);
+  virtual void reapply_sent_slots();
+
+    /// See widkit_wrapper.cpp for the reference list of slots. Based on the
+    /// handlers invoked by wk_widget_rep::send(), query() etc. we can decide
+    /// what slots must implement each qt_widget.
   virtual void send (slot s, blackbox val) {
     (void) val;
     if (DEBUG_QT)
@@ -128,7 +171,7 @@ public:
   virtual blackbox query (slot s, int type_id) {
 		(void) type_id;
     if (DEBUG_QT)
-      cout << "qt_widget_rep::write(), unhandled " << slot_name (s) 
+      cout << "qt_widget_rep::query(), unhandled " << slot_name (s) 
            << " for widget of type: " << type_as_string() << LF;
 		return blackbox ();
 	}

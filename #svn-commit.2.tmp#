@@ -1,0 +1,17 @@
+Backward compatinil
+-This line, and those below, will be ignored--
+
+M    src/Graphics/Renderer/renderer.cpp
+M    src/Graphics/Fonts/math_font.cpp
+M    src/Graphics/Fonts/font.cpp
+M    src/Graphics/Fonts/compound_font.cpp
+M    src/Graphics/Fonts/virtual_font.cpp
+M    src/Kernel/Abstractions/basic.hpp
+M    src/Style/Evaluate/evaluate_length.cpp
+M    src/Plugins/Freetype/unicode_font.cpp
+M    src/Plugins/Freetype/tt_font.cpp
+M    src/Plugins/X11/x_font.cpp
+M    src/Plugins/Metafont/tex_font.cpp
+M    src/Plugins/Metafont/tex_rubber_font.cpp
+M    src/Edit/Interface/edit_interface.cpp
+M    src/Typeset/Env/env_semantics.cpp

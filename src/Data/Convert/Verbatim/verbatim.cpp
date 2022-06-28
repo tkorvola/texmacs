@@ -11,6 +11,7 @@
 
 #include "convert.hpp"
 #include "converter.hpp"
+#include "wencoding.hpp"
 #include "vars.hpp"
 #include "drd_std.hpp"
 #include "analyze.hpp"
@@ -224,11 +225,24 @@ var_cork_to_utf8 (string s) {
 }
 
 string
+var_cork_to_sourcecode (string s) {
+  string r;
+  for (int i=0; i<N(s); ) {
+    int start= i;
+    while (i<N(s) && s[i] != '\n') i++;
+    r << cork_to_sourcecode (s (start, i));
+    if (i<N(s)) { r << '\n'; i++; }
+  }
+  return r;
+}
+
+string
 tree_to_verbatim (tree t, bool wrap, string enc) {
   if (enc == "default") enc= "utf-8";
   string buf= as_verbatim (t, wrap);
   if (enc == "utf-8") buf= var_cork_to_utf8 (buf);
   else if (enc == "iso-8859-1") buf= tm_decode (buf);
+  else if (enc == "SourceCode") buf= var_cork_to_sourcecode (buf);
 #ifdef OS_WIN32
   return unix_to_dos (buf);
 #else
@@ -259,8 +273,10 @@ un_special (string s) {
 
 static string
 encode (string s, string enc) {
-  if (enc == "utf-8") return utf8_to_cork (s);
+  if (enc == "auto") return western_to_cork (s);
+  else if (enc == "utf-8") return utf8_to_cork (s);
   else if (enc == "iso-8859-1") return tm_encode (s);
+  else if (enc == "SourceCode") return sourcecode_to_cork(s);
   else return s;
 }
 
@@ -303,7 +319,7 @@ mac_to_unix (string s) {
 
 tree
 verbatim_to_tree (string s, bool wrap, string enc) {
-  if (enc == "default") enc= "utf-8";
+  if (enc == "default") enc= "auto";
   s= mac_to_unix (dos_to_unix (s));
   if (wrap) {
     string r;
@@ -327,7 +343,7 @@ verbatim_to_tree (string s, bool wrap, string enc) {
 
 tree
 verbatim_document_to_tree (string s, bool wrap, string enc) {
-  if (enc == "default") enc= "utf-8";
+  if (enc == "default") enc= "auto";
   tree t    = verbatim_to_tree (s, wrap, enc);
   tree init = tree (COLLECTION,
 		    tree (ASSOCIATE, LANGUAGE, "verbatim"),

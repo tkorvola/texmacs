@@ -3,7 +3,7 @@
 ;;
 ;; MODULE      : reduce-input.scm
 ;; DESCRIPTION : Reduce input converters
-;; COPYRIGHT   : (C) 1999  Joris van der Hoeven and Andrey Grozin
+;; COPYRIGHT   : (C) 1999, 2012  Joris van der Hoeven and Andrey Grozin
 ;;
 ;; This software falls under the GNU general public license version 3 or later.
 ;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
@@ -95,7 +95,7 @@
   (big-around reduce-input-big-around)
   ("<infty>"      "infinity")
   ("<emptyset>"   "{}")
-  ("<mathd>"      ",")
+  ("<mathd>"      "1,")
   ("<mathi>"      "i")
   ("<mathe>"      "e")
   ("<ldots>"      " .. ")

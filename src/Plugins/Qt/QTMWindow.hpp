@@ -1,13 +1,13 @@
 
 /******************************************************************************
-* MODULE     : QTMWindow.hpp
-* DESCRIPTION: QT Texmacs window class
-* COPYRIGHT  : (C) 2009 Massimiliano Gubinelli
-*******************************************************************************
-* This software falls under the GNU general public license version 3 or later.
-* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
-* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
-******************************************************************************/
+ * MODULE     : QTMWindow.hpp
+ * DESCRIPTION: QT Texmacs window class
+ * COPYRIGHT  : (C) 2009 Massimiliano Gubinelli
+ *******************************************************************************
+ * This software falls under the GNU general public license version 3 or later.
+ * It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+ * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+ ******************************************************************************/
 
 #ifndef QTMWINDOW_HPP
 #define QTMWINDOW_HPP
@@ -27,66 +27,82 @@
  qt_window_widget_rep). This will allow it to call the associated texmacs
  quit command (and do anything else it requires).
  
+ FIXME: Currently, we are bypassing this mechanism using QObject::connect()
+ inside qt_window_widget's constructor. However, for QTMWindows, we do use it.
+ 
  NOTE: I would like to have a base class common to QTMPlainWindow and QTMWindow
  to enforce the data type for a qt_window_widget. But we cannot "virtual
  inherit" QWidget to do this in a nicer way because QMainWindow does not
  inherit virtually from QWidget.
  */
 class QTMPlainWindow : public QWidget {
-	Q_OBJECT
-	
+  Q_OBJECT
+  
 public:
-	
-	/*! The pointer to the main qt_widget in this window.
-	 
-	 This is NOT NECESSARILY a pointer to the qt_window_widget_rep (or is it?)
-	 */
-	qt_widget_rep* tmwid;
-	
-  QTMPlainWindow (QWidget* parent, qt_widget_rep* _tmwid) 
-  : QWidget (parent), tmwid (_tmwid) { 
+
+  QTMPlainWindow (QWidget* parent) 
+  : QWidget (parent) { 
     if (DEBUG_QT) cout << "Create QTMPlainWindow" << LF;
   }
   virtual ~QTMPlainWindow () {
-	  if (DEBUG_QT) cout << "Delete QTMPlainWindow" << LF;
-	}
-	
+    if (DEBUG_QT) cout << "Delete QTMPlainWindow" << LF;
+  }
+  
 signals:
-	void closed ();
-	
+  void closed ();
+  
 protected:
-  virtual void closeEvent (QCloseEvent* event);
+  virtual void  closeEvent (QCloseEvent* event);
+  virtual void   moveEvent (QMoveEvent* event);
+  virtual void resizeEvent (QResizeEvent* event);
+
 };
 
 /*! The underlying QWidget for a qt_tm_widget_rep.
-
+ 
  \sa QTMPlainWindow
  
  */
 class QTMWindow: public QMainWindow {
   Q_OBJECT
-	
+  
 public:
-	
-	/*! The pointer to the qt_tm_widget_rep inside this window.
-   
-   This is NOT NECESSARILY a pointer to the qt_window_widget_rep (or is it?)
-   */
-	qt_widget_rep* tmwid;
-	
-  QTMWindow (QWidget* parent, qt_tm_widget_rep* _tmwid) 
-		: QMainWindow (parent), tmwid(_tmwid) { 
+  
+  QTMWindow (QWidget* parent)
+  : QMainWindow (parent) { 
     if (DEBUG_QT) cout << "Create QTMWindow" << LF;
-    }
+  }
   virtual ~QTMWindow () {
-	  if (DEBUG_QT) cout << "Delete QTMWindow" << LF;
-	}
-	
+    if (DEBUG_QT) cout << "Delete QTMWindow" << LF;
+  }
+  
 signals:
-	void closed ();
-	
+  void closed ();
+  
 protected:
-  virtual void closeEvent (QCloseEvent* event);
+  virtual void  closeEvent (QCloseEvent* event);
+  virtual void   moveEvent (QMoveEvent* event);
+  virtual void resizeEvent (QResizeEvent* event);
+};
+
+
+/*! The underlying QWidget for a qt_popup_widget.
+ 
+ This is just a container QWidget that disappears after the mouse leaves it.
+ As usual, it takes ownership of its contents.
+ */
+class QTMPopupWidget : public QWidget {
+  Q_OBJECT
+  
+public:
+  QTMPopupWidget (QWidget* contents);
+
+signals:
+  void closed();
+  
+protected:
+  virtual void mouseMoveEvent (QMouseEvent* event);
+  virtual void keyPressEvent  (QKeyEvent* event);
 };
 
 

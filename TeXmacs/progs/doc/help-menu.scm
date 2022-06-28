@@ -12,7 +12,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (doc help-menu)
-  (:use (doc help-funcs) (doc scheme-help)))
+  (:use (doc help-funcs))); (doc apidoc)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The Help menu
@@ -231,7 +231,8 @@
 	    ("Writing TeXmacs bibliography styles"
 	     (load-help-article "devel/scheme/bibliography/bibliography"))
             ---
-            ("List all commands" (help-all-scheme-commands)))))
+            ("Browse modules documentation" (apidoc-all-modules)))))
+            ;("List all symbols" (apidoc-all-symbols)))))
   ---
   (-> "Search"
       ("Documentation" (interactive docgrep-in-doc))
@@ -246,6 +247,8 @@
 ;; 	    ("Tutorial" (load-help-book "tutorial/tut-tutorial")))
 	  (when (url-exists-in-help? "devel/source/source.en.tm")
 	    ("Developers guide" (load-help-book "devel/source/source")))
+	  (when (url-exists-in-help? "devel/scheme/scheme.en.tm")
+	    ("Scheme developers guide" (load-help-book "devel/scheme/scheme")))
 	  ---
 	  (when (style-has? "tmdoc-style")
 	    ("Compile article" (tmdoc-expand-this "article"))
