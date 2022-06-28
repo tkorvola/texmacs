@@ -113,7 +113,7 @@ qt_view_widget_rep::send (slot s, blackbox val) {
     {   
       check_type<string> (val, "SLOT_NAME");
       string name = open_box<string> (val);
-      view->window() -> setWindowTitle (to_qstring (name));
+      view->window() -> setWindowTitle (to_qstring_utf8 (name));
     }
     break;
 #if 1
@@ -272,7 +272,7 @@ qt_view_widget_rep::write (slot s, blackbox index, widget w) {
 widget
 qt_view_widget_rep::plain_window_widget (string s) {
   // creates a decorated window with name s and contents w
-  view->setWindowTitle (to_qstring (s));
+  view->setWindowTitle (to_qstring_utf8 (s));
   //return this;
   widget wid= tm_new<qt_window_widget_rep> (view);
   //FIXME: is this the right thing to do?
@@ -326,6 +326,21 @@ qt_tm_widget_rep::qt_tm_widget_rep(int mask, command _quit):
   bar->addWidget (leftLabel);
   bar->addPermanentWidget (rightLabel);
   bar->setStyle (qtmstyle ());
+
+  // NOTE (mg): the following setMinimumWidth command disable automatic 
+  // enlarging of the status bar and consequently of the main window due to 
+  // long messages in the left label. I found this strange solution here
+  // http://www.archivum.info/qt-interest@trolltech.com/2007-05/01453/Re:-QStatusBar-size.html
+  // The solution if due to Martin Petricek. He adds:
+  //    The docs says: If minimumSize() is set, the minimum size hint will be ignored.
+  //    Probably the minimum size hint was size of the lengthy message and
+  //    internal layout was enlarging the satusbar and the main window
+  //    Maybe the notice about QLayout that is at minimumSizeHint should be
+  //    also at minimumSize, didn't notice it first time and spend lot of time
+  //    trying to figure this out :)
+
+  bar->setMinimumWidth(2);
+  
   mw->setStatusBar (bar);
 
   mainToolBar= mw->addToolBar ("main toolbar");
@@ -497,7 +512,7 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
     {
       TYPE_CHECK (type_box (val) == type_helper<string>::id);
       string msg= open_box<string> (val);
-      leftLabel->setText (to_qstring_utf8 (qt_translate (msg)));
+      leftLabel->setText (to_qstring_utf8 (tm_var_encode (msg)));
       leftLabel->update ();
     }
     break;
@@ -505,7 +520,7 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
     {
       TYPE_CHECK (type_box (val) == type_helper<string>::id);
       string msg= open_box<string> (val);
-      rightLabel->setText (to_qstring_utf8 (qt_translate (msg)));
+      rightLabel->setText (to_qstring_utf8 (tm_var_encode (msg)));
       rightLabel->update ();
     }
     break;
@@ -550,7 +565,9 @@ qt_tm_widget_rep::send (slot s, blackbox val) {
       TYPE_CHECK (type_box (val) == type_helper<string>::id);
       string file = open_box<string> (val);
       if (DEBUG_QT) cout << "File: " << file << LF;
-      view->window()->setWindowFilePath(to_qstring(file));
+#if (QT_VERSION >= 0x040400)
+      view->window()->setWindowFilePath(to_qstring_utf8(file));
+#endif
     }
     break;
       
@@ -840,7 +857,7 @@ qt_window_widget_rep::send (slot s, blackbox val) {
     {   
       check_type<string> (val, "SLOT_NAME");
       string name = open_box<string> (val);
-      if (wid) wid->setWindowTitle (to_qstring (name));
+      if (wid) wid->setWindowTitle (to_qstring_utf8 (name));
     }
     break;
 
@@ -1018,6 +1035,15 @@ simple_widget_rep::send (slot s, blackbox val) {
       tm_canvas()->invalidate_all ();
     }
       break;
+    case SLOT_CURSOR:
+    {
+      TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
+      coord2 p= open_box<coord2> (val);
+      QPoint pt = to_qpoint(p);
+      tm_canvas() -> setCursorPos(pt);
+    }
+      break;
+      
     default:
       if (DEBUG_QT) cout << "[qt_simple_widget_rep] ";
       qt_view_widget_rep::send (s, val);

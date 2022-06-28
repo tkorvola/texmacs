@@ -26,7 +26,8 @@
     drd-rule drd-rules assume texmacs-modes
     delayed dialogue on-entry on-exit widget-delayed
     association-tile bar concat dense-bar dense-tile document
-    header-bar sequence short-bar short-tile tile))
+    header-bar sequence short-bar short-tile tile
+    wrap-selection-any wrap-selection-small))
 
 (setq nullary-misc
   '(:use :inherit))
@@ -50,7 +51,8 @@
     texmacs-module provide-public define-group
     tm-define tm-define-macro tm-property request-handler
     tm-build tm-build-macro tm-build-widget
-    menu-bind menu-extend define-table define-format))
+    menu-bind menu-extend define-table
+    define-format define-language))
 
 (setq unary-no-highlight
   '(format interactive))
@@ -73,10 +75,11 @@
   ternary-keywords)
 
 (setq other-keywords
-  '(for if
+  '(for if inherit
     define-secure-symbols map-in-order link promise plugin-configure
     plugin-input-converters use-modules export import-from inherit-modules
-    lazy-menu lazy-keyboard lazy-define lazy-format lazy-input-converter
+    lazy-menu lazy-keyboard lazy-define lazy-format
+    lazy-language lazy-input-converter
     form-cancel form-done form-next form-previous radio suggestions toggle))
 
 (setq highlight-definitions

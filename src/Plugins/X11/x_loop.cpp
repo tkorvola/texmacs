@@ -32,6 +32,8 @@
 
 extern hashmap<Window,pointer> Window_to_window;
 int  nr_windows= 0;
+int  alt_mask= 0;
+int  meta_mask= 0;
 
 static int  kbd_count= 0;
 static bool request_partial_redraw= false;
@@ -89,12 +91,9 @@ x_gui_rep::look_up_key (XKeyEvent* ev) {
 
   /* other keyboard modifiers */
   if (N(s)==0) return s;
-  if (ev->state&4) s= "C-" * s;
-  if (ev->state&8) s= "Mod1-" * s;
-  if (ev->state&16) s= "Mod2-" * s;
-  if (ev->state&32) s= "Mod3-" * s;
-  if (ev->state&64) s= "Mod4-" * s;
-  if (ev->state&128) s= "Mod5-" * s;
+  if (ev->state & 4) s= "C-" * s;
+  if (ev->state & alt_mask) s= "A-" * s;
+  if (ev->state & meta_mask) s= "M-" * s;
   // cout << "key press: " << s << LF;
   return s;
 }
@@ -386,7 +385,7 @@ x_gui_rep::event_loop () {
     if (the_interpose_handler != NULL) the_interpose_handler ();
     if (nr_windows == 0) continue;
     //time_t t2= texmacs_time ();
-    //if (t2 - t1 >= 12) cout << "interpose took " << t2-t1 << "ms\n";
+    //if (t2 - t1 >= 10) cout << "interpose took " << t2-t1 << "ms\n";
 
     // Popup help balloons
     if (!is_nil (balloon_wid))
@@ -395,6 +394,7 @@ x_gui_rep::event_loop () {
 	  map_balloon ();
 
     // Redraw invalid windows
+    //time_t t3= texmacs_time ();
     if (XPending (dpy) == 0 || request_partial_redraw) {
       interrupted= false;
       interrupt_time= texmacs_time () + (100 / (XPending (dpy) + 1));
@@ -409,6 +409,8 @@ x_gui_rep::event_loop () {
 	if (!win->has_focus) win->repaint_invalid_regions();
       }
     }
+    //time_t t4= texmacs_time ();
+    //if (t4 - t3 >= 10) cout << "redraw took " << t4-t3 << "ms\n";
 
     // Handle alarm messages
     if (!is_nil (messages)) {

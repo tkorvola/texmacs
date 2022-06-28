@@ -12,7 +12,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (text text-kbd)
-  (:use (utils edit auto-close)
+  (:use (generic generic-kbd)
+	(utils edit auto-close)
 	(text format-text-edit)))
 
 (kbd-map
@@ -106,7 +107,7 @@
   ("accent:acute E" "…")
   ("accent:acute I" "Õ")
   ("accent:acute L" "à")
-  ("accent:acute N" "å")
+  ("accent:acute N" "ã")
   ("accent:acute O" "”")
   ("accent:acute R" "è")
   ("accent:acute S" "ë")
@@ -118,7 +119,7 @@
   ("accent:acute e" "È")
   ("accent:acute i" "Ì")
   ("accent:acute l" "®")
-  ("accent:acute n" "¨")
+  ("accent:acute n" "´")
   ("accent:acute o" "Û")
   ("accent:acute r" "Ø")
   ("accent:acute s" "±")

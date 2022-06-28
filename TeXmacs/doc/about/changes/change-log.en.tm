@@ -1,13 +1,53 @@
-<TeXmacs|1.0.7.3>
+<TeXmacs|1.0.7.7>
 
 <style|tmdoc>
 
 <\body>
   <tmdoc-title|<TeXmacs> changelog>
 
-  <section|Changes from version 1.0.7 to 1.0.7.4>
+  <section|Changes from version 1.0.7 to 1.0.7.7>
 
   <\itemize>
+    <item>Default look and feel now becomes highly system dependent
+    (1.0.7.7).
+
+    <item>Complete reorganization of keyboard shortcuts (1.0.7.7).
+
+    <item>Better support for Gnome, KDE, MacOS and Windows shortcuts
+    (1.0.7.7).
+
+    <item>Beta-support for (non rubber) Stix (and some other) fonts
+    (1.0.7.7).
+
+    <item>Rudimentary support of CJK input methods in Qt version (1.0.7.7).
+
+    <item>Implementation of a packrat parsing utility (1.0.7.7).
+
+    <item>Add tag type information to DRD (1.0.7.7).
+
+    <item>Source code highlighting based on DRD (1.0.7.7).
+
+    <item>Documentation for beamer style (1.0.7.7).
+
+    <item>Several bug fixes (1.0.7.6).
+
+    <item>Fixes for plug-in support in the Qt port (1.0.7.6).
+
+    <item>Better support for Elsevier styles and JSC (1.0.7.6).
+
+    <item>Several bug fixes for the Qt port (1.0.7.5).
+
+    <item>Replaced testing in <menu|Tools> menu by a nicer debugging tool
+    (1.0.7.5).
+
+    <item>Added <verbatim|--enable-pdf-rendering> configuration option for a
+    new but experimental native <name|Pdf> export facility (1.0.7.5).
+
+    <item>Native BibTeX-compatible support for bibliographies (1.0.7.5).
+
+    <item>Added a tool for inspection and management of differences between
+    two versions (1.0.7.5).
+
     <item>Improvements in upcoming Qt port (1.0.7.4).
 
     <item>First beta-release of Qt port for Windows, with installer and build
@@ -201,8 +241,7 @@
     <item>More reliable quoting routines and related bug corrections
     (1.0.5.10).
 
-    <item>Release <with|mode|math|\<alpha\>>-version of graphical mode
-    (1.0.5.9).
+    <item>Release <math|\<alpha\>>-version of graphical mode (1.0.5.9).
 
     <item>Improved exportation to Html (1.0.5.9).
 
@@ -340,10 +379,10 @@
     <item>Drag and drop and more intuitive buttons in graphical mode
     (1.0.4.4).
 
-    <item>Synchronization with <with|mode|math|\<beta\>>-version of the
-    Windows port (1.0.4.4).
+    <item>Synchronization with <math|\<beta\>>-version of the Windows port
+    (1.0.4.4).
 
-    <item><with|mode|math|\<beta\>>-version of the Windows port (1.0.4.3).
+    <item><math|\<beta\>>-version of the Windows port (1.0.4.3).
 
     <item>Faster string and pk font loading (1.0.4.3).
 

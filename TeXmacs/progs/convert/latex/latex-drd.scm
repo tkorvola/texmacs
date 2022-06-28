@@ -29,7 +29,7 @@
   - / [ ] ! * | i j ss SS oe OE ae AE
   AA DH L NG O S TH aa dh dj l ng o th pounds
   quad qquad par smallskip medskip bigskip
-  noindent newline linebreak nolinebreak
+  noindent newline linebreak nobreak nolinebreak
   pagebreak nopagebreak newpage newdoublepage clearpage cleardoublepage
   newblock bgroup egroup protect cr date hfill appendix nolimits dots
   maketitle tableofcontents TeX LaTeX
@@ -57,19 +57,22 @@
   ^ over atop ~ = u v H t c d b k r thispagestyle ensuremath
   mathord mathbin mathopen mathpunct mathop mathrel mathclose mathalpha
   arabic displaylines cases underbrace overbrace
-  includegraphics url penalty
   title author thanks
   phantom hphantom vphantom smash
+  newcounter stepcounter refstepcounter value
   citet citep citet* citep* citealt citealp citealt* citealp*
-  citetext citeauthor citeauthor* citeyear)
+  citetext citeauthor citeauthor* citeyear
+  includegraphics epsfig url penalty
+  enlargethispage)
 
 (drd-group latex-command-1% ;; . needs a special treatment
   ,(string->symbol "."))
 
 (drd-group latex-command-2%
   binom choose cfrac tfrac
-  sideset stackrel citeauthoryear setcounter equal
-  href)
+  sideset stackrel citeauthoryear
+  equal href
+  setcounter addtocounter setlength addtolength)
 
 (drd-group latex-command-3%
   ifthenelse)
@@ -95,7 +98,7 @@
   documentclass documentstyle sqrt bibitem cite)
 
 (drd-group latex-command-2*%
-  def newcommand renewcommand frac)
+  def newcommand renewcommand newtheorem frac)
 
 (drd-group latex-command-3*%
   newenvironment renewenvironment)
@@ -296,6 +299,8 @@
   ("hyperref" 140))
 
 (drd-table latex-needs%
+  (!verbatim "alltt")
+
   (geometry "geometry")
   (epsfig "epsfig")
   (includegraphics "graphicx")

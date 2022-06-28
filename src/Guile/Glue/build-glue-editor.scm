@@ -23,11 +23,12 @@
   (buffer-tree the_buffer (tree))
   (paragraph-tree the_line (tree))
   (cursor-path the_path (path))
+  (cursor-path* the_shifted_path (path))
   (selection-tree selection_get (tree))
 
   ;; low-level modification routines
   (path->tree the_subtree (tree path))
-  (path-correct correct (void path))
+  (path-correct-old correct (void path))
   (path-insert-with insert_with (void path string content))
   (path-remove-with remove_with (void path string))
 
@@ -58,7 +59,6 @@
   (activate-latex activate_latex (void))
   (activate-hybrid activate_hybrid (void bool))
   (activate-symbol activate_symbol (void))
-  (activate-compound activate_compound (void))
   (make-return-before make_return_before (void))
   (make-return-after make_return_after (bool))
   (temp-proof-fix temp_proof_fix (void))
@@ -91,9 +91,7 @@
     (void string string string))
   (make-vspace-after make_vspace_after (void string))
   (make-var-vspace-after make_vspace_after (void string string string))
-  (make-move make_move (void string string))
-  (make-resize make_resize (void string string string string))
-  (make-postscript make_postscript
+  (make-image make_image
     (void string bool string string string string string string))
 
   (length-decode as_length (int string))
@@ -103,7 +101,7 @@
   (length-divide divide_lengths (double string string))
 
   ;; modify mathematics
-  (make-group make_group (void))
+  (make-rigid make_rigid (void))
   (make-lprime make_lprime (void string))
   (make-rprime make_rprime (void string))
   (make-below make_below (void))
@@ -145,11 +143,18 @@
   (cell-del-format cell_del_format (void string))
   (table-test table_test (void))
 
-  ;; keyboard handling
+  ;; keyboard and mouse handling
   (key-press key_press (void string))
-  (emulate-keyboard emulate_keyboard (void string))
-  (emulate-keyboard-message emulate_keyboard (void string string))
+  (raw-emulate-keyboard emulate_keyboard (void string))
   (complete-try? complete_try (bool))
+  (get-input-mode get_input_mode (int))
+  (key-press-search search_keypress (bool string))
+  (key-press-replace replace_keypress (bool string))
+  (key-press-spell spell_keypress (bool string))
+  (key-press-complete complete_keypress (bool string))
+  (mouse-any mouse_any (void string int int int double))
+  (set-mouse-pointer set_pointer (void string string))
+  (set-predef-mouse-pointer set_pointer (void string))
   
   ;; moving the cursor
   (go-to-path go_to (void path))
@@ -239,7 +244,8 @@
   (spell-replace spell_replace (void string))
 
   ;; sessions
-  (session-complete-try? session_complete_try (bool tree))
+  (session-complete-command session_complete_command (string tree))
+  (custom-complete custom_complete (void tree))
 
   ;; miscellaneous routines
   (view-set-property set_property (void scheme_tree scheme_tree))
@@ -252,6 +258,7 @@
   (generate-all-aux generate_aux (void))
   (generate-aux generate_aux (void string))
   (notify-page-change notify_page_change (void))
+  (notify-change notify_change (void int))
   (print-to-file print_to_file (void url))
   (print-pages-to-file print_to_file (void url string string))
   (print print_buffer (void))
@@ -273,7 +280,4 @@
   (show-selection show_selection (void))
   (show-meminfo show_meminfo (void))
   (edit-special edit_special (void))
-  (edit-test edit_test (void))
-
-  (set-mouse-pointer set_pointer (void string string))
-  (set-predef-mouse-pointer set_pointer (void string)))
+  (edit-test edit_test (void)))

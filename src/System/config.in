@@ -108,6 +108,12 @@
 /* Define to the version of this package. */
 #undef PACKAGE_VERSION
 
+/* Enabling experimental PDF renderer */
+#undef PDF_RENDERER
+
+/* Enabling Qt pipes */
+#undef QTPIPES
+
 /* The size of `void *', as computed by sizeof. */
 #undef SIZEOF_VOID_P
 

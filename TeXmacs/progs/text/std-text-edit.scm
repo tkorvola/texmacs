@@ -136,13 +136,15 @@
 
 (tm-define (kbd-return)
   (:context section-context?)
-  (go-end-line)
-  (insert-return))
+  (with-innermost t section-context?
+    (tree-go-to t :end)
+    (insert-return)))
 
 (tm-define (make-label)
   (:context section-context?)
-  (go-end-line)
-  (make 'label))
+  (with-innermost t section-context?
+    (tree-go-to t :end)
+    (make 'label)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Routines for lists, enumerations and description
@@ -187,6 +189,22 @@
     (variant-replace (tree-label t) 'itemize)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Inserting formulas
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (make-equation)
+  (make 'equation)
+  (temp-proof-fix))
+
+(tm-define (make-equation*)
+  (make 'equation*)
+  (temp-proof-fix))
+
+(tm-define (make-eqnarray*)
+  (make 'eqnarray*)
+  (temp-proof-fix))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Routines for inserting miscellaneous content
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -199,5 +217,8 @@
       (insert (list (string->symbol env) aux name '(document "")))))
 
 (tm-define (make-bib style file-name)
+  (:argument style "Bibliography style")
+  (:proposals style '("tm-plain" "tm-alpha" "tm-ieeetr" "tm-siam"))
+  (:argument file-name "Bibliography file")
   (if (not (make-return-after))
       (insert (list 'bibliography "bib" style file-name '(document "")))))

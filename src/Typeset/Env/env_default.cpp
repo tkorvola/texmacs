@@ -64,7 +64,7 @@ initialize_default_env () {
   env (XOFF_DECORATIONS) = "0tmpt";     // hor. placement of decorations
   env (YOFF_DECORATIONS) = "0tmpt";     // vert. placement of decorations
 
-  env (MATH_LANGUAGE)    = "texmath";   // the default mathematical language
+  env (MATH_LANGUAGE)    = "std-math";  // the default mathematical language
   env (MATH_FONT)        = "roman";     // the font name in math mode
   env (MATH_FONT_FAMILY) = "mr";        // the font family in math mode
   env (MATH_FONT_SERIES) = "medium";    // the font series in math mode
@@ -73,6 +73,8 @@ initialize_default_env () {
   env (MATH_DISPLAY)     = "false";     // true if we are in display style
   env (MATH_CONDENSED)   = "false";     // ignore spaces between operators ?
   env (MATH_VPOS)        = "0";         // used in fractions (-1, 0 or 1)
+  env (MATH_NESTING_MODE)= "off";       // color nested brackets?
+  env (MATH_NESTING_LEVEL)= "0";        // nesting level inside brackets
 
   env (PROG_LANGUAGE)    = "scheme";    // the default programming language
   env (PROG_SCRIPTS)     = "scheme";    // the scripting language
@@ -287,34 +289,54 @@ initialize_default_env () {
     tree (MACRO, "x", tree (REWRITE_INACTIVE, tree (ARG, "x"), "once"));
   env ("inactive*")=
     tree (MACRO, "x", tree (REWRITE_INACTIVE, tree (ARG, "x"), "recurse"));
-  env ("indent")=
+  env ("right-flush")=
+    tree (MACRO, tree (HTAB, "0fn", "first"));
+  env ("indent*")=
     tree (MACRO, "x",
 	  tree (WITH, PAR_LEFT, tree (PLUS, tree (VALUE, PAR_LEFT), "1.5fn"),
 		tree (ARG, "x")));
-  env ("rightflush")=
-    tree (MACRO, tree (HTAB, "0fn", "first"));
+  env ("indent")=
+    tree (MACRO, "x",
+	  tree (SURROUND, "", compound ("right-flush"),
+		compound ("indent*", tree (ARG, "x"))));
+  env ("math")=
+    tree (MACRO, "x", tree (WITH, MODE, "math", tree (ARG, "x")));
+  env ("text")=
+    tree (MACRO, "x", tree (WITH, MODE, "text", tree (ARG, "x")));
+  env ("pre-edit")=
+    tree (MACRO, "x", tree (WITH, COLOR, "#4040c0", tree (ARG, "x")));
   env ("mutator")=
     tree (MACRO, "x", "y", tree (ARG, "x"));
 
   /* syntactic highlighting */
+  env ("src-regular")=
+    tree (MACRO, "x", tree (WITH, COLOR, "black", tree (ARG, "x")));
   env ("src-macro")=
-    tree (MACRO, "x", tree (WITH, COLOR, "blue",
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "blue",
 			    FONT_FAMILY, "ss", tree (ARG, "x")));
   env ("src-var")=
-    tree (MACRO, "x", tree (WITH, COLOR, "dark green",
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "dark green",
 			    FONT_SHAPE, "italic", tree (ARG, "x")));
   env ("src-arg")=
-    tree (MACRO, "x", tree (WITH, COLOR, "brown",
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "brown",
 			    FONT_SHAPE, "italic", tree (ARG, "x")));
   env ("src-tt")=
-    tree (MACRO, "x", tree (WITH, COLOR, "#224",
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "#228",
 			    FONT_FAMILY, "tt", tree (ARG, "x")));
-  env ("src-integer")=
-    tree (MACRO, "x", tree (WITH, COLOR, "dark grey", tree (ARG, "x")));
+  env ("src-numeric")=
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "#848",
+			    tree (ARG, "x")));
+  env ("src-textual")=
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "black",
+			    tree (ARG, "x")));
   env ("src-length")=
-    tree (MACRO, "x", tree (WITH, COLOR, "dark grey", tree (ARG, "x")));
+    tree (MACRO, "x", tree (WITH, MODE, "src", COLOR, "#288",
+			    tree (ARG, "x")));
+  env ("src-unknown")=
+    tree (MACRO, "x", tree (WITH, COLOR, "#C68", tree (ARG, "x")));
   env ("src-error")=
     tree (MACRO, "x", tree (WITH, COLOR, "red", tree (ARG, "x")));
+
 
   /* for correct importation of style files and packages */
   env ("src-title")= identity_m;

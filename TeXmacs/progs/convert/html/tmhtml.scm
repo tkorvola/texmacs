@@ -742,7 +742,7 @@
 
 (define (tmhtml-with-par-par-sep val arg)
   (with x (tmlength->px val)
-    (if (== (inexact->exact x) 0)
+    (if (and x (== (inexact->exact x) 0))
 	`((h:div (@ (class "compact-block")) ,@(tmhtml arg)))
 	(tmhtml arg))))
 
@@ -861,7 +861,7 @@
 	`((h:a (@ (href ,(tmhtml-suffix to))) ,@body)))))
 
 (define (tmhtml-specific l)
-  (cond ((== (car l) "html") (list (string-decode (force-string (cadr l)))))
+  (cond ((== (car l) "html") (list (tmstring->string (force-string (cadr l)))))
 	((== (car l) "image") (tmhtml-png (cadr l)))
 	(else '())))
 
@@ -1036,7 +1036,7 @@
 (define (tmhtml-graphics l)
   (tmhtml-png (cons 'graphics l)))
 
-(define (tmhtml-postscript-name name)
+(define (tmhtml-image-name name)
   (with u (url-relative current-save-target (string->url name))
     (if (and (or (string-ends? name ".ps") (string-ends? name ".eps"))
 	     (url-exists? u))
@@ -1045,12 +1045,12 @@
 	  name-string)
 	name)))
 
-(define (tmhtml-postscript l)
+(define (tmhtml-image l)
   ;; FIXME: Should also test that width and height are not magnifications.
   ;; Currently, magnifications make tmlength->htmllength return #f.
   (if (nstring? (first l))
-      (tmhtml-png (cons 'postscript l))
-      (let* ((s (tmhtml-postscript-name (cork->html (first l))))
+      (tmhtml-png (cons 'image l))
+      (let* ((s (tmhtml-image-name (cork->html (first l))))
 	     (w (tmlength->htmllength (second l) #f))
 	     (h (tmlength->htmllength (third l) #f)))
 	`((h:img (@ (src ,s)
@@ -1281,6 +1281,7 @@
   (para tmhtml-paragraph)
   (surround tmhtml-surround)
   (concat tmhtml-concat)
+  (rigid tmhtml-id)
   (format tmhtml-noop)
   (hspace tmhtml-hspace)
   (vspace* tmhtml-vspace)
@@ -1316,7 +1317,7 @@
   (new-dpage* tmhtml-noop)
   (new-dpage tmhtml-noop)
 
-  (group tmhtml-id)
+  ((:or around around* big-around) tmhtml-concat)
   (left tmhtml-id)
   (mid tmhtml-id)
   (right tmhtml-id)
@@ -1378,7 +1379,7 @@
   ((:or switch fold exclusive progressive superposed) tmhtml-noop)
   (graphics tmhtml-graphics)
   ((:or point line arc bezier) tmhtml-noop)
-  (postscript tmhtml-postscript)
+  (image tmhtml-image)
 
   (!file tmhtml-file))
 

@@ -15,6 +15,7 @@
 #include "Stack/stacker.hpp"
 #include "Boxes/construct.hpp"
 #include "analyze.hpp"
+#include "packrat.hpp"
 
 array<line_item> typeset_marker (edit_env env, path ip);
 array<line_item> typeset_concat (edit_env, tree t, path ip);
@@ -479,6 +480,9 @@ make_lazy (edit_env env, tree t, path ip) {
     if (ip2 != path (DETACHED))
       ip= ip2;
   }
+
+  if (env->hl_lan != 0)
+    env->lan->highlight (t);
 
   switch (L(t)) {
   case DOCUMENT:

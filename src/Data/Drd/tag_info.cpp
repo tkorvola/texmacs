@@ -44,56 +44,70 @@ drd_decode (int i) {
 ******************************************************************************/
 
 parent_info::parent_info (int a, int x, int am, int cm, bool frozen) {
+  type             = TYPE_REGULAR;
   arity_mode       = am;
   arity_base       = a;
   arity_extra      = x;
   child_mode       = cm;
-  no_border        = false;
-  block            = false;
+  border_mode      = BORDER_YES;
+  block            = BLOCK_NO;
+  with_like        = false;
   freeze_arity     = frozen;
-  freeze_no_border = frozen;
+  freeze_border    = frozen;
   freeze_block     = frozen;
+  freeze_with      = frozen;
 }
 
 parent_info::parent_info (tree t) {
   int i= as_int (t);
+  get_bits (type            , 5);
   get_bits (arity_mode      , 2);
   get_bits (arity_base      , 6);
   get_bits (arity_extra     , 4);
   get_bits (child_mode      , 2);
-  get_bits (no_border       , 1);
+  get_bits (border_mode     , 2);
   get_bits (block           , 2);
+  get_bits (with_like       , 1);
+  get_bits (freeze_type     , 1);
   get_bits (freeze_arity    , 1);
-  get_bits (freeze_no_border, 1);
+  get_bits (freeze_border   , 1);
   get_bits (freeze_block    , 1);
+  get_bits (freeze_with     , 1);
 }
 
 parent_info::operator tree () {
   int i=0, offset=0;
+  set_bits (type            , 5);
   set_bits (arity_mode      , 2);
   set_bits (arity_base      , 6);
   set_bits (arity_extra     , 4);
   set_bits (child_mode      , 2);
-  set_bits (no_border       , 1);
+  set_bits (border_mode     , 2);
   set_bits (block           , 2);
+  set_bits (with_like       , 1);
+  set_bits (freeze_type     , 1);
   set_bits (freeze_arity    , 1);
-  set_bits (freeze_no_border, 1);
+  set_bits (freeze_border   , 1);
   set_bits (freeze_block    , 1);
+  set_bits (freeze_with     , 1);
   return as_string (i);
 }
 
 bool
 parent_info::operator == (const parent_info& pi) {
   return
+    (type             == pi.type            ) &&
     (arity_mode       == pi.arity_mode      ) &&
     (arity_base       == pi.arity_base      ) &&
     (arity_extra      == pi.arity_extra     ) &&
     (child_mode       == pi.child_mode      ) &&
-    (no_border        == pi.no_border       ) &&
+    (border_mode      == pi.border_mode     ) &&
     (block            == pi.block           ) &&
+    (with_like        == pi.with_like       ) &&
     (freeze_arity     == pi.freeze_arity    ) &&
-    (freeze_no_border == pi.freeze_no_border) &&
-    (freeze_block     == pi.freeze_block    );
+    (freeze_border    == pi.freeze_border   ) &&
+    (freeze_block     == pi.freeze_block    ) &&
+    (freeze_with      == pi.freeze_with     );
 }
 
 bool
@@ -111,10 +125,12 @@ operator << (tm_ostream& out, parent_info pi) {
 ******************************************************************************/
 
 child_info::child_info (bool frozen) {
+  type               = TYPE_ADHOC;
   accessible         = ACCESSIBLE_NEVER;
   writability        = WRITABILITY_NORMAL;
   block              = 0;
   env                = drd_encode (tree (WITH));
+  freeze_type        = frozen;
   freeze_accessible  = frozen;
   freeze_writability = frozen;
   freeze_block       = frozen;
@@ -123,9 +139,11 @@ child_info::child_info (bool frozen) {
 
 child_info::child_info (tree t) {
   int i= as_int (is_atomic (t)? t: t[N(t)-1]);
+  get_bits (type              ,  5);
   get_bits (accessible        ,  2);
   get_bits (writability       ,  2);
   get_bits (block             ,  2);
+  get_bits (freeze_type       ,  1);
   get_bits (freeze_accessible ,  1);
   get_bits (freeze_writability,  1);
   get_bits (freeze_block      ,  1);
@@ -136,9 +154,11 @@ child_info::child_info (tree t) {
 
 child_info::operator tree () {
   int i=0, offset=0;
+  set_bits (type              ,  5);
   set_bits (accessible        ,  2);
   set_bits (writability       ,  2);
   set_bits (block             ,  2);
+  set_bits (freeze_type       ,  1);
   set_bits (freeze_accessible ,  1);
   set_bits (freeze_writability,  1);
   set_bits (freeze_block      ,  1);
@@ -150,10 +170,12 @@ child_info::operator tree () {
 bool
 child_info::operator == (const child_info& ci) {
   return
+    (type               == ci.type              ) &&
     (accessible         == ci.accessible        ) &&
     (writability        == ci.writability       ) &&
     (block              == ci.block             ) &&
     (env                == ci.env               ) &&
+    (freeze_type        == ci.freeze_type       ) &&
     (freeze_accessible  == ci.freeze_accessible ) &&
     (freeze_writability == ci.freeze_writability) &&
     (freeze_block       == ci.freeze_block      ) &&
@@ -179,7 +201,7 @@ tag_info_rep::tag_info_rep (parent_info pi2, array<child_info> ci2, tree x):
 
 tag_info_rep::tag_info_rep (int a, int x, int am, int cm, bool frozen):
   pi (a, x, am, cm, frozen),
-  ci ((a+x)==0? 0: (cm==CHILD_UNIFORM? 1: (cm==CHILD_BIFORM? 2: (am+cm))))
+  ci ((a+x)==0? 0: (cm==CHILD_UNIFORM? 1: (cm==CHILD_BIFORM? 2: (a+x))))
 {
   if (frozen) {
     int i, n= N(ci);
@@ -219,32 +241,76 @@ tag_info::operator tree () {
 ******************************************************************************/
 
 tag_info
-tag_info_rep::no_border () {
-  pi.no_border= true;
+tag_info_rep::inner_border () {
+  pi.border_mode= BORDER_INNER;
+  return tag_info (pi, ci, extra);
+}
+
+tag_info
+tag_info_rep::outer_border () {
+  pi.border_mode= BORDER_OUTER;
+  return tag_info (pi, ci, extra);
+}
+
+tag_info
+tag_info_rep::with_like () {
+  pi.with_like= true;
+  return tag_info (pi, ci, extra);
+}
+
+tag_info
+tag_info_rep::type (int tp) {
+  pi.type= tp;
+  return tag_info (pi, ci, extra);
+}
+
+tag_info
+tag_info_rep::type (int i, int tp) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
+  ci[i].type= tp;
   return tag_info (pi, ci, extra);
 }
 
 tag_info
 tag_info_rep::accessible (int i) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
+  ci[i].type= TYPE_REGULAR;
   ci[i].accessible= ACCESSIBLE_ALWAYS;
   return tag_info (pi, ci, extra);
 }
 
 tag_info
 tag_info_rep::hidden (int i) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
+  ci[i].type= TYPE_REGULAR;
   ci[i].accessible= ACCESSIBLE_HIDDEN;
   return tag_info (pi, ci, extra);
 }
 
 tag_info
 tag_info_rep::disable_writable (int i) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
   ci[i].writability= WRITABILITY_DISABLE;
   return tag_info (pi, ci, extra);
 }
 
 tag_info
 tag_info_rep::enable_writable (int i) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
   ci[i].writability= WRITABILITY_ENABLE;
+  return tag_info (pi, ci, extra);
+}
+
+tag_info
+tag_info_rep::locals (int i, string var, string val) {
+  if (i < 0 || i >= N(ci)) cout << i << " out of " << N(ci) << "\n";
+  ASSERT (i >= 0 && i<N(ci), "index out of range");
+  ci[i].env= drd_encode (tree (ATTR, var, val));
   return tag_info (pi, ci, extra);
 }
 
@@ -272,36 +338,51 @@ tag_info_rep::get_attribute (string which) {
 
 int
 tag_info_rep::get_index (int child, int n) {
+  int r= 0;
   switch (pi.child_mode) {
   case CHILD_UNIFORM:
-    return 0;
+    r= 0;
+    break;
   case CHILD_BIFORM:
     if (pi.arity_mode != ARITY_VAR_REPEAT) {
-      if (child < ((int) pi.arity_base)) return 0;
-      else return 1;
+      if (child < ((int) pi.arity_base)) r= 0;
+      else r= 1;
     }
     else {
-      if (child < (n-((int) pi.arity_base))) return 0;
-      else return 1;
+      if (child < (n-((int) pi.arity_base))) r= 0;
+      else r= 1;
     }
+    break;
   case CHILD_DETAILED:
     if (((int) pi.arity_mode) <= ARITY_OPTIONS)
-      return child;
+      r= child;
     else if (pi.arity_mode == ARITY_REPEAT) {
-      if (child < ((int) pi.arity_base)) return child;
-      else return (child - pi.arity_base) % pi.arity_extra + pi.arity_base;
+      if (child < ((int) pi.arity_base)) r= child;
+      else r= (child - pi.arity_base) % pi.arity_extra + pi.arity_base;
     }
     else {
-      if (child < (n-((int) pi.arity_base))) return child % pi.arity_extra;
-      else return pi.arity_base + pi.arity_extra + child - n;
+      if (child < (n-((int) pi.arity_base))) r= child % pi.arity_extra;
+      else r= pi.arity_base + pi.arity_extra + child - n;
     }
+    break;
   }
-  return 0;
+  return r;
 }
 
 child_info&
 tag_info::operator () (int child, int n) {
-  return rep->ci [rep->get_index (child, n)];
+  int index= rep->get_index (child, n);
+  if (index < 0 || index >= N(rep->ci)) {
+    cout << "child       = " << child << "\n";
+    cout << "out of      = " << n << "\n";
+    cout << "child_mode  = " << rep->pi.child_mode << "\n";
+    cout << "arity_mode  = " << rep->pi.arity_mode << "\n";
+    cout << "arity_base  = " << rep->pi.arity_base << "\n";
+    cout << "arity_extra = " << rep->pi.arity_extra << "\n";
+    cout << "N(ci)       = " << N(rep->ci) << "\n";
+    ASSERT (false, "index out of range");
+  }
+  return rep->ci [index];
 }
 
 /******************************************************************************

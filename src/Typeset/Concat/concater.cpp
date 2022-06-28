@@ -38,7 +38,7 @@ concater_rep::marker (path ip) {
   int sz= script (env->fn_size, env->index_level);
   font gfn (tex_font (fn_name, sz, (int) (env->magn*env->dpi)));
   box b= text_box (ip->next, ip->item, "", gfn, blue);
-  a << line_item (STD_ITEM, b, HYPH_INVALID);
+  a << line_item (MARKER_ITEM, b, HYPH_INVALID);
 }
 
 void
@@ -159,14 +159,14 @@ concater_rep::typeset (tree t, path ip) {
       ip= ip2;
   }
 
+  if (env->hl_lan != 0)
+    env->lan->highlight (t);
+
   if (is_atomic (t)) {
-    if (env->mode == 1)
-      typeset_text_string (t->label, ip);
-    else if (env->mode == 2)
-      typeset_math_string (t->label, ip);
-    else if (env->mode == 3)
-      typeset_prog_string (t, ip);
-    else typeset_text_string (t->label, ip);
+    if      (env->mode == 1) typeset_text_string (t, ip, 0, N(t->label));
+    else if (env->mode == 2) typeset_math_string (t, ip, 0, N(t->label));
+    else if (env->mode == 3) typeset_prog_string (t, ip, 0, N(t->label));
+    else                     typeset_text_string (t, ip, 0, N(t->label));
     return;
   }
 
@@ -190,8 +190,8 @@ concater_rep::typeset (tree t, path ip) {
   case CONCAT:
     typeset_concat (t, ip);
     break;
-  case GROUP:
-    typeset_group (t, ip);
+  case RIGID:
+    typeset_rigid (t, ip);
     break;
   case HIDDEN:
     //(void) env->exec (t);
@@ -229,6 +229,9 @@ concater_rep::typeset (tree t, path ip) {
     break;
   case MOVE:
     typeset_move (t, ip);
+    break;
+  case SHIFT:
+    typeset_shift (t, ip);
     break;
   case RESIZE:
     typeset_resize (t, ip);
@@ -313,6 +316,11 @@ concater_rep::typeset (tree t, path ip) {
       break;
     }
 
+  case AROUND:
+  case VAR_AROUND:
+  case BIG_AROUND:
+    typeset_around (t, ip, env->get_string (MATH_NESTING_MODE) != "off");
+    break;
   case LEFT:
     typeset_large (t, ip, LEFT_BRACKET_ITEM, "<left-");
     break;
@@ -481,6 +489,8 @@ concater_rep::typeset (tree t, path ip) {
   case OVER:
   case DIV:
   case MOD:
+  case MINIMUM:
+  case MAXIMUM:
   case MATH_SQRT:
   case EXP:
   case LOG:
@@ -490,7 +500,11 @@ concater_rep::typeset (tree t, path ip) {
   case TAN:
   case MERGE:
   case LENGTH:
+    typeset_executable (t, ip);
+    break;
   case RANGE:
+    typeset_range (t, ip);
+    break;
   case NUMBER:
   case _DATE:
   case TRANSLATE:
@@ -680,8 +694,8 @@ concater_rep::typeset (tree t, path ip) {
   case FILL:
     typeset_fill (t, ip);
     break;
-  case POSTSCRIPT:
-    typeset_postscript (t, ip);
+  case IMAGE:
+    typeset_image (t, ip);
     break;
 
   case CANVAS:

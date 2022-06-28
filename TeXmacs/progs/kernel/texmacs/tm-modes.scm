@@ -84,13 +84,13 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define-public (supports-chinese?)
-  (font-exists-in-tt? "fireflysung"))
+  (!= (default-chinese-font) "roman"))
 
 (define-public (supports-japanese?)
-  (font-exists-in-tt? "ipam"))
+  (!= (default-japanese-font) "roman"))
 
 (define-public (supports-korean?)
-  (font-exists-in-tt? "UnBatang"))
+  (!= (default-korean-font) "roman"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Mode related
@@ -161,12 +161,22 @@
   (== (get-preference "cyrillic input method") what))
 
 (texmacs-modes
-  (like-emacs% (== (get-preference "look and feel") "emacs"))
-  (like-windows% (== (get-preference "look and feel") "windows"))
+  (like-emacs% (has-look-and-feel? "emacs"))
+  (like-gnome% (has-look-and-feel? "gnome"))
+  (like-kde% (has-look-and-feel? "kde"))
+  (like-macos% (has-look-and-feel? "macos"))
+  (like-windows% (has-look-and-feel? "windows"))
+  (like-std% (has-look-and-feel? "std"))
   (simple-menus% (== (get-preference "detailed menus") "simple"))
   (detailed-menus% (== (get-preference "detailed menus") "detailed"))
+  (with-debugging-tool% (== (get-preference "debugging tool") "on"))
   (with-linking-tool% (== (get-preference "linking tool") "on"))
+  (with-versioning-tool% (== (get-preference "versioning tool") "on"))
   (with-remote-connections% (== (get-preference "remote connections") "on"))
+  (search-mode% (== (get-input-mode) 1))
+  (replace-mode% (== (get-input-mode) 2))
+  (spell-mode% (== (get-input-mode) 3))
+  (complete-mode% (== (get-input-mode) 4))
   (in-cyrillic-cp1251% (cyrillic-input-method? "cp1251") in-cyrillic%)
   (in-cyrillic-jcuken% (cyrillic-input-method? "jcuken") in-cyrillic%)
   (in-cyrillic-koi8% (cyrillic-input-method? "koi8") in-cyrillic%)

@@ -10,12 +10,22 @@
 ******************************************************************************/
 
 #include "qt_utilities.hpp"
+
 #include <QImage>
 #include <QPrinter>
 #include <QPainter>
 #include <QCoreApplication>
+#include <QLocale>
+#include <QDateTime>
+#include <QTextCodec>
+
+#include <QPrinter>
+#include <QPrintDialog>
+
+
 #include "dictionary.hpp"
 #include "converter.hpp"
+#include "language.hpp"
 
 #ifdef USE_GS
 #include "Ghostscript/gs_utilities.hpp"
@@ -82,7 +92,14 @@ from_qstring (const QString &s) {
 
 QString
 to_qstring_utf8 (string s) {
-  s= cork_to_utf8 (s);
+  string out_lan= get_output_language ();
+  if ((out_lan == "bulgarian") || 
+      (out_lan == "russian") ||
+      (out_lan == "ukrainian"))
+    s = t2a_to_utf8 (s);
+  else
+    s = cork_to_utf8 (s);
+      
   char* p= as_charp (s);
   QString nss= QString::fromUtf8 (p, N(s));
   tm_delete_array (p);
@@ -91,8 +108,10 @@ to_qstring_utf8 (string s) {
 
 string
 qt_translate (string s) {
+  string in_lan= get_input_language ();
   string out_lan= get_output_language ();
-  return tm_var_encode (translate (s, "english", out_lan));
+//  return tm_var_encode (translate (s, "english", out_lan));
+  return tm_var_encode (translate (s, in_lan, out_lan));
 }
 
 bool
@@ -179,9 +198,97 @@ qt_image_to_eps (url image, url eps, int w_pt, int h_pt, int dpi) {
   }
 }
 
-string qt_application_directory ()
-{
+string 
+qt_application_directory () {
   return  string (QCoreApplication::applicationDirPath () .toAscii() .constData());
-//  return from_qstring (QCoreApplication::applicationDirPath ());
+  // return from_qstring (QCoreApplication::applicationDirPath ());
+}
+
+string
+qt_get_date (string lan, string fm) {
+  QDateTime localtime = QDateTime::currentDateTime();
+  if (fm == "") {
+    if ((lan == "british") || (lan == "english") || (lan == "american"))
+      fm = "MMMM d, yyyy";
+    else if (lan == "german")
+      fm = "d. MMMM yyyy";
+    else if (lan == "chinese" || lan == "japanese" ||
+             lan == "korean" || lan == "taiwanese")
+    {
+      string y = as_string(localtime.date().year());
+      string m = as_string(localtime.date().month());
+      string d = as_string(localtime.date().day());
+      if (lan == "japanese")
+        return y * "<#5e74>" * m * "<#6708>" * d * "<#65e5>";
+      if (lan == "korean")
+        return y * "<#b144> " * m * "<#c6d4> " * d * "<#c77c>";
+      return y * "," * m * "," * d;
+    }
+    else fm = "d MMMM yyyy";
+  }
+  QLocale loc = QLocale(to_qstring(language_to_locale(lan)));
+#if (QT_VERSION >= 0x040400)
+  QString date = loc.toString(localtime, to_qstring(fm));
+#else
+  QString date = localtime.toString(to_qstring(fm));
+#endif
+  return from_qstring(date);
+}
+
+#define PAPER(fmt)  case QPrinter::fmt : return "fmt"
+static string 
+qt_papersize_to_string( QPrinter::PaperSize sz ) {
+  switch (sz) {
+      PAPER (A0) ;
+      PAPER (A1) ;
+      PAPER (A2) ;
+      PAPER (A3) ;
+      PAPER (A4) ;
+      PAPER (A5) ;
+      PAPER (A6) ;
+      PAPER (A7) ;
+      PAPER (A8) ;
+      PAPER (A9) ;
+      PAPER (B0) ;
+      PAPER (B1) ;
+      PAPER (B2) ;
+      PAPER (B3) ;
+      PAPER (B4) ;
+      PAPER (B5) ;
+      PAPER (B6) ;
+      PAPER (B7) ;
+      PAPER (B8) ;
+      PAPER (B9) ;
+      PAPER (B10) ;      
+      PAPER (Letter) ;
+      
+    default:
+      return "A4";
+  }
+}
+#undef PAPER
+
+bool 
+qt_print (bool& to_file, bool& landscape, string& pname, url& filename, string& first, string& last, string& paper_type) {
+  static QPrinter *qprinter = NULL;
+  if (!qprinter) {
+    qprinter = new QPrinter;
+  }
+  QPrintDialog pdialog(qprinter);
+  if (pdialog.exec() == QDialog::Accepted) {
+    to_file = !(qprinter->outputFileName().isNull());
+    pname = from_qstring( qprinter->printerName() );
+    filename = from_qstring( qprinter->outputFileName() );
+    landscape = (qprinter->orientation() == QPrinter::Landscape);
+    paper_type = qt_papersize_to_string(qprinter->paperSize());
+    if (qprinter->printRange() == QPrinter::PageRange) {
+      first = qprinter->fromPage(); 
+      last = qprinter->toPage(); 
+    }
+    //cout << "Printer :" << pname << LF;
+    //cout << "File :" << filename << LF;
+    return true;
+  }
+  return false;
 }
 

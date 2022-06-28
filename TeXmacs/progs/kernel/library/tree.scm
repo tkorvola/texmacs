@@ -43,6 +43,10 @@
 	 (and (or (null? ip) (!= (cAr ip) -5))
 	      (reverse ip)))))
 
+(define-public (tree-func? t . args)
+  (and (compound-tree? t)
+       (apply func? (cons (tree->list t) args))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Navigation inside trees
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -69,7 +73,7 @@
     (and (pair? p) (cAr p))))
 
 (define-public (tree-down-index t)
-  "Get the number the child where the cursor is."
+  "Get the number of the child where the cursor is."
   (let ((p (tree->path t))
 	(q (cDr (cursor-path))))
     (and (list-starts? (cDr q) p)
@@ -87,6 +91,9 @@
 
 (define-public (cursor-tree)
   (path->tree (cDr (cursor-path))))
+
+(define-public (cursor-tree*)
+  (path->tree (cDr (cursor-path*))))
 
 (define-public (table-cell-tree row col)
   (path->tree (table-cell-path row col)))

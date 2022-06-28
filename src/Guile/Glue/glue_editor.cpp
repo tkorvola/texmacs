@@ -57,6 +57,15 @@ tmg_cursor_path () {
 }
 
 SCM
+tmg_cursor_path_dot () {
+  // SCM_DEFER_INTS;
+  path out= get_server()->get_editor()->the_shifted_path ();
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
 tmg_selection_tree () {
   // SCM_DEFER_INTS;
   tree out= get_server()->get_editor()->selection_get ();
@@ -79,8 +88,8 @@ tmg_path_2tree (SCM arg1) {
 }
 
 SCM
-tmg_path_correct (SCM arg1) {
-  SCM_ASSERT_PATH (arg1, SCM_ARG1, "path-correct");
+tmg_path_correct_old (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "path-correct-old");
 
   path in1= scm_to_path (arg1);
 
@@ -418,15 +427,6 @@ SCM
 tmg_activate_symbol () {
   // SCM_DEFER_INTS;
   get_server()->get_editor()->activate_symbol ();
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_activate_compound () {
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->activate_compound ();
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -790,49 +790,15 @@ tmg_make_var_vspace_after (SCM arg1, SCM arg2, SCM arg3) {
 }
 
 SCM
-tmg_make_move (SCM arg1, SCM arg2) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "make-move");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "make-move");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->make_move (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_make_resize (SCM arg1, SCM arg2, SCM arg3, SCM arg4) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "make-resize");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "make-resize");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "make-resize");
-  SCM_ASSERT_STRING (arg4, SCM_ARG4, "make-resize");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-  string in3= scm_to_string (arg3);
-  string in4= scm_to_string (arg4);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->make_resize (in1, in2, in3, in4);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
 tmg_make_postscript (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5, SCM arg6, SCM arg7, SCM arg8) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "make-postscript");
-  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "make-postscript");
-  SCM_ASSERT_STRING (arg3, SCM_ARG3, "make-postscript");
-  SCM_ASSERT_STRING (arg4, SCM_ARG4, "make-postscript");
-  SCM_ASSERT_STRING (arg5, SCM_ARG5, "make-postscript");
-  SCM_ASSERT_STRING (arg6, SCM_ARG6, "make-postscript");
-  SCM_ASSERT_STRING (arg7, SCM_ARG7, "make-postscript");
-  SCM_ASSERT_STRING (arg8, SCM_ARG8, "make-postscript");
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "make-image");
+  SCM_ASSERT_BOOL (arg2, SCM_ARG2, "make-image");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "make-image");
+  SCM_ASSERT_STRING (arg4, SCM_ARG4, "make-image");
+  SCM_ASSERT_STRING (arg5, SCM_ARG5, "make-image");
+  SCM_ASSERT_STRING (arg6, SCM_ARG6, "make-image");
+  SCM_ASSERT_STRING (arg7, SCM_ARG7, "make-image");
+  SCM_ASSERT_STRING (arg8, SCM_ARG8, "make-image");
 
   string in1= scm_to_string (arg1);
   bool in2= scm_to_bool (arg2);
@@ -844,7 +810,7 @@ tmg_make_postscript (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5, SCM arg6,
   string in8= scm_to_string (arg8);
 
   // SCM_DEFER_INTS;
-  get_server()->get_editor()->make_postscript (in1, in2, in3, in4, in5, in6, in7, in8);
+  get_server()->get_editor()->make_image (in1, in2, in3, in4, in5, in6, in7, in8);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -922,9 +888,9 @@ tmg_length_divide (SCM arg1, SCM arg2) {
 }
 
 SCM
-tmg_make_group () {
+tmg_make_rigid () {
   // SCM_DEFER_INTS;
-  get_server()->get_editor()->make_group ();
+  get_server()->get_editor()->make_rigid ();
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -1376,28 +1342,13 @@ tmg_key_press (SCM arg1) {
 }
 
 SCM
-tmg_emulate_keyboard (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "emulate-keyboard");
+tmg_raw_emulate_keyboard (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "raw-emulate-keyboard");
 
   string in1= scm_to_string (arg1);
 
   // SCM_DEFER_INTS;
   get_server()->get_editor()->emulate_keyboard (in1);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_emulate_keyboard_message (SCM arg1, SCM arg2) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "emulate-keyboard-message");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "emulate-keyboard-message");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->emulate_keyboard (in1, in2);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -1410,6 +1361,116 @@ tmg_complete_tryP () {
   // SCM_ALLOW_INTS;
 
   return bool_to_scm (out);
+}
+
+SCM
+tmg_get_input_mode () {
+  // SCM_DEFER_INTS;
+  int out= get_server()->get_editor()->get_input_mode ();
+  // SCM_ALLOW_INTS;
+
+  return int_to_scm (out);
+}
+
+SCM
+tmg_key_press_search (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "key-press-search");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= get_server()->get_editor()->search_keypress (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_key_press_replace (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "key-press-replace");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= get_server()->get_editor()->replace_keypress (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_key_press_spell (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "key-press-spell");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= get_server()->get_editor()->spell_keypress (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_key_press_complete (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "key-press-complete");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= get_server()->get_editor()->complete_keypress (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_mouse_any (SCM arg1, SCM arg2, SCM arg3, SCM arg4, SCM arg5) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "mouse-any");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "mouse-any");
+  SCM_ASSERT_INT (arg3, SCM_ARG3, "mouse-any");
+  SCM_ASSERT_INT (arg4, SCM_ARG4, "mouse-any");
+  SCM_ASSERT_DOUBLE (arg5, SCM_ARG5, "mouse-any");
+
+  string in1= scm_to_string (arg1);
+  int in2= scm_to_int (arg2);
+  int in3= scm_to_int (arg3);
+  int in4= scm_to_int (arg4);
+  double in5= scm_to_double (arg5);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->mouse_any (in1, in2, in3, in4, in5);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_set_mouse_pointer (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-mouse-pointer");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "set-mouse-pointer");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->set_pointer (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_set_predef_mouse_pointer (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-predef-mouse-pointer");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->set_pointer (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
 }
 
 SCM
@@ -2222,16 +2283,29 @@ tmg_spell_replace (SCM arg1) {
 }
 
 SCM
-tmg_session_complete_tryP (SCM arg1) {
-  SCM_ASSERT_TREE (arg1, SCM_ARG1, "session-complete-try?");
+tmg_session_complete_command (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "session-complete-command");
 
   tree in1= scm_to_tree (arg1);
 
   // SCM_DEFER_INTS;
-  bool out= get_server()->get_editor()->session_complete_try (in1);
+  string out= get_server()->get_editor()->session_complete_command (in1);
   // SCM_ALLOW_INTS;
 
-  return bool_to_scm (out);
+  return string_to_scm (out);
+}
+
+SCM
+tmg_custom_complete (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "custom-complete");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->custom_complete (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
 }
 
 SCM
@@ -2337,6 +2411,19 @@ SCM
 tmg_notify_page_change () {
   // SCM_DEFER_INTS;
   get_server()->get_editor()->notify_page_change ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_notify_change (SCM arg1) {
+  SCM_ASSERT_INT (arg1, SCM_ARG1, "notify-change");
+
+  int in1= scm_to_int (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->notify_change (in1);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -2575,34 +2662,6 @@ tmg_edit_test () {
   return SCM_UNSPECIFIED;
 }
 
-SCM
-tmg_set_mouse_pointer (SCM arg1, SCM arg2) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-mouse-pointer");
-  SCM_ASSERT_STRING (arg2, SCM_ARG2, "set-mouse-pointer");
-
-  string in1= scm_to_string (arg1);
-  string in2= scm_to_string (arg2);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->set_pointer (in1, in2);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
-SCM
-tmg_set_predef_mouse_pointer (SCM arg1) {
-  SCM_ASSERT_STRING (arg1, SCM_ARG1, "set-predef-mouse-pointer");
-
-  string in1= scm_to_string (arg1);
-
-  // SCM_DEFER_INTS;
-  get_server()->get_editor()->set_pointer (in1);
-  // SCM_ALLOW_INTS;
-
-  return SCM_UNSPECIFIED;
-}
-
 void
 initialize_glue_editor () {
   scm_new_procedure ("root-tree", (FN) tmg_root_tree, 0, 0, 0);
@@ -2610,9 +2669,10 @@ initialize_glue_editor () {
   scm_new_procedure ("buffer-tree", (FN) tmg_buffer_tree, 0, 0, 0);
   scm_new_procedure ("paragraph-tree", (FN) tmg_paragraph_tree, 0, 0, 0);
   scm_new_procedure ("cursor-path", (FN) tmg_cursor_path, 0, 0, 0);
+  scm_new_procedure ("cursor-path*", (FN) tmg_cursor_path_dot, 0, 0, 0);
   scm_new_procedure ("selection-tree", (FN) tmg_selection_tree, 0, 0, 0);
   scm_new_procedure ("path->tree", (FN) tmg_path_2tree, 1, 0, 0);
-  scm_new_procedure ("path-correct", (FN) tmg_path_correct, 1, 0, 0);
+  scm_new_procedure ("path-correct-old", (FN) tmg_path_correct_old, 1, 0, 0);
   scm_new_procedure ("path-insert-with", (FN) tmg_path_insert_with, 3, 0, 0);
   scm_new_procedure ("path-remove-with", (FN) tmg_path_remove_with, 2, 0, 0);
   scm_new_procedure ("position-new-path", (FN) tmg_position_new_path, 1, 0, 0);
@@ -2639,7 +2699,6 @@ initialize_glue_editor () {
   scm_new_procedure ("activate-latex", (FN) tmg_activate_latex, 0, 0, 0);
   scm_new_procedure ("activate-hybrid", (FN) tmg_activate_hybrid, 1, 0, 0);
   scm_new_procedure ("activate-symbol", (FN) tmg_activate_symbol, 0, 0, 0);
-  scm_new_procedure ("activate-compound", (FN) tmg_activate_compound, 0, 0, 0);
   scm_new_procedure ("make-return-before", (FN) tmg_make_return_before, 0, 0, 0);
   scm_new_procedure ("make-return-after", (FN) tmg_make_return_after, 0, 0, 0);
   scm_new_procedure ("temp-proof-fix", (FN) tmg_temp_proof_fix, 0, 0, 0);
@@ -2667,15 +2726,13 @@ initialize_glue_editor () {
   scm_new_procedure ("make-var-vspace-before", (FN) tmg_make_var_vspace_before, 3, 0, 0);
   scm_new_procedure ("make-vspace-after", (FN) tmg_make_vspace_after, 1, 0, 0);
   scm_new_procedure ("make-var-vspace-after", (FN) tmg_make_var_vspace_after, 3, 0, 0);
-  scm_new_procedure ("make-move", (FN) tmg_make_move, 2, 0, 0);
-  scm_new_procedure ("make-resize", (FN) tmg_make_resize, 4, 0, 0);
-  scm_new_procedure ("make-postscript", (FN) tmg_make_postscript, 8, 0, 0);
+  scm_new_procedure ("make-image", (FN) tmg_make_postscript, 8, 0, 0);
   scm_new_procedure ("length-decode", (FN) tmg_length_decode, 1, 0, 0);
   scm_new_procedure ("length-add", (FN) tmg_length_add, 2, 0, 0);
   scm_new_procedure ("length-mult", (FN) tmg_length_mult, 2, 0, 0);
   scm_new_procedure ("length?", (FN) tmg_lengthP, 1, 0, 0);
   scm_new_procedure ("length-divide", (FN) tmg_length_divide, 2, 0, 0);
-  scm_new_procedure ("make-group", (FN) tmg_make_group, 0, 0, 0);
+  scm_new_procedure ("make-rigid", (FN) tmg_make_rigid, 0, 0, 0);
   scm_new_procedure ("make-lprime", (FN) tmg_make_lprime, 1, 0, 0);
   scm_new_procedure ("make-rprime", (FN) tmg_make_rprime, 1, 0, 0);
   scm_new_procedure ("make-below", (FN) tmg_make_below, 0, 0, 0);
@@ -2715,9 +2772,16 @@ initialize_glue_editor () {
   scm_new_procedure ("cell-del-format", (FN) tmg_cell_del_format, 1, 0, 0);
   scm_new_procedure ("table-test", (FN) tmg_table_test, 0, 0, 0);
   scm_new_procedure ("key-press", (FN) tmg_key_press, 1, 0, 0);
-  scm_new_procedure ("emulate-keyboard", (FN) tmg_emulate_keyboard, 1, 0, 0);
-  scm_new_procedure ("emulate-keyboard-message", (FN) tmg_emulate_keyboard_message, 2, 0, 0);
+  scm_new_procedure ("raw-emulate-keyboard", (FN) tmg_raw_emulate_keyboard, 1, 0, 0);
   scm_new_procedure ("complete-try?", (FN) tmg_complete_tryP, 0, 0, 0);
+  scm_new_procedure ("get-input-mode", (FN) tmg_get_input_mode, 0, 0, 0);
+  scm_new_procedure ("key-press-search", (FN) tmg_key_press_search, 1, 0, 0);
+  scm_new_procedure ("key-press-replace", (FN) tmg_key_press_replace, 1, 0, 0);
+  scm_new_procedure ("key-press-spell", (FN) tmg_key_press_spell, 1, 0, 0);
+  scm_new_procedure ("key-press-complete", (FN) tmg_key_press_complete, 1, 0, 0);
+  scm_new_procedure ("mouse-any", (FN) tmg_mouse_any, 5, 0, 0);
+  scm_new_procedure ("set-mouse-pointer", (FN) tmg_set_mouse_pointer, 2, 0, 0);
+  scm_new_procedure ("set-predef-mouse-pointer", (FN) tmg_set_predef_mouse_pointer, 1, 0, 0);
   scm_new_procedure ("go-to-path", (FN) tmg_go_to_path, 1, 0, 0);
   scm_new_procedure ("go-left", (FN) tmg_go_left, 0, 0, 0);
   scm_new_procedure ("go-right", (FN) tmg_go_right, 0, 0, 0);
@@ -2795,7 +2859,8 @@ initialize_glue_editor () {
   scm_new_procedure ("replace-start", (FN) tmg_replace_start, 3, 0, 0);
   scm_new_procedure ("spell-start", (FN) tmg_spell_start, 0, 0, 0);
   scm_new_procedure ("spell-replace", (FN) tmg_spell_replace, 1, 0, 0);
-  scm_new_procedure ("session-complete-try?", (FN) tmg_session_complete_tryP, 1, 0, 0);
+  scm_new_procedure ("session-complete-command", (FN) tmg_session_complete_command, 1, 0, 0);
+  scm_new_procedure ("custom-complete", (FN) tmg_custom_complete, 1, 0, 0);
   scm_new_procedure ("view-set-property", (FN) tmg_view_set_property, 2, 0, 0);
   scm_new_procedure ("view-get-property", (FN) tmg_view_get_property, 1, 0, 0);
   scm_new_procedure ("clear-buffer", (FN) tmg_clear_buffer, 0, 0, 0);
@@ -2806,6 +2871,7 @@ initialize_glue_editor () {
   scm_new_procedure ("generate-all-aux", (FN) tmg_generate_all_aux, 0, 0, 0);
   scm_new_procedure ("generate-aux", (FN) tmg_generate_aux, 1, 0, 0);
   scm_new_procedure ("notify-page-change", (FN) tmg_notify_page_change, 0, 0, 0);
+  scm_new_procedure ("notify-change", (FN) tmg_notify_change, 1, 0, 0);
   scm_new_procedure ("print-to-file", (FN) tmg_print_to_file, 1, 0, 0);
   scm_new_procedure ("print-pages-to-file", (FN) tmg_print_pages_to_file, 3, 0, 0);
   scm_new_procedure ("print", (FN) tmg_print, 0, 0, 0);
@@ -2827,6 +2893,4 @@ initialize_glue_editor () {
   scm_new_procedure ("show-meminfo", (FN) tmg_show_meminfo, 0, 0, 0);
   scm_new_procedure ("edit-special", (FN) tmg_edit_special, 0, 0, 0);
   scm_new_procedure ("edit-test", (FN) tmg_edit_test, 0, 0, 0);
-  scm_new_procedure ("set-mouse-pointer", (FN) tmg_set_mouse_pointer, 2, 0, 0);
-  scm_new_procedure ("set-predef-mouse-pointer", (FN) tmg_set_predef_mouse_pointer, 1, 0, 0);
 }

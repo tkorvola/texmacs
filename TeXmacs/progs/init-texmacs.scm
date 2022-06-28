@@ -45,25 +45,28 @@
 		 (kernel texmacs tm-preferences) (kernel texmacs tm-modes)
 		 (kernel texmacs tm-plugins) (kernel texmacs tm-secure)
 		 (kernel texmacs tm-convert) (kernel texmacs tm-dialogue)
-		 (kernel texmacs tm-file-system))
+		 (kernel texmacs tm-language)  (kernel texmacs tm-file-system))
 (inherit-modules (kernel gui menu-define) (kernel gui menu-widget)
-		 (kernel gui kbd-define) (kernel gui gui-widget)
-		 (kernel gui gui-factory) (kernel gui gui-form))
+		 (kernel gui kbd-define) (kernel gui kbd-handlers)
+		 (kernel gui gui-widget) (kernel gui gui-factory)
+		 (kernel gui gui-form))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting utilities\n")
 (lazy-define (utils cas cas-out) cas->stree)
+(use-modules (utils misc markup-funcs))
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
+;(display "Booting BibTeX style modules\n")
+(use-modules (bibtex bib-utils))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting main TeXmacs functionality\n")
 (use-modules (texmacs texmacs tm-server) (texmacs texmacs tm-view)
 	     (texmacs texmacs tm-files) (texmacs texmacs tm-print))
 (use-modules (texmacs keyboard config-kbd))
-(lazy-keyboard (texmacs keyboard wildcards-kbd) always?)
-(if (like-emacs?) (lazy-keyboard (texmacs keyboard emacs-kbd) always?))
-(if (like-windows?) (lazy-keyboard (texmacs keyboard windows-kbd) always?))
+(lazy-keyboard (texmacs keyboard prefix-kbd) always?)
 (lazy-keyboard (texmacs keyboard latex-kbd) always?)
-(lazy-keyboard (texmacs keyboard texmacs-kbd) always?)
 (lazy-menu (texmacs menus file-menu) file-menu go-menu
 	   new-file-menu load-menu save-menu print-menu close-menu)
 (lazy-menu (texmacs menus edit-menu) edit-menu)
@@ -123,6 +126,11 @@
 	     graphics-dragging graphics-end-drag)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
+;(display "Booting formal languages\n")
+(lazy-language (language minimal) minimal)
+(lazy-language (language std-math) std-math)
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
 ;(display "Booting dynamic features\n")
 (lazy-keyboard (dynamic fold-kbd) always?)
 (lazy-keyboard (dynamic scripts-kbd) always?)
@@ -151,6 +159,7 @@
 (lazy-format (convert tmml init-tmml) tmml)
 (lazy-format (convert latex init-latex) latex)
 (lazy-format (convert html init-html) html)
+(lazy-format (convert bibtex init-bibtex) bibtex)
 (lazy-format (convert images init-images)
 	     postscript pdf xfig xmgrace svg xpm jpeg ppm gif png pnm)
 (lazy-define (convert rewrite init-rewrite) texmacs->verbatim)
@@ -180,6 +189,15 @@
 	     link-follow-ids)
 (lazy-define (link link-extern) get-constellation
 	     get-link-locations register-link-locations)
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
+;(display "Booting versioning facilities\n")
+(lazy-menu (version version-menu) version-menu)
+(lazy-keyboard (version version-kbd) with-versioning-tool?)
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
+;(display "Booting debugging facilities\n")
+(lazy-menu (texmacs menus debug-menu) debug-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting plugins\n")
