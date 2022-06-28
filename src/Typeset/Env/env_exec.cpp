@@ -51,7 +51,7 @@ edit_env_rep::rewrite (tree t) {
       object expr= null_object ();
       for (i=n-1; i>0; i--)
 	expr= cons (object (r[i]), expr);
-      string fun= as_string (exec (t[0]));
+      string fun= exec_string (t[0]);
       expr= cons (string_to_object (fun), expr);
       (void) eval ("(lazy-markup-modules-force)");
       if (!secure && script_status < 2) {
@@ -94,7 +94,7 @@ edit_env_rep::rewrite (tree t) {
     }
   case INCLUDE:
     {
-      url file_name= url_system (as_string (t[0]));
+      url file_name= url_system (exec_string (t[0]));
       return load_inclusion (relative (base_file_name, file_name));
     }
   case REWRITE_INACTIVE:
@@ -256,6 +256,20 @@ edit_env_rep::exec (tree t) {
     return exec_divide (t);
   case MOD:
     return exec_modulo (t);
+  case MATH_SQRT:
+    return exec_math_sqrt (t);
+  case EXP:
+    return exec_exp (t);
+  case LOG:
+    return exec_log (t);
+  case POW:
+    return exec_pow (t);
+  case COS:
+    return exec_cos (t);
+  case SIN:
+    return exec_sin (t);
+  case TAN:
+    return exec_tan (t);
   case MERGE:
     return exec_merge (t);
   case LENGTH:
@@ -959,14 +973,79 @@ edit_env_rep::exec_modulo (tree t) {
 }
 
 tree
+edit_env_rep::exec_math_sqrt (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad sqrt");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (sqrt (as_double (t1)));
+  return tree (ERROR, "bad sqrt");
+}
+
+tree
+edit_env_rep::exec_exp (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad exp");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (exp (as_double (t1)));
+  return tree (ERROR, "bad exp");
+}
+
+tree
+edit_env_rep::exec_log (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad log");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (log (as_double (t1)));
+  return tree (ERROR, "bad log");
+}
+
+tree
+edit_env_rep::exec_pow (tree t) {
+  if (N(t)!=2) return tree (ERROR, "bad pow");
+  tree t1= exec (t[0]);
+  tree t2= exec (t[1]);
+  if (is_double (t1) && is_double (t2))
+    return as_tree (pow (as_double (t1), as_double (t2)));
+  return tree (ERROR, "bad pow");
+}
+
+tree
+edit_env_rep::exec_cos (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad cos");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (cos (as_double (t1)));
+  return tree (ERROR, "bad cos");
+}
+
+tree
+edit_env_rep::exec_sin (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad sin");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (sin (as_double (t1)));
+  return tree (ERROR, "bad sin");
+}
+
+tree
+edit_env_rep::exec_tan (tree t) {
+  if (N(t)!=1) return tree (ERROR, "bad tan");
+  tree t1= exec (t[0]);
+  if (is_double (t1))
+    return as_tree (tan (as_double (t1)));
+  return tree (ERROR, "bad tan");
+}
+
+tree
 edit_env_rep::exec_merge (tree t) {
   int i, n= N(t);
   if (n == 0) return "";
   tree acc= exec (t[0]);
+  if (is_concat (acc)) acc= var_as_string (acc);
   for (i=1; i<n; i++) {
     tree add= exec (t[i]);
-    if (is_atomic (acc) && is_atomic (add))
-      acc= acc->label * add->label;
+    if (is_atomic (acc) && (is_atomic (add) || is_concat (add)))
+      acc= acc->label * var_as_string (add);
     else if (is_tuple (acc) && is_tuple (add))
       acc= acc * add;
     else if (is_func (acc, MACRO) && is_func (add, MACRO) &&
@@ -1268,7 +1347,7 @@ edit_env_rep::exec_set_binding (tree t) {
     assign (string ("the-tags"), tree (TUPLE));
     assign (string ("the-label"), copy (value));
   }
-  else if (N(t) == 2) {
+  else if (N(t) >= 2) {
     tree key= exec (t[0]);
     if (!is_atomic (key)) 
       return tree (ERROR, "bad set binding");
