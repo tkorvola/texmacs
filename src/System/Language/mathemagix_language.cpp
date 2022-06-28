@@ -162,6 +162,7 @@ mathemagix_color_setup_keywords (hashmap<string, string> & t)  {
   t ("raise")= c;
   t ("require")= c;
   t ("return")= c ;
+  t ("sequel")= c;
   t ("split")= c;
   t ("step")= c;
   t ("supports?")= c;
@@ -743,5 +744,5 @@ mathemagix_language_rep::get_color (tree t, int start, int end) {
   }
   while (pos<N(s));
   }
-  return none;
+  if (type=="identifier_markup") {return COLOR_MARKUP;} else return none;
 }

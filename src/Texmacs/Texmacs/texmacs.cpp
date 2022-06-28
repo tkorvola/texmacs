@@ -9,7 +9,10 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include <fstream>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "boot.hpp"
 #include "file.hpp"
@@ -22,6 +25,7 @@ void mac_fix_paths ();
 
 #ifdef QTTEXMACS
 #include "Qt/qt_utilities.hpp"
+#include <QCoreApplication>
 #include <QApplication>
 #endif
 
@@ -42,7 +46,8 @@ extern int geometry_x, geometry_y;
 extern tree the_et;
 extern bool texmacs_started;
 
-std::ofstream log_ofstream;
+tm_ostream& cout= tm_ostream::cout;
+tm_ostream& cerr= tm_ostream::cerr;
 
 /******************************************************************************
 * For testing
@@ -63,12 +68,31 @@ test_routines () {
 
 void
 TeXmacs_init_paths (int& argc, char** argv) {
+  (void) argc; (void) argv;
 #ifdef QTTEXMACS
   url exedir = url_system (qt_application_directory ());
 #else
   url exedir = url_system(argv[0]) * ".." ;
   if (! is_rooted(exedir)) {
     exedir = url_pwd() * exedir ;
+  }
+#endif
+
+#if (defined(QTTEXMACS) && defined(Q_WS_MAC)) 
+  // inibith external plugin loading
+  QCoreApplication::setLibraryPaths(QStringList());
+  {
+    // ensure that private versions of the Qt frameworks have priority on
+    // other instances.
+    // in the event that we load qt plugins which could possibly link to
+    // other instances of the Qt libraries
+    string buf;
+    buf = as_string(exedir * "../Frameworks");
+    if (get_env("DYLD_FRAMEWORK_PATH") != "") buf = buf * ":" * get_env("DYLD_FRAMEWORK_PATH");    
+    set_env ("DYLD_FRAMEWORK_PATH", buf);    
+    buf = as_string(exedir * "../Resources/lib");
+    if (get_env("DYLD_LIBRARY_PATH") != "") buf = buf * ":" * get_env("DYLD_LIBRARY_PATH");    
+    set_env ("DYLD_LIBRARY_PATH", buf);    
   }
 #endif
 
@@ -82,7 +106,7 @@ TeXmacs_init_paths (int& argc, char** argv) {
   // * "../../Resources/share/TeXmacs/bin") << LF;
   set_env ("PATH", get_env("PATH") * ":" *
 	           as_string (exedir * "../Resources/share/TeXmacs/bin"));
-  //system("set");
+  // system("set");
 #endif
 
 #ifdef __MINGW32__
@@ -140,6 +164,7 @@ TeXmacs_main (int argc, char** argv) {
 	debug (DEBUG_FLAG_BENCH, true);
 	debug (DEBUG_FLAG_QT, true);
       }
+      else if (s == "-enable-fastenv") enable_fastenv= true;
       else if ((s == "-fn") || (s == "-font")) {
 	i++;
 	if (i<argc) the_default_font= argv[i];
@@ -355,21 +380,17 @@ immediate_options (int argc, char** argv) {
       remove (url ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm"));
       remove (url ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm"));
     }
-#if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
-    else if (s == "-log-file" && i+1 < argc) {
+    else if (s == "-log-file" && i + 1 < argc) {
       i++;
       char* log_file = argv[i];
-      log_ofstream.open (log_file, std::ios_base::out | std::ios_base::trunc);
-      if (log_ofstream.rdstate() & std::ofstream::failbit)
-	cerr << "TeXmacs] Error: could not open " << log_file << "\n";
-      else {
-	cout.rdbuf (log_ofstream.rdbuf ());
-	cerr.rdbuf (log_ofstream.rdbuf ());
-      }
+      FILE* f= fopen (log_file, "w");
+      if (! f || ! cout.open (f) || ! cerr.open (f))
+        cerr << "TeXmacs] Error: could not open " << log_file << "\n";
     }
-#endif
   }
 }
+
+#include <cstdio>
 
 int
 main (int argc, char** argv) {
@@ -394,5 +415,7 @@ main (int argc, char** argv) {
 //  test_environments ();
 //#endif
   start_guile (argc, argv, TeXmacs_main);
+  cout.close ();
+  cerr.close ();
   return 0;
 }

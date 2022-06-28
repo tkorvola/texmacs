@@ -13,7 +13,13 @@
 #include "file.hpp"
 #include "tree.hpp"
 #ifdef OS_WIN32
-#include <sys/misc.h>
+#  include <sys/misc.h>
+#endif
+
+#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+#  include "Qt/qt_sys_utils.hpp"
+#else
+#  include "Unix/unix_sys_utils.hpp"
 #endif
 
 int script_status = 1;
@@ -22,68 +28,39 @@ int script_status = 1;
 * System functions
 ******************************************************************************/
 
-#if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
-namespace {
-  namespace win32 {
-    #include <windows.h>
-
-    int
-    system (string s) {
-      if (starts(s, "convert ")) return 1;
-      STARTUPINFOW si;
-      PROCESS_INFORMATION pi;
-      
-      char* cs = as_charp(s);
-      WCHAR* wcs = tm_new_array<WCHAR>(N(s));
-      mbstowcs(wcs, cs, N(s)); 
-      ZeroMemory(&si, (sizeof (si)));
-      si.cb = (sizeof (si));
-      ZeroMemory( &pi, (sizeof (pi)));
-      int ret = CreateProcess(L"cmd.exe", wcs, 0, 0, FALSE, CREATE_NO_WINDOW, 0, 0, &si, &pi);
-      if (ret) {
-        WaitForSingleObject(pi.hProcess, INFINITE);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-      }
-      tm_delete_array(wcs);
-      tm_delete_array(cs);
-      return ret;
-    }
-  }
+static int
+system (string s, string& result) {
+#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+  int r= qt_system (s, result);
+#else
+  int r= unix_system (s, result);
+#endif  
+  return r;
 }
-#endif
 
 int
 system (string s) {
   if (DEBUG_STD) cerr << "TeXmacs] System: " << s << "\n";
-#if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
-  return win32::system(s);
+  if (DEBUG_VERBOSE) {
+    string result;
+    int r= system (s, result);
+    cerr << result;
+    return r;
+  }
+  else {
+#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+    // if (starts (s, "convert ")) return 1;
+    return qt_system (s);
 #else
-  char* cs = as_charp(s);
-  int ret = system(cs);
-  tm_delete_array(cs);
-  return ret;
+    return unix_system (s);
 #endif
+  }
 }
 
 string
 eval_system (string s) {
-  url temp= url_temp ();
-  string temp_s= escape_sh (concretize (temp));
-#ifdef OS_WIN32
-  system (s * " > \"" * temp_s * "\"");
-#else
-  system (s * " > " * temp_s);
-#endif
   string result;
-  bool flag= load_string (temp, result, false);
-  remove (temp);
-  if (flag) {
-#ifdef OS_WIN32
-    cerr << "TeXmacs] failed: " << s * " > " * temp_s << "\n";
-#endif
-    return "";
-  }
+  (void) system (s, result);
   return result;
 }
 

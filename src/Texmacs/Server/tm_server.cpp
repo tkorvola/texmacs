@@ -16,10 +16,8 @@
 #include "connect.hpp"
 #include "sys_utils.hpp"
 #include "file.hpp"
-#include "pipe_link.hpp"
-#include "socket_link.hpp"
-#include "socket_server.hpp"
 #include "dictionary.hpp"
+#include "tm_link.hpp"
 #include "socket_notifier.hpp"
 
 server* the_server= NULL;
@@ -297,14 +295,7 @@ tm_server_rep::interpose_handler () {
   // TeXmacs/Qt handles delayed messages and socket notification
   // in its own runloop 
 #else
-#if 0 // choice between old and new socket listening methods
-  listen_to_servers ();
-  listen_to_pipes ();
-  listen_to_sockets ();
-  listen_to_connections ();
-#else
   perform_select ();
-#endif
   exec_pending_commands ();
 #endif
 

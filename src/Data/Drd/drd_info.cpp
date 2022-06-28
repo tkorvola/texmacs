@@ -57,8 +57,8 @@ drd_info_rep::contains (string l) {
   return existing_tree_label (l) && info->contains (as_tree_label (l));
 }
 
-ostream&
-operator << (ostream& out, drd_info drd) {
+tm_ostream&
+operator << (tm_ostream& out, drd_info drd) {
   return out << "drd [" << drd->name << "]";
 }
 
@@ -327,100 +327,165 @@ drd_info_rep::get_writability_child (tree t, int i) {
 }
 
 /******************************************************************************
-* Mode determination
+* Environment determination
 ******************************************************************************/
 
+static tree
+env_write (tree env, string var, tree val) {
+  for (int i=0; i<=N(env); i+=2)
+    if (i == N(env))
+      return env * tree (WITH, var, val);
+    else if (var <= env[i]->label) {
+      if (var == env[i]->label)
+	return env (0, i) * tree (WITH, var, val) * env (i+2, N(env));
+      return env (0, i) * tree (WITH, var, val) * env (i, N(env));
+    }
+  return env;
+}
+
+static tree
+env_merge (tree env, tree t) {
+  int i, n= N(t);
+  for (i=0; i<n; i+=2)
+    if (is_atomic (t[i]))
+      env= env_write (env, t[i]->label, t[i+1]);
+  return env;
+}
+
+static tree
+env_read (tree env, string var, tree val) {
+  int i, n= N(env);
+  for (i=0; i<n; i+=2)
+    if (env[i] == var)
+      return env[i+1];
+  return val;
+}
+
 void
-drd_info_rep::set_mode (tree_label l, int nr, int mode) {
+drd_info_rep::set_env (tree_label l, int nr, tree env) {
+  //if (as_string (l) == "section")
+  //cout << as_string (l) << ", " << nr << " -> " << env << "\n";
   if (!info->contains (l)) info(l)= copy (info[l]);
   tag_info  & ti= info(l);
   if (nr >= N(ti->ci)) return;
   child_info& ci= ti->ci[nr];
-  if (ci.freeze_mode) return;
-  ci.mode= mode;
+  if (ci.freeze_env) return;
+  ci.env= drd_encode (env);
 }
 
-int
-drd_info_rep::get_mode (tree_label l, int nr) {
-  return info[l]->ci[nr].mode;
+tree
+drd_info_rep::get_env (tree_label l, int nr) {
+  return drd_decode (info[l]->ci[nr].env);
 }
 
 void
-drd_info_rep::freeze_mode (tree_label l, int nr) {
+drd_info_rep::freeze_env (tree_label l, int nr) {
   if (!info->contains (l)) info(l)= copy (info[l]);
   tag_info  & ti= info(l);
   child_info& ci= ti->ci[nr];
-  ci.freeze_mode= true;
+  ci.freeze_env= true;
 }
 
-int
-drd_info_rep::get_mode_child (tree t, int i, int mode) {
-  tag_info ti= info[L(t)];
-  int index= ti->get_index (i, N(t));
-  if ((index<0) || (index>=N(ti->ci))) return -1;
-  int cmode= ti->ci[index].mode;
-  if (cmode == MODE_PARENT) return mode;
-  return cmode;
+tree
+drd_info_rep::get_env_child (tree t, int i, tree env) {
+  if (L(t) == WITH && i == N(t)-1)
+    return env_merge (env, t (0, N(t)-1));
+  else {
+    tag_info ti= info[L(t)];
+    int index= ti->get_index (i, N(t));
+    if ((index<0) || (index>=N(ti->ci))) return "";
+    tree cenv= drd_decode (ti->ci[index].env);
+    return env_merge (env, cenv);
+  }
+}
+
+tree
+drd_info_rep::get_env_child (tree t, int i, string var, tree val) {
+  tree env= get_env_child (t, i, tree (WITH));
+  return env_read (env, var, val);
+}
+
+tree
+drd_info_rep::get_env_descendant (tree t, path p, tree env) {
+  if (is_nil (p) || env == "") return env;
+  int  i= p->item;
+  path q= p->next;
+  if (is_compound (t) && i >= 0 && i < N(t))
+    return get_env_descendant (t[i], q, get_env_child (t, i, env));
+  return "";
 }
 
 /******************************************************************************
 * Heuristic initialization of DRD
 ******************************************************************************/
 
-static int
-arg_access_mode (drd_info_rep* drd, tree t, tree arg, int mode) {
-  // returns -1 if unaccessible and the mode if accessible
-  if (is_atomic (t)) return -1;
-  else if (t == arg) return mode;
+static tree
+arg_access_env (drd_info_rep* drd, tree t, tree arg, tree env) {
+  // returns "" if unaccessible and the env if accessible
+  //cout << "  arg_access_env " << t << ", " << arg << ", " << env << "\n";
+  if (is_atomic (t)) return "";
+  else if (t == arg) return env;
   else if (is_func (t, MAP_ARGS) && (t[2] == arg[0])) {
     if ((N(t) >= 4) && (N(arg) >= 2) && (as_int (t[3]) > as_int (arg[1])))
-      return -1;
+      return "";
     if ((N(t) == 5) && (N(arg) >= 2) && (as_int (t[3]) <= as_int (arg[1])))
-      return -1;
+      return "";
     tree_label inner= make_tree_label (as_string (t[0]));
     tree_label outer= make_tree_label (as_string (t[1]));
     if ((drd->get_nr_indices (inner) > 0) &&
 	(drd->get_accessible (inner, 0) == ACCESSIBLE_ALWAYS) &&
 	drd->all_accessible (outer))
-      return mode;
-    return -1;
+      return env;
+    return "";
   }
-  else if (is_func (t, MACRO)) return -1;
+  else if (is_func (t, MACRO)) return "";
   else if (is_func (t, WITH)) {
-    int i, n= N(t)-1;
-    for (i=0; i<n; i+=2)
-      if (t[i] == MODE) {
-	if (t[i+1] == "text") mode= MODE_TEXT;
-	if (t[i+1] == "math") mode= MODE_MATH;
-	if (t[i+1] == "prog") mode= MODE_PROG;
-	if (t[i+1] == "src" ) mode= MODE_SRC ;
-      }
-    return arg_access_mode (drd, t[n], arg, mode);
+    int n= N(t)-1;
+    //cout << "env= " << env_merge (env, t (0, n)) << "\n";
+    return arg_access_env (drd, t[n], arg, env_merge (env, t (0, n)));
   }
+  else if (is_func (t, TFORMAT)) {
+    int n= N(t)-1;
+    tree oldf= env_read (env, CELL_FORMAT, tree (TFORMAT));
+    tree newf= oldf * tree (TFORMAT, A (t (0, n)));
+    tree w   = tree (WITH, CELL_FORMAT, newf);
+    tree cenv= drd->get_env_child (t, n, env_merge (env, w));
+    return arg_access_env (drd, t[n], arg, cenv);
+  }
+  else if (is_func (t, COMPOUND) && N(t) >= 1 && is_atomic (t[0]))
+    return arg_access_env (drd, compound (t[0]->label, A (t (1, N(t)))),
+			   arg , env);
+  else if ((is_func (t, IF) || is_func (t, VAR_IF)) && N(t) >= 2)
+    return arg_access_env (drd, t[1], arg, env);
   else {
     int i, n= N(t);
     for (i=0; i<n; i++)
       if (drd->is_accessible_child (t, i)) {
-	int cmode= drd->get_mode_child (t, i, mode);
-	int amode= arg_access_mode (drd, t[i], arg, cmode);
-	if (amode >= 0) return amode;
+	tree cenv= drd->get_env_child (t, i, env);
+	tree aenv= arg_access_env (drd, t[i], arg, cenv);
+	if (aenv != "") return aenv;
       }
-    return -1;
+    return "";
   }
 }
 
 bool
 drd_info_rep::heuristic_init_macro (string var, tree macro) {
+  //cout << "init_macro " << var << " -> " << macro << "\n";
   tree_label l = make_tree_label (var);
   tag_info old_ti= copy (info[l]);
   int i, n= N(macro)-1;
   set_arity (l, n, 0, ARITY_NORMAL, CHILD_DETAILED);
   for (i=0; i<n; i++) {
     tree arg (ARG, macro[i]);
-    int mode= arg_access_mode (this, macro[n], arg, MODE_PARENT);
-    if (mode >= 0) {
+    tree env= arg_access_env (this, macro[n], arg, tree (WITH));
+    //if (var == "section" || var == "section-title")
+    //cout << var << " -> " << env << ", " << macro << "\n";
+    if (env != "") {
+      //if (var == "eqnarray*")
+      //cout << var << " -> " << env << "\n";
       set_accessible (l, i, ACCESSIBLE_ALWAYS);
-      set_mode (l, i, mode);
+      set_env (l, i, env);
     }
   }
   // if (old_ti != info[l])
@@ -451,10 +516,10 @@ drd_info_rep::heuristic_init_xmacro (string var, tree xmacro) {
   set_arity (l, m, 1, ARITY_REPEAT, CHILD_DETAILED);
   for (i=0; i<=m; i++) {
     tree arg (ARG, xmacro[0], as_string (i));
-    int mode= arg_access_mode (this, xmacro[1], arg, MODE_PARENT);
-    if (mode >= 0) {
+    tree env= arg_access_env (this, xmacro[1], arg, tree (WITH));
+    if (env != "") {
       set_accessible (l, i, ACCESSIBLE_ALWAYS);
-      set_mode (l, i, mode);
+      set_env (l, i, env);
     }
   }
   // if (old_ti != info[l])

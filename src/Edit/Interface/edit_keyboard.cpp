@@ -26,7 +26,7 @@ edit_interface_rep::get_input_mode () {
 void
 edit_interface_rep::set_input_mode (int mode) {
   interrupt_shortcut ();
-  // avoids keyboard shorthands when using the menu between two keystrokes
+  // avoids keyboard shortcuts when using the menu between two keystrokes
 
   if ((mode == INPUT_NORMAL) && (input_mode != INPUT_NORMAL)) {
     selection_cancel ();
@@ -96,8 +96,10 @@ edit_interface_rep::try_shortcut (string comb) {
     mark_start (sh_mark);
     string rew= sv->kbd_post_rewrite (sh_s);
     if (N(help)>0) set_message (help, rew);
-    else if (shorth == rew) set_message ("keyboard shorthand: " * rew);
-    else set_message ("keyboard shorthand: " * rew, shorth);
+    string rhs= (shorth == rew? string (""): shorth);
+    if ((search_forwards (" ", comb) >= 0 && comb != " ") ||
+	(search_forwards ("-", comb) >= 0 && comb != "-"))
+      call ("set-temporary-message", "keyboard shortcut: " * rew, rhs, 3000);
     if ((status & 1) == 1) cmd ();
     else if (N(shorth) > 0) insert_tree (shorth);
     //cout << "Mark= " << sh_mark << "\n";
@@ -182,10 +184,14 @@ edit_interface_rep::emulate_keyboard (string keys, string action) {
 
 void
 edit_interface_rep::handle_keypress (string key, time_t t) {
+  //time_t t1= texmacs_time ();
+  if (is_nil (eb)) apply_changes ();
   start_editing ();
   key_press (key); (void) t;
   notify_change (THE_DECORATIONS);
   end_editing ();
+  //time_t t2= texmacs_time ();
+  //if (t2 - t1 >= 10) cout << "handle_keypress took " << t2-t1 << "ms\n";
 }
 
 void
