@@ -214,11 +214,11 @@ drd_info_rep::insert_point (tree_label l, int i, int n) {
   case ARITY_REPEAT:
     return (i >= 0) &&
            ((i < ((int) pi.arity_base)) ||
-	    ((i - pi.arity_base) % pi.arity_extra) == 0);
+            ((i - pi.arity_base) % pi.arity_extra) == 0);
   case ARITY_VAR_REPEAT:
     return (i >= 0) &&
            ((i > (n - ((int) pi.arity_base))) ||
-	    (i % pi.arity_extra == 0));
+            (i % pi.arity_extra == 0));
   }
   return false; // NOT REACHED
 }
@@ -398,17 +398,23 @@ replace (tree t, hashmap<tree,tree> h) {
 
 tree
 drd_info_rep::get_syntax (tree t, path p) {
-  if (is_atomic (t)) {
-    string s= t->label;
-    if (N(s) == 1 || !existing_tree_label (s)) return UNINIT;
-    return get_syntax (as_tree_label (s));
-  }
-  else if (is_func (t, VALUE, 1) && is_atomic (t[0])) {
+  if (is_func (t, VALUE, 1) && is_atomic (t[0])) {
     string s= t[0]->label;
     if (!existing_tree_label (s)) return UNINIT;
     return get_syntax (as_tree_label (s));
   }
-  else if (L(t) < START_EXTENSIONS)
+  else if (is_func (t, OR_VALUE)) {
+    for (int i=0; i<N(t); i++)
+      if (is_atomic (t[i])) {
+        string s= t[i]->label;
+        if (existing_tree_label (s)) {
+          tree r= get_syntax (as_tree_label (s));
+          if (r != UNINIT) return t;
+        }
+      }
+    return UNINIT;
+  }
+  else if (L(t) < START_EXTENSIONS || is_atomic (t))
     return UNINIT;
   else {
     tree fun= the_drd->get_syntax (L(t));
@@ -665,7 +671,7 @@ drd_env_write (tree env, string var, tree val) {
       return env * tree (ATTR, var, val);
     else if (var <= env[i]->label) {
       if (var == env[i]->label)
-	return env (0, i) * tree (ATTR, var, val) * env (i+2, N(env));
+        return env (0, i) * tree (ATTR, var, val) * env (i+2, N(env));
       return env (0, i) * tree (ATTR, var, val) * env (i, N(env));
     }
   return env;
@@ -725,16 +731,16 @@ drd_info_rep::get_env_child (tree t, int i, tree env) {
   else {
     /* makes cursor movement (is_accessible_cursor) slow for large preambles
     if (L(t) == DOCUMENT && N(t) > 0 &&
-	(is_compound (t[0], "hide-preamble", 1) ||
-	 is_compound (t[0], "show-preamble", 1)))
+        (is_compound (t[0], "hide-preamble", 1) ||
+         is_compound (t[0], "show-preamble", 1)))
       {
-	tree u= t[0][0];
-	if (!is_func (u, DOCUMENT)) u= tree (DOCUMENT, u);
-	tree cenv (ATTR);
-	for (int i=0; i<N(u); i++)
-	  if (is_func (u[i], ASSIGN, 2))
-	    cenv << copy (u[i][0]) << copy (u[i][1]);
-	env= drd_env_merge (env, cenv);
+        tree u= t[0][0];
+        if (!is_func (u, DOCUMENT)) u= tree (DOCUMENT, u);
+        tree cenv (ATTR);
+        for (int i=0; i<N(u); i++)
+          if (is_func (u[i], ASSIGN, 2))
+            cenv << copy (u[i][0]) << copy (u[i][1]);
+        env= drd_env_merge (env, cenv);
       }
     */
 
@@ -744,14 +750,13 @@ drd_info_rep::get_env_child (tree t, int i, tree env) {
     tree cenv= drd_decode (ti->ci[index].env);
     for (int i=1; i<N(cenv); i+=2)
       if (is_func (cenv[i], ARG, 1) && is_int (cenv[i][0])) {
-	cenv= copy (cenv);
-	int j= as_int (cenv[i][0]);
-	if (j>=0 && j<N(t)) cenv[i]= copy (t[j]);
+        cenv= copy (cenv);
+        int j= as_int (cenv[i][0]);
+        if (j>=0 && j<N(t)) cenv[i]= copy (t[j]);
       }
     return drd_env_merge (env, cenv);
   }
 }
-
 
 tree
 drd_info_rep::get_env_child (tree t, int i, string var, tree val) {
@@ -769,6 +774,16 @@ drd_info_rep::get_env_descendant (tree t, path p, tree env) {
   return "";
 }
 
+tree
+drd_info_rep::get_env_descendant (tree t, path p, string var, tree val) {
+  if (is_nil (p)) return val;
+  int  i= p->item;
+  path q= p->next;
+  if (is_compound (t) && i >= 0 && i < N(t))
+    return get_env_descendant (t[i], q, var, get_env_child (t, i, var, val));
+  return val;
+}
+
 /******************************************************************************
 * Heuristic initialization of DRD
 ******************************************************************************/
@@ -779,11 +794,11 @@ drd_info_rep::set_environment (hashmap<string,tree> env2) {
 }
 
 tree
-drd_info_rep::arg_access (tree t, tree arg, tree env, int& type) {
+drd_info_rep::arg_access (tree t, tree arg, tree env, int& type, bool& found) {
   // returns "" if unaccessible and the env if accessible
-  //cout << "  arg_access " << t << ", " << arg << ", " << env << "\n";
+  // cout << "  arg_access " << t << ", " << arg << ", " << env << "\n";
   if (is_atomic (t)) return "";
-  else if (t == arg) return env;
+  else if (t == arg) { found= true; return env; }
   else if (is_func (t, QUOTE_ARG, 1) && N(arg) == 1 && t[0] == arg[0])
     return env;
   else if (is_func (t, MAP_ARGS) && (t[2] == arg[0])) {
@@ -796,8 +811,8 @@ drd_info_rep::arg_access (tree t, tree arg, tree env, int& type) {
     if (get_nr_indices (inner) > 0)
       type= get_type_child (tree (inner, arg), 0);
     if ((get_nr_indices (inner) > 0) &&
-	(get_accessible (inner, 0) == ACCESSIBLE_ALWAYS) &&
-	all_accessible (outer))
+        (get_accessible (inner, 0) == ACCESSIBLE_ALWAYS) &&
+        all_accessible (outer))
       return env;
     return "";
   }
@@ -805,7 +820,7 @@ drd_info_rep::arg_access (tree t, tree arg, tree env, int& type) {
   else if (is_func (t, WITH)) {
     int n= N(t)-1;
     //cout << "env= " << drd_env_merge (env, t (0, n)) << "\n";
-    return arg_access (t[n], arg, drd_env_merge (env, t (0, n)), type);
+    return arg_access (t[n], arg, drd_env_merge (env, t (0, n)), type, found);
   }
   else if (is_func (t, TFORMAT)) {
     int n= N(t)-1;
@@ -813,27 +828,29 @@ drd_info_rep::arg_access (tree t, tree arg, tree env, int& type) {
     tree newf= oldf * tree (TFORMAT, A (t (0, n)));
     tree w   = tree (ATTR, CELL_FORMAT, newf);
     tree cenv= get_env_child (t, n, drd_env_merge (env, w));
-    return arg_access (t[n], arg, cenv, type);
+    return arg_access (t[n], arg, cenv, type, found);
   }
   else if (is_func (t, COMPOUND) && N(t) >= 1 && is_atomic (t[0]))
     return arg_access (compound (t[0]->label, A (t (1, N(t)))),
-		       arg, env, type);
+                       arg, env, type, found);
   else if ((is_func (t, IF) || is_func (t, VAR_IF)) && N(t) >= 2)
-    return arg_access (t[1], arg, env, type);
+    return arg_access (t[1], arg, env, type, found);
   else {
     int i, n= N(t);
     for (i=0; i<n; i++) {
-      int  ctype= get_type_child (t, i);
-      tree cenv = get_env_child (t, i, env);
-      tree aenv = arg_access (t[i], arg, cenv, ctype);
+      int  ctype = get_type_child (t, i);
+      bool cfound= false;
+      tree cenv  = get_env_child (t, i, env);
+      tree aenv  = arg_access (t[i], arg, cenv, ctype, cfound);
       if (aenv != "") {
-	if (ctype != TYPE_INVALID) type= ctype;
-	if (is_accessible_child (t, i)) return aenv;
+        if (ctype != TYPE_INVALID) { type= ctype; found= cfound; }
+        if (is_accessible_child (t, i)) return aenv;
       }
-      else if (type == TYPE_UNKNOWN &&
+      else if (cfound /*type == TYPE_UNKNOWN*/ &&
                ctype != TYPE_INVALID &&
                ctype != TYPE_UNKNOWN) {
-        type= ctype;
+        type = ctype;
+        found= cfound;
         //cout << "  found type " << t << ", " << arg << ", " << type << "\n";
       }
     }
@@ -847,15 +864,15 @@ rewrite_symbolic_arguments (tree macro, tree& env) {
   for (int i=1; i<N(env); i+=2)
     if (is_func (env[i], ARG, 1)) {
       for (int j=0; j+1<N(macro); j++)
-	if (macro[j] == env[i][0])
-	  env[i]= tree (ARG, as_tree (j));
+        if (macro[j] == env[i][0])
+          env[i]= tree (ARG, as_tree (j));
     }
 }
 
 static bool
 is_length (string s) {
   int i;
-  for (i=0; (i<N(s)) && ((s[i]<'a') || (s[i]>'z')); i++) {}
+  for (i=0; (i<N(s)) && (!is_locase (s[i])); i++) {}
   return is_double (s (0, i)) && is_locase_alpha (s (i, N(s)));
 }
 
@@ -897,9 +914,10 @@ drd_info_rep::heuristic_init_macro (string var, tree macro) {
     if (is_atomic (macro[i]))
       if (l >= START_EXTENSIONS || get_child_name (l, i) == "")
         set_child_name (l, i, macro[i]->label);
-    int  type= TYPE_UNKNOWN;
+    int  type = TYPE_UNKNOWN;
+    bool found= false;
     tree arg (ARG, macro[i]);
-    tree env= arg_access (macro[n], arg, tree (ATTR), type);
+    tree env= arg_access (macro[n], arg, tree (ATTR), type, found);
     //if (var == "section" || var == "section-title")
     //cout << var << " -> " << env << ", " << macro << "\n";
     //if (var == "math")
@@ -943,9 +961,10 @@ drd_info_rep::heuristic_init_xmacro (string var, tree xmacro) {
   set_arity (l, m, 1, ARITY_REPEAT, CHILD_DETAILED);
   set_type (l, get_type (xmacro[1]));
   for (i=0; i<=m; i++) {
-    int type= TYPE_UNKNOWN;
+    int  type = TYPE_UNKNOWN;
+    bool found= false;
     tree arg (ARG, xmacro[0], as_string (i));
-    tree env= arg_access (xmacro[1], arg, tree (ATTR), type);
+    tree env= arg_access (xmacro[1], arg, tree (ATTR), type, found);
     //cout << var << ", " << xmacro << ", " << i << " -> " << type << "\n";
     set_type (l, i, type);
     if (env != "") {
@@ -964,7 +983,8 @@ drd_info_rep::heuristic_init_parameter (string var, string val) {
   tag_info old_ti= copy (info[l]);
   set_arity (l, 0, 0, ARITY_NORMAL, CHILD_UNIFORM);
   set_var_type (l, VAR_PARAMETER);
-  if (ends (var, "-color")) set_type (l, TYPE_COLOR);
+  if (var == "color" || ends (var, "-color")) set_type (l, TYPE_COLOR);
+  else if (ends (var, "-recolor")) set_type (l, TYPE_COLOR);
   else if (ends (var, "-length")) set_type (l, TYPE_LENGTH);
   else if (ends (var, "-width")) set_type (l, TYPE_LENGTH);
   else if (val == "true" || val == "false") set_type (l, TYPE_BOOLEAN);
@@ -981,10 +1001,10 @@ drd_info_rep::heuristic_init_parameter (string var, tree val) {
   tag_info old_ti= copy (info[l]);
   set_arity (l, 0, 0, ARITY_NORMAL, CHILD_UNIFORM);
   set_var_type (l, VAR_PARAMETER);
-  if (ends (var, "-color")) set_type (l, TYPE_COLOR);
+  if (var == "color" || ends (var, "-color")) set_type (l, TYPE_COLOR);
   else if (ends (var, "-length")) set_type (l, TYPE_LENGTH);
   else if (ends (var, "-width")) set_type (l, TYPE_LENGTH);
-  set_type (l, get_type (val));
+  else set_type (l, get_type (val));
   return (old_ti != info[l]);
 }
 
@@ -1004,9 +1024,9 @@ drd_info_rep::heuristic_init (hashmap<string,tree> env2) {
       if (is_atomic (val))
         flag= heuristic_init_parameter (var, val->label) | flag;
       else if (is_func (val, MACRO))
-	flag= heuristic_init_macro (var, val) | flag;
+        flag= heuristic_init_macro (var, val) | flag;
       else if (is_func (val, XMACRO))
-	flag= heuristic_init_xmacro (var, val) | flag;
+        flag= heuristic_init_xmacro (var, val) | flag;
       else
         flag= heuristic_init_parameter (var, val) | flag;
     }

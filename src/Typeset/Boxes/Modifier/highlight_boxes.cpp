@@ -29,6 +29,7 @@ struct highlight_box_rep: public change_box_rep {
   SI lw, bw, rw, tw;
   SI lx, bx, rx, tx;
   SI lpad, bpad, rpad, tpad;
+  SI lcor, bcor, rcor, tcor;
   brush bg, xc;
   array<brush> bc;
   brush old_bg;
@@ -50,6 +51,7 @@ highlight_box_rep::highlight_box_rep (path ip, box b, box xb,
   lx ((SI) (ps->lext * lw)), bx ((SI) (ps->bext * bw)),
   rx ((SI) (ps->rext * rw)), tx ((SI) (ps->text * tw)),
   lpad (ps->lpad), bpad (ps->bpad), rpad (ps->rpad), tpad (ps->tpad),
+  lcor (ps->lcor), bcor (ps->bcor), rcor (ps->rcor), tcor (ps->tcor),
   bg (ps->bg), xc (ps->xc), bc (ps->border)
 {
   ASSERT (N(bc) == 4 || N(bc) == 8, "invalid number of border colors");
@@ -297,8 +299,29 @@ rounded (array<SI>& xs, array<SI>& ys,
 }
 
 void
+render_mixed (renderer ren, brush b1, brush b2,
+              array<SI> xs, array<SI> ys) {
+  SI n= min (N(xs), N(ys)) - 1;
+  for (int i=0; i < n; i++) {
+    double a= (2.0 * i + 1.0) / (2.0 * n);
+    brush mb= mix (b1, 1.0 - a, b2, a);
+    ren->set_brush (mb);
+    ren->line (xs[i], ys[i], xs[i+1], ys[i+1]);    
+  }
+}
+
+void
 highlight_box_rep::display_rounded (renderer& ren, int style) {
-  SI W   = max (max (lw, rw), max (bw, tw));
+  SI W = max (max (lw, rw), max (bw, tw));
+  SI l1= x1 + (W>>1) - lx;
+  SI l2= x1 + lcor;
+  SI r1= x2 - (W>>1) + rx;
+  SI r2= x2 - rcor;
+  SI b1= y1 + (W>>1) - bx;
+  SI b2= y1 + bcor;
+  SI t1= y2 - (W>>1) + tx;
+  SI t2= y2 - tcor;
+  /*
   SI xpad= min (lpad, rpad);
   SI ypad= min (bpad, tpad);
   SI Rx= (SI) (2 * xpad);
@@ -311,10 +334,12 @@ highlight_box_rep::display_rounded (renderer& ren, int style) {
     Rx= (SI) xpad;
     Ry= (SI) ypad;
   }
+  */
   //if (!ren->is_printer ()) {
   //  SI pixel= ren->pixel;
   //  W= ((W + (2*pixel) - 1) / (2*pixel)) * (2*pixel);
   //}
+  /*
   SI l1= x1 + (W>>1) - lx;
   SI l2= x1 + Rx;
   SI r1= x2 - (W>>1) + rx;
@@ -323,6 +348,7 @@ highlight_box_rep::display_rounded (renderer& ren, int style) {
   SI b2= y1 + Ry;
   SI t1= y2 - (W>>1) + tx;
   SI t2= y2 - Ry;
+  */
   array<SI> xs, ys;
   rounded (xs, ys, l2, b2, l1, b2, l2, b1, true, true, style);
   rounded (xs, ys, r2, b2, r2, b1, r1, b2, true, true, style);
@@ -350,6 +376,34 @@ highlight_box_rep::display_rounded (renderer& ren, int style) {
     if (N(bs)>1 && bc[0] == bc[1]) {
       SI m= (sy2(0) + sy1(1)) >> 1;
       ren->line (l1, m, r1, m);
+    }
+    if (N(bc) == 4 && bc[1] != bc[0]) {
+      ren->set_brush (bc[1]);
+      ren->line (l2, b1, r2, b1);
+      array<SI> cxs, cys;
+      rounded (cxs, cys, l2, b2, l1, b2, l2, b1, true, true, style);
+      render_mixed (ren, bc[0], bc[1], cxs, cys);
+    }
+    if (N(bc) == 4 && bc[2] != bc[0]) {
+      ren->set_brush (bc[2]);
+      ren->line (r1, b2, r1, t2);
+    }
+    if (N(bc) == 4 && (bc[1] != bc[0] || bc[2] != bc[0])) {
+      array<SI> cxs, cys;
+      rounded (cxs, cys, r2, b2, r2, b1, r1, b2, true, true, style);
+      render_mixed (ren, bc[1], bc[2], cxs, cys);
+    }
+    if (N(bc) == 4 && (bc[2] != bc[0] || bc[3] != bc[0])) {
+      array<SI> cxs, cys;
+      rounded (cxs, cys, r2, t2, r1, t2, r2, t1, true, true, style);
+      render_mixed (ren, bc[2], bc[3], cxs, cys);
+    }
+    if (N(bc) == 4 && bc[3] != bc[0]) {
+      ren->set_brush (bc[3]);
+      ren->line (l2, t1, r2, t1);
+      array<SI> cxs, cys;
+      rounded (cxs, cys, l2, t2, l2, t1, l1, t2, true, true, style);
+      render_mixed (ren, bc[3], bc[0], cxs, cys);
     }
   }
 }
@@ -414,6 +468,7 @@ highlight_box (path ip, box b, SI w, brush c, brush sunc, brush shad) {
                           w, w, w, w,
 			  0.0, 0.0, 0.0, 0.0,
 			  0, 0, 0, 0,
+                          0, 0, 0, 0,
                           c, c, border);
   return highlight_box (ip, b, box (), ps);
 }

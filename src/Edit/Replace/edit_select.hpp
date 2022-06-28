@@ -70,9 +70,12 @@ public:
   void selection_get (path& start, path& end);
   path selection_get_start ();
   path selection_get_end ();
+  path selection_var_get_start ();
+  path selection_var_get_end ();
   path selection_get_path ();
   path selection_get_cursor_path ();
   tree selection_get_env_value (string var);
+  tree selection_get (string key);
   void selection_set (string key, tree t, bool persistant= false);
   void selection_set (tree t);
   void selection_set_start (path p= path());

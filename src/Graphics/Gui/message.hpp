@@ -34,6 +34,7 @@ enum slot_id {
   SLOT_REFRESH,
   SLOT_KEYBOARD,
   SLOT_KEYBOARD_FOCUS,
+  SLOT_KEYBOARD_FOCUS_ON,
   SLOT_MOUSE,
   SLOT_MOUSE_GRAB,
   SLOT_MOUSE_POINTER,
@@ -65,6 +66,8 @@ enum slot_id {
   SLOT_USER_ICONS,
   SLOT_SIDE_TOOLS_VISIBILITY,
   SLOT_SIDE_TOOLS,
+  SLOT_BOTTOM_TOOLS_VISIBILITY,
+  SLOT_BOTTOM_TOOLS,
   SLOT_FOOTER_VISIBILITY,
   SLOT_LEFT_FOOTER,
   SLOT_RIGHT_FOOTER,
@@ -352,6 +355,12 @@ query_keyboard_focus (widget w) {
 }
 
 inline void
+send_keyboard_focus_on (widget w, string field) {
+  // request the keyboard focus for field inside a widget
+  send<string> (w, SLOT_KEYBOARD_FOCUS_ON, field);
+}
+
+inline void
 send_mouse (widget w, string kind, SI x, SI y, int mods, time_t t) {
   // send a mouse event of a given kind at position (x, y) and time t
   // mods corresponds to active buttons and keyboard modifiers at time t
@@ -582,20 +591,38 @@ set_user_icons (widget w, widget bar) {
 
 inline void
 set_side_tools_visibility (widget w, bool visible) {
-  // set visibility of user icons bar
+  // set visibility of side tools
   send<bool> (w, SLOT_SIDE_TOOLS_VISIBILITY, visible);
 }
 
 inline bool
 get_side_tools_visibility (widget w) {
-  // get visibility of user icons bar
+  // get visibility of side tools
   return query<bool> (w, SLOT_SIDE_TOOLS_VISIBILITY);
 }
 
 inline void
 set_side_tools (widget w, widget bar) {
-  // set user icons bar
+  // set side tools
   write (w, SLOT_SIDE_TOOLS, bar);
+}
+
+inline void
+set_bottom_tools_visibility (widget w, bool visible) {
+  // set visibility of bottom tools
+  send<bool> (w, SLOT_BOTTOM_TOOLS_VISIBILITY, visible);
+}
+
+inline bool
+get_bottom_tools_visibility (widget w) {
+  // get visibility of bottom tools
+  return query<bool> (w, SLOT_BOTTOM_TOOLS_VISIBILITY);
+}
+
+inline void
+set_bottom_tools (widget w, widget bar) {
+  // set bottom tools
+  write (w, SLOT_BOTTOM_TOOLS, bar);
 }
 
 inline void
@@ -688,7 +715,7 @@ add_input_proposal (widget w, string s) {
 
 inline void
 set_file (widget w, string s) {
-  // set current file of file chooser widget
+  // set current file of file chooser widget or texmacs window
   send<string> (w, SLOT_FILE, s);
 }
 

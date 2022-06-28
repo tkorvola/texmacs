@@ -18,6 +18,12 @@
 
    
 */
+
+// UsedFontsRepository::GetFontForFile has been patched by GL in order
+// to avoid blocking the pdf output when encountering a corrupted font file.
+// This patch is dedicated to TeXmacs, that generates type 3 fonts
+// in substitution.
+
 #include "UsedFontsRepository.h"
 #include "FreeTypeWrapper.h"
 #include "PDFUsedFont.h"
@@ -32,6 +38,7 @@
 #include "PDFIndirectObjectReference.h"
 #include "PDFLiteralString.h"
 #include "PDFInteger.h"
+#include "PDFBoolean.h"
 
 
 #include <list>
@@ -45,6 +52,7 @@ UsedFontsRepository::UsedFontsRepository(void)
 {
 	mInputFontsInformation = NULL;
 	mObjectsContext = NULL;
+	mEmbedFonts = true;
 }
 
 UsedFontsRepository::~UsedFontsRepository(void)
@@ -57,6 +65,10 @@ void UsedFontsRepository::SetObjectsContext(ObjectsContext* inObjectsContext)
 	mObjectsContext = inObjectsContext;
 }
 
+void UsedFontsRepository::SetEmbedFonts(bool inEmbedFonts) {
+	mEmbedFonts = inEmbedFonts;
+}
+
 PDFUsedFont* UsedFontsRepository::GetFontForFile(const std::string& inFontFilePath,const std::string& inOptionalMetricsFile,long inFontIndex)
 {
 	if(!mObjectsContext)
@@ -64,7 +76,7 @@ PDFUsedFont* UsedFontsRepository::GetFontForFile(const std::string& inFontFilePa
 		TRACE_LOG("UsedFontsRepository::GetFontForFile, exception, not objects context available");
 		return NULL;
 	}
-
+	PDFUsedFont* ret= (PDFUsedFont*) NULL;
 	StringAndLongToPDFUsedFontMap::iterator it = mUsedFonts.find(StringAndLong(inFontFilePath,inFontIndex));
 	if(it == mUsedFonts.end())
 	{
@@ -83,22 +95,27 @@ PDFUsedFont* UsedFontsRepository::GetFontForFile(const std::string& inFontFilePa
 		if(!face)
 		{
 			TRACE_LOG1("UsedFontsRepository::GetFontForFile, Failed to load font from %s",inFontFilePath.c_str());
-			PDFUsedFont* aNull = NULL;
-			it = mUsedFonts.insert(StringAndLongToPDFUsedFontMap::value_type(StringAndLong(inFontFilePath,inFontIndex),aNull)).first;
+			//PDFUsedFont* aNull = NULL;
+			//it = mUsedFonts.insert(StringAndLongToPDFUsedFontMap::value_type(StringAndLong(inFontFilePath,inFontIndex),aNull)).first;
 		}
 		else
 		{
 
-			PDFUsedFont* usedFont = new PDFUsedFont(face,inFontFilePath,inOptionalMetricsFile,inFontIndex,mObjectsContext);
+			PDFUsedFont* usedFont = new PDFUsedFont(face,inFontFilePath,inOptionalMetricsFile,inFontIndex,mObjectsContext,mEmbedFonts);
 			if(!usedFont->IsValid())
 			{
 				TRACE_LOG1("UsedFontsRepository::GetFontForFile, Unreckognized font format for font in %s",inFontFilePath.c_str());
 				delete usedFont;
 				usedFont = NULL;
 			}
-			it = mUsedFonts.insert(StringAndLongToPDFUsedFontMap::value_type(StringAndLong(inFontFilePath,inFontIndex),usedFont)).first;
+			else
+		        {
+				it = mUsedFonts.insert(StringAndLongToPDFUsedFontMap::value_type(StringAndLong(inFontFilePath,inFontIndex),usedFont)).first;
+				ret= usedFont;
+			}
 
 		}
+		return ret;
 	}
 	return it->second;
 }
@@ -132,6 +149,9 @@ EStatusCode UsedFontsRepository::WriteState(ObjectsContext* inStateWriter,Object
 
 	usedFontsRepositoryObject->WriteKey("Type");
 	usedFontsRepositoryObject->WriteNameValue("UsedFontsRepository");
+
+	usedFontsRepositoryObject->WriteKey("mEmbedFonts");
+	usedFontsRepositoryObject->WriteBooleanValue(mEmbedFonts);
 
 	usedFontsRepositoryObject->WriteKey("mUsedFonts");
 	inStateWriter->StartArray();
@@ -196,6 +216,9 @@ EStatusCode UsedFontsRepository::ReadState(PDFParser* inStateReader,ObjectIDType
 
 	PDFObjectCastPtr<PDFDictionary> usedFontsRepositoryState(inStateReader->ParseNewObject(inObjectID));
 
+	PDFObjectCastPtr<PDFBoolean> embedFontsObject(usedFontsRepositoryState->QueryDirectObject("mEmbedFonts"));
+	mEmbedFonts = embedFontsObject->GetValue();
+
 	mOptionaMetricsFiles.clear();
 	PDFObjectCastPtr<PDFArray> optionalMetricsState(usedFontsRepositoryState->QueryDirectObject("mOptionaMetricsFiles"));
 	SingleValueContainerIterator<PDFObjectVector> it = optionalMetricsState->GetIterator();
@@ -254,9 +277,9 @@ EStatusCode UsedFontsRepository::ReadState(PDFParser* inStateReader,ObjectIDType
 		
 		StringToStringMap::iterator itOptionlMetricsFile = mOptionaMetricsFiles.find(filePath);
 		if(itOptionlMetricsFile != mOptionaMetricsFiles.end())
-			usedFont = new PDFUsedFont(face,filePath,itOptionlMetricsFile->second,fontIndex,mObjectsContext);
+			usedFont = new PDFUsedFont(face,filePath,itOptionlMetricsFile->second,fontIndex,mObjectsContext,mEmbedFonts);
 		else
-			usedFont = new PDFUsedFont(face,filePath,"",fontIndex,mObjectsContext);
+			usedFont = new PDFUsedFont(face,filePath,"",fontIndex,mObjectsContext, mEmbedFonts);
 		if(!usedFont->IsValid())
 		{
 			TRACE_LOG2("UsedFontsRepository::ReadState, Unreckognized font format for font in %s at index %ld",filePath.c_str(),fontIndex);
@@ -283,4 +306,5 @@ void UsedFontsRepository::Reset()
 	delete mInputFontsInformation;
 	mInputFontsInformation = NULL;
 	mOptionaMetricsFiles.clear();
+	mEmbedFonts = true;
 }

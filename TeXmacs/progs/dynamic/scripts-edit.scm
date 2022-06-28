@@ -86,12 +86,14 @@
                     (with check (tree-pointer->tree ptr)
                       (tree-pointer-detach ptr)
                       (when (== check out)
-                        (with-cursor (tree->path check :end)
-                          (tree-cut check)
-                          (if (and (in-var-math?) (tm-func? r 'math 1))
-                              (set! r (cadr r)))
-                          (if (in? :declaration opts)
-                              (insert in)
+                        (if (in? :replace opts)
+                            (tree-set! out r)
+                            (with-cursor (tree->path check :end)
+                              (tree-cut check)
+                              (if (and (in-var-math?) (tm-func? r 'math 1))
+                                  (set! r (cadr r)))
+                              (if (in? :declaration opts)
+                                  (set! r in))
                               (insert r))))))
           (silent-feed* lan ses in ret opts))))))
 
@@ -107,11 +109,16 @@
 (tm-define (evaluate-context? t)
   (tree-in? t '(script-input script-output)))
 
+(tm-define (make-script-input* lan ses)
+  (if (url-exists? (url-unix "$TEXMACS_STYLE_PATH"
+                             (string-append lan ".ts")))
+      (add-style-package lan))
+  (insert-go-to `(script-input ,lan ,ses "" "") '(2 0)))
+
 (tm-define (make-script-input)
   (let* ((lan (get-env "prog-scripts"))
-	 (session (get-env "prog-session")))
-    (insert-go-to `(script-input ,lan ,session "" "")
-		  '(2 0))))
+	 (ses (get-env "prog-session")))
+    (make-script-input* lan ses)))
 
 (tm-define (alternate-toggle t)
   (:require (tree-is? t 'script-input))
@@ -269,30 +276,31 @@
   (tree-in? t '(plot-curve plot-curve* plot-surface plot-surface*)))
 
 (tm-define (script-plot-command lan t)
-  (cond ((== (car t) 'plot-curve)
-	 `(concat "set samples 1000 ~ "
-		  "set xrange [" ,(tm-ref t 1) ":" ,(tm-ref t 2) "] ~ "
-		  "plot " ,(tm-ref t 0)))
-	((== (car t) 'plot-curve*)
-	 `(concat "set samples 1000 ~ "
-		  "set parametric ~ "
-		  "set trange [" ,(tm-ref t 2) ":" ,(tm-ref t 3) "] ~ "
-		  "plot " ,(tm-ref t 0) ", " ,(tm-ref t 1)))
-	((== (car t) 'plot-surface)
-	 `(concat "set samples 50 ~ set isosamples 50 ~ set hidden3d ~"
-		  "set pm3d ~ "
-		  "set xrange [" ,(tm-ref t 1) ":" ,(tm-ref t 2) "] ~ "
-		  "set yrange [" ,(tm-ref t 3) ":" ,(tm-ref t 4) "] ~ "
-		  "splot " ,(tm-ref t 0)))
-	((== (car t) 'plot-surface*)
-	 `(concat "set samples 50 ~ set isosamples 50 ~ set hidden3d ~"
-		  "set parametric ~ "
-		  "set pm3d ~ "
-		  "set urange [" ,(tm-ref t 3) ":" ,(tm-ref t 4) "] ~ "
-		  "set vrange [" ,(tm-ref t 5) ":" ,(tm-ref t 6) "] ~ "
-		  "splot " ,(tm-ref t 0)
-		  ", " ,(tm-ref t 1)
-		  ", " ,(tm-ref t 2)))))
+  (cond
+   ((== (car t) 'plot-curve)
+   `(concat "set samples 1000 \n"
+            "set xrange [" ,(tm-ref t 1) ":" ,(tm-ref t 2) "] \n"
+            "plot " ,(tm-ref t 0)))
+   ((== (car t) 'plot-curve*)
+   `(concat "set samples 1000 \n"
+            "set parametric \n"
+            "set trange [" ,(tm-ref t 2) ":" ,(tm-ref t 3) "] \n"
+            "plot " ,(tm-ref t 0) ", " ,(tm-ref t 1)))
+   ((== (car t) 'plot-surface)
+   `(concat "set samples 50 \n set isosamples 50 \n set hidden3d \n"
+            "set pm3d \n"
+            "set xrange [" ,(tm-ref t 1) ":" ,(tm-ref t 2) "] \n"
+            "set yrange [" ,(tm-ref t 3) ":" ,(tm-ref t 4) "] \n"
+            "splot " ,(tm-ref t 0)))
+   ((== (car t) 'plot-surface*)
+   `(concat "set samples 50 \n set isosamples 50 \n set hidden3d \n"
+            "set parametric \n"
+            "set pm3d \n"
+            "set urange [" ,(tm-ref t 3) ":" ,(tm-ref t 4) "] \n"
+            "set vrange [" ,(tm-ref t 5) ":" ,(tm-ref t 6) "] \n"
+            "splot " ,(tm-ref t 0)
+            ", " ,(tm-ref t 1)
+            ", " ,(tm-ref t 2)))))
 
 (define (activate-plot t)
   (let* ((lan "gnuplot")
@@ -352,15 +360,29 @@
                  (xor (not forwards?)
                       (tree-is? t 1 'document))))
   (let* ((format (string-append (tree->string (tree-ref t 0)) "-snippet"))
-         (in (texmacs->code (tree-ref t 1) "iso-8859-1")))
+         (in (texmacs->code (tree-ref t 1)))
+         (mode (get-env-tree-at "mode" (rcons (tree->path t) 0))))
     (tree-select t)
     (clipboard-cut "primary")
-    (insert (convert in format "texmacs-tree"))))
+    (if (and (== format "latex-snippet") (tm-equal? mode "math"))
+        (with c (convert (string-append "$" in "$") format "texmacs-tree")
+          (if (tm-func? c 'math 1)
+              (insert (tm-ref c 0))
+              (insert (convert in format "texmacs-tree"))))
+        (insert (convert in format "texmacs-tree")))))
+
+(tm-define (kbd-control-enter t shift?)
+  (:require (tree-is-buffer? t))
+  (script-eval))
+
+(tm-define (kbd-alternate-enter t shift?)
+  (:require (tree-is-buffer? t))
+  (script-approx))
 
 (tm-define (alternate-toggle t)
   (:require (tree-is? t 'converter-input))
   (let* ((format (string-append (tree->string (tree-ref t 0)) "-snippet"))
-         (in (texmacs->code (tree-ref t 1) "iso-8859-1")))
+         (in (texmacs->code (tree-ref t 1))))
     (tree-set! t 2 (convert in format "texmacs-tree"))
     (tree-assign-node! t 'converter-output)
     (tree-go-to t 2 :end)))
@@ -382,3 +404,10 @@
          (if (not (tree-is? t 1 'document))
              (tree-set t 1 `(document ,(tree-ref t 1))))
          (insert-return))))
+
+(tm-define (kbd-remove t forwards?)
+  (:require (and (or (tree-is? t 'converter-input)
+                     (tree-is? t 'converter-eval))
+                 (tm-ref t 1)
+                 (tree-empty? (tree-ref t 1))))
+  (remove-structure-upwards))

@@ -145,7 +145,7 @@
 (tm-widget (symbol-doc-buttons)
  (explicit-buttons >>
    ("Insert template"
-    (insert ($doc-symbol-template (string->symbol mw-symbol) "")))))
+    (insert ($doc-symbol-template (string->symbol mw-symbol) #f "")))))
 
 (tm-widget (module-list-widget)
   (vertical
@@ -192,14 +192,14 @@
 (tm-widget (symbol-browser-widget)
   (vertical
    (bold (text "Symbol"))
-   (resize ("200px" "350üpx" "4000px") ("300px" "600px" "4000px")
+   (resize ("200px" "350px" "4000px") ("300px" "600px" "4000px")
      (filtered-choice (begin (set! clw-string answer)
                              (set! clw-string-filter filter))
                       (list-sort (scheme-completions-dump) string<?)
                       clw-string
                       clw-string-filter))
    (explicit-buttons
-    ("See documentation" (help-window "scheme" clw-string)))))
+    ("See documentation" (help-window "scheme" (tmstring->string clw-string))))))
 
 (tm-define (open-symbol-browser)
   (set! clw-string "")

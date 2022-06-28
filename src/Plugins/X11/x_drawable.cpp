@@ -116,7 +116,7 @@ x_drawable_rep::get_background () {
 void
 x_drawable_rep::set_pencil (pencil p) {
   pen= p;
-  color col= blend (pen->get_color (), bg_brush->get_color ());
+  color col= blend_colors (pen->get_color (), bg_brush->get_color ());
   XSetForeground (dpy, gc, CONVERT (col));
   if (pen->get_width () <= pixel)
     XSetLineAttributes (dpy, (GC) gc,
@@ -169,7 +169,7 @@ x_drawable_rep::clear (SI x1, SI y1, SI x2, SI y2) {
   if ((x1>=x2) || (y1<=y2)) return;
   XSetForeground (dpy, gc, CONVERT (bg_brush->get_color ()));
   XFillRectangle (dpy, win, gc, x1, y2, x2-x1, y1-y2);
-  color col= blend (pen->get_color (), bg_brush->get_color ());
+  color col= blend_colors (pen->get_color (), bg_brush->get_color ());
   XSetForeground (dpy, gc, CONVERT (col));
 }
 
@@ -227,12 +227,15 @@ x_drawable_rep::polygon (array<SI> x, array<SI> y, bool convex) {
   STACK_DELETE_ARRAY (pnt);
 }
 
-/******************************************************************************
+/*
+ * TODO: is this needed?
+ *
+ ******************************************************************************
 * Setting up and displaying xpm pixmaps
-******************************************************************************/
+******************************************************************************
 
 color
-xpm_to_color (string s) {
+xpm_color (string s) {
   if (s == "none") return rgb_color (100, 100, 100, 0);
   c_string _def (s);
   XColor exact, closest;
@@ -243,3 +246,4 @@ xpm_to_color (string s) {
     return rgb_color (closest.red/256, closest.green/256, closest.blue/256);
   return rgb_color (exact.red/256, exact.green/256, exact.blue/256);
 }
+*/

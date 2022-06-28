@@ -11,6 +11,7 @@
 
 #include "QTMPrinterSettings.hpp"
 #include "qt_utilities.hpp"
+#include "sys_utils.hpp"
 
 #include <QPrinter>
 #include <QPrinterInfo>
@@ -149,7 +150,7 @@ QTMPrinterSettings::getChoices(DriverChoices _which, int& _default) {
 }
 
 
-#if defined(Q_WS_MAC) || defined(Q_WS_X11)
+#if defined(Q_OS_MAC) || defined(Q_OS_LINUX)
 
 /*!
  * @todo Read the printing program from some configuration file/preference?
@@ -228,8 +229,11 @@ CupsQTMPrinterSettings::systemCommandFinished(int exitCode,
 QString
 CupsQTMPrinterSettings::toSystemCommand() const {
   QString _cmd;
+
+  if (from_qstring (printProgram) == "lp ")
+    _cmd += to_qstring (get_printing_cmd ()) + " ";
   
-  if (! printProgram.isEmpty())
+  else if (! printProgram.isEmpty())
     _cmd += printProgram;
   
   if (! printerName.isEmpty())
@@ -305,13 +309,12 @@ CupsQTMPrinterSettings::availablePrinters() {
   stat.start("lpstat -a");
   if(! stat.waitForFinished(2000)) // 2 sec.
     return _ret;
-  QRegExp rx("^(\\w+) +.*$");
+  QRegExp rx("^(\\S+) +.*$");
   rx.setMinimal(true);
   QList<QByteArray> _lines = stat.readAllStandardOutput().split('\n');
   foreach (QString _line, _lines) {
     if(rx.indexIn(_line) == -1)      // No matches?
       continue;
-    
     _ret << QPair<QString,QString>(rx.cap(1),rx.cap(1));
   }
   return _ret;
@@ -319,7 +322,7 @@ CupsQTMPrinterSettings::availablePrinters() {
 
 #endif
 
-#ifdef Q_WS_WIN 
+#ifdef Q_OS_WIN 
 
 /*!
  * 

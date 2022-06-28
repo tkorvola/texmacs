@@ -13,7 +13,7 @@
 
 (texmacs-module (generic format-geometry-edit)
   (:use (utils edit selections)
-	(generic generic-edit)
+        (generic embedded-edit)
         (generic format-drd)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -111,6 +111,8 @@
 (tm-define (rich-length->tm s)
   (with r (string-replace s "-" "+-")
     (with l (string-decompose r "+")
+      (when (and (nnull? l) (== (car l) ""))
+        (set! l (cdr l)))
       (if (<= (length l) 1) s
 	  `(plus ,@l)))))
 
@@ -118,7 +120,7 @@
 ;; Useful subroutines for length manipulations
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (length-increase t by)
+(tm-define (length-increase t by)
   (cond ((tree-in? t '(plus minimum maximum))
 	 (length-increase (tree-ref t :last) by))
 	((tree-in? t '(minus))
@@ -144,7 +146,7 @@
 	 (tm-length? t2)
 	 (== (tm-length-unit t1) (tm-length-unit t2)))))
 
-(define (replace-empty t i by)
+(tm-define (replace-empty t i by)
   (when (tree-empty? (tree-ref t i))
     (tree-assign (tree-ref t i) by)))
 
@@ -156,7 +158,9 @@
   (tree-is? t 'space))
 
 (tm-define (var-space-context? t)
-  (or (tree-is? t 'space) (tree-func? t 'separating-space 1)))
+  (or (tree-is? t 'space)
+      (tree-func? t 'separating-space 1)
+      (tree-func? t 'application-space 1)))
 
 (define (space-make-ternary t)
   (cond ((== (tm-arity t) 1) (tree-insert t 1 '("0ex" "1ex")))
@@ -244,6 +248,23 @@
   (with inc (if down? 1 -1)
     (with-focus-after t
       (rubber-space-increase t inc))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Vertical adjustments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (vadjust-context? t)
+  (tree-in? t (reduce-by-tag-list)))
+
+(tm-define (geometry-speed t inc?)
+  (:require (vadjust-context? t))
+  (with inc (if inc? 1 -1)
+    (length-increase-step (tree-ref t 1) inc)))
+
+(tm-define (geometry-vertical t down?)
+  (:require (vadjust-context? t))
+  (with inc (if down? 1 -1)
+    (length-increase (tree-ref t 1) inc)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Move and shift
@@ -335,6 +356,12 @@
     (insert-go-to `(clipped "" ,l ,b ,r ,t) '(0 0))
     (set-adjust-message "Adjust clipping" "clipped")))
 
+(tm-define (make-reduce-by by)
+  (:argument by "Reduce by")
+  (wrap-selection-small
+    (insert-go-to `(reduce-by "" ,by) '(0 0))
+    (set-adjust-message "Reduce vertical size" "reduce-by")))
+
 (define (replace-empty-horizontal t)
   (replace-empty t 1 `(plus "1l" ,(get-zero-unit)))
   (replace-empty t 3 `(plus "1r" ,(get-zero-unit))))
@@ -397,9 +424,6 @@
 ;; Images
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (image-context? t)
-  (tm-func? t 'image 5))
-
 (tm-define (geometry-speed t inc?)
   (:require (image-context? t))
   (with inc (if inc? 1 -1)
@@ -426,69 +450,3 @@
     (with-focus-after t
       (replace-empty t 4 "0h")
       (length-increase (tree-ref t 4) inc))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Animations
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-define (anim-context? t)
-  (tree-in? t '(anim-constant anim-translate anum-progressive)))
-
-(tm-define (make-anim-constant duration)
-  (:argument duration "Duration")
-  (insert-go-to `(anim-constant "" ,duration) '(0 0)))
-
-(define (make-anim-translate duration start)
-  (insert-go-to `(anim-translate "" ,duration ,start "") '(0 0)))
-
-(tm-define (make-anim-translate-right duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "-1.0" "0.0")))
-
-(tm-define (make-anim-translate-left duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "1.0" "0.0")))
-
-(tm-define (make-anim-translate-up duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "0.0" "-1.0")))
-
-(tm-define (make-anim-translate-down duration)
-  (:argument duration "Duration")
-  (make-anim-translate duration '(tuple "0.0" "1.0")))
-
-(define (make-anim-progressive duration start)
-  (insert-go-to `(anim-progressive "" ,duration ,start "") '(0 0)))
-
-(tm-define (make-anim-progressive-right duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "0.0" "0.0" "1.0")))
-
-(tm-define (make-anim-progressive-left duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "1.0" "0.0" "1.0" "1.0")))
-
-(tm-define (make-anim-progressive-up duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "0.0" "1.0" "0.0")))
-
-(tm-define (make-anim-progressive-down duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.0" "1.0" "1.0" "1.0")))
-
-(tm-define (make-anim-progressive-center duration)
-  (:argument duration "Duration")
-  (make-anim-progressive duration '(tuple "0.5" "0.5" "0.5" "0.5")))
-
-(tm-define (geometry-speed t inc?)
-  (:require (anim-context? t))
-  (with inc (if inc? 1 -1)
-    (with-focus-after t
-      (length-increase-step (tree-ref t 1) inc))))
-
-(tm-define (geometry-horizontal t forward?)
-  (:require (anim-context? t))
-  (with inc (if forward? 1 -1)
-    (with-focus-after t
-      (replace-empty t 1 "1sec")
-      (length-increase (tree-ref t 1) inc))))

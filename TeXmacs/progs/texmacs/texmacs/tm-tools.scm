@@ -53,3 +53,32 @@
 (tm-define (show-line-count)
   (with nr (count-lines (selection-or-document))
     (set-message (string-append "Line count: " (number->string nr)) "")))
+
+(define (save-aux-enabled?) (== (get-env "save-aux") "true"))
+(tm-define (toggle-save-aux)
+  (:synopsis "Toggle whether we save auxiliary data.")
+  (:check-mark "v" save-aux-enabled?)
+  (let ((new (if (== (get-env "save-aux") "true") "false" "true")))
+    (init-env "save-aux" new)))
+
+(tm-define (toggle-show-kbd)
+  (:synopsis "Toggle whether we show keyboard presses.")
+  (:check-mark "v" get-show-kbd)
+  (set-show-kbd (not (get-show-kbd))))
+
+(tm-define (clear-font-cache)
+  (:synopsis "Clear font cache under TEXMACS_HOME_PATH.")
+  (map system-remove
+    (list
+      "$TEXMACS_HOME_PATH/system/cache/font_cache.scm"
+      "$TEXMACS_HOME_PATH/fonts/font-database.scm"
+      "$TEXMACS_HOME_PATH/fonts/font-features.scm"
+      "$TEXMACS_HOME_PATH/fonts/font-characteristics.scm")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Miscellaneous
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (picture-gc)
+  (picture-cache-reset)
+  (update-all-buffers))

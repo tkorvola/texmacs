@@ -34,7 +34,7 @@
 
 using namespace PDFHummus;
 
-WrittenFontCFF::WrittenFontCFF(ObjectsContext* inObjectsContext,bool inIsCID):AbstractWrittenFont(inObjectsContext)
+WrittenFontCFF::WrittenFontCFF(ObjectsContext* inObjectsContext,bool inIsCID, bool inFontWillBeEmbedded):AbstractWrittenFont(inObjectsContext)
 {
 	mAvailablePositionsCount = 255;
 	mFreeList.push_back(UCharAndUChar(1,255)); 
@@ -45,6 +45,7 @@ WrittenFontCFF::WrittenFontCFF(ObjectsContext* inObjectsContext,bool inIsCID):Ab
 		mAssignedPositionsAvailable[i] = true;
 	}
 	mIsCID = inIsCID;
+	mFontWillBeEmbedded = inFontWillBeEmbedded;
 }
 
 WrittenFontCFF::~WrittenFontCFF(void)
@@ -149,6 +150,7 @@ void WrittenFontCFF::RemoveFromFreeList(unsigned char inAllocatedPosition)
 
 unsigned char WrittenFontCFF::AllocateFromFreeList(unsigned int inGlyph)
 {
+	(void) inGlyph;
 	// just allocate the first available position
 	UCharAndUCharList::iterator it=mFreeList.begin();
 	unsigned char result = it->first;
@@ -160,16 +162,16 @@ unsigned char WrittenFontCFF::AllocateFromFreeList(unsigned int inGlyph)
 	return result;
 }
 
-EStatusCode WrittenFontCFF::WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo)
+EStatusCode WrittenFontCFF::WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo,bool inEmbedFont)
 {
 	EStatusCode status = PDFHummus::eSuccess;
 	do
 	{
-		if(mANSIRepresentation && mANSIRepresentation->mWrittenObjectID != 0)
+		if(mANSIRepresentation && !mANSIRepresentation->isEmpty() && mANSIRepresentation->mWrittenObjectID != 0)
 		{
 			CFFANSIFontWriter fontWriter;
 
-			status = fontWriter.WriteFont(inFontInfo,mANSIRepresentation,mObjectsContext);
+			status = fontWriter.WriteFont(inFontInfo, mANSIRepresentation, mObjectsContext, inEmbedFont);
 			if(status != PDFHummus::eSuccess)
 			{
 				TRACE_LOG("WrittenFontCFF::WriteFontDefinition, Failed to write Ansi font definition");
@@ -178,12 +180,12 @@ EStatusCode WrittenFontCFF::WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo)
 			}
 		}
 
-		if(mCIDRepresentation && mCIDRepresentation->mWrittenObjectID != 0)
+		if(mCIDRepresentation && !mCIDRepresentation->isEmpty()  && mCIDRepresentation->mWrittenObjectID != 0)
 		{
 			CIDFontWriter fontWriter;
 			CFFDescendentFontWriter descendentFontWriter;
 
-			status = fontWriter.WriteFont(inFontInfo,mCIDRepresentation,mObjectsContext,&descendentFontWriter);
+			status = fontWriter.WriteFont(inFontInfo, mCIDRepresentation, mObjectsContext, &descendentFontWriter, inEmbedFont);
 			if(status != PDFHummus::eSuccess)
 			{
 				TRACE_LOG("WrittenFontCFF::WriteFontDefinition, Failed to write CID font definition");
@@ -343,4 +345,14 @@ EStatusCode WrittenFontCFF::ReadState(PDFParser* inStateReader,ObjectIDType inOb
 	mIsCID = isCIDState->GetValue();
 
 	return AbstractWrittenFont::ReadStateFromObject(inStateReader,writtenFontState.GetPtr());
+}
+
+unsigned short WrittenFontCFF::EncodeCIDGlyph(unsigned int inGlyphId) {
+	// Gal 26/8/2017: Most of the times, the glyph IDs are CIDs. this is to retain a few requirements of True type fonts, and the case of fonts when they are not embedded.
+	// However, when CFF fonts are embedded, the matching code actually recreates a font from just the subset, and renumbers them based on the order
+	// of them joining the font. Hence, we need a slight difference for this case, and an override is provided	
+	if (mFontWillBeEmbedded)
+		return 	mCIDRepresentation->mGlyphIDToEncodedChar.size();
+	else 
+		return (unsigned short)inGlyphId;
 }

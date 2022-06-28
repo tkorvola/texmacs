@@ -24,6 +24,7 @@
 #include "ObjectsBasicTypes.h"
 #include "PDFEmbedParameterTypes.h"
 #include "PDFDocumentHandler.h"
+#include "PDFParsingOptions.h"
 
 #include <string>
 
@@ -50,25 +51,28 @@ public:
 	PDFHummus::EStatusCode Start(const std::string& inPDFFilePath,
 					  DocumentContext* inDocumentContext,
 					  ObjectsContext* inObjectsContext,
+				      const PDFParsingOptions& inOptions,
 					  IPDFParserExtender* inParserExtender);
 
 	PDFHummus::EStatusCode Start(IByteReaderWithPosition* inPDFStream,
 					  DocumentContext* inDocumentContext,
 					  ObjectsContext* inObjectsContext,
-					  IPDFParserExtender* inParserExtender);
+					const PDFParsingOptions& inOptions,
+					IPDFParserExtender* inParserExtender);
 
     
 	PDFHummus::EStatusCode Start(PDFParser* inPDFParser,
                                  DocumentContext* inDocumentContext,
-                                 ObjectsContext* inObjectsContext,
-                                 IPDFParserExtender* inParserExtender);
+                                 ObjectsContext* inObjectsContext);
 
 	EStatusCodeAndObjectIDType CreateFormXObjectFromPDFPage(unsigned long inPageIndex,
 															 EPDFPageBox inPageBoxToUseAsFormBox,
-															 const double* inTransformationMatrix = NULL);
+															 const double* inTransformationMatrix = NULL,
+															 ObjectIDType inPredefinedFormId = 0);
 	EStatusCodeAndObjectIDType CreateFormXObjectFromPDFPage(unsigned long inPageIndex,
-															 const PDFRectangle& inCropBox,
-															 const double* inTransformationMatrix = NULL);
+																const PDFRectangle& inCropBox,
+																const double* inTransformationMatrix = NULL,
+																ObjectIDType inPredefinedFormId = 0);
 	EStatusCodeAndObjectIDType AppendPDFPageFromPDF(unsigned long inPageIndex);
 	PDFHummus::EStatusCode MergePDFPageToPage(PDFPage* inTargetPage,unsigned long inSourcePageIndex);
     

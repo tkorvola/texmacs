@@ -108,6 +108,8 @@ evaluate_impl (tree t) {
   /* Primitives for macro expansion */
   case ASSIGN:
     return evaluate_assign (t);
+  case PROVIDE:
+    return evaluate_assign (t); // FIXME: provisory
   case WITH:
     return evaluate_with (t);
   case PROVIDES:
@@ -116,6 +118,8 @@ evaluate_impl (tree t) {
     return evaluate_value (t);
   case QUOTE_VALUE:
     return evaluate_quote_value (t);
+  case OR_VALUE:
+    return evaluate_value (t); // FIXME: provisory
   case MACRO:
     return copy (t);
   case DRD_PROPS:
@@ -170,8 +174,10 @@ evaluate_impl (tree t) {
     return evaluate_for_each (t);
   case EXTERN:
     return evaluate_rewrite (t);
-  case INCLUDE:
+  case VAR_INCLUDE:
     return evaluate_include (t);
+  case WITH_PACKAGE:
+    return evaluate_rewrite (t);
   case USE_PACKAGE:
     return evaluate_use_package (t);
   case USE_MODULE:
@@ -242,6 +248,8 @@ evaluate_impl (tree t) {
     return evaluate_greater (t);
   case GREATEREQ:
     return evaluate_greatereq (t);
+  case BLEND:
+    return evaluate_blend (t);
 
   /* Length units */
   case CM_LENGTH:
@@ -290,6 +298,8 @@ evaluate_impl (tree t) {
     return evaluate_xspc_length ();
   case PAR_LENGTH:
     return evaluate_par_length ();
+  case PAW_LENGTH:
+    return evaluate_paw_length ();
   case PAG_LENGTH:
     return evaluate_pag_length ();
   case GW_LENGTH:

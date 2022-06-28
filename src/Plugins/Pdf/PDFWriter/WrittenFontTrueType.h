@@ -27,7 +27,7 @@ public:
 	WrittenFontTrueType(ObjectsContext* inObjectsContext);
 	~WrittenFontTrueType(void);
 
-	virtual PDFHummus::EStatusCode WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo);
+	virtual PDFHummus::EStatusCode WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo,bool inEmbedFont);
 
 	virtual PDFHummus::EStatusCode WriteState(ObjectsContext* inStateWriter,ObjectIDType inObjectId);
 	virtual PDFHummus::EStatusCode ReadState(PDFParser* inStateReader,ObjectIDType inObjectID);
@@ -41,5 +41,7 @@ private:
 											const GlyphUnicodeMappingListList& inGlyphsList,
 											UShortListList& outEncodedCharacters);
 
+
+	virtual unsigned short EncodeCIDGlyph(unsigned int inGlyphId);
 
 };

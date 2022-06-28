@@ -12,6 +12,7 @@
 #ifndef BRUSH_H
 #define BRUSH_H
 #include "tree.hpp"
+class url;
 
 enum brush_kind {
   brush_none,
@@ -29,6 +30,7 @@ public:
 
   virtual color get_color () = 0;
   virtual tree get_pattern () = 0;
+  virtual url get_pattern_url ();
   virtual int get_alpha () = 0;
 
   friend class brush;
@@ -45,5 +47,10 @@ ABSTRACT_NULL_CODE(brush);
 
 bool operator == (const brush& a, const brush& b);
 inline bool operator != (const brush& a, const brush& b) { return !(a == b); }
+
+brush mix (brush b1, double a1, brush b2, double a2);
+
+url   resolve_pattern (url im);
+void  get_pattern_data (url& u, SI& w, SI& h, tree& eff, brush br, SI pixel);
 
 #endif // defined BRUSH_H

@@ -13,10 +13,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (plugin-configure fricas
+  (:macpath "FriCAS*" "Contents/Resources/bin")
   (:require (url-exists-in-path? "fricas"))
   (:launch "fricas -texmacs")
-  (:session "Fricas")
-  (:scripts "Fricas"))
+  (:session "FriCAS")
+  (:scripts "FriCAS"))
 
 (when (supports-fricas?)
   (import-from (fricas-kbd))

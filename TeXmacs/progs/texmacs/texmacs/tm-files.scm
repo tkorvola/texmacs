@@ -3,7 +3,7 @@
 ;;
 ;; MODULE      : files.scm
 ;; DESCRIPTION : file handling
-;; COPYRIGHT   : (C) 2001  Joris van der Hoeven
+;; COPYRIGHT   : (C) 2001-2021  Joris van der Hoeven
 ;;
 ;; This software falls under the GNU general public license version 3 or later.
 ;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
@@ -13,17 +13,81 @@
 
 (texmacs-module (texmacs texmacs tm-files)
   (:use (texmacs texmacs tm-server)
-        (texmacs texmacs tm-print)))
+        (texmacs texmacs tm-print)
+        (utils library cursor)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Supplementary routines on urls, taking into account the TeXmacs file system
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define cpp-url-last-modified url-last-modified)
+(define cpp-url-newer? url-newer?)
+(define cpp-buffer-last-save buffer-last-save)
+
+(tm-define (url-last-modified u)
+  (if (url-rooted-tmfs? u)
+      (tmfs-date u)
+      (cpp-url-last-modified u)))
+
+(tm-define (url-newer? u1 u2)
+  (if (or (url-rooted-tmfs? u1) (url-rooted-tmfs? u2))
+      (and-let* ((d1 (url-last-modified u1))
+                 (d2 (url-last-modified u2)))
+        (> d1 d2))
+      (cpp-url-newer? u1 u2)))
+
+(tm-define (url-remove u)
+  (if (url-rooted-tmfs? u)
+      (tmfs-remove u)
+      (system-remove u)))
+
+(tm-define (url-autosave u suf)
+  (if (url-rooted-tmfs? u)
+      (tmfs-autosave u suf)
+      (and (or (url-scratch? u)
+               (url-test? u "fw")
+               (and (not (url-exists? u))
+                    (url-test? u "c")))
+           (url-glue u suf))))
+
+(tm-define (url-wrap u)
+  (and (url-rooted-tmfs? u)
+       (tmfs-wrap u)))
+
+(tm-define (buffer-last-save u)
+  (with base (url-wrap u)
+    (cond ((not base)
+           (cpp-buffer-last-save u))
+          ((buffer-exists? base)
+           (buffer-last-save base))
+          (else (url-last-modified base)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Miscellaneous subroutines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(tm-define (buffer-missing-style?)
+  (with t (tree->stree (get-style-tree))
+    (and (pair? t) (== (car t) 'tuple) (null? (cdr t)))))
+
+(tm-define (buffer-set-default-style)
+  (init-style "generic")
+  (with lan (get-preference "language")
+    (if (!= lan "english") (set-document-language lan)))
+  (with psz (get-printer-paper-type)
+    (if (!= psz "a4") (init-page-type psz)))
+  (with type (get-preference "page medium")
+    (if (!= type "papyrus") (init-env "page-medium" type)))
+  (when (!= (get-preference "scripting language") "none")
+    (lazy-plugin-force)
+    (init-env "prog-scripts" (get-preference "scripting language")))
+  (buffer-pretend-saved (current-buffer)))
+
 (tm-define (propose-name-buffer)
   (with name (url->unix (current-buffer))
     (cond ((not (url-scratch? name)) name)
-	  ((os-win32?) "")
-	  (else (string-append (var-eval-system "pwd") "/")))))
+          ((os-win32?) "")
+          (else (string-append (var-eval-system "pwd") "/")))))
 
 (tm-property (choose-file fun text type)
   (:interactive #t))
@@ -33,35 +97,62 @@
          (master (if (null? opt-master) (buffer-master) (car opt-master))))
     (aux-set-document aux body)
     (aux-set-master aux master)
-    (switch-to-buffer name)))
+    (switch-document name)))
 
 (define-public-macro (with-aux u . prg)
   `(let* ((u ,u)
-	  (t (tree-import u "texmacs"))
-	  (name (current-buffer)))
-     (open-auxiliary "* Aux *" t u)
+          (t (tree-import u "texmacs"))
+          (name (current-buffer))
+          (aux "* Aux *"))
+     (aux-set-document aux t)
+     (aux-set-master aux u)
+     (switch-to-buffer (aux-name aux))
      (with r (begin ,@prg)
        (switch-to-buffer name)
        r)))
 
-(define buffer-newly-created-table (make-ahash-table))
+(tm-define (buffer-copy buf u)
+  (:synopsis "Creates a copy of @buf in @u and return @u.")
+  (with-buffer buf
+    (let* ((styles (get-style-list))
+           (init (get-all-inits))
+           (refl (list-references))
+           (refs (map get-reference refl))
+           (body (tree-copy (buffer-get-body buf))))
+      (view-new u) ; needed by buffer-focus, used in with-buffer
+      (buffer-set-body u body) 
+      (with-buffer u
+        (set-style-list styles)
+        (init-env "global-title" (buffer-get-metadata buf "title"))
+        (init-env "global-author" (buffer-get-metadata buf "author"))
+        (init-env "global-subject" (buffer-get-metadata buf "subject"))
+        (for-each
+         (lambda (t)
+           (if (tree-func? t 'associate)
+               (with (var val) (list (tree-ref t 0) (tree-ref t 1))
+                 (init-env-tree (tree->string var) val))))
+         (tree-children init))
+        (for-each set-reference refl refs))
+      u)))
 
-(tm-define (buffer-newly-created? name)
-  (and name
-       (or (not (buffer-has-name? name))
-           (ahash-ref buffer-newly-created-table name))))
+(tm-define (switch-to-buffer* buf)
+  (cond ((== buf (current-buffer)) (noop))
+        ((nnull? (buffer->windows buf))
+         (switch-to-window (car (buffer->windows buf))))
+        (else (switch-to-buffer buf))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Saving buffers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(tm-define current-save-source (url-none))
 (tm-define current-save-target (url-none))
 
 (define (buffer-notify-recent name)
   (learn-interactive 'recent-buffer (list (cons "0" (url->unix name)))))
 
 (define (has-faithful-format? name)
-  (in? (url-suffix name) '("tm" "ts" "tp" "stm" "tmml" "scm")))
+  (in? (url-suffix name) '("tm" "ts" "tp" "stm" "tmml" "scm" "")))
 
 (define (save-buffer-post name opts)
   ;;(display* "save-buffer-post " name "\n")
@@ -72,7 +163,7 @@
 
 (define (save-buffer-save name opts)
   ;;(display* "save-buffer-save " name "\n")
-  (with vname `(verbatim ,(url->system name))
+  (with vname `(verbatim ,(utf8->cork (url->system name)))
     (if (buffer-save name)
         (begin
           (buffer-pretend-modified name)
@@ -107,6 +198,7 @@
 
 (define (save-buffer-check-permissions name opts)
   ;;(display* "save-buffer-check-permissions " name "\n")
+  (set! current-save-source name)
   (set! current-save-target name)
   (with vname `(verbatim ,(url->system name))
     (cond ((url-scratch? name)
@@ -123,8 +215,9 @@
           ((cannot-write? name "Save file")
            (noop))
           ((and (url-test? name "fr")
-                (> (url-last-modified name)
-                   (buffer-last-save name)))
+                (and-with mod-t (url-last-modified name)
+                  (and-with save-t (buffer-last-save name)
+                    (> mod-t save-t))))
            (user-confirm "The file has changed on disk. Really save?" #f
              (lambda (answ)
                (when answ
@@ -217,6 +310,7 @@
 (tm-define (export-buffer-main name to fm opts)
   ;;(display* "export-buffer-main " name ", " to ", " fm "\n")
   (if (string? to) (set! to (url-relative (buffer-get-master name) to)))
+  (if (url? name) (set! current-save-source name))
   (if (url? to) (set! current-save-target to))
   (export-buffer-check-permissions name to fm opts))
 
@@ -246,7 +340,8 @@
 
 (define (autosave-eligible? name)
   (and (not (url-rooted-web? name))
-       (not (url-rooted-tmfs? name))))
+       (or (not (url-rooted-tmfs? name))
+           (tmfs-autosave name "~"))))
 
 (define (autosave-propose name)
   (and (autosave-eligible? name)
@@ -259,29 +354,26 @@
        (== (most-recent-suffix name) "#")))
 
 (define (autosave-remove name)
-  (when (file-exists? (url-glue name "~"))
-    (system-remove (url-glue name "~")))
-  (when (file-exists? (url-glue name "#"))
-    (system-remove (url-glue name "#"))))
+  (when (url-exists? (url-glue name "~"))
+    (url-remove (url-glue name "~")))
+  (when (url-exists? (url-glue name "#"))
+    (url-remove (url-glue name "#"))))
 
 (tm-define (autosave-buffer name)
   (when (and (buffer-modified-since-autosave? name)
-             (or (url-scratch? name)
-                 (url-test? name "fw")
-                 (and (not (url-exists? name))
-                      (url-test? name "c"))))
+             (url-autosave name "~"))
     ;;(display* "Autosave " name "\n")
     ;; FIXME: incorrectly autosaves after cursor movements only
     (let* ((vname `(verbatim ,(url->system name)))
            (suffix (if (rescue-mode?) "#" "~"))
-           (aname (url-glue name suffix))
+           (aname (url-autosave name suffix))
            (fm (url-format name)))
       (if (url-scratch? name) (set! aname name))
-      (cond ((!= fm "texmacs")
+      (cond ((nin? fm (list "texmacs" "stm"))
              (when (not (rescue-mode?))
                (set-message `(concat "Warning: " ,vname " not auto-saved")
                             "Auto-save file")))
-            ((buffer-export name aname "texmacs")
+            ((buffer-export name aname fm)
              (when (not (rescue-mode?))
                (set-message `(concat "Failed to auto-save " ,vname)
                             "Auto-save file")))
@@ -300,12 +392,12 @@
 
 (tm-define (autosave-delayed)
   (let* ((pref (get-preference "autosave"))
-	 (len (if (and (string? pref) (integer? (string->number pref)))
-		  (* (string->number pref) 1000) 120000)))
+         (len (if (and (string? pref) (integer? (string->number pref)))
+                  (* (string->number pref) 1000) 120000)))
     (if (> len 0)
-	(delayed
-	  (:pause len)
-	  (autosave-now)))))
+        (delayed
+          (:pause len)
+          (autosave-now)))))
 
 (define (notify-autosave var val)
   (if (current-view) ; delayed-autosave would crash at initialization time
@@ -313,6 +405,35 @@
 
 (define-preferences
   ("autosave" "120" notify-autosave))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Opening files using external tools
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (buffer-external? u)
+  (or (and (url-rooted-web? u)
+           ;; FIXME: Use HTTP HEADERS to determine the real file format
+           (!= (file-format u) "texmacs-file"))
+      (file-of-format? u "image")
+      (file-of-format? u "pdf")
+      (file-of-format? u "postscript")
+      (file-of-format? u "generic")))
+
+(tm-define (default-open)
+  (cond ((os-macos?) "open")
+        ((or (os-mingw?) (os-win32?)) "start")
+        (else "xdg-open")))
+
+(tm-define (load-external u)
+  (when (not (url-rooted? u))
+    (set! u (url-relative (current-buffer) u)))
+  (cond ((not (url-rooted-web? u))
+         (system-1 (default-open) u))
+        ((or (os-mingw?) (os-win32?))
+         (system (string-append (default-open) " " (url->system u))))
+        (else
+         (system (string-append (default-open) " "
+                                (raw-quote (url->system u)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Loading buffers
@@ -326,6 +447,12 @@
         (else
           (switch-to-buffer name)))
   (buffer-notify-recent name)
+  (when (nnull? (select (buffer-get name)
+                        '(:* gpg-passphrase-encrypted-buffer)))
+    (tm-gpg-dialogue-passphrase-decrypt-buffer name))
+  (and-with master (and (url-rooted-tmfs? name) (tmfs-master name))
+    (when (!= master name)
+      (buffer-set-master name master)))
   (noop))
 
 (define (load-buffer-load name opts)
@@ -338,14 +465,13 @@
                (set-message `(concat "Could not load " ,vname) "Load file")
                (load-buffer-open name opts)))
           (else
-	    (with uname (if (string? name) (string->url name) name)
-	      (buffer-set-body name '(document ""))
-	      (ahash-set! buffer-newly-created-table uname #t)
-	      (load-buffer-open name opts)
-	      (ahash-remove! buffer-newly-created-table uname)
-	      (set-message `(concat "Could not load " ,vname
-				    ". Created new document")
-			   "Load file"))))))
+            (with uname (if (string? name) (string->url name) name)
+              (buffer-set-body name '(document ""))
+              (load-buffer-open name opts)
+              (buffer-set-default-style)
+              (set-message `(concat "Could not load " ,vname
+                                    ". Created new document")
+                           "Load file"))))))
 
 (define (load-buffer-check-permissions name opts)
   ;;(display* "load-buffer-check-permissions " name ", " opts "\n")
@@ -397,11 +523,16 @@
 (tm-define (load-buffer-in-new-window name . opts)
   (:argument name smart-file "File name")
   (:default  name (propose-name-buffer))
-  (apply load-buffer-main (cons name (cons :new-window opts))))
+  (if (buffer->window name)
+      (noop) ;;(window-focus (buffer->window name))
+      (apply load-buffer-main (cons name (cons :new-window opts)))))
 
 (tm-define (load-browse-buffer name)
   (:synopsis "Load a buffer or switch to it if already open")
-  (if (buffer-exists? name) (switch-to-buffer name) (load-buffer name)))
+  (cond ((buffer-exists? name) (switch-to-buffer name))
+        ((url-rooted-web? (current-buffer)) (load-buffer name))
+        ((buffer-external? name) (load-external name))
+        (else (load-buffer name))))
 
 (tm-define (open-buffer)
   (:synopsis "Open a new file")
@@ -411,7 +542,7 @@
 ;; Reverting buffers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (revert-buffer . l)
+(tm-define (revert-buffer-revert . l)
   (with name (if (null? l) (current-buffer) (car l))
     (if (not (buffer-exists? name))
         (load-buffer name)
@@ -424,6 +555,14 @@
                 (set-message "Error: file not found" "Revert buffer")
                 (buffer-set name t)))))))
 
+(tm-define (revert-buffer . l)
+  (with name (if (null? l) (current-buffer) (car l))
+    (if (and (buffer-exists? name) (buffer-modified? name))
+        (user-confirm "Buffer has been modified. Really revert?" #f
+          (lambda (answ)
+            (when answ (apply revert-buffer-revert l))))
+        (apply revert-buffer-revert l))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Importing buffers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -431,10 +570,10 @@
 (define (import-buffer-import name fm opts)
   ;;(display* "import-buffer-import " name ", " fm "\n")
   (if (== fm (url-format name))
-      (load-buffer-main name opts)
+      (apply load-buffer-main (cons name opts))
       (let* ((s (url->tmfs-string name))
              (u (string-append "tmfs://import/" fm "/" s)))
-        (load-buffer-main u opts))))
+        (apply load-buffer-main (cons u opts)))))
 
 (define (import-buffer-check-permissions name fm opts)
   ;;(display* "import-buffer-check-permissions " name ", " fm "\n")
@@ -455,29 +594,95 @@
   (import-buffer-check-permissions name fm opts))
 
 (tm-define (import-buffer name fm . opts)
-  (import-buffer-main name fm opts))
+  (if (window-per-buffer?)
+      (import-buffer-main name fm (cons :new-window opts))
+      (import-buffer-main name fm opts)))
 
 (tm-define (buffer-importer fm)
   (lambda (s) (import-buffer s fm)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Printing buffers
+;; System dependent conventions for buffer management
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (print-buffer)
-  (:synopsis "Print the current buffer")
-  (print))
+(tm-define (open-in-window)
+  (choose-file load-buffer-in-new-window "Load file" ""))
+
+(tm-define (open-document)
+  (if (window-per-buffer?) (open-in-window) (open-buffer)))
+
+(tm-define (open-document*)
+  (if (window-per-buffer?) (open-buffer) (open-in-window)))
+
+(tm-define (load-document u)
+  (:argument u smart-file "File name")
+  (:default  u (propose-name-buffer))
+  (when (not (url-none? u))
+    (if (window-per-buffer?) (load-buffer-in-new-window u) (load-buffer u))))
+
+(tm-define (load-document* u)
+  (:argument u smart-file "File name")
+  (:default  u (propose-name-buffer))
+  (when (not (url-none? u))
+    (if (window-per-buffer?) (load-buffer u) (load-buffer-in-new-window u))))
+
+(tm-define (switch-document u)
+  (:argument u smart-file "File name")
+  (:default  u (propose-name-buffer))
+  (when (not (url-none? u))
+    (if (window-per-buffer?)
+        (if (buffer->window u)
+            (noop) ;;(window-focus (buffer->window u))
+            (open-buffer-in-window u (buffer-get u) ""))
+        (load-buffer u))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Printing buffers
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (interactive-page-setup)
   (:synopsis "Specify the page setup")
   (:interactive #t)
   (set-message "Not yet implemented" "Printer setup"))
 
+(tm-define (direct-print-buffer)
+  (:synopsis "Print the current buffer")
+  (print))
+
 (tm-define (interactive-print-buffer)
   (:synopsis "Print the current buffer")
   (:interactive #t)
   (print-to-file "$TEXMACS_HOME_PATH/system/tmp/tmpprint.ps")
   (interactive-print '() "$TEXMACS_HOME_PATH/system/tmp/tmpprint.ps"))
+
+(tm-define (print-buffer)
+  (:synopsis "Print the current buffer")
+  (:interactive (use-print-dialog?))
+  (if (use-print-dialog?)
+      (interactive-print-buffer)
+      (direct-print-buffer)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Important files to which the buffer is linked (e.g. bibliographies)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (linked-files-inside t)
+  (cond ((tree-atomic? t) (list))
+        ((tree-is? t 'document)
+         (append-map linked-files-inside (tree-children t)))
+        ((tree-in? t '(with with-bib))
+         (linked-files-inside (tm-ref t :last)))
+        ((or (tree-func? t 'bibliography 4)
+             (tree-func? t 'bibliography* 5))
+         (with name (tm->stree (tm-ref t 2))
+           (if (or (== name "") (nstring? name)) (list)
+               (with s (if (string-ends? name ".bib") name
+                           (string-append name ".bib"))
+                 (list (url-relative (current-buffer) s))))))
+        (else (list))))
+
+(tm-define (linked-file-list)
+  (linked-files-inside (buffer-tree)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Deprecated functionality

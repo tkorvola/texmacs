@@ -12,7 +12,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (generic document-part)
-  (:use (generic document-edit) (text text-structure)))
+  (:use (generic document-edit)
+        (text text-structure)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Flatten old-style projects into one file
@@ -41,6 +42,17 @@
 (tm-define (buffer-expand-includes)
   (with t (buffer-tree)
     (tree-assign! t (expand-includes (buffer-tree) (buffer-master)))))
+
+(define (buffer-master?) (== (get-init "project-flag") "true"))
+(tm-define (buffer-toggle-master)
+  (:synopsis "Toggle using current buffer as master file of project.")
+  (:check-mark "v" buffer-master?)
+  (init-env "project-flag"
+            (if (== (get-init "project-flag") "true") "false" "true")))
+
+(define (project-attach* u)
+  (with name (url->unix (url-delta (current-buffer) u))
+    (project-attach name)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main internal representations for document parts:
@@ -126,6 +138,8 @@
   (:check-mark "v" buffer-test-part-mode?)
   (with old-mode (buffer-get-part-mode)
     (cond ((== mode old-mode) (noop))
+          ((and (== mode :preamble) (not (buffer-has-preamble?)))
+           (buffer-make-preamble))
 	  ((== mode :preamble)
 	   (when (tree-is? (tree-ref (buffer-tree) 0) 'hide-preamble)
 	     (buffer-show-preamble)
@@ -145,9 +159,27 @@
 		 (buffer-go-to-part first)))
 	   (update-current-buffer)))))
 
+(tm-define (in-preamble-mode?)
+  (tree-is? (tree-ref (buffer-tree) 0) 'show-preamble))
+
+(tm-define (toggle-preamble-mode)
+  (:synopsis "Toggle the preamble mode for the document")
+  (:check-mark "v" in-preamble-mode?)
+  (if (in-preamble-mode?)
+      (buffer-set-part-mode :all)
+      (buffer-set-part-mode :preamble)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Listing the document parts
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (document-has-preamble? t)
+  (:synopsis "Does the document tree @t contain a preamble?")
+  (tree-in? (tree-ref t 0) '(show-preamble hide-preamble)))
+
+(tm-define (document-get-preamble t)
+  (:synopsis "Obtain the preamble of the document tree @t")
+  (if (document-has-preamble? t) (tree-ref t 0 0) `(document "")))
 
 (define (document-part-name t)
   (if (== (tree-ref t 1) (string->tree ""))
@@ -159,7 +191,7 @@
 	((or (tree-is? t 'show-part) (and all? (tree-is? t 'hide-part)))
 	 (list (document-part-name t)))
 	((principal-section? t)
-	 (list (tm/section-get-title-string t)))
+	 (list (tm/section-get-title-string t #f)))
 	((not (tree-in? t '(document ignore))) '())
 	(else (with ls (map (lambda (x) (document-get-parts x all?))
 			    (tree-children t))
@@ -167,8 +199,11 @@
 
 (tm-define (buffer-has-preamble?)
   (:synopsis "Does the current buffer contain a preamble?")
-  (with t (buffer-tree)
-    (tree-in? (tree-ref t 0) '(show-preamble hide-preamble))))
+  (document-has-preamble? (buffer-tree)))
+
+(tm-define (buffer-get-preamble)
+  (:synopsis "Obtain the preamble of the current buffer")
+  (document-get-preamble (buffer-tree)))
 
 (tm-define (buffer-parts-list all?)
   (:synopsis "Get the list of all document parts of the current buffer")
@@ -256,6 +291,29 @@
       #t)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Buffer with included files
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tm-include? t)
+  (and (tm-func? t 'include 1)
+       (tm-atomic? (tm-ref t 0))))
+
+(tm-define (tm-get-includes doc)
+  (cond ((tm-func? doc 'with)
+	 (tm-get-includes (tm-ref doc :last)))
+	((tm-func? doc 'document)
+	 (append-map tm-get-includes (tm-children doc)))
+	((tm-include? doc)
+	 (list (tm->string (tm-ref doc 0))))
+	(else (list))))
+
+(tm-define (buffer-get-includes)
+  (tm-get-includes (buffer-tree)))
+
+(tm-define (buffer-contains-includes?)
+  (nnull? (buffer-get-includes)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The dynamic document part menu
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -269,11 +327,18 @@
            (buffer-show-part id)
            (buffer-toggle-part id))))))
 
+(menu-bind preamble-menu
+  (if (buffer-has-preamble?)
+      ("Show preamble" (toggle-preamble-mode)))
+  (if (not (buffer-has-preamble?))
+      ("Create preamble" (toggle-preamble-mode)))
+  ("Show main document" (buffer-set-part-mode :all)))
+
 (menu-bind document-part-menu
   (if (buffer-has-preamble?)
-      ("Show preamble" (buffer-set-part-mode :preamble)))
+      ("Show preamble" (toggle-preamble-mode)))
   (if (not (buffer-has-preamble?))
-      ("Create preamble" (buffer-make-preamble)))
+      ("Create preamble" (toggle-preamble-mode)))
   ("Show one part" (buffer-set-part-mode :one))
   ("Show several parts" (buffer-set-part-mode :several))
   ("Show all parts" (buffer-set-part-mode :all))
@@ -283,12 +348,18 @@
       (when (in? (buffer-get-part-mode) '(:one :several))
 	(link document-parts-menu))))
 
+(menu-bind document-part-menu
+  (:require (buffer-contains-includes?))
+  (link document-master-menu))
+
 (menu-bind project-manage-menu
-  (group "Upgrade")
-  ("Expand inclusions" (buffer-expand-includes))
+  (if (!= (url-suffix (current-buffer)) "tp")
+      ("Use as master" (buffer-toggle-master)))
+  (when (buffer-contains-includes?)
+    ("Expand inclusions" (buffer-expand-includes)))
   ---
-  (group "Old style")
   (when (not (project-attached?))
-    ("Attach master" (interactive project-attach)))
+    ("Attach master"
+     (choose-file project-attach* "Attach master file for project" "texmacs")))
   (when (project-attached?)
     ("Detach master" (project-detach))))

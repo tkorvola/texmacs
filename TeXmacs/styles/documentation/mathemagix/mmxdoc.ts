@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.12>
+<TeXmacs|1.99.2>
 
-<style|source>
+<style|<tuple|source|english>>
 
 <\body>
   <\active*>
@@ -32,7 +32,7 @@
     </src-comment>
   </active*>
 
-  <assign|html-css|http://www.texmacs.org/css/mmxdoc.css>
+  <assign|html-css|https://www.texmacs.org/css/mmxdoc.css>
 
   <\active*>
     <\src-comment>
@@ -72,12 +72,12 @@
 
   <assign|todo|<macro|x|<with|color|red|To do: <arg|x>>>>
 
-  \;
+  <assign|mmx-link|<macro|name|<slink|<arg|name>>>><active*|<src-short-comment|TODO:
+  find correct path>>
 </body>
 
 <\initial>
   <\collection>
-    <associate|language|english>
     <associate|preamble|true>
   </collection>
 </initial>

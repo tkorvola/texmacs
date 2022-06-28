@@ -25,12 +25,16 @@ extern bool textm_appendices;
 extern bool textm_unicode;
 extern bool textm_natbib;
 
+tree kill_space_invaders (tree t);
+tree set_special_fonts (tree t, string lan);
 tree filter_preamble (tree t);
 tree latex_fallback_on_pictures (string s, tree t);
 tree parsed_latex_to_tree (tree t);
 tree latex_command_to_tree (tree t);
 bool is_var_compound (tree t, string s);
 bool is_var_compound (tree t, string s, int n);
+string latex_to_texmacs_languages (string s);
+string textm_normalize_length (string len);
 
 /******************************************************************************
 * Final modifications to the converted tree
@@ -48,14 +52,14 @@ finalize_returns (tree t) {
       if (is_func (u[i], CONCAT)) r << A(u[i]);
       else if (is_compound (u[i])) r << u[i];
       else {
-	int j= 0;
-	string s= u[i]->label;
-	while (j<N(s)) {
-	  int start= j;
-	    while ((j<N(s)) && (s[j]!='\n')) j++;
-	    if (j>start) r << s(start,j);
-	    if (j<N(s)) { r << tree (FORMAT, "new line"); j++; }
-	}
+        int j= 0;
+        string s= u[i]->label;
+        while (j<N(s)) {
+          int start= j;
+            while ((j<N(s)) && (s[j]!='\n')) j++;
+            if (j>start) r << s(start,j);
+            if (j<N(s)) { r << tree (FORMAT, "new line"); j++; }
+        }
       }
     }
     if (N(r)==0) return "";
@@ -78,59 +82,70 @@ parse_matrix_params (tree t, string tr, string br, string hoff) {
     case 'c':
     case 'r':
       {
-	string col_s = as_string (col);
-	string halign= copy (CELL_HALIGN);
-	string how   = s (i, i+1);
-	tformat << tree (CWITH, tr, br, col_s, col_s, halign, how);
-  if (col_flag && col == 1)
-    tformat << tree (CWITH, tr, br, col_s, col_s, CELL_LBORDER, "0ln");
-	col_flag= true;
-	col++;
-	break;
+        string col_s = as_string (col);
+        string halign= copy (CELL_HALIGN);
+        string how   = s (i, i+1);
+        tformat << tree (CWITH, tr, br, col_s, col_s, halign, how);
+        if (col_flag && col == 1)
+          tformat << tree (CWITH, tr, br, col_s, col_s, CELL_LBORDER, "0ln");
+        col_flag= true;
+        col++;
+        break;
       }
     case 'p':
     case 'm':
     case 'b':
     case 'X':
       {
-	string col_s = as_string (col);
-	string halign= copy (CELL_HYPHEN);
-	char how_c   = s[i];
-  string how = (how_c == 'm')? 'c' :
-              ((how_c == 'b')? 'b' : 't');
-	tformat << tree (CWITH, tr, br, col_s, col_s, halign, how);
-  if (how_c != 'X') {
-    int start= ++i;
-    while (i<n && (s[i] != ' ') && (s[i] != '|')
-        && (s[i] != '<') && (s[i] != '*')) i++;
-    string width= s(start, i);
-    tformat << tree (CWITH, tr, br, col_s, col_s, CELL_HMODE, "exact");
-    tformat << tree (CWITH, tr, br, col_s, col_s, CELL_WIDTH, width);
-  }
-  else {
-    tformat << tree (CWITH, tr, br, col_s, col_s, CELL_HALIGN, "l");
-  }
-  if (col_flag && col == 1)
-    tformat << tree (CWITH, tr, br, col_s, col_s, CELL_LBORDER, "0ln");
-	col_flag= true;
-	col++;
-	break;
+        string col_s = as_string (col);
+        string halign= copy (CELL_HYPHEN);
+        char how_c   = s[i];
+        string how = (how_c == 'm')? 'c' :
+          ((how_c == 'b')? 'b' : 't');
+        tformat << tree (CWITH, tr, br, col_s, col_s, halign, how);
+        if (how_c != 'X') {
+          int start= ++i;
+          while (i<n && (s[i] != ' ') && (s[i] != '|')
+                 && (s[i] != '<') && (s[i] != '*')) i++;
+          string width= s(start, i);
+          tformat << tree (CWITH, tr, br, col_s, col_s, CELL_HMODE, "exact");
+          tformat << tree (CWITH, tr, br, col_s, col_s, CELL_WIDTH, width);
+        }
+        else {
+          tformat << tree (CWITH, tr, br, col_s, col_s, CELL_HALIGN, "l");
+        }
+        if (col_flag && col == 1)
+          tformat << tree (CWITH, tr, br, col_s, col_s, CELL_LBORDER, "0ln");
+        col_flag= true;
+        col++;
+        break;
       }
     case '*':
       {
-	col_flag= true;
-	break;
+        col_flag= true;
+        break;
       }
     case '|':
       {
-	col_flag= false;
-	string col_s= col==1? as_string (col): as_string (col-1);
-	string hbor = col==1? copy (CELL_LBORDER): copy (CELL_RBORDER);
-  int howmany=1;
-  while (i+1 < n && s[i+1] == '|') { howmany++; i++; }
-	string how  = as_string (howmany) * "ln";
-	tformat << tree (CWITH, tr, br, col_s, col_s, hbor, how);
-	break;
+        col_flag= false;
+        string col_s= col==1? as_string (col): as_string (col-1);
+        string hbor = col==1? copy (CELL_LBORDER): copy (CELL_RBORDER);
+        int howmany=1;
+        while (i+1 < n && s[i+1] == '|') { howmany++; i++; }
+        string how  = as_string (howmany) * "ln";
+        tformat << tree (CWITH, tr, br, col_s, col_s, hbor, how);
+        break;
+      }
+    case ';':
+      {
+        // TODO: for the moment, we ignore dashed lines        
+        break;
+      }
+    case '{':
+      {
+        for (int j=i; j<n; j++)
+          if (s[j] == '}') { i= j; }
+        break;
       }
     case '@':
       // FIXME: emergency exit; parameters of @ no longer between {}
@@ -242,8 +257,10 @@ parse_pmatrix (tree& r, tree t, int& i, string lb, string rb, string fm) {
       while (i+1<N(t) && t[i+1] == " ") i++;
       continue;
     }
-    else if (is_func (v, BEGIN) && (v[0] == "array" || v[0] == "tabular" ||
-          v[0] == "tabular*" || v[0] == "tabularx" || v[0] == "tabularx*")) {
+    else if (is_func (v, BEGIN) &&
+             (v[0] == "array" || v[0] == "array*" ||
+              v[0] == "tabular" || v[0] == "tabular*" ||
+              v[0] == "tabularx" || v[0] == "tabularx*")) {
       parse_pmatrix (E, t, i, "", "", "tabular*");
       if (i<N(t)) continue;
       break;
@@ -284,8 +301,11 @@ parse_pmatrix (tree& r, tree t, int& i, string lb, string rb, string fm) {
       break;
     }
     else if (v == tree (END, "array")) break;
+    else if (v == tree (END, "array*")) break;
     else if (v == tree (END, "tabular")) break;
+    else if (v == tree (END, "tabular*")) break;
     else if (v == tree (END, "tabularx")) break;
+    else if (v == tree (END, "tabularx*")) break;
     else if (v == tree (END, "cases")) break;
     else if (v == tree (END, "stack")) break;
     else if (v == tree (END, "matrix")) break;
@@ -386,26 +406,26 @@ finalize_pmatrix (tree t) {
     tree r (CONCAT);
     for (i=0; i<n; i++)
       if (is_func (u[i], BEGIN)) {
-	if (u[i][0] == "array")
-	  parse_pmatrix (r, u, i, "", "", "tabular*");
-	else if (u[i][0] == "tabular"  || u[i][0] == "tabular*" ||
-	         u[i][0] == "tabularx" || u[i][0] == "tabularx*")
-	  parse_pmatrix (r, u, i, "", "", "tabular*");
-	else if (u[i][0] == "cases")
-	  parse_pmatrix (r, u, i, "", "", "choice");
-	else if (u[i][0] == "stack")
-	  parse_pmatrix (r, u, i, "", "", "stack");
-	else if (u[i][0] == "matrix")
-	  parse_pmatrix (r, u, i, "", "", "tabular*");
-	else if (u[i][0] == "pmatrix")
-	  parse_pmatrix (r, u, i, "", "", "matrix");
-	else if (u[i][0] == "bmatrix")
-	  parse_pmatrix (r, u, i, "[", "]", "tabular*");
-	else if (u[i][0] == "vmatrix")
-	  parse_pmatrix (r, u, i, "", "", "det");
-	else if (u[i][0] == "smallmatrix")
-	  parse_pmatrix (r, u, i, "", "", "matrix*");
-	else r << u[i];
+        if (u[i][0] == "array" || u[i][0] == "array*")
+          parse_pmatrix (r, u, i, "", "", "tabular*");
+        else if (u[i][0] == "tabular"  || u[i][0] == "tabular*" ||
+                 u[i][0] == "tabularx" || u[i][0] == "tabularx*")
+          parse_pmatrix (r, u, i, "", "", "tabular*");
+        else if (u[i][0] == "cases")
+          parse_pmatrix (r, u, i, "", "", "choice");
+        else if (u[i][0] == "stack")
+          parse_pmatrix (r, u, i, "", "", "stack");
+        else if (u[i][0] == "matrix")
+          parse_pmatrix (r, u, i, "", "", "tabular*");
+        else if (u[i][0] == "pmatrix")
+          parse_pmatrix (r, u, i, "", "", "matrix");
+        else if (u[i][0] == "bmatrix")
+          parse_pmatrix (r, u, i, "[", "]", "tabular*");
+        else if (u[i][0] == "vmatrix")
+          parse_pmatrix (r, u, i, "", "", "det");
+        else if (u[i][0] == "smallmatrix")
+          parse_pmatrix (r, u, i, "", "", "matrix*");
+        else r << u[i];
       }
       else r << u[i];
     return r;
@@ -450,10 +470,9 @@ static bool
 admissible_env (tree t) {
   string s= t[0]->label;
   if (ends (s, "*")) s= s (0, N(s)-1);
-  if (latex_type ("\\begin-" * s) == "list") return true;
-  if (latex_type ("\\begin-" * s) == "environment") return true;
-  if (latex_type ("\\begin-" * s) == "math-environment") return true;
-  return false;
+  string type= latex_type ("\\begin-" * s);
+  return type == "list"        || type == "environment"     ||
+         type == "enunciation" || type == "math-environment";
 }
 
 static bool
@@ -505,11 +524,11 @@ finalize_layout (tree t) {
       tree v= u[i];
 
       if (space_eater (v)) {
-	remove_space (r);
-	r << v;
-	spc_flag = true;
-	item_flag= false;
-	continue;
+        remove_space (r);
+        r << v;
+        spc_flag = true;
+        item_flag= false;
+        continue;
       }
 
       if (is_func (v, BEGIN, 2) && is_enunciation (v)) {
@@ -542,209 +561,294 @@ finalize_layout (tree t) {
 
       if (is_func (v, BEGIN) &&
           (v[0] == "algorithmic" || v[0] == "algorithmic*")) {
-	//r << tree (BEGIN, "algorithm");
-	continue;
+        //r << tree (BEGIN, "algorithm");
+        continue;
       }
 
       if (is_func (v, END) &&
           (v[0] == "algorithmic" || v[0] == "algorithmic*")) {
-	//r << tree (END, "algorithm");
-	continue;
+        //r << tree (END, "algorithm");
+        continue;
       }
 
       if (is_func (v, BEGIN) &&
           (v[0] == "algorithm"   || v[0] == "algorithm*" ||
            v[0] == "algorithm2e" || v[0] == "algorithm2e*" )) {
-	r << tree (NEW_LINE) << tree (BEGIN, "algorithm");
-	continue;
+        r << tree (NEW_LINE) << tree (BEGIN, "algorithm");
+        continue;
       }
 
       if (is_func (v, END) &&
           (v[0] == "algorithm"   || v[0] == "algorithm*" ||
            v[0] == "algorithm2e" || v[0] == "algorithm2e*" )) {
-	r << tree (END, "algorithm") << tree (NEW_LINE);
-	continue;
+        r << tree (END, "algorithm") << tree (NEW_LINE);
+        continue;
       }
 
       if (is_func (v, BEGIN) && (v[0] == "tmcode" || v[0] == "tmcode*")) {
         if (is_func (v, BEGIN, 2)) lang= string_arg (v[1]) * "-code";
         else lang= "code";
-	r << tree (BEGIN, lang);
-	continue;
+        r << tree (BEGIN, lang);
+        continue;
       }
 
       if (is_func (v, END) && v[0] == "tmcode") {
-	r << tree (END, lang);
-	continue;
+        r << tree (END, lang);
+        continue;
+      }
+
+      if (is_func (v, BEGIN) && v[0] == "tmcompact") {
+        r << tree (BEGIN, "compact");
+        continue;
+      }
+
+      if (is_func (v, END) && v[0] == "tmcompact") {
+        r << tree (END, "compact");
+        continue;
+      }
+
+      if (is_func (v, BEGIN) && v[0] == "tmcompressed") {
+        r << tree (BEGIN, "compressed");
+        continue;
+      }
+
+      if (is_func (v, END) && v[0] == "tmcompressed") {
+        r << tree (END, "compressed");
+        continue;
+      }
+
+      if (is_func (v, BEGIN) && v[0] == "tmamplified") {
+        r << tree (BEGIN, "amplified");
+        continue;
+      }
+
+      if (is_func (v, END) && v[0] == "tmamplified") {
+        r << tree (END, "amplified");
+        continue;
       }
 
       if (is_func (v, BEGIN) && v[0] == "tmindent") {
-	r << tree (BEGIN, "indent");
-	continue;
+        r << tree (BEGIN, "indent");
+        continue;
       }
 
       if (is_func (v, END) && v[0] == "tmindent") {
-	r << tree (END, "indent");
-	continue;
+        r << tree (END, "indent");
+        continue;
+      }
+
+      if (is_func (v, BEGIN) && v[0] == "tmjumpin") {
+        r << tree (BEGIN, "jump-in");
+        continue;
+      }
+
+      if (is_func (v, END) && v[0] == "tmjumpin") {
+        r << tree (END, "jump-in");
+        continue;
+      }
+
+      if (is_func (v, BEGIN) && v[0] == "tmlisting") {
+        r << tree (BEGIN, "listing");
+        continue;
+      }
+
+      if (is_func (v, END) && v[0] == "tmlisting") {
+        r << tree (END, "listing");
+        continue;
+      }
+
+      if (is_func (v, BEGIN, 2) && (v[0] == "otherlanguage" ||
+                                    v[0] == "otherlanguage*")) {
+        string lang= latex_to_texmacs_languages (string_arg (v[1]));
+        r << tree (SET, "language", lang);
+        continue;
+      }
+
+      if (is_func (v, END, 1) && (v[0] == "otherlanguage" ||
+                                  v[0] == "otherlanguage*")) {
+        r << tree (RESET, "language");
+        continue;
       }
 
       if (is_func (v, BEGIN, 1) && (v[0] == "picture")) {
-	for (; i<n; i++)
-	  if (is_func (u[i], IMAGE)) r << u[i];
-	  else if (is_func (u[i], END, 1) && (u[i][0] == "picture"))
-	    break;
-	continue;
+        for (; i<n; i++)
+          if (is_func (u[i], IMAGE)) r << u[i];
+          else if (is_func (u[i], END, 1) && (u[i][0] == "picture"))
+            break;
+        continue;
       }
 
       if (is_func (v, BEGIN) && ((v[0] == "tmparsep"))) {
-	r << tree (SET, "par-par-sep", v[1]);
-	continue;
+        r << tree (SET, "par-par-sep", v[1]);
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "tmparsep")) {
-	r << tree (RESET, "par-par-sep");
-	continue;
+        r << tree (RESET, "par-par-sep");
+        continue;
+      }
+
+      if (is_func (v, BEGIN, 3) && v[0] == "tmparmod") {
+        // TODO: deal with par-left and par-right as well
+        r << tree (SET, "par-first", v[3]);
+        continue;
+      }
+
+      if (is_func (v, END) && (v[0] == "tmparmod")) {
+        r << tree (RESET, "par-first");
+        continue;
       }
 
       if (is_func (v, BEGIN, 2) && ((v[0] == "minipage"))) {
-	r << tree (BEGIN, "minipage", "f", v[1]);
-	continue;
+        r << tree (BEGIN, "minipage", "f", v[1]);
+        continue;
       }
       if (is_func (v, BEGIN, 3) && ((v[0] == "minipage*"))) {
-	r << tree (BEGIN, "minipage", v[1], v[2]);
-	continue;
+        r << tree (BEGIN, "minipage", v[1], v[2]);
+        continue;
       }
 
       if (is_func (v, BEGIN) && ((v[0] == "multicols"))) {
-	r << tree (SET, "par-columns", v[1]);
-	continue;
+        r << tree (SET, "par-columns", v[1]);
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "multicols")) {
-	r << tree (RESET, "par-columns");
-	continue;
+        r << tree (RESET, "par-columns");
+        continue;
       }
 
       if ((is_func (v, BEGIN, 1) && (v[0] == "figure" ))  ||
           (is_func (v, BEGIN, 2) && (v[0] == "figure*"))) {
-	r << tree (NEW_LINE) << tree (BEGIN, "bigfigure");
-	continue;
+        r << tree (NEW_LINE) << tree (BEGIN, "bigfigure");
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "figure")) {
-	r << tree (END, "bigfigure") << tree (NEW_LINE);
-	continue;
+        r << tree (END, "bigfigure") << tree (NEW_LINE);
+        continue;
       }
 
       if ((is_func (v, BEGIN, 1) && (v[0] == "figure*" ))  ||
           (is_func (v, BEGIN, 2) && (v[0] == "figure**"))) {
-	r << tree (NEW_LINE) << tree (BEGIN, "bigfigure*");
-	continue;
+        r << tree (NEW_LINE) << tree (BEGIN, "bigfigure*");
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "figure*")) {
-	r << tree (END, "bigfigure*") << tree (NEW_LINE);
-	continue;
+        r << tree (END, "bigfigure*") << tree (NEW_LINE);
+        continue;
+      }
+
+      if ((is_func (v, BEGIN, 1) && (v[0] == "teaserfigure" ))  ||
+          (is_func (v, BEGIN, 2) && (v[0] == "teaserfigure*"))) {
+        r << tree (NEW_LINE) << tree (BEGIN, "bigfigure*");
+        continue;
+      }
+
+      if (is_func (v, END, 1) && (v[0] == "teaserfigure")) {
+        r << tree (END, "bigfigure*") << tree (NEW_LINE);
+        continue;
       }
 
       if ((is_func (v, BEGIN, 1) && (v[0] == "table*" ))  ||
           (is_func (v, BEGIN, 2) && (v[0] == "table**"))) {
-	r << tree (NEW_LINE) << tree (BEGIN, "bigtable*");
-	continue;
+        r << tree (NEW_LINE) << tree (BEGIN, "bigtable*");
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "table*")) {
-	r << tree (END, "bigtable*") << tree (NEW_LINE);
-	continue;
+        r << tree (END, "bigtable*") << tree (NEW_LINE);
+        continue;
       }
 
       if ((is_func (v, BEGIN, 1) && (v[0] == "table" ))  ||
           (is_func (v, BEGIN, 2) && (v[0] == "table*"))) {
-	r << tree (NEW_LINE) << tree (BEGIN, "bigtable");
-	continue;
+        r << tree (NEW_LINE) << tree (BEGIN, "bigtable");
+        continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "table")) {
-	r << tree (END, "bigtable") << tree (NEW_LINE);
-	continue;
+        r << tree (END, "bigtable") << tree (NEW_LINE);
+        continue;
       }
 
       if (is_func (v, BEGIN) && (v[0] == "thebibliography")) {
-	r << tree (NEW_LINE) << v;
-	continue;
+        r << tree (NEW_LINE) << v;
+        continue;
       }
 
       /*
       if (is_func (v, BEGIN) && (v[0] == "hide-preamble")) {
-	r << tree (BEGIN, "hide-preamble");
-	continue;
+        r << tree (BEGIN, "hide-preamble");
+        continue;
       }
 
       if (is_func (v, END) && (v[0] == "hide-preamble")) {
-	r << tree (END, "hide-preamble");
-	continue;
+        r << tree (END, "hide-preamble");
+        continue;
       }
       */
 
       if ((is_func (v, BEGIN, 1) || is_func (v, BEGIN, 2))
           && admissible_env (v) && v[0] != "thebibliography") {
-	if (v == tree (BEGIN, "verbatim")) {
-	  r << v; i++;
-	  if ((i<n) && (t[i] == tree (FORMAT, "new line"))) {
-	    remove_space (r);
-	    r << t[i]; i++;
-	  }
-	  while ((i<n) && (t[i] != tree (END, "verbatim"))) {
-	    if ((t[i] == tree (FORMAT, "new line")) &&
-		(((i+1) == n) || (t[i+1] != tree (END, "verbatim"))))
-	      r << tree (FORMAT, "new line");
-	    else r << t[i];
-	    i++;
-	  }
-	  if (i<n) r << t[i];
-	  spc_flag = i>0 && t[i-1] == tree (FORMAT, "new line");
-	  item_flag= false;
-	  continue;
-	}
+        if (v == tree (BEGIN, "verbatim")) {
+          r << v; i++;
+          if ((i<n) && (t[i] == tree (FORMAT, "new line"))) {
+            remove_space (r);
+            r << t[i]; i++;
+          }
+          while ((i<n) && (t[i] != tree (END, "verbatim"))) {
+            if ((t[i] == tree (FORMAT, "new line")) &&
+                (((i+1) == n) || (t[i+1] != tree (END, "verbatim"))))
+              r << tree (FORMAT, "new line");
+            else r << t[i];
+            i++;
+          }
+          if (i<n) r << t[i];
+          spc_flag = i>0 && t[i-1] == tree (FORMAT, "new line");
+          item_flag= false;
+          continue;
+        }
 
-	if (v == tree (BEGIN, "displaymath"))
-	  v= tree (BEGIN, "equation*");
-	if (v == tree (BEGIN, "math")) {
-	  r << tree (SET, MODE, "math");
-	  spc_flag = item_flag= false;
-	  continue;
-	}
+        if (v == tree (BEGIN, "displaymath"))
+          v= tree (BEGIN, "equation*");
+        if (v == tree (BEGIN, "math")) {
+          r << tree (SET, MODE, "math");
+          spc_flag = item_flag= false;
+          continue;
+        }
 
-	insert_return (r);
+        insert_return (r);
         v[0]= translate_list (v[0]->label);
-	r << v;
-	spc_flag = true;
-	item_flag= (latex_type ("\\begin-" * v[0]->label) == "list");
-	continue;
+        r << v;
+        spc_flag = true;
+        item_flag= (latex_type ("\\begin-" * v[0]->label) == "list");
+        continue;
       }
 
       if (is_func (v, END, 1) && admissible_env (v)) {
-	if (v == tree (END, "displaymath"))
-	  v= tree (END, "equation*");
-	if (v == tree (END, "math")) {
-	  r << tree (RESET, MODE);
-	  spc_flag = item_flag= false;
-	  continue;
-	}
+        if (v == tree (END, "displaymath"))
+          v= tree (END, "equation*");
+        if (v == tree (END, "math")) {
+          r << tree (RESET, MODE);
+          spc_flag = item_flag= false;
+          continue;
+        }
 
-	remove_space (r);
-	r << tree (END, translate_list (v[0]->label));
-	if (i+1 == N(t) || t[i+1] != tree (FORMAT, "new line"))
-	  insert_return (r);
-	spc_flag = true;
-	item_flag= false;
-	continue;
+        remove_space (r);
+        r << tree (END, translate_list (v[0]->label));
+        if (i+1 == N(t) || t[i+1] != tree (FORMAT, "new line"))
+          insert_return (r);
+        spc_flag = true;
+        item_flag= false;
+        continue;
       }
 
       // Needed for matching beginning/ending for unknown or user envs.
       // It will be restored in finalize_misc.
       if (is_func (v, BEGIN)) {
-	string var= as_string (v[0]);
+        string var= as_string (v[0]);
   if (var[N(var)-1] == '*') {
     var= var(0,N(var)-1);
     tree w (BEGIN, var);
@@ -767,24 +871,24 @@ finalize_layout (tree t) {
           x << copy (w[0]);
           r << x;
         }
-	continue;
+        continue;
       }
 
       if ((v == tree (APPLY, "item")) ||
-	  (is_func (v, APPLY, 2) && (v[0]->label == "item*"))) {
-	if (!item_flag) insert_return (r);
-	r << v;
-	spc_flag = true;
-	item_flag= false;
-	continue;
+          (is_func (v, APPLY, 2) && (v[0]->label == "item*"))) {
+        if (!item_flag) insert_return (r);
+        r << v;
+        spc_flag = true;
+        item_flag= false;
+        continue;
       }
 
       if ((is_atomic (v)) && spc_flag &&
-	  (N(v->label)>0) && (v->label[0]==' '))
-	{
-	  if (N(v->label)==1) continue;
-	  r << v->label (1, N(v->label));
-	}
+          (N(v->label)>0) && (v->label[0]==' '))
+        {
+          if (N(v->label)==1) continue;
+          r << v->label (1, N(v->label));
+        }
       else r << v;
       spc_flag = false;
       item_flag= false;
@@ -800,42 +904,42 @@ finalize_sections (tree t) {
   for (int i=0; i<N(t); i++) {
     tree u= t[i];
     if (is_concat (u) && N(u) >= 2 &&
-	(is_var_compound (u[0], "part", 1)             ||
-	 is_var_compound (u[0], "part*", 1)            ||
-	 is_var_compound (u[0], "part*", 2)            ||
-	 is_var_compound (u[0], "chapter", 1)          ||
-	 is_var_compound (u[0], "chapter*", 1)         ||
-	 is_var_compound (u[0], "chapter*", 2)         ||
-	 is_var_compound (u[0], "section", 1)          ||
-	 is_var_compound (u[0], "section*", 1)         ||
-	 is_var_compound (u[0], "section*", 2)         ||
-	 is_var_compound (u[0], "subsection", 1)       ||
-	 is_var_compound (u[0], "subsection*", 1)      ||
-	 is_var_compound (u[0], "subsection*", 2)      ||
-	 is_var_compound (u[0], "subsubsection", 1)    ||
-	 is_var_compound (u[0], "subsubsection*", 1)   ||
-	 is_var_compound (u[0], "subsubsection*", 2)))
+        (is_var_compound (u[0], "part", 1)             ||
+         is_var_compound (u[0], "part*", 1)            ||
+         is_var_compound (u[0], "part*", 2)            ||
+         is_var_compound (u[0], "chapter", 1)          ||
+         is_var_compound (u[0], "chapter*", 1)         ||
+         is_var_compound (u[0], "chapter*", 2)         ||
+         is_var_compound (u[0], "section", 1)          ||
+         is_var_compound (u[0], "section*", 1)         ||
+         is_var_compound (u[0], "section*", 2)         ||
+         is_var_compound (u[0], "subsection", 1)       ||
+         is_var_compound (u[0], "subsection*", 1)      ||
+         is_var_compound (u[0], "subsection*", 2)      ||
+         is_var_compound (u[0], "subsubsection", 1)    ||
+         is_var_compound (u[0], "subsubsection*", 1)   ||
+         is_var_compound (u[0], "subsubsection*", 2)))
       {
-	if (N(u) > 2 && u[1] == " ")
-	  u= u (0, 1) * u (2, N(u));
-	if (!is_func (u[1], LABEL) || (N(u) >= 3 && !is_func (u[2], LABEL))) {
-	  if (!is_func (u[1], LABEL)) {
-	    r << u[0];
-	    if (N(u) == 2) u= u[1];
-	    else u= u (1, N(u));
-	  }
-	  else {
-	    r << u (0, 2);
-	    if (N(u) == 3) u= u[2];
-	    else u= u (2, N(u));
-	  }
-	  if (is_atomic (u) && starts (u->label, " "))
-	    u= u->label (1, N(u->label));
-	  if (is_concat (u) && is_atomic (u[0]) && starts (u[0]->label, " "))
-	    u= tree (CONCAT, u[0]->label (1, N(u[0]->label))) * u (1, N(u));
-	  r << u;
-	}
-	else r << u;
+        if (N(u) > 2 && u[1] == " ")
+          u= u (0, 1) * u (2, N(u));
+        if (!is_func (u[1], LABEL) || (N(u) >= 3 && !is_func (u[2], LABEL))) {
+          if (!is_func (u[1], LABEL)) {
+            r << u[0];
+            if (N(u) == 2) u= u[1];
+            else u= u (1, N(u));
+          }
+          else {
+            r << u (0, 2);
+            if (N(u) == 3) u= u[2];
+            else u= u (2, N(u));
+          }
+          if (is_atomic (u) && starts (u->label, " "))
+            u= u->label (1, N(u->label));
+          if (is_concat (u) && is_atomic (u[0]) && starts (u[0]->label, " "))
+            u= tree (CONCAT, u[0]->label (1, N(u[0]->label))) * u (1, N(u));
+          r << u;
+        }
+        else r << u;
       }
     else r << u;
   }
@@ -931,7 +1035,7 @@ textm_algorithm_parse_arg (tree t, int &i) {
   while (i<N(t) && !textm_algorithm_end_arg (t[i]))
     arg << t[i++];
   i--;
-  r << arg;
+  r << trim_spaces (arg);
   return r;
 }
 
@@ -939,7 +1043,7 @@ tree
 complete_algorithm_args (tree t, bool &in) {
   if (is_atomic (t)) return t;
   tree r = tree (L(t));
-  for (int i=0; i<N(t); i++) {
+  for (int i=0, n=N(t); i<n; i++) {
     if (textm_algorithm_begin_algo (t[i])) in = true;
     else if (in && textm_algorithm_end_algo (t[i])) {
       in = false;
@@ -950,9 +1054,9 @@ complete_algorithm_args (tree t, bool &in) {
     if (in && textm_algorithm_need_arg (t[i])) {
       r << textm_algorithm_parse_arg (t, i) << "\n";
     }
-    else if (in && textm_algorithm_space_after (t[i]))
+    else if (in && textm_algorithm_space_after (t[i]) && i != n-1)
       r << t[i] << " ";
-    else if (in && textm_algorithm_break_after (t[i]))
+    else if (in && textm_algorithm_break_after (t[i]) && i != n-1)
       r << t[i] << "\n";
     else if (in && is_func (t[i], SPACE, 1) && t[i][0] == "0.75spc")
       r << "\n";
@@ -990,8 +1094,8 @@ complete_algorithm_if_else_if (tree t, bool in) {
       while (i<N(t) && !textm_algorithm_end_algo (t[i])
           && !(textm_algorithm_end_if (t[i]) && c==0)) {
         arg= concat();
-	      if (i>0 && is_apply (t[i-1], "algo-else") && N(t[i-1])>1)
-	        arg << t[i-1][1] << "\n";
+              if (i>0 && is_apply (t[i-1], "algo-else") && N(t[i-1])>1)
+                arg << t[i-1][1] << "\n";
         while (i<N(t) && !textm_algorithm_end_algo (t[i])
             && !(textm_algorithm_end_if_arg (t[i]) && c==0)) {
           if (is_func (t[i], BEGIN) && t[i][0] == "algo-if-else-if") c++;
@@ -1101,16 +1205,6 @@ clean_paragraph_concat (tree t) {
   if (!is_concat (t)) r << t;
   else if (n == 0) r << tree ("");
   else if (n == 1) r << t[0];
-  else if (n == 2 && (is_apply (t[0], "textm@break") ||
-                      is_apply (t[1], "textm@break")))
-    r << t[0] << t[1];
-  else if (n > 2 && is_apply (t[0],   "textm@break")
-                 && is_apply (t[n-1], "textm@break"))
-    r << t[0] << t(1,n-1) << t[n-1];
-  else if (n > 2 && is_apply (t[0],   "textm@break"))
-    r << t[0] << t(1,n);
-  else if (n > 2 && is_apply (t[n-1], "textm@break"))
-    r << t(0,n-1) << t[n-1];
   else r << t;
   return r;
 }
@@ -1168,7 +1262,7 @@ is_preamble_command (tree t, tree& doc, string& style) {
   if (is_func (t, APPLY, 2)) {
     if (t[0] == "usepackage") return true;
     if ((t[0] == "documentstyle") ||
-	(t[0] == "documentclass")) {
+        (t[0] == "documentclass")) {
       style= get_latex_style (t);
       return true;
     }
@@ -1176,7 +1270,7 @@ is_preamble_command (tree t, tree& doc, string& style) {
   if (is_func (t, APPLY, 3)) {
     if (t[0] == "usepackage*") return true;
     if ((t[0] == "documentstyle*") ||
-	(t[0] == "documentclass*")) {
+        (t[0] == "documentclass*")) {
       style= get_latex_style (t);
       return true;
     }
@@ -1211,27 +1305,47 @@ is_bibliography_command (tree t, tree& doc, string& bib_style) {
   return false;
 }
 
-tree
-finalize_preamble (tree t, string& style) {
-  int i, j;
-  tree u (DOCUMENT);
-  style= "generic";
-  string bib_style= "plain";
-  for (i=0; i<N(t); i++) {
-    if (is_concat (t[i])) {
-      tree v (CONCAT);
-      for (j=0; j<N(t[i]); j++)
-	if (is_preamble_command (t[i][j], v, style));
-	else if (is_bibliography_command (t[i][j], v, bib_style));
-	else v << t[i][j];
-      if (N(v)==1) u << v[0];
-      if (N(v)>=2) u << v;
+extern hashfunc<string,string> latex_std_type;
+
+bool
+is_ignored_redefinition (tree t) {
+  if (is_func (t, ASSIGN, 2) || is_compound (t, "new-theorem", 2))
+    if (is_atomic (t[0])) {
+      string s= t[0]->label;
+      if (latex_std_type ["\\begin-" * s] == "enunciation") return true;
+      /*
+      cout << s << " -> " << latex_type (s)
+           << ", " << latex_type ("\\" * s)
+           << ", " << latex_type ("\\begin-" * s)
+           << ", " << latex_std_type ["\\begin-" * s] << LF;
+      */
     }
+  //cout << "Check " << t << LF;
+  return false;
+}
+
+static tree
+finalize_preamble (tree t, string& style, string& bib_style) {
+  int i;
+  tree u (L(t));
+  for (i=0; i<N(t); i++) {
+    if (is_concat (t[i]) || is_document (t[i]))
+      u << finalize_preamble (t[i], style, bib_style);
     else if (is_preamble_command (t[i], u, style));
     else if (is_bibliography_command (t[i], u, bib_style));
+    else if (is_ignored_redefinition (t[i]));
     else u << t[i];
   }
-  return u;
+  if (N(u) == 0) return "";
+  else if (N(u) == 1) return u[0];
+  else return u;
+}
+
+tree
+finalize_preamble (tree t, string& style) {
+  style= "generic";
+  string bib_style= "plain";
+  return finalize_preamble (t, style, bib_style);
 }
 
 /******************************************************************************
@@ -1246,8 +1360,8 @@ handle_improper_matches (tree& r, tree t, int& pos) {
       handle_improper_matches (r, t, pos);
       if ((pos < N(t)) && (t[pos][0] == b[0])) r << t[pos++];
       else {
-	r << tree (RESET, copy (b[0]));
-	return;
+        r << tree (RESET, copy (b[0]));
+        return;
       }
     }
     else if (is_func (t[pos], RESET)) return;
@@ -1337,7 +1451,7 @@ handle_improper_matches (tree t) {
       int pos;
       tree u (r, 0);
       for (pos=0; pos<N(r); pos++)
-	handle_improper_matches (u, r, pos);
+        handle_improper_matches (u, r, pos);
       if (N(u)==0) return "";
       if (N(u)==1) return u[0];
       return u;
@@ -1404,44 +1518,49 @@ reset_envs (tree e, array< array<tree> > &envs) {
 
 static tree
 reopen_envs (tree t, array< array<tree> > &envs) {
-  if (is_atomic (t)) {
+  //if (is_atomic (t)) {
+  if (!is_concat (t)) {
     tree r (CONCAT);
     r << get_envs (envs, array<tree> ());
-    if (r != concat ()) {
-      r << t;
-      return r;
-    }
+    if (r == concat ()) return t;
+    r << t;
+    return r;
   }
   if (!is_concat (t)) return t;
   bool begin= true;
   int i, n= N(t), m= N(envs);
   tree r (CONCAT);
   array<tree> done;
+  int direct_level= 0;
   for (i=0; i<n; i++) {
     if (is_apply (t[i], "begingroup")) {
       array<tree> tmp;
       if (m > 0) tmp= envs[m-1];
       envs << copy (tmp);
       m= N(envs);
+      direct_level++;
     }
     else if (is_apply (t[i], "endgroup")) {
-      if (m > 0)
-        envs= range (envs, 0, m-1);
+      if (m > 0) envs= range (envs, 0, m-1);
       m= N(envs);
-      r << get_envs (envs, array<tree> ());
+      if (direct_level == 0) r << get_envs (envs, array<tree> ());
+      direct_level= max (direct_level-1, 0);
     }
     else if (is_func (t[i], SET, 2) && repeat_envs (t[i][0])) {
       r << t[i];
       done << t[i][0];
       set_envs (t[i], envs);
+      direct_level= 0;
     }
     else if (is_func (t[i], SET, 2) && t[i][0] == MODE && t[i][1] == "text") {
       r << t[i];
       r << get_envs (envs, array<tree> ());
+      direct_level= 0;
     }
     else if (is_func (t[i], RESET, 1)) {
       r << t[i];
       reset_envs (t[i], envs);
+      direct_level= 0;
     }
     else if (begin) {
       r << get_envs (envs, done);
@@ -1521,17 +1640,17 @@ finalize_floats (tree t) {
     tree capt= find_caption (t[N(t)-1]);
     return tree (make_tree_label ("big-table"), body, capt);
   }
-   else if (is_var_compound (t, "bigfigure*", 1)) {
+  else if (is_var_compound (t, "bigfigure*", 1)) {
     tree body= float_body (t[N(t)-1]);
     tree capt= find_caption (t[N(t)-1]);
     return tree (WITH, "par-columns", "1",
-        tree (make_tree_label ("big-figure"), body, capt));
+                 tree (make_tree_label ("big-figure"), body, capt));
   }
   else if (is_var_compound (t, "bigtable*", 1)) {
     tree body= float_body (t[N(t)-1]);
     tree capt= find_caption (t[N(t)-1]);
     return tree (WITH, "par-columns", "1",
-        tree (make_tree_label ("big-table"), body, capt));
+                 tree (make_tree_label ("big-table"), body, capt));
   }
   else if (is_var_compound (t, "algorithm", 1)) {
     tree body= float_body (t[N(t)-1]);
@@ -1552,7 +1671,7 @@ finalize_floats (tree t) {
 
 static bool
 is_hyper_link (string s) {
-  return starts (s, "http://") || starts (s, "ftp://");
+  return starts (s, "http://") || starts (s, "https://") || starts (s, "ftp://");
 }
 
 tree
@@ -1563,11 +1682,11 @@ finalize_misc (tree t) {
     return compound ("enumerate", t[1]);
   else if (is_compound (t, "verbatim", 1) &&
            is_atomic (t[0]) && is_hyper_link (t[0]->label)) {
-    return compound ("href", finalize_misc (t[0]));
+    return compound ("slink", finalize_misc (t[0]));
   }
   else if (is_func (t, WITH, 3) && t[0] == FONT_FAMILY && t[1] == "tt" &&
            is_atomic (t[2]) && is_hyper_link (t[2]->label)) {
-    return compound ("href", finalize_misc (t[2]));
+    return compound ("slink", finalize_misc (t[2]));
   }
   else if (is_compound (t, "flushleft", 1) ||
            is_compound (t, "leftaligned", 1))
@@ -1587,24 +1706,27 @@ finalize_misc (tree t) {
         finalize_misc (t[N(t)-2]), finalize_misc (t[N(t)-1]));
   }
   else if (is_compound (t, "minipage", 3)) {
+    if (is_atomic (t[1]))
+      t[1]= textm_normalize_length (t[1]->label);
     if (is_document (t[2]) && N(t[2]) == 1)
       t[2]= t[2][0];
     return t;
   }
   else {
     int i, n= N(t);
-    tree r (t, n);
     string l= as_string (L(t));
     // Restore name of users envs, munged in finalize_layout.
     if (latex_type ("\\begin-"*l) == "user" && latex_arity ("\\begin-"*l) < 0
         && N(t) == abs (latex_arity ("\\begin-"*l))+1) {
-      r= compound (l*"*");
+      tree r= compound (l*"*");
       for (int i=0; i<n; i++)
         r << finalize_misc (t[i]);
       return r;
     }
     if (n > 1 && is_var_compound (t, "algo-if-else-if")
-        && (is_var_compound (t[N(t)-1], "document", 0))) n--;
+        && ((t[n-1] == "" || t[n-1] == document () || t[n-1] == concat ())))
+      n--;
+    tree r (t, n);
     for (i=0; i<n; i++)
       r[i]= finalize_misc (t[i]);
     return r;
@@ -1656,15 +1778,16 @@ contains_newline (tree t) {
   return contains (compound ("new-line"), A(t));
 }
 
-static tree
+tree
 modernize_newlines (tree t, bool skip) {
   if (is_atomic (t)) return t;
-  if (is_compound (t, "textm@break")) return t;
   if (is_compound (t, "doc-data") || is_compound (t, "abstract-data"))
     skip= true;
   tree r= tree (L(t));
   for (int i=0; i<N(t); i++)
     r << modernize_newlines (t[i], skip);
+  if (is_func (r, ASSIGN, 2) && is_func (r[1], DOCUMENT, 1))
+    r= tree (ASSIGN, r[0], r[1][0]);
   if (is_concat (r)) {
     if (contains_newline (r)) {
       array<tree> tmp=
@@ -1725,7 +1848,6 @@ eat_space_around_control (tree t, char &state, bool &ctrl, bool rev) {
     ctrl= true;
     return t;
   }
-  if (is_compound (t, "textm@break")) return t;
   if (is_atomic (t)) {
     string s= as_string (t);
     if (rev) {
@@ -1776,35 +1898,47 @@ eat_space_around_control (tree t) {
 
 /************************ Remove superfluous newlines ************************/
 
+static tree
+downgrade_newlines (tree t) {
+  if (is_atomic (t)) return t;
+  tree r (L(t), N(t));
+  for (int i=0; i<N(t); i++) {
+    r[i]= downgrade_newlines (t[i]);
+    if (i>0 && is_compound (t[i-1], "!emptyline"))
+      if (is_func (t[i], NEW_LINE, 0))
+        r[i]= " ";
+  }
+  return r;
+}
+
 bool
 is_verbatim (tree t) {
   return is_compound (t, "cpp-code") || is_compound (t, "mmx-code")   ||
          is_compound (t, "scm-code") || is_compound (t, "shell-code") ||
          is_compound (t, "code")     || is_compound (t, "verbatim")   ||
-         is_compound (t, "scilab-code") ||
-         is_compound (t, "latex_preview") ||
-         is_compound (t, "picture-mixed") ||
-         is_compound (t, "textm@break");
+         is_compound (t, "scilab-code") || is_compound (t, "scala-code") ||
+         is_compound (t, "java-code") || is_compound (t, "latex_preview") ||
+         is_compound (t, "picture-mixed");
 }
 
 static tree
 remove_superfluous_newlines (tree t) {
   if (is_verbatim (t) || is_atomic (t)) return t;
+  if (is_compound (t, "!emptyline")) return "";
   tree r (L(t));
   for (int i=0; i<N(t); i++) {
     if (!is_document (t) || t[i] != "")
       r << remove_superfluous_newlines (t[i]);
-    }
+  }
   if (is_document (r) && N(r) == 0) r << "";
   return r;
 }
 
 /************************** Concat document correct **************************/
 
-static tree
+tree
 concat_document_correct (tree t) {
   if (is_atomic (t)) return t;
-  if (is_compound (t, "textm@break")) return t;
   tree r (L(t));
   for (int i=0; i<N(t); i++)
     r << concat_document_correct (t[i]);
@@ -1836,7 +1970,7 @@ concat_document_correct (tree t) {
 
 /****************************** Finalize textm *******************************/
 
-static bool
+bool
 is_section (tree t) {
   return is_compound (t, "part")     || is_compound (t, "part*")          ||
     is_compound (t, "chapter")       || is_compound (t, "chapter*")       ||
@@ -1880,7 +2014,6 @@ remove_labels_from_sections (tree t) {
 static tree
 associate_sections_and_labels (tree t, array<int> &path,
     array<array<int> > &paths, array<tree> &labels, array<int> &sec_path) {
-  if (is_compound (t, "textm@break")) return t;
   if (!is_concat (t) && !is_document (t)) {
     sec_path= array<int> ();
     return t;
@@ -1918,7 +2051,7 @@ insert_label (tree t, tree label, array<int> path) {
   return t;
 }
 
-static tree
+tree
 concat_sections_and_labels (tree t) {
   array<int> path, sec_path;
   array<array<int> > paths;
@@ -1930,7 +2063,7 @@ concat_sections_and_labels (tree t) {
   return t;
 }
 
-static tree
+tree
 remove_empty_withs (tree t) {
   if (is_atomic (t)) return t;
   if (is_func (t, WITH)) {
@@ -1950,8 +2083,9 @@ remove_empty_withs (tree t) {
   return r;
 }
 
-static tree
+tree
 merge_successive_withs (tree t, bool force_concat= false) {
+  (void) force_concat;
   if (is_atomic (t)) return t;
   int i, n= N(t);
   tree r(L(t));
@@ -1987,7 +2121,7 @@ merge_successive_withs (tree t, bool force_concat= false) {
   return r;
 }
 
-static tree
+tree
 unnest_withs (tree t) {
   if (is_atomic (t)) return t;
   if (is_func (t, WITH) && N(t) > 0) {
@@ -2023,186 +2157,136 @@ remove_geometry (tree t) {
   return r;
 }
 
+/************************** Clean vertical spacing ***************************/
+
+static bool
+auto_vspace (tree t) {
+  if (is_atomic (t) || L(t) < START_EXTENSIONS) return false;
+  string s= as_string (L(t));
+  if (starts (s, "equation") ||
+      starts (s, "eqnarray") ||
+      starts (s, "gather") ||
+      starts (s, "multline") ||
+      starts (s, "align") ||
+      starts (s, "alignat") ||
+      starts (s, "flalign") ||
+      starts (s, "itemize") ||
+      starts (s, "enumerate") ||
+      starts (s, "description") ||
+      starts (s, "solution")) return true;
+  return latex_type ("\\begin-" * s) == "enunciation";
+}
+
+static bool
+is_vspace (tree t, bool eat) {
+  if (is_func (t, LINE_BREAK, 0) ||
+      is_func (t, NEW_LINE, 0) ||
+      is_func (t, NEXT_LINE, 0))
+    return true;
+  if (!eat) return false;
+  if (!is_func (t, VSPACE, 1) &&
+      !is_func (t, VAR_VSPACE, 1))
+    return false;
+  return
+    t[0] == "0.25fn" || t[0] == "0.5fn" || t[0] == "1fn" ||
+    t[0] == "0.25em" || t[0] == "0.5em" || t[0] == "1em";
+}
+
+static tree
+clean_space_right (tree c) {
+  if (N(c) == 0) return "";
+  if (is_atomic (c[N(c)-1]))
+    c[N(c)-1]= trim_spaces_right (c[N(c)-1]->label);
+  if (c[N(c)-1] == "")
+    c= c (0, N(c)-1);
+  if (N(c) == 0) return "";
+  else if (N(c) == 1) return c[0];
+  else return c;
+}
+
+static tree
+clean_vspace (tree t) {
+  if (is_atomic (t)) return t;
+  else if (is_func (t, DOCUMENT)) {
+    int i, n= N(t);
+    tree r (DOCUMENT);
+    for (i=0; i<n; i++) {
+      tree cur= clean_vspace (t[i]);
+      if (is_func (cur, CONCAT, 0)) r << "";
+      else if (is_concat (cur) && N(cur) > 1 &&
+               is_func (cur[0], VSPACE))
+        cur[0]= tree (VAR_VSPACE, A(cur[0]));
+      else if (is_concat (cur) && N(cur) > 2 &&
+               is_func (cur[0], NO_INDENT) &&
+               is_func (cur[1], VSPACE))
+        cur[1]= tree (VAR_VSPACE, A(cur[1]));
+      bool eat= (i == n-1 || auto_vspace (t[i+1]));
+      if (is_atomic (cur)) r << cur;
+      else if (is_vspace (cur, true));
+      else if (is_concat (cur) && N(cur) > 0 &&
+               is_vspace (cur[N(cur)-1], eat)) {
+        tree c= cur (0, N(cur) - 1);
+        r << clean_space_right (c);
+      }
+      else r << cur;
+    }
+    return r;
+  }
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++) r[i]= clean_vspace (t[i]);
+    return r;
+  }
+}
+
 /****************************** Finalize textm *******************************/
 
 tree
 finalize_textm (tree t) {
+  //cout << "Downgrade newlines\n";
+  t= downgrade_newlines (t);
+  //cout << "Remove geometry\n";
   t= remove_geometry (t);
+  //cout << "Modernize newlines\n";
   t= modernize_newlines (t, false);
+  //cout << "Merge successive withs\n";
   t= merge_successive_withs (t);
+  //cout << "Unnest withs\n";
   t= unnest_withs (t);
+  //cout << "Remove empty withs\n";
   t= remove_empty_withs (t);
+  //cout << "Nonumber to eqnumber\n";
   t= nonumber_to_eqnumber (t);
+  //cout << "Eat space around control\n";
   t= eat_space_around_control (t);
+  //cout << "Remove superfluous newlines\n";
   t= remove_superfluous_newlines (t);
+  //cout << "Concat document correct\n";
   t= concat_document_correct (t);
+  //cout << "Remove labels from sections\n";
   t= remove_labels_from_sections (t);
+  //cout << "Concat sections and labels\n";
   t= concat_sections_and_labels (t);
+  //cout << "Clean vspace\n";
+  t= clean_vspace (t);
+  //cout << "Simplify correct\n";
   return simplify_correct (t);
-}
-
-/******************************************************************************
-* Paragraph breaking managment
-******************************************************************************/
-
-static tree
-search_and_remove_breaks (tree t, tree &src) {
-  if (is_atomic (t)) return t;
-  int i, n= N(t);
-  tree r(L(t));
-  for (i=0; i<n; i++) {
-    if (is_compound (t[i], "textm@break", 3)) {
-      if (!is_atomic (t[i][0]))
-        src << A(t[i][0]);
-    }
-    else {
-      tree tmp= search_and_remove_breaks (t[i], src);
-      if (is_concat (tmp) && N(tmp) == 0);
-      else if (is_concat (tmp) && N(tmp) == 1) r << tmp[0];
-      else r << tmp;
-    }
-  }
-  return r;
-}
-
-static tree
-merge_non_root_break_trees (tree t) {
-  if (is_atomic (t)) return t;
-  int i, n= N(t);
-  tree start (as_string (0)), src (CONCAT), r (L(t));
-  for (i=0; i<n; i++) {
-    if (is_compound (t[i], "textm@break", 3)) {
-        if (!is_atomic (t[i][0])) {
-        src << A(t[i][0]);
-        t[i][0]= src;
-        t[i][1]= start;
-        r << t[i];
-        src= tree (CONCAT);
-        start= t[i][2];
-      }
-    }
-    else {
-      tree tmp= search_and_remove_breaks (t[i], src);
-      if (is_concat (tmp) && N(tmp) == 0);
-      else if (is_concat (tmp) && N(tmp) == 1) r << tmp[0];
-      else r << tmp;
-    }
-  }
-  return r;
-}
-
-static tree
-merge_empty_break_trees (tree t) {
-  int i, n=N(t);
-  bool merge= false;
-  tree src, r (L(t));
-  for (i=0; i<n; i++) {
-    if (is_compound (t[i], "textm@break", 3)) {
-      if (merge) {
-        src= tree (CONCAT);
-        src << A(r[N(r)-1][0]);
-        if (!is_atomic (t[i][0]))
-          src << A(t[i][0]);
-        r[N(r)-1][0]= src;
-      }
-      else {
-        r << t[i];
-        merge= true;
-      }
-    }
-    else {
-      r << t[i];
-      merge= false;
-    }
-  }
-  return r;
-}
-
-static bool
-contains_title_or_abstract (tree t) {
-  if (is_atomic (t)) return false;
-  if (is_compound (t, "doc-data") || is_compound (t, "abstract-data"))
-    return true;
-  int i, n=N(t);
-  for (i=0; i<n; i++)
-    if (contains_title_or_abstract (t[i]))
-      return true;
-  return false;
-}
-
-static tree
-merge_non_ordered_break_trees (tree t) {
-  if (!contains_title_or_abstract (t)) return t;
-  int i, n=N(t);
-  bool merge= false;
-  tree src (CONCAT), r (L(t));
-  for (i=n-1; i>=0; i--) {
-    if (is_compound (t[i], "textm@break", 3)) {
-      if (merge)
-        src= (t[i][0] << A(src));
-      else
-        r << t[i];
-    }
-    else {
-      r << t[i];
-      if (contains_title_or_abstract (t[i]))
-        merge= true;
-    }
-  }
-  n=N(r);
-  for (i=0; i<n; i++) {
-    if (is_compound (r[i], "textm@break", 3)) {
-      if (!is_atomic (r[i][0]))
-        src << A(r[i][0]);
-      r[i][0]= src;
-      break;
-    }
-  }
-  return tree (DOCUMENT, reverse (A(r)));
-}
-
-static tree
-pick_paragraph_breaks (tree t, array<tree> &b) {
-  if (is_atomic (t)) return t;
-  t= merge_non_root_break_trees (t);
-  t= merge_empty_break_trees (t);
-  t= merge_non_ordered_break_trees (t);
-  t= merge_successive_withs (t);
-  t= unnest_withs (t);
-  t= remove_empty_withs (t);
-  t= concat_sections_and_labels (t);
-  int i, n= N(t);
-  tree r (L(t));
-  tree u (DOCUMENT);
-  unsigned int id_cnt= 0;
-  for (i=0; i<n; i++) {
-    if (is_compound (t[i], "textm@break", 3)) {
-      string uid= as_string (id_cnt++);
-      tree src= modernize_newlines (t[i][0], false);
-      tree from= t[i][1], to= t[i][2];
-      src= concat_document_correct (src);
-      src= simplify_correct (src);
-      b << compound ("associate", "latex-tree-src" * uid,
-                     compound ("latex-tree-src", u, src, from, to));
-      if (N(u) == 1 && is_compound (u[0], "hide-preamble"))
-        r << u[0];
-      else if (u != document ())
-        r << u;
-      u= tree (DOCUMENT);
-    }
-    else
-      u << t[i];
-  }
-  if (N(u) > 0 && r == document ())
-    return t;
-  if (N(u) > 0)
-    r << u;
-  return r;
 }
 
 /******************************************************************************
 * Page geometry
 ******************************************************************************/
+
+static array<tree>
+filter_init (tree t) {
+  array<tree> r;
+  if (!is_func (t, CONCAT)) return r;
+  for (int i=0; i<N(t); i++)
+    if (is_tuple (t[i], "\\env-init", 2))
+      r << compound ("associate", t[i][1], t[i][2]);
+  return r;
+}
 
 static array<tree>
 filter_geometry (tree t) {
@@ -2223,11 +2307,72 @@ filter_geometry (tree t) {
 }
 
 /******************************************************************************
+* Guess frequent missing macros
+******************************************************************************/
+
+static void
+collect (hashmap<tree_label,bool>& def,
+         hashmap<tree_label,bool>& use,
+         tree t) {
+  if (is_atomic (t)) return;
+  if (L(t) >= START_EXTENSIONS) use (L(t))= true;
+  if (is_func (t, ASSIGN, 2) && is_atomic (t[0]))
+    def (make_tree_label (t[0]->label))= true;
+  for (int i=0; i<N(t); i++)
+    collect (def, use, t[i]);
+}
+
+static void
+add_missing (tree& doc, string name, tree val,
+             hashmap<tree_label,bool> def,
+             hashmap<tree_label,bool> use) {
+  tree_label l= make_tree_label (name);
+  if (use->contains (l) && !def->contains (l))
+    doc << tree (ASSIGN, name, val);
+}
+
+static tree
+guess_missing (tree t) {
+  hashmap<tree_label,bool> def, use;
+  collect (def, use, t);
+  tree d (DOCUMENT);
+  add_missing (d, "C", tree (MACRO, "<bbb-C>"), def, use);
+  add_missing (d, "F", tree (MACRO, "<bbb-F>"), def, use);
+  add_missing (d, "N", tree (MACRO, "<bbb-N>"), def, use);
+  add_missing (d, "Q", tree (MACRO, "<bbb-Q>"), def, use);
+  add_missing (d, "R", tree (MACRO, "<bbb-R>"), def, use);
+  add_missing (d, "Z", tree (MACRO, "<bbb-Z>"), def, use);
+  add_missing (d, "CC", tree (MACRO, "<bbb-C>"), def, use);
+  add_missing (d, "FF", tree (MACRO, "<bbb-F>"), def, use);
+  add_missing (d, "NN", tree (MACRO, "<bbb-N>"), def, use);
+  add_missing (d, "QQ", tree (MACRO, "<bbb-Q>"), def, use);
+  add_missing (d, "RR", tree (MACRO, "<bbb-R>"), def, use);
+  add_missing (d, "ZZ", tree (MACRO, "<bbb-Z>"), def, use);
+  if (N(d) == 0) return t;
+  if (is_func (t, DOCUMENT) && N(t) >= 1) {
+    if (is_compound (t[0], "hide-preamble", 1) &&
+        is_func (t[0][0], DOCUMENT)) {
+      tree r= copy (t);
+      r[0][0] << A(d);
+      return r;
+    }
+    else {
+      tree r= tree (DOCUMENT, compound ("hide-preamble", d));
+      r << A(t);
+      return r;
+    }
+  }
+  return t;
+}
+
+/******************************************************************************
 * Interface
 ******************************************************************************/
 
 tree
-latex_to_tree (tree t1) {
+latex_to_tree (tree t0) {
+  // cout << "\n\nt0= " << t0 << "\n\n";
+  tree t1= kill_space_invaders (t0);
   string style, lan= "";
   bool is_document= is_compound (t1, "!file", 1);
   if (is_document) t1= t1[0];
@@ -2235,6 +2380,8 @@ latex_to_tree (tree t1) {
     lan= t1[1]->label;
     t1 = t1[0];
   }
+  if (!is_document)
+    t1= set_special_fonts (t1, lan);
   textm_appendices= false;
   textm_unicode   = false;
   textm_natbib    = false;
@@ -2259,7 +2406,10 @@ latex_to_tree (tree t1) {
   // cout << "\n\nt9= " << t9 << "\n\n";
 
   tree initial (COLLECTION), mods (WITH);
-  if (is_document) initial << filter_geometry (t9);
+  if (is_document) {
+    initial << filter_init (t2);
+    initial << filter_geometry (t9);
+  }
 
   tree t10= finalize_textm (t9);
   // cout << "\n\nt10= " << t10 << "\n\n";
@@ -2292,35 +2442,38 @@ latex_to_tree (tree t1) {
   // cout << "\n\nt12= " << t12 << "\n\n";
   tree t13= latex_correct (t12);
   // cout << "\n\nt13= " << t13 << "\n\n";
-
+  tree t14= guess_missing (t13);
+  // cout << "\n\nt14= " << t14 << "\n\n";
+  tree t15= postprocess_metadata (t14);
+  // cout << "\n\nt15= " << t15 << "\n\n";
+  
   if (is_document) {
-    array<tree> breaks;
-    tree t14= pick_paragraph_breaks (t13, breaks);
-    // cout << "\n\nt14= " << t14 << "\n\n";
-    tree auxiliary  = compound ("collection", breaks);
-    tree the_body   = compound ("body", t14);
-    tree the_style  = compound ("style", style);
+    tree the_version= compound ("TeXmacs", TEXMACS_VERSION);
+    tree the_style  = compound ("style", tuple (style));
+    tree the_body   = compound ("body", t15);
     if (textm_natbib)
       the_style= compound ("style", tuple (style, "cite-author-year"));
-
-    tree r= tree (DOCUMENT, the_style, the_body);
+    if (style != "acmart" && style != "acmsmall" && style != "acmlarge" &&
+        style != "acmtog" && style != "sigconf" && style != "sigchi" &&
+        style != "sigplan" && style != "amsart")
+      the_style[0] << "std-latex";
+    tree r= tree (DOCUMENT, the_version, the_style, the_body);
     if (N (initial) > 0) r << compound ("initial", initial);
-    if (N (breaks) > 0)  r << compound ("attachments", auxiliary);
     // cout << "\n\nr= " << r << "\n\n";
     return r;
   }
-  else return t13;
+  else return t15;
 }
 
 tree
-latex_document_to_tree (string s,
-    bool as_pic, bool keep_src, array<array<double> > range) {
+latex_document_to_tree (string s, bool as_pic) {
+  tree r;
   command_type ->extend ();
   command_arity->extend ();
   command_def  ->extend ();
-  tree t= parse_latex_document (s, true, as_pic, keep_src, range);
+  tree t= parse_latex_document (s, true, as_pic);
   if (as_pic) t= latex_fallback_on_pictures (s, t);
-  tree r= latex_to_tree (t);
+  r= latex_to_tree (t);
   command_type ->shorten ();
   command_arity->shorten ();
   command_def  ->shorten ();

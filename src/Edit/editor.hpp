@@ -29,7 +29,7 @@
 #  include "../Style/Memorizer/memorizer.hpp"
 #endif
 #include "new_data.hpp"
-#define TEXMACS_COPYRIGHT (string("(c) 1999-2013 by Joris van der Hoeven and others"))
+#define TEXMACS_COPYRIGHT (string("(c) 1999-2020 by Joris van der Hoeven and others"))
 
 #define THE_CURSOR 1
 #define THE_FOCUS 2
@@ -39,6 +39,8 @@
 #define THE_DECORATIONS 32
 #define THE_EXTENTS 64
 #define THE_LOCUS 128
+#define THE_MENUS 256
+#define THE_FREEZE 512
 
 class tm_buffer_rep;
 class tm_view_rep;
@@ -78,10 +80,14 @@ protected:
   virtual typesetter           get_typesetter () = 0;
   virtual hashmap<string,tree> get_init () = 0;
   virtual hashmap<string,tree> get_fin () = 0;
+  virtual hashmap<string,tree> get_ref () = 0;
+  virtual hashmap<string,tree> get_aux () = 0;
   virtual hashmap<string,tree> get_att () = 0;
   virtual void                 set_init (hashmap<string,tree> H= tree ("?"))=0;
   virtual void                 add_init (hashmap<string,tree> H) = 0;
   virtual void                 set_fin (hashmap<string,tree> H) = 0;
+  virtual void                 set_ref (hashmap<string,tree> H) = 0;
+  virtual void                 set_aux (hashmap<string,tree> H) = 0;
   virtual void                 set_att (hashmap<string,tree> H) = 0;
 
   /* exchanging property information */
@@ -122,25 +128,39 @@ protected:
   virtual void animate () = 0;
   virtual path search_format () = 0;
   virtual path search_format (int& row, int& col) = 0;
+  virtual void table_get_extents (path fp, int& nr_rows, int& nr_cols) = 0;
   virtual void table_bound (path fp, int& i1, int& j1, int& i2, int& j2) = 0;
   virtual tree table_get_subtable (path p, int i1, int j1, int i2, int j2) = 0;
   virtual void table_write_subtable (path fp, int row, int col, tree subt) = 0;
   virtual void table_del_format (path fp, int I1, int J1,
 				 int I2, int J2, string var) = 0;
+  virtual void table_insert (path fp, int row, int col,
+                             int nr_rows, int nr_cols) = 0;
+  virtual void table_remove (path fp, int row, int col,
+                             int nr_rows, int nr_cols) = 0;
 
 public:
   editor_rep ();
   editor_rep (server_rep* sv, tm_buffer buf);
   inline virtual ~editor_rep () {}
-
+  bool is_current_editor ();
+  
   /* public routines from edit_interface */
   virtual void suspend () = 0;
   virtual void resume () = 0;
+  virtual void keyboard_focus_on (string field) = 0;
+  virtual void update_menus () = 0;
   virtual int  get_pixel_size () = 0;
   virtual SI   get_visible_width () = 0;
   virtual SI   get_visible_height () = 0;
   virtual SI   get_window_width () = 0;
   virtual SI   get_window_height () = 0;
+  virtual SI   get_window_x () = 0;
+  virtual SI   get_window_y () = 0;
+  virtual SI   get_canvas_x () = 0;
+  virtual SI   get_canvas_y () = 0;
+  virtual SI   get_scroll_x () = 0;
+  virtual SI   get_scroll_y () = 0;
   virtual void invalidate (SI x1, SI y1, SI x2, SI y2) = 0;
   virtual void invalidate (rectangles rs) = 0;
   virtual void invalidate_all () = 0;
@@ -177,7 +197,7 @@ public:
   virtual void mouse_drag (SI x, SI y) = 0;
   virtual void mouse_select (SI x, SI y, int mods, bool drag) = 0;
   virtual void mouse_paste (SI x, SI y) = 0;
-  virtual void mouse_adjust (SI x, SI y) = 0;
+  virtual void mouse_adjust (SI x, SI y, int mods) = 0;
   virtual void mouse_adjust_selection (SI x, SI y, int mods) = 0;
   virtual void mouse_scroll (SI x, SI y, bool up) = 0;
   virtual cursor get_cursor () = 0;
@@ -189,6 +209,7 @@ public:
 
   /* public routines from edit_cursor */
   virtual path make_cursor_accessible (path p, bool forwards) = 0;
+  virtual bool cursor_is_accessible () = 0;
   virtual void show_cursor_if_hidden () = 0;
   virtual void go_to (SI x, SI y, bool absolute= true) = 0;
   virtual void go_left_physical () = 0;
@@ -215,6 +236,7 @@ public:
   virtual void go_end_with (string var, string val) = 0;
   virtual void go_start_paragraph () = 0;
   virtual void go_end_paragraph () = 0;
+  virtual path search_label (string s, bool local= false) = 0;
   virtual void go_to_label (string s) = 0;
   virtual tree get_labels () = 0;
 
@@ -246,9 +268,13 @@ public:
   virtual void     get_data (new_data& data) = 0;
   virtual SI       as_length (string l) = 0;
   virtual string   add_lengths (string l1, string l2) = 0;
+  virtual string   sub_lengths (string l1, string l2) = 0;
+  virtual string   max_lengths (string l1, string l2) = 0;
+  virtual string   min_lengths (string l1, string l2) = 0;
   virtual string   multiply_length (double x, string l) = 0;
   virtual bool     is_length (string s) = 0;
   virtual double   divide_lengths (string l1, string l2) = 0;
+  virtual void     init_update () = 0;
   virtual void     drd_update () = 0;
 #ifdef EXPERIMENTAL
   virtual void     environment_update () = 0;
@@ -267,8 +293,12 @@ public:
   virtual double   get_env_double (string var_name) = 0;
   virtual double   get_init_double (string var_name) = 0;
   virtual language get_env_language () = 0;
-  virtual SI       get_page_width () = 0;
-  virtual SI       get_page_height () = 0;
+  virtual int      get_page_count () = 0;
+  virtual SI       get_page_width (bool deco) = 0;
+  virtual SI       get_pages_width (bool deco) = 0;
+  virtual SI       get_page_height (bool deco) = 0;
+  virtual SI       get_total_width (bool deco) = 0;
+  virtual SI       get_total_height (bool deco) = 0;
   virtual tree     exec_texmacs (tree t, path p) = 0;
   virtual tree     exec_texmacs (tree t) = 0;
   virtual tree     exec_verbatim (tree t, path p) = 0;
@@ -278,6 +308,9 @@ public:
   virtual tree     exec_latex (tree t, path p) = 0;
   virtual tree     exec_latex (tree t) = 0;
   virtual tree     texmacs_exec (tree t) = 0;
+  virtual tree     var_texmacs_exec (tree t) = 0;
+  virtual tree     checkout_animation (tree t) = 0;
+  virtual tree     commit_animation (tree t) = 0;
   virtual tree     get_style () = 0;
   virtual void     set_style (tree t) = 0;
   virtual void     init_style () = 0;
@@ -286,8 +319,23 @@ public:
   virtual tree     get_init_all () = 0;
   virtual void     init_env (string var, tree by) = 0;
   virtual void     init_default (string var) = 0;
+  virtual tree     get_ref (string key) = 0;
+  virtual tree     get_aux (string key) = 0;
+  virtual tree     get_att (string key) = 0;
+  virtual void     set_ref (string key, tree im) = 0;
+  virtual void     set_aux (string key, tree im) = 0;
+  virtual void     set_att (string key, tree im) = 0;
+  virtual void     reset_ref (string key) = 0;
+  virtual void     reset_aux (string key) = 0;
+  virtual void     reset_att (string key) = 0;
+  virtual array<string> find_refs (string val, bool global= false) = 0;
+  virtual array<string> list_refs (bool global= false) = 0;
+  virtual array<string> list_auxs (bool global= false) = 0;
+  virtual array<string> list_atts (bool global= false) = 0;
+  virtual void     typeset_forced () = 0;
   virtual void     typeset_invalidate (path p) = 0;
   virtual void     typeset_invalidate_all () = 0;
+  virtual void     typeset_invalidate_players (path p, bool reattach) = 0;
 
   /* public routines from edit_modify */
   virtual void notify_assign (path p, tree u) = 0;
@@ -377,12 +425,15 @@ public:
   virtual void   table_remove_column (bool forward, bool flag= false) = 0;
   virtual int    table_nr_rows () = 0;
   virtual int    table_nr_columns () = 0;
+  virtual array<int> table_get_extents () = 0;
   virtual void   table_set_extents (int rows, int cols) = 0;
   virtual int    table_which_row () = 0;
   virtual int    table_which_column () = 0;
+  virtual array<int> table_which_cells () = 0;
   virtual path   table_search_cell (int row, int col) = 0;
   virtual void   table_go_to (int row, int col) = 0;
   virtual void   table_set_format (string var, tree val) = 0;
+  virtual tree   table_get_format () = 0;
   virtual string table_get_format (string var) = 0;
   virtual void   table_del_format (string var= "") = 0;
   virtual void   table_format_center () = 0;
@@ -462,9 +513,12 @@ public:
   virtual void selection_get (path& start, path& end) = 0;
   virtual path selection_get_start () = 0;
   virtual path selection_get_end () = 0;
+  virtual path selection_var_get_start () = 0;
+  virtual path selection_var_get_end () = 0;
   virtual path selection_get_path () = 0;
   virtual path selection_get_cursor_path () = 0;
   virtual tree selection_get_env_value (string var) = 0;
+  virtual tree selection_get (string key) = 0;
   virtual void selection_set (string key, tree t, bool persistant= false) = 0;
   virtual void selection_set (tree t) = 0;
   virtual void selection_set_start (path p= path()) = 0;
@@ -529,18 +583,20 @@ public:
   virtual void focus_on_this_editor () = 0;
   virtual void notify_page_change () = 0;
   virtual string get_metadata (string kind) = 0;
-  virtual void print (url ps_name, bool to_file, int first, int last) = 0;
+  virtual int  nr_pages () = 0;
+  virtual void print_doc (url ps_name, bool to_file, int first, int last) = 0;
   virtual void print_to_file (url ps_name,
 			      string first="1", string last="1000000") = 0;
   virtual void print_buffer (string first="1", string last="1000000") = 0;
   virtual void export_ps (url ps_name,
 			  string first="1", string last="1000000") = 0;
-  virtual array<int> print_snippet (url u, tree t) = 0;
+  virtual array<int> print_snippet (url u, tree t, bool conserve_preamble) = 0;
   virtual bool graphics_file_to_clipboard (url output) = 0;
   virtual void footer_eval (string s) = 0;
   virtual tree the_line () = 0;
   virtual tree the_root () = 0;
   virtual tree the_buffer () = 0;
+  virtual bool test_subtree (path p) = 0;
   virtual tree the_subtree (path p) = 0;
   virtual path the_path () = 0;
   virtual path the_shifted_path () = 0;
@@ -563,14 +619,19 @@ public:
   friend void   tm_failure (const char* msg);
   friend void   set_buffer_tree (url name, tree doc);
   friend void   set_current_view (url u);
+  friend void   set_current_drd (url name);
   friend void   focus_on_editor (editor ed);
+  friend void   delete_view (url u);
 };
+
+template<> void tm_delete<editor_rep> (editor_rep* ptr);
 
 class editor {
 EXTEND_NULL(widget,editor);
 public:
   inline bool operator == (editor w) { return rep == w.rep; }
   inline bool operator != (editor w) { return rep != w.rep; }
+  friend class editor_rep;
 };
 EXTEND_NULL_CODE(widget,editor);
 
@@ -582,5 +643,16 @@ editor new_editor (server_rep* sv, tm_buffer buf);
   sv->cmd;                            \
   set_current_view (temp);            \
 }
+
+// global variables for showing keypresses
+extern bool          kbd_show_keys;
+extern array<string> kbd_shown_keys;
+extern array<string> kbd_last_keys;
+extern array<time_t> kbd_last_times;
+extern int           kbd_erase_delay;
+extern int           kbd_hide_delay;
+
+bool get_show_kbd ();
+void set_show_kbd (bool flag);
 
 #endif // defined EDITOR_H

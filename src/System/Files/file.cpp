@@ -13,7 +13,7 @@
 #include "sys_utils.hpp"
 #include "analyze.hpp"
 #include "hashmap.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "merge_sort.hpp"
 #include "data_cache.hpp"
 #include "web_files.hpp"
@@ -24,16 +24,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
-#include <dirent.h>
-#ifdef OS_WIN32
-#include <sys/misc.h>
-#include <sys/_stat.h>
-#include <X11/Xlib.h>
-#else
 #include <sys/stat.h>
-#endif
+#include <sys/file.h>
+#include <unistd.h>
 #include <sys/types.h>
 #include <string.h>  // strerror
+#if defined (OS_MINGW)
+#include "Windows/win-utf8-compat.hpp"
+#else
+#include <dirent.h>
+#define struct_stat struct stat
+#endif
 
 #ifdef MACOSX_EXTENSIONS
 #include "MacOS/mac_images.h"
@@ -58,7 +59,8 @@ load_string (url u, string& s, bool fatal) {
     bool doc_flag= do_cache_doc (name);
     string cache_type= doc_flag? string ("doc_cache"): string ("file_cache");
     if (doc_flag) cache_load ("doc_cache");
-    if (is_cached (cache_type, name) && is_up_to_date (url_parent (r))) {
+    bool currently_cached= is_cached (cache_type, name);
+    if (currently_cached && is_up_to_date (url_parent (r))) {
       s= cache_get (cache_type, name) -> label;
       return false;
     }
@@ -67,12 +69,18 @@ load_string (url u, string& s, bool fatal) {
     bench_start ("load file");
     c_string _name (name);
     // cout << "OPEN :" << _name << LF;
-#if defined (OS_WIN32)
-    FILE* fin= _fopen (_name, "rb");
-#elif defined (__MINGW__) || defined (__MINGW32__)
+#ifdef OS_MINGW
     FILE* fin= fopen (_name, "rb");
 #else
     FILE* fin= fopen (_name, "r");
+    int fd= -1;
+    if (fin != NULL) {
+      fd= fileno (fin);
+      if (flock (fd, LOCK_SH) == -1) {
+        fclose (fin);
+        fin= NULL;
+      }
+    }
 #endif
     if (fin == NULL) {
       err= true;
@@ -84,11 +92,15 @@ load_string (url u, string& s, bool fatal) {
     if (!err) {
       if (fseek (fin, 0L, SEEK_END) < 0) err= true;
       else {
-	size= ftell (fin);
-	if (size<0) err= true;
+        size= ftell (fin);
+        if (size<0) err= true;
       }
       if (err) {
         std_warning << "Seek failed for " << as_string (u) << "\n";
+#ifdef OS_MINGW
+#else
+        flock (fd, LOCK_UN);
+#endif
         fclose (fin);
       }
     }
@@ -97,19 +109,27 @@ load_string (url u, string& s, bool fatal) {
       s->resize (size);
       int read= fread (&(s[0]), 1, size, fin);
       if (read < size) s->resize (read);
+#ifdef OS_MINGW
+#else
+      flock (fd, LOCK_UN);
+#endif
       fclose (fin);
     }
     bench_cumul ("load file");
 
     // Cache file contents
-    if (!err && N(s) <= 10000)
+    if (!err && (N(s) <= 10000 || currently_cached))
       if (file_flag || doc_flag)
-	cache_set (cache_type, name, s);
+        cache_set (cache_type, name, s);
     // End caching
   }
-  if (err && fatal) {
-    failed_error << "File name= " << as_string (u) << "\n";
-    FAILED ("file not readable");
+  if (err) {
+    string err_msg = string("Failed to load file: ") * as_string (u);
+    if (fatal) {
+      failed_error << err_msg << LF;
+      FAILED ("file not readable");
+    }
+    //else debug_io << err_msg << LF;
   }
   return err;
 }
@@ -133,12 +153,21 @@ save_string (url u, string s, bool fatal) {
     string name= concretize (r);
     {
       c_string _name (name);
-#if defined (OS_WIN32)
-      FILE* fout= _fopen (_name, "wb");
-#elif defined (__MINGW__) || defined (__MINGW32__)
+#ifdef OS_MINGW
       FILE* fout= fopen (_name, "wb");
 #else
-      FILE* fout= fopen (_name, "w");
+      FILE* fout= fopen (_name, "r+");
+      bool rw= (fout != NULL);
+      if (!rw) fout= fopen (_name, "w");
+      int fd= -1;
+      if (fout != NULL) {
+        fd= fileno (fout);
+        if (flock (fd, LOCK_EX) == -1) {
+          fclose (fout);
+          fout= NULL;
+        }
+        else if (rw) ftruncate (fd, 0);
+      }
 #endif
       if (fout == NULL) {
         err= true;
@@ -149,6 +178,10 @@ save_string (url u, string s, bool fatal) {
         int i, n= N(s);
         for (i=0; i<n; i++)
           fputc (s[i], fout);
+#ifdef OS_MINGW
+#else
+        flock (fd, LOCK_UN);
+#endif
         fclose (fout);
       }
     }
@@ -158,7 +191,7 @@ save_string (url u, string s, bool fatal) {
     string cache_type= doc_flag? string ("doc_cache"): string ("file_cache");
     if (!err && N(s) <= 10000)
       if (file_flag || doc_flag)
-	cache_set (cache_type, name, s);
+        cache_set (cache_type, name, s);
     declare_out_of_date (url_parent (r));
     // End caching
   }
@@ -170,13 +203,66 @@ save_string (url u, string s, bool fatal) {
   return err;
 }
 
+bool
+append_string (url u, string s, bool fatal) {
+  if (is_rooted_tmfs (u)) FAILED ("file not appendable");
+
+  // cout << "Save " << u << LF;
+  url r= u;
+  if (!is_rooted_name (r)) r= resolve (r, "");
+  bool err= !is_rooted_name (r);
+  if (!err) {
+    string name= concretize (r);
+    {
+      c_string _name (name);
+#ifdef OS_MINGW
+      FILE* fout= fopen (_name, "ab");
+#else
+      FILE* fout= fopen (_name, "a");
+      int fd= -1;
+      if (fout != NULL) {
+        fd= fileno (fout);
+        if (flock (fd, LOCK_EX) == -1) {
+          fclose (fout);
+          fout= NULL;
+        }
+      }
+#endif
+      if (fout == NULL) {
+        err= true;
+        std_warning << "Append error for " << name << ", "
+                    << strerror(errno) << "\n";
+      }
+      if (!err) {
+        int i, n= N(s);
+        for (i=0; i<n; i++)
+          fputc (s[i], fout);
+#ifdef OS_MINGW
+#else
+        flock (fd, LOCK_UN);
+#endif
+        fclose (fout);
+      }
+    }
+    // Cache file contents
+    declare_out_of_date (url_parent (r));
+    // End caching
+  }
+
+  if (err && fatal) {
+    failed_error << "File name= " << as_string (u) << "\n";
+    FAILED ("file not appendable");
+  }
+  return err;
+}
+
 /******************************************************************************
 * Getting attributes of a file
 ******************************************************************************/
 
 static bool
-get_attributes (url name, struct stat* buf,
-		bool link_flag=false, bool cache_flag= true)
+get_attributes (url name, struct_stat* buf,
+                bool link_flag=false, bool cache_flag= true)
 {
   // cout << "Stat " << name << LF;
   string name_s= concretize (name);
@@ -189,9 +275,10 @@ get_attributes (url name, struct stat* buf,
       tree r= cache_get ("stat_cache.scm", name_s);
       // cout << "Cache : " << r << LF;
       if (r == "#f") return true;
-      if ((is_compound(r)) && (N(r)==2)) {
+      if ((is_compound(r)) && (N(r)==3)) {
         buf->st_mode = ((unsigned int) as_int (r[0]));
         buf->st_mtime= ((unsigned int) as_int (r[1]));
+        buf->st_size = ((unsigned int) as_int (r[2]));
         return false;
       } 
       std_warning << "Inconsistent value in stat_cache.scm for key "
@@ -207,11 +294,7 @@ get_attributes (url name, struct stat* buf,
   bench_start ("stat");
   bool flag;
   c_string temp (name_s);
-#ifdef OS_WIN32
-  flag= _stat (temp, buf);
-#else
   flag= stat (temp, buf);
-#endif
   (void) link_flag;
   // FIXME: configure should test whether lstat works
   // flag= (link_flag? lstat (temp, buf): stat (temp, buf));
@@ -221,13 +304,14 @@ get_attributes (url name, struct stat* buf,
   if (cache_flag) {
     if (flag) {
       if (do_cache_stat_fail (name_s))
-	cache_set ("stat_cache.scm", name_s, "#f");
+        cache_set ("stat_cache.scm", name_s, "#f");
     }
     else {
       if (do_cache_stat (name_s)) {
         string s1= as_string ((int) buf->st_mode);
         string s2= as_string ((int) buf->st_mtime);
-	cache_set ("stat_cache.scm", name_s, tree (TUPLE, s1, s2));
+        string s3= as_string ((int) buf->st_size);
+        cache_set ("stat_cache.scm", name_s, tree (TUPLE, s1, s2, s3));
       }
     }
   }
@@ -264,13 +348,13 @@ is_of_type (url name, string filter) {
       case 'd': return false;
       case 'l': return false;
       case 'r':
-	if (!as_bool (call ("tmfs-permission?", name, "read")))
-	  return false;
-	break;
+        if (!as_bool (call ("tmfs-permission?", name, "read")))
+          return false;
+        break;
       case 'w':
-	if (!as_bool (call ("tmfs-permission?", name, "write")))
-	  return false;
-	break;
+        if (!as_bool (call ("tmfs-permission?", name, "write")))
+          return false;
+        break;
       case 'x': return false;
       }
     return true;
@@ -281,14 +365,20 @@ is_of_type (url name, string filter) {
     return true;
 
   // Normal files
-#if defined (OS_WIN32) || defined (__MINGW__) || defined (__MINGW32__)
-  if ((filter == "x") && (suffix(name) != "exe") && (suffix(name) != "bat"))
-    name = glue (name, ".exe");
+#ifdef OS_MINGW
+  string suf;
+  if (filter == "x") {
+    suf= suffix(name);
+    if ((suf != "exe") && (suf != "bat") && (suf != "com")) {
+      name = glue (name, ".exe");
+      suf = "exe";
+    }
+  }
 #endif
   bool preserve_links= false;
   for (i=0; i<n; i++)
     preserve_links= preserve_links || (filter[i] == 'l');
-  struct stat buf;
+  struct_stat buf;
   bool err= get_attributes (name, &buf, preserve_links);
   for (i=0; i<n; i++)
     switch (filter[i]) {
@@ -300,38 +390,22 @@ is_of_type (url name, string filter) {
       if (err || !S_ISDIR (buf.st_mode)) return false;
       break;
     case 'l':
-#ifdef __MINGW32__
-      return false;
-#else
       if (err || !S_ISLNK (buf.st_mode)) return false;
-#endif
       break;
     case 'r':
       if (err) return false;
-#ifndef __MINGW32__
       if ((buf.st_mode & (S_IRUSR | S_IRGRP | S_IROTH)) == 0) return false;
-#else
-      if ((buf.st_mode & 292) == 0) return false;
-#endif
       break;
     case 'w':
       if (err) return false;
-#ifndef __MINGW32__
       if ((buf.st_mode & (S_IWUSR | S_IWGRP | S_IWOTH)) == 0) return false;
-#else
-      if ((buf.st_mode & 146) == 0) return false;
-#endif
       break;
     case 'x':
       if (err) return false;
-#if defined (OS_WIN32) || defined (__MINGW__) || defined (__MINGW32__)
-      if (suffix(name) == "bat") break;
+#ifdef OS_MINGW
+      if (((suf == "exe") || (suf == "com") || (suf == "bat")) && (buf.st_mode & S_IRUSR)) return true;
 #endif
-#ifndef __MINGW32__
       if ((buf.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) == 0) return false;
-#else
-      if ((buf.st_mode & 73) == 0) return false;
-#endif
       break;
     }
   return true;
@@ -342,12 +416,21 @@ bool is_directory (url name) { return is_of_type (name, "d"); }
 bool is_symbolic_link (url name) { return is_of_type (name, "l"); }
 
 int
+file_size (url u) {
+  if (is_rooted_web (u)) return -1;
+  if (is_rooted_tmfs (u)) return -1;
+  struct_stat u_stat;
+  if (get_attributes (u, &u_stat, true)) return -1;
+  return u_stat.st_size;
+}
+
+int
 last_modified (url u, bool cache_flag) {
   if (is_rooted_web (u))
     return - (int) (((unsigned int) (-1)) >> 1);
   if (is_rooted_tmfs (u))
     return - (int) (((unsigned int) (-1)) >> 1);
-  struct stat u_stat;
+  struct_stat u_stat;
   if (get_attributes (u, &u_stat, true, cache_flag))
     return - (int) (((unsigned int) (-1)) >> 1);
   return u_stat.st_mtime;
@@ -355,8 +438,8 @@ last_modified (url u, bool cache_flag) {
 
 bool
 is_newer (url which, url than) {
-  struct stat which_stat;
-  struct stat than_stat;
+  struct_stat which_stat;
+  struct_stat than_stat;
   // FIXME: why was this? 
   if (is_cached ("stat_cache.scm", concretize (which))) return false;
   if (is_cached ("stat_cache.scm", concretize (than))) return false;
@@ -368,15 +451,15 @@ is_newer (url which, url than) {
 
 url
 url_temp (string suffix) {
-#ifdef __MINGW32__
-  int rnd= raw_time ();
+#ifdef OS_MINGW
+  unsigned int rnd= raw_time ();
 #else
   static bool initialized= false;
   if (!initialized) {
     srandom ((int) raw_time ());
     initialized= true;
   }
-  int rnd= random ();
+  unsigned int rnd= random ();
 #endif
   string name= "tmp_" * as_string (rnd) * suffix;
   url u= url_temp_dir () * url (name);
@@ -451,11 +534,18 @@ read_directory (url u, bool& error_flag) {
   if (error_flag) return array<string> ();
 
   array<string> dir;
+  #ifdef OS_MINGW
+  while (true) {
+    const char* nextname =  nowide::readir_entry (dp);
+    if (nextname==NULL) break;
+    dir << string (nextname);
+  #else
   struct dirent* ep;
   while (true) {
     ep= readdir (dp);
     if (ep==NULL) break;
     dir << string (ep->d_name);
+  #endif
   }
   (void) closedir (dp);
   merge_sort (dir);
@@ -496,7 +586,11 @@ remove_sub (url u) {
   }
   else {
     c_string _u (concretize (u));
+#ifdef OS_MINGW
+    if (nowide::remove (_u) && DEBUG_AUTO) {
+#else
     if (::remove (_u) && DEBUG_AUTO) {
+#endif
       std_warning << "Remove failed: " << strerror (errno) << LF;
       std_warning << "File was: " << u << LF;
     }
@@ -509,6 +603,14 @@ remove (url u) {
 }
 
 void
+append_to (url what, url to) {
+  string what_s;
+  if (load_string (what, what_s, false) ||
+      append_string (to, what_s, false))
+    std_warning << "Append failed for " << to << LF;
+}
+
+void
 rmdir (url u) {
   remove_sub (expand (complete (u, "dr")));
 }
@@ -516,17 +618,13 @@ rmdir (url u) {
 void
 mkdir (url u) {
 #if defined (HAVE_SYS_TYPES_H) && defined (HAVE_SYS_STAT_H)
-  if (exists (u)) return;
-  {
+  if (!exists (u)) {
+    if (!is_atomic (u) && !is_root (u)) mkdir (head (u));
     c_string _u (concretize (u));
-#if defined(__MINGW__) || defined(__MINGW32__)
-    (void) ::mkdir (_u);
-#else
     (void) ::mkdir (_u, S_IRWXU + S_IRGRP + S_IROTH);
-#endif
   }
 #else
-#if defined(__MINGW__) || defined(__MINGW32__)
+#ifdef OS_MINGW
   system ("mkdir", u);
 #else
   system ("mkdir -p", u);
@@ -545,21 +643,6 @@ change_mode (url u, int mode) {
   string m2= as_string ((mode >> 3) & 7);
   string m3= as_string (mode & 7);
   system ("chmod -f " * m0 * m1 * m2 * m3, u);
-#endif
-}
-
-void
-ps2pdf (url u1, url u2) {
-#ifdef OS_WIN32
-  c_string _u1 (concretize (u1));
-  c_string _u2 (concretize (u2));
-  XPs2Pdf (_u1, _u2);
-#else
-#ifdef MACOSX_EXTENSIONS
-  mac_ps_to_pdf (u1, u2);
-#else
-  system ("ps2pdf", u1, u2);
-#endif
 #endif
 }
 
@@ -727,19 +810,159 @@ compute_score (string what, string in, array<int> pos, string suf) {
   return score;
 }
 
+string
+escape_cork_words (string s) {
+  int i;
+  string r;
+  for (i=0; i<N(s); i++) {
+    if (s[i]=='<') {
+      int j;
+      for (j=i+1; j<N(s); j++)
+        if (s[j]=='>') break;
+      if (j<N(s)) j++;
+      if (i+7==j && s[i+1]=='#' && s[j-1]=='>') {
+        r << "\\<";
+        r << s(i+1, j-1);
+        r << "\\>";
+        i=j-1;
+      }
+    } else {
+      r << s[i];
+    }
+  }
+  return r;
+}
+
 int
 search_score (url u, array<string> a) {
-  string in = grep_load (u);
+  int n= N(a);
+  string in= grep_load (u);
   if (N(in) == 0) return 0;
-  in= locase_all (in);
+
   string suf= suffix (u);
-  int i, score= 1, n= N(a);
-  for (i=0; i<n; i++) {
-    string what= locase_all (a[i]);
+  if (suf == "tmml") {
+    for (int i=0; i<n; i++)
+      a[i]= cork_to_utf8 (a[i]);
+  } else if (suf == "tm") {
+    in= locase_all (in);
+    for (int i=0; i<n; i++)
+      a[i]= locase_all (escape_cork_words (a[i]));
+  } else {
+    in= locase_all (in);
+    for (int i=0; i<n; i++)
+      a[i]= locase_all (a[i]);
+  }
+
+  int score= 1;
+  for (int i=0; i<n; i++) {
+    string what= a[i];
     array<int> pos= search (what, in);
     score *= compute_score (what, in, pos, suf);
     if (score == 0) return 0;
     if (score > 1000000) score= 1000000;
   }
   return score;
+}
+
+/******************************************************************************
+* Finding recursive non hidden subdirectories of a given directory
+******************************************************************************/
+
+static void
+search_sub_dirs (url& all, url root) {
+  if (is_none (root));
+  else if (is_or (root)) {
+    search_sub_dirs (all, root[2]);
+    search_sub_dirs (all, root[1]);
+  }
+  else if (is_directory (root)) {
+    bool err= false;
+    array<string> a= read_directory (root, err);
+    if (!err) {
+      for (int i=N(a)-1; i>=0; i--)
+        if (N(a[i])>0 && a[i][0] != '.')
+          search_sub_dirs (all, root * a[i]);
+    }
+    all= root | all;
+  }
+}
+
+url
+search_sub_dirs (url root) {
+  url all= url_none ();
+  //cout << "Search in " << root << " -> " << expand (complete (root, "dr")) << LF;
+  search_sub_dirs (all, expand (complete (root, "dr")));
+  return all;
+}
+
+/******************************************************************************
+* Searching files in a directory tree with caching
+******************************************************************************/
+
+array<string> no_strings;
+hashmap<tree,int> dir_stamp (0);
+hashmap<tree,bool> dir_is_dir (false);
+hashmap<tree,array<string> > dir_contents (no_strings);
+
+array<string>
+var_read_directory (url u) {
+  array<string> d;
+  if (is_rooted (u, "default") || is_rooted (u, "file")) {
+    bool error_flag= false;
+    array<string> a= read_directory (u, error_flag);
+    for (int i=0; i<N(a); i++)
+      if (!starts (a[i], "."))
+        d << a[i];
+  }
+  return d;
+}
+
+url
+search_file_in (url u, string name) {
+  // cout << "Search in " << u << ", " << name << LF;
+  if (!dir_stamp->contains (u->t) ||
+      texmacs_time () - dir_stamp [u->t] > 10000) {
+    dir_is_dir->reset (u->t);
+    dir_contents->reset (u->t);
+  }
+  dir_stamp (u->t)= texmacs_time ();
+
+  if (!dir_is_dir->contains (u->t))
+    dir_is_dir (u->t)= is_directory (u);
+  if (!dir_is_dir [u->t]) {
+    if (as_string (tail (u)) == name) return u;
+    return url_none ();
+  }
+
+  if (!dir_contents->contains (u->t)) {
+    array<string> d= var_read_directory (u);
+    dir_contents (u->t)= d;
+  }
+
+  array<string> d= dir_contents [u->t];
+  for (int i=0; i<N(d); i++) {
+    url f= search_file_in (u * d[i], name);
+    if (!is_none (f)) return f;
+  }
+  return url_none ();
+}
+
+bool
+find_stop (url u, array<string> stops) {
+  if (head (u) == u) return false;
+  for (int i=0; i<N(stops); i++)
+    if (as_string (tail (u)) == stops[i]) return true;
+  return find_stop (head (u), stops);
+}
+
+url
+search_file_upwards (url u, string name, array<string> stops) {
+  // cout << "Search upwards " << u << ", " << name << LF;
+  url f= search_file_in (u, name);
+  if (!is_none (f)) return f;
+  if (head (u) == u) return url_none ();
+  if (!find_stop (head (u), stops)) return url_none ();
+  for (int i=0; i<N(stops); i++)
+    if (as_string (tail (u)) == stops[i]) return url_none ();
+  return search_file_upwards (head (u), name, stops);
 }

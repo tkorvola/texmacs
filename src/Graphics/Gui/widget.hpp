@@ -15,7 +15,7 @@
 #include "tree.hpp"
 #include "blackbox.hpp"
 #include "command.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "renderer.hpp" // for PIXEL
 
 class window_rep;
@@ -38,6 +38,7 @@ protected:
 public:
   widget_rep ();
   virtual ~widget_rep ();
+  inline virtual void* derived_this () {return (widget_rep*)this; }
   virtual tm_ostream& print (tm_ostream& out);
 
   virtual void send (slot s, blackbox val);
@@ -57,6 +58,8 @@ public:
 
   friend class widget;
 };
+
+template<> void tm_delete<widget_rep> (widget_rep* ptr);
 
 class widget {
 public:
@@ -102,7 +105,9 @@ extern bool use_side_tools;
 widget plain_window_widget (widget w, string s, command quit= command ());
   // creates a decorated window with name s and contents w
 widget popup_window_widget (widget w, string s);
-  // creates an undecorated window with name s and contents w
+  // creates an undecorated popup window with name s and contents w
+widget tooltip_window_widget (widget w, string s);
+  // creates an undecorated tooltip window with name s and contents w
 void   destroy_window_widget (widget w);
   // destroys a window as created by the above routines
 
@@ -115,10 +120,11 @@ widget texmacs_widget (int mask, command quit);
   // the main TeXmacs widget and a command which is called on exit
   // the mask variable indicates whether the menu, icon bars, status bar, etc.
   // are visible or not
-widget file_chooser_widget (command cmd, string type, bool save);
+widget file_chooser_widget (command cmd, string type, string prompt);
   // file chooser widget for files of a given 'type';
   // for files of type "image", the widget includes a previsualizer for images
-  // 'save' indicates whether we intend to save the file
+  // 'prompt' contains a prompt if we intend to save the file
+  // and the empty string otherwise
 widget printer_widget (command cmd, url ps_pdf_file);
   // widget for printing a file, offering a way for selecting a page range,
   // changing the paper type and orientation, previewing, etc.;
@@ -184,6 +190,8 @@ widget choice_widget (command cb, array<string> vals, array<string> mc);
   // select multiple values from a long list
 widget choice_widget (command cb, array<string> vals, string val, string filt);
   // select a value from a long list with scrollbars and an input to filter
+widget tree_view_widget (command cmd, tree data, tree data_roles);
+  // A widget with a tree view which observes the data and updates automatically
 
 /******************************************************************************
 * Other widgets
@@ -200,6 +208,8 @@ widget horizontal_list (array<widget> a);
   // a horizontal list made up of the widgets in a
 widget vertical_list (array<widget> a);
   // a vertical list made up of the widgets in a
+widget division_widget (string name, widget w);
+  // a widget with a CSS style name
 widget aligned_widget (array<widget> lhs, array<widget> rhs,
                        SI hsep= 3*PIXEL, SI vsep= 3*PIXEL,
                        SI lpad= 0, SI rpad= 0);
@@ -225,7 +235,7 @@ widget hsplit_widget (widget l, widget r);
   // two horizontally juxtaposed widgets l and r with an ajustable border
 widget vsplit_widget (widget t, widget b);
   // two vertically juxtaposed widgets t and b with an ajustable border
-widget extend (widget w, array<widget> a);
+widget extend_widget (widget w, array<widget> a);
   // extend the size of w to the maximum of the sizes of
   // the widgets in the list a
 widget toggle_widget (command cmd, bool on= false, int style= 0);
@@ -269,10 +279,12 @@ widget refreshable_widget (object prom, string kind= "any");
 //   mods contains the active keyboard modifiers at time t
 // void simple_widget_rep::handle_set_zoom_factor (double zoom);
 //   set the zoom factor for painting
-// void simple_widget_rep::handle_clear (SI x1, SI y1, SI x2, SI y2);
+// void simple_widget_rep::handle_clear
+//        (renderer ren, SI x1, SI y1, SI x2, SI y2);
 //   clear the widget to the background color
 //   this event may for instance occur when scrolling
-// void simple_widget_rep::handle_repaint (SI x1, SI y1, SI x2, SI y2);
+// void simple_widget_rep::handle_repaint
+//        (renderer ren, SI x1, SI y1, SI x2, SI y2);
 //   repaint the region (x1, y1, x2, y2)
 
 #endif // defined WIDGET_H

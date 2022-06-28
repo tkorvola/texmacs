@@ -21,14 +21,14 @@
 * There are three main types of urls:
 *   - rootless urls, like a/b/c. These urls are mainly used in computations.
 *     For example, they can be appended to another url.
-*   - Standard rooted urls, like file:///usr or http://www.texmacs.org.
+*   - Standard rooted urls, like file:///usr or https://www.texmacs.org.
 *     These are the same as those used on the web.
 *   - System urls, characterized by a "default" root.
 *     These urls are similar to standard rooted urls, but they behave
 *     in a slightly different way with respect to concatenation.
-*     For instance http://www.texmacs.org/Web * file:///tmp would yield
-*     file:///tmp, where as http://www.texmacs.org/Web * /tmp yields
-*     http://www.texmacs.org/tmp
+*     For instance https://www.texmacs.org/Web * file:///tmp would yield
+*     file:///tmp, where as https://www.texmacs.org/Web * /tmp yields
+*     https://www.texmacs.org/tmp
 *******************************************************************************
 * There are several formats for parsing (and printing) urls:
 *   - System format: the usual format on your operating system.
@@ -67,7 +67,7 @@
 
 #include <ctype.h>
 
-#if defined(OS_WIN32)  || defined(__MINGW32__)
+#ifdef OS_MINGW
 #define WINPATHS
 #endif
 
@@ -94,14 +94,29 @@ url_get_atom (string s, int type) {
     }
   }
   if (occurs ("*", s)) return url_wildcard (s);
+#ifdef WINPATHS
+  if (N(s)==2 && ends (s, ":"))
+    s->resize(1); // remove the ':' after unit letter
+#endif
   return as_url (tree (s));
+}
+
+static void
+skip_ipv6 (string s, int& i) {
+  i++;
+  while (i<N(s) && (s[i] == ':' ||
+                    (s[i] >= '0' && s[i] <= '9') ||
+                    (s[i] >= 'a' && s[i] <= 'f') ||
+                    (s[i] >= 'A' && s[i] <= 'F'))) i++;
+  if (i<N(s) && s[i] == ']') i++;
 }
 
 static url
 url_get_name (string s, int type= URL_STANDARD, int i=0) {
   char sep= (type == URL_SYSTEM)? URL_CONCATER: '/';
   int start= i, n= N(s);
-  while ((i<n) && (s[i] != sep) && (s[i] != '/')) i++;
+  while ((i<n) && (s[i] != sep) && (s[i] != '/')) {
+    if (s[i] == '[') skip_ipv6 (s, i); else i++; }
   url u= url_get_atom (s (start, i), type);
   // url u= tree (s (start, i));
   if (i == n) return u;
@@ -114,7 +129,8 @@ url_get_path (string s, int type= URL_STANDARD, int i=0) {
   char sep= (type == URL_SYSTEM)? URL_SEPARATOR: ':';
   int start= i, n= N(s);
   if (i == n) return url_none ();
-  while ((i<n) && (s[i] != sep)) i++;
+  while ((i<n) && (s[i] != sep)) {
+    if (s[i] == '[') skip_ipv6 (s, i); else i++; }
   url u= url_general (s (start, i), type);
   if (i == n) return u;
   if (start == i) return url_get_path (s, type, i+1);
@@ -210,10 +226,11 @@ url_blank (string name) {
 static bool
 heuristic_is_path (string name, int type) {
   char sep= (type==0)? URL_SEPARATOR: ':';
-  int i, n= N(name);
-  for (i=0; i<n; i++)
-    if (name[i] == sep)
-      return true;
+  int i= 0, n= N(name);
+  while (i<n)
+    if (name[i] == '[') skip_ipv6 (name, i);
+    else if (name[i] == sep) return true;
+    else i++;
   return false;
 }
 
@@ -266,8 +283,10 @@ url_general (string name, int type= URL_SYSTEM) {
   if (heuristic_is_path (name, type)) return url_path (name, type);
   if (heuristic_is_default (name, type)) return url_default (name, type);
   if (heuristic_is_mingw_default (name, type)) return url_mingw_default (name, type);
-  if (heuristic_is_http (name)) return url_http (name);
-  if (heuristic_is_ftp (name)) return url_ftp (name);
+  if (type != URL_CLEAN_UNIX) {
+    if (heuristic_is_http (name)) return url_http (name);
+    if (heuristic_is_ftp (name)) return url_ftp (name);
+  }
   return url_get_name (name, type);
 }
 
@@ -430,6 +449,22 @@ is_rooted_tmfs (url u) {
 }
 
 bool
+is_tmfs_protocol (url u, string protocol) {
+  return
+    u->t == protocol ||
+    (is_concat (u) && is_tmfs_protocol (u[1], protocol));
+}
+
+bool
+is_rooted_tmfs (url u, string protocol) {
+  return
+    (is_concat (u) && is_root_tmfs (u[1]) &&
+                      is_tmfs_protocol (u[2], protocol)) ||
+    (is_or (u) && is_rooted_tmfs (u[1], protocol) &&
+                  is_rooted_tmfs (u[2], protocol));
+}
+
+bool
 is_rooted_blank (url u) {
   return
     is_root_blank (u) ||
@@ -453,18 +488,6 @@ bool
 is_name_in_path (url u) {
   if (is_name (u)) return true;
   return is_concat (u) && is_root (u[1], "default") && is_name (u[2]);
-}
-
-bool
-is_path (url u) {
-  if (is_atomic (u)) return true;
-  if ((!is_or (u)) && (!is_concat (u))) return false;
-  return is_path (u[1]) && is_path (u[2]);
-}
-
-bool
-is_rooted_path (url u) {
-  return is_rooted (u) && is_path (u);
 }
 
 bool
@@ -493,20 +516,27 @@ as_string (url u, int type) {
     if ((!is_concat (u[2])) && (!is_atomic (u[2])) && (!is_wildcard (u[2], 1)))
       s2= "{" * s2 * "}";
 #ifdef WINPATHS
-    if (is_semi_root (u)) {
-      if (ends (s2, ":")) {
-        if (type == URL_SYSTEM) return s2 * "\\";
-        else return s1 * sep * s2 (0, N(s2) - 1);
+    if (((is_root (u[1], "default") && type == URL_SYSTEM) ||
+         is_root (u[1], "file"))) { // have to return the windows format
+      string root, remain;
+      if (is_concat (u[2])) {           
+        root = as_string (u[2][1], type);
+        // root might be unit letter or hostname. It depends on the length
+        remain = as_string (u[2][2], type);
       }
       else {
-        if (type == URL_SYSTEM) return s2;
-        else return s1 * sep * s2;
+        root = s2;
+        remain = "";
+      }
+      if (is_root (u[1], "default")) {
+        if (N(root) == 1) return root * ":\\" * remain; // drive letter
+        else return "\\\\" * root * "\\" * remain;
+      }
+      else {
+        if (N(root) == 1) return s1 * "/" * root * ":/" * remain; // local file
+        else return s1 * root * "/" * remain; // remote
       }
     }
-    if (is_root (u[1]) && type != URL_SYSTEM && N(s2) >= 2 && is_alpha (s2[0]) && s2[1] == ':')
-      return s1 * sep * s2 (0, 1) * s2 (2, N(s2));
-    if (is_root (u[1]) && stype == URL_SYSTEM)
-      return s2;
 #endif
     return s1 * sep * s2;
   }
@@ -526,7 +556,7 @@ as_string (url u, int type) {
   if (is_root (u, "default")) {
     int stype= type;
     if (is_root (u[1]) && (!is_root (u[1], "default"))) stype= URL_STANDARD;
-	if (stype == URL_SYSTEM) return ""; else return "/";
+        if (stype == URL_SYSTEM) return ""; else return "/";
   }
 #else
   if (is_root (u, "default")) return "/";
@@ -576,7 +606,7 @@ suffix (url u) {
   if ((i>0) && (i<n-1)) {
     string r= s (i+1, n);
     while ((N(r)>0) && (r[N(r)-1]=='~' || r[N(r)-1]=='#')) r= r(0, N(r)-1);
-    return r;
+    return locase_all(r);
   }
   return "";
 }
@@ -601,6 +631,7 @@ glue (url u, string s) {
   if (is_atomic (u)) return as_url (tree (u->t->label * s));
   if (is_concat (u)) return u[1] * glue (u[2], s);
   if (is_or (u)) return glue (u[1], s) | glue (u[2], s);
+  if (is_none (u)) return u;
   failed_error << "u= " << u << "\n";
   failed_error << "s= " << s << "\n";
   FAILED ("can't glue string to url");
@@ -613,6 +644,7 @@ unglue (url u, int nr) {
     return as_url (tree (u->t->label (0, max (N(u->t->label) - nr, 0))));
   if (is_concat (u)) return u[1] * unglue (u[2], nr);
   if (is_or (u)) return unglue (u[1], nr) | unglue (u[2], nr);
+  if (is_none (u)) return u;
   failed_error << "u = " << u << "\n";
   failed_error << "nr= " << nr << "\n";
   FAILED ("can't unglue from url");
@@ -638,8 +670,8 @@ delta_sub (url base, url u) {
     return u;
   if (is_concat (base) && is_concat (u) && (base[1] == u[1])) {
     if (is_special_root (base[1]) &&
-	is_concat (base[2]) && is_concat (u[2]) &&
-	base[2][1] != u[2][1])
+        is_concat (base[2]) && is_concat (u[2]) &&
+        base[2][1] != u[2][1])
       return url_none ();
     return delta_sub (base[2], u[2]);
   }
@@ -680,7 +712,12 @@ expand (url u) {
 
 bool
 descends (url u, url base) {
-  if (is_or (base)) return descends (u, base[1]) || descends (u, base[2]);
+  if (is_or (base))
+    return descends (u, base[1]) || descends (u, base[2]);
+  if (is_or (u))
+    return descends (u[1], base) && descends (u[2], base);
+  if (u == base)
+    return true;
   if (is_concat (u) && is_atomic (base))
     return u[1] == base;
   if (is_concat (u) && is_concat (base))
@@ -805,11 +842,15 @@ complete (url base, url sub, url u, string filter, bool flag) {
 url
 complete (url base, url u, string filter, bool flag) {
   // cout << "complete " << base << " |||| " << u << LF;
-  if (is_none (base)) return base;
-  if (is_none (u)) return u;
-  if ((!is_root (base)) && (!is_rooted_name (base))) {
-    failed_error << "base= " << base << LF;
-    FAILED ("invalid base url");
+  if (!is_rooted(u)) {
+     if (is_none (base)) return base;
+     if (is_none (u)) return u;
+     if ((!is_root (base)) && (!is_rooted_name (base))) {
+       failed_error << "base  = " << base << LF;
+       failed_error << "u     = " << u << LF;
+       failed_error << "filter= " << filter << LF;
+       FAILED ("invalid base url");
+     }
   }
   if (is_name (u) || (is_concat (u) && is_root (u[1]) && is_name (u[2]))) {
     url comp= base * u;
@@ -821,8 +862,9 @@ complete (url base, url u, string filter, bool flag) {
       if (is_of_type (comp, filter)) return u;
       return url_none ();
     }
-    failed_error << "base= " << base << LF;
-    failed_error << "u= " << u << LF;
+    failed_error << "base  = " << base << LF;
+    failed_error << "u     = " << u << LF;
+    failed_error << "filter= " << filter << LF;
     ASSERT (is_rooted (comp), "unrooted url");
     FAILED ("bad protocol in url");
   }
@@ -833,7 +875,9 @@ complete (url base, url u, string filter, bool flag) {
   if (is_concat (u) && is_wildcard (u[1], 0) && is_wildcard (u[2], 1)) {
     // FIXME: ret= ret | ... is unefficient (quadratic) in main loop
     if (!(is_rooted (base, "default") || is_rooted (base, "file"))) {
-      failed_error << "base= " << base << LF;
+      failed_error << "base  = " << base << LF;
+      failed_error << "u     = " << u << LF;
+      failed_error << "filter= " << filter << LF;
       FAILED ("wildcards only implemented for files");
     }
     url ret= url_none ();
@@ -843,11 +887,13 @@ complete (url base, url u, string filter, bool flag) {
     for (i=0; i<n; i++) {
       if ((!is_none (ret)) && flag) return ret;
       if ((dir[i] == ".") || (dir[i] == "..")) continue;
-      if (starts (dir[i], "http://") || starts (dir[i], "ftp://"))
+      if (starts (dir[i], "http://") ||
+          starts (dir[i], "https://") ||
+          starts (dir[i], "ftp://"))
         if (is_directory (base * dir[i])) continue;
       ret= ret | (dir[i] * complete (base * dir[i], u, filter, flag));
       if (match_wildcard (dir[i], u[2][1]->t->label))
-	ret= ret | complete (base, dir[i], filter, flag);
+        ret= ret | complete (base, dir[i], filter, flag);
     }
     return ret;
   }
@@ -864,7 +910,9 @@ complete (url base, url u, string filter, bool flag) {
   if (is_wildcard (u)) {
     // FIXME: ret= ret | ... is unefficient (quadratic) in main loop
     if (!(is_rooted (base, "default") || is_rooted (base, "file"))) {
-      failed_error << "base= " << base << LF;
+      failed_error << "base  = " << base << LF;
+      failed_error << "u     = " << u << LF;
+      failed_error << "filter= " << filter << LF;
       FAILED ("wildcards only implemented for files");
     }
     url ret= url_none ();
@@ -875,12 +923,14 @@ complete (url base, url u, string filter, bool flag) {
     for (i=0; i<n; i++) {
       if ((!is_none (ret)) && flag) return ret;
       if ((dir[i] == ".") || (dir[i] == "..")) continue;
-      if (starts (dir[i], "http://") || starts (dir[i], "ftp://"))
+      if (starts (dir[i], "http://") ||
+          starts (dir[i], "https://") ||
+          starts (dir[i], "ftp://"))
         if (is_directory (base * dir[i])) continue;
       if (is_wildcard (u, 0))
-	ret= ret | (dir[i] * complete (base * dir[i], u, filter, flag));
+        ret= ret | (dir[i] * complete (base * dir[i], u, filter, flag));
       else if (match_wildcard (dir[i], u[1]->t->label))
-	ret= ret | complete (base, dir[i], filter, flag);
+        ret= ret | complete (base, dir[i], filter, flag);
     }
     return ret;
   }
@@ -926,11 +976,16 @@ resolve_in_path (url u) {
     if (ends (which, name))
       return which;
     else if ((which != "") &&
-	     (!starts (which, "which: ")) &&
-	     (!starts (which, "no ")))
+             (!occurs ("bin/which: ", which)) &&
+             (!starts (which, "which: ")) &&
+             (!starts (which, "no ")))
       cout << "TeXmacs] " << which << "\n";
   }
+#ifdef OS_MINGW
+  return resolve ((url_path ("$TEXMACS_PATH/bin") | url_path ("$PATH")) * u, "x");
+#else
   return resolve (url_path ("$PATH") * u, "x");
+#endif
 }
 
 bool
@@ -940,10 +995,10 @@ exists (url u) {
 
 bool
 exists_in_path (url u) {
-#if defined (OS_WIN32) || defined (__MINGW__) || defined (__MINGW32__)
+#ifdef OS_MINGW
   return !is_none (resolve_in_path (url (as_string (u) * ".bat"))) ||\
-  	 !is_none (resolve_in_path (url (as_string (u) * ".exe"))) ||\
-	 !is_none (resolve_in_path (url (as_string (u) * ".com")));
+         !is_none (resolve_in_path (url (as_string (u) * ".exe"))) ||\
+         !is_none (resolve_in_path (url (as_string (u) * ".com")));
 #else
   return !is_none (resolve_in_path (u));
 #endif
@@ -968,32 +1023,48 @@ descendance (url u) {
   return factor (descendance_sub (u));
 }
 
+url
+subdirectories (url u) {
+  if (is_or (u))
+    return subdirectories (u[1]) | subdirectories (u[2]);
+  else if (is_directory (u)) {
+    url ret= u;
+    bool error_flag;
+    array<string> dir= read_directory (u, error_flag);
+    for (int i=0; i<N(dir); i++)
+      if (!starts (dir[i], ".") && is_directory (u * dir[i]))
+        ret= ret | subdirectories (u * dir[i]);
+    return ret;
+  }
+  else return url_none ();
+}
+
 /******************************************************************************
 * Concretization of resolved urls
 ******************************************************************************/
+
+url
+concretize_url (url u) {
+  // This routine transforms a resolved url into a system url.
+  // In the case of distant files from the web, a local copy is created.
+  if (is_rooted (u, "default") ||
+      is_rooted (u, "file") ||
+      is_rooted (u, "blank"))
+        return reroot (u, "default");
+  if (is_rooted_web (u)) return concretize_url (get_from_web (u));
+  if (is_rooted_tmfs (u)) return concretize_url (get_from_server (u));
+  if (is_ramdisc (u)) return concretize_url (get_from_ramdisc (u));
+  if (is_here (u)) return url_pwd ();
+  if (is_parent (u)) return url_pwd () * url_parent ();
+  return url_none ();
+}
 
 string
 concretize (url u) {
   // This routine transforms a resolved url into a system file name.
   // In the case of distant files from the web, a local copy is created.
-#ifdef WINPATHS
-  // FIXME: this fix seems strange;
-  // to start with, the if condition is not respected
-  string s = as_string (u);
-  if (starts (s, "file:///")) s= s (8, N(s));
-  if (heuristic_is_default (s, 0)) return s;
-  if (is_rooted (u, "blank")) return as_string (reroot (u, "default"));
-#else
-  if (is_rooted (u, "default") ||
-      is_rooted (u, "file") ||
-      is_rooted (u, "blank"))
-    return as_string (reroot (u, "default"));
-#endif
-  if (is_rooted_web (u)) return concretize (get_from_web (u));
-  if (is_rooted_tmfs (u)) return concretize (get_from_server (u));
-  if (is_ramdisc (u)) return concretize (get_from_ramdisc (u));
-  if (is_here (u)) return as_string (url_pwd ());
-  if (is_parent (u)) return as_string (url_pwd () * url_parent ());
+  url c= concretize_url (u);
+  if (!is_none (c)) return as_string (c);
   if (is_wildcard (u, 1)) return u->t[1]->label;
   std_warning << "Couldn't concretize " << u->t << LF;
   // failed_error << "u= " << u << LF;

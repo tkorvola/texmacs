@@ -43,8 +43,12 @@ protected:
   string        mode;        // justified, left, center or right
   double        flexibility; // threshold for switching to ragged mode
   string        hyphen;      // hyphenation quality
+  int           min_pen;     // minimal page break penalty
+  double        kreduce;     // maximal kerning reduction
   double        kstretch;    // maximal kerning stretching
   int           protrusion;  // marginal kerning mode
+  double        contraction; // maximal glyph contraction
+  double        expansion;   // maximal glyph expansion
   SI            width;       // the width of the parbox
   SI            first;       // indentation of first line (added to left)
   SI            left;        // left indentation of paragraph lines
@@ -59,6 +63,7 @@ protected:
   SI            top;         // previous line will not descend lower than this
   SI            tab_sep;     // separation between columns in tabular
   int           nr_cols;     // number of columns
+  array<SI>     swell;       // swell properties for lines with large height
 
   void line_print (line_item item);
   void line_print (line_item item, path start, path end);
@@ -67,7 +72,10 @@ protected:
   void find_first_last_text (int& first, int& last);
   void protrude (bool lf, bool rf);
   array<box> adjusted (double factor, int first, int last);
-  void adjust_kerning (SI dw, SI the_width);
+  void increase_kerning (SI dw, SI the_width);
+  void decrease_kerning (SI dw, SI the_width);
+  void expand_glyphs (SI dw, SI the_width);
+  void contract_glyphs (SI dw, SI the_width);
 
   void handle_decoration (int& i, int& j, SI& xoff, box& b, SI& b_sp);
   void handle_decorations (int& i, int& j, SI& xoff,
@@ -75,6 +83,7 @@ protected:
   void handle_decorations ();
 
   void line_start ();
+  bool non_trailing_tabs ();
   void make_unit (string mode, SI the_width, bool break_flag);
   void line_unit (path start, path end, bool break_flag,
 		  string mode, SI the_left, SI the_right);
@@ -92,6 +101,7 @@ public:
   void format_paragraph ();
   lazy produce (lazy_type request, format fm);
   format query (lazy_type request, format fm);
+  void propagate ();
 };
 
 struct lazy_paragraph {

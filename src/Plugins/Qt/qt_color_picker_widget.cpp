@@ -22,8 +22,8 @@
  * Needed for whitebox_rep::display
  */
 inline tm_ostream& 
-operator<< (tm_ostream& out, const QColor& col) {
-  return out << "Color: " << col << "\n";
+operator << (tm_ostream& out, const QColor& col) {
+  return out << "Color: " << from_qcolor (col) << "\n";
 }
 
 qt_color_picker_widget_rep::qt_color_picker_widget_rep 
@@ -56,10 +56,9 @@ qt_color_picker_widget_rep::send (slot s, blackbox val) {
  identify it with the window title. This is not always the case.
  */
 widget
-qt_color_picker_widget_rep::plain_window_widget (string name, command q)
-{
+qt_color_picker_widget_rep::plain_window_widget (string name, command q, int b) {
+  (void) b; (void) q;
   _windowTitle = name;
-  (void) q;
   return this;
 }
 

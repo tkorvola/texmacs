@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.16>
+<TeXmacs|1.99.19>
 
 <style|source>
 
@@ -24,7 +24,7 @@
     </src-title>
   </active*>
 
-  <use-package|std|env-base|env-math|env-float|env-program|header-article|title-base|section-article|std-latex>
+  <use-package|std|env-base|env-math|env-enunciation|env-float|env-program|header-article|title-base|section-article|std-latex|html-font-size>
 
   <assign|env-theorem-dtd|1.0>
 
@@ -76,6 +76,8 @@
 
   <assign|font-base-size|10>
 
+  <assign|par-sep|0.2em>
+
   <assign|par-first|15pt>
 
   \;
@@ -98,25 +100,25 @@
     Sizes.
   </src-comment>>
 
-  <assign|tiny|<macro|x|<with|font-base-size|5|par-sep|1pt|<arg|x>>>>
+  <assign|tiny|<macro|x|<with|font-size|0.5|par-sep|1pt|<arg|x>>>>
 
-  <assign|very-small|<macro|x|<with|font-base-size|7|par-sep|1pt|<arg|x>>>>
+  <assign|very-small|<macro|x|<with|font-size|0.7|par-sep|1pt|<arg|x>>>>
 
-  <assign|smaller|<macro|x|<with|font-base-size|9|par-sep|2pt|<arg|x>>>>
+  <assign|smaller|<macro|x|<with|font-size|0.9|par-sep|2pt|<arg|x>>>>
 
-  <assign|small|<macro|x|<style-with|src-compact|none|<with|font-base-size|9|par-sep|2pt|tex-above-display-skip|<macro|<tex-len|8.5pt|3pt|4pt>>|tex-below-display-skip|<macro|<tex-len|8.5pt|3pt|4pt>>|tex-above-display-short-skip|<macro|<tex-len|0pt|2pt|0pt>>|tex-below-display-short-skip|<macro|<tex-len|4pt|2pt|2pt>>|<arg|x>>>>>
+  <assign|small|<macro|x|<style-with|src-compact|none|<with|font-size|0.9|par-sep|2pt|tex-above-display-skip|<macro|<tex-len|8.5pt|3pt|4pt>>|tex-below-display-skip|<macro|<tex-len|8.5pt|3pt|4pt>>|tex-above-display-short-skip|<macro|<tex-len|0pt|2pt|0pt>>|tex-below-display-short-skip|<macro|<tex-len|4pt|2pt|2pt>>|<arg|x>>>>>
 
-  <assign|normal-size|<macro|x|<style-with|src-compact|none|<with|font-base-size|10|par-sep|0.2em|tex-above-display-skip|<macro|<tex-len|3mm|6pt|4pt>>|tex-below-display-skip|<macro|<tex-len|3mm|6pt|4pt>>|tex-above-display-short-skip|<macro|<tex-len|0mm|6pt|0pt>>|tex-below-display-short-skip|<macro|<tex-len|2mm|4pt|4pt>>|<arg|x>>>>>
+  <assign|normal-size|<macro|x|<style-with|src-compact|none|<with|font-size|1.0|par-sep|0.2em|tex-above-display-skip|<macro|<tex-len|3mm|6pt|4pt>>|tex-below-display-skip|<macro|<tex-len|3mm|6pt|4pt>>|tex-above-display-short-skip|<macro|<tex-len|0mm|6pt|0pt>>|tex-below-display-short-skip|<macro|<tex-len|2mm|4pt|4pt>>|<arg|x>>>>>
 
-  <assign|large|<macro|x|<with|font-base-size|12|par-sep|2pt|<arg|x>>>>
+  <assign|large|<macro|x|<with|font-size|1.2|par-sep|2pt|<arg|x>>>>
 
-  <assign|larger|<macro|x|<with|font-base-size|14|par-sep|<minus|<tmlen|16dd>|<tmlen|14pt>>|<arg|x>>>>
+  <assign|larger|<macro|x|<with|font-size|1.4|par-sep|<minus|<tmlen|16dd>|<tmlen|14pt>>|<arg|x>>>>
 
-  <assign|very-large|<macro|x|<with|font-base-size|17|par-sep|<minus|<tmlen|17dd>|<tmlen|17pt>>|<arg|x>>>>
+  <assign|very-large|<macro|x|<with|font-size|1.7|par-sep|<minus|<tmlen|17dd>|<tmlen|17pt>>|<arg|x>>>>
 
-  <assign|huge|<macro|x|<with|font-base-size|20|par-sep|5pt|<arg|x>>>>
+  <assign|huge|<macro|x|<with|font-size|2.0|par-sep|5pt|<arg|x>>>>
 
-  <assign|really-huge|<macro|x|<with|font-base-size|25|par-sep|5pt|<arg|x>>>>
+  <assign|really-huge|<macro|x|<with|font-size|2.5|par-sep|5pt|<arg|x>>>>
 
   <active*|<\src-comment>
     Sectional macros.
@@ -162,55 +164,30 @@
 
   <group-common-counter|theorem-env>
 
-  <assign|enunciation-name|<macro|name|<with|font-series|bold|<arg|name>>>>
+  <assign|enunciation-sep|<macro|<space|1spc>>>
 
-  <assign|enunciation-sep|<macro|. >>
-
-  <assign|theorem-name|<macro|name|<enunciation-name|<arg|name>>>>
-
-  <assign|theorem-sep|<macro|<enunciation-sep>>>
+  <assign|env-number|<macro|num|<arg|num>>>
 
   <assign|remark-name|<macro|name|<with|font-shape|italic|<arg|name>>>>
 
-  <assign|remark-sep|<macro|<enunciation-sep>>>
-
-  <assign|exercise-name|<macro|name|<enunciation-name|<arg|name>>>>
-
-  <assign|exercise-sep|<macro|<enunciation-sep>>>
+  <assign|smart-qed|<macro|>>
 
   \;
 
   <assign|render-enunciation|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<remark-name|<arg|which><theorem-sep>>||<arg|body>>>
-  </macro>>
-
-  <assign|render-remark|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<remark-name|<arg|which><theorem-sep>>||<arg|body>>>
-  </macro>>
-
-  <assign|render-theorem|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<theorem-name|<arg|which><theorem-sep>>||<with|font-shape|italic|<arg|body>>>>
+    <padded-normal|1fn|1fn|<surround|<arg|which>||<arg|body>>>
   </macro>>
 
   <assign|render-exercise|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<exercise-name|<arg|which><theorem-sep>>||<arg|body>>>
+    <padded-normal|1fn|1fn|<surround|<exercise-name|<arg|which><exercise-sep>>||<arg|body>>>
   </macro>>
-
-  \;
-
-  <assign|proof-text|<macro|<localize|Proof>>>
-
-  <assign|dueto|<macro|name|<with|font-shape|right|<theorem-name|(<arg|name>)
-  >>>>
 
   <assign|render-proof|<\macro|which|body>
-    <\surround||<space|0.5fn><active*|<with|mode|math|\<box\>>>>
-      <render-remark|<arg|which>|<arg|body>>
+    <\surround||<smart-qed>>
+      <\render-remark|<arg|which>>
+        <arg|body>
+      </render-remark>
     </surround>
-  </macro>>
-
-  <assign|proof|<\macro|body>
-    <render-proof|<proof-text>|<arg|body>>
   </macro>>
 
   <active*|<\src-comment>
@@ -261,6 +238,8 @@
 
   <new-remark|warning|Warning>
 
+  <new-remark|acknowledgments|Acknowledgments>
+
   <\active*>
     <\src-comment>
       Customization of other environments.
@@ -304,13 +283,29 @@
     </padded-normal>
   </macro>>
 
+  <assign|bib-list-nosvjour|<value|bib-list>>
+
+  <assign|bib-list|<\macro|largest|body>
+    <\bib-list-nosvjour|<arg|largest>>
+      <\with|par-left|<plus|<value|par-left>|10pt>>
+        <arg|body>
+      </with>
+    </bib-list-nosvjour>
+  </macro>>
+
   \;
 
-  <new-list|itemize-1|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<rigid|->>>>>
+  <assign|item-1|<macro|<active*|<with|mode|math|<rigid|->>>>>
 
-  <new-list|itemize-2|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<rigid|->>>>>
+  <assign|item-2|<macro|<active*|<with|mode|math|<rigid|->>>>>
 
-  <new-list|itemize-3|<value|aligned-item>|<macro|x|<active*|<with|mode|math|\<bullet\>>>>>
+  <assign|item-3|<macro|<active*|<with|mode|math|\<bullet\>>>>>
+
+  <new-list|itemize-1|<value|aligned-item>|<macro|x|<item-tag>>>
+
+  <new-list|itemize-2|<value|aligned-item>|<macro|x|<item-tag>>>
+
+  <new-list|itemize-3|<value|aligned-item>|<macro|x|<item-tag>>>
 
   <new-list|itemize-minus|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<rigid|->>>>>
 
@@ -322,11 +317,17 @@
 
   <assign|aligned-accolade-item|<macro|x|<aligned-item|<with|font-shape|right|{<arg|x>}>>>>
 
-  <new-list|enumerate-1|<value|aligned-dot-item>|<value|identity>>
+  <assign|enum-1|<macro|name|<arg|name>>>
 
-  <new-list|enumerate-2|<value|aligned-accolade-item>|<macro|x|<number|<arg|x>|alpha>>>
+  <assign|enum-2|<macro|name|<number|<arg|name>|alpha>>>
 
-  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|x|<number|<arg|x>|roman>>>
+  <assign|enum-3|<macro|name|<number|<arg|name>|roman>>>
+
+  <new-list|enumerate-1|<value|aligned-dot-item>|<macro|x|<enum-tag|<arg|x>>>>
+
+  <new-list|enumerate-2|<value|aligned-accolade-item>|<macro|x|<enum-tag|<arg|x>>>>
+
+  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|x|<enum-tag|<arg|x>>>>
 
   \;
 
@@ -334,15 +335,15 @@
 
   <assign|long-compact-space-item|<macro|x|<item-long|<compact-space-item|<arg|x>>>>>
 
-  <new-list|description-compact|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-compact|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-aligned|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-aligned|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-dash|<value|compact-dash-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-dash|<value|compact-dash-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-long|<value|long-compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-long|<value|long-compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
   <\active*>
     <\src-comment>

@@ -29,7 +29,7 @@ is_long_arg (tree t, int i) {
   int n= N(t);
   switch (L(t)) {
   case DOCUMENT:
-  case INCLUDE:
+  case VAR_INCLUDE:
   case TFORMAT:
   case TABLE:
     return true;
@@ -75,8 +75,11 @@ is_long_arg (tree t, int i) {
     return is_multi_paragraph (t[i]);
   case LOCUS:
   case CANVAS:
-  case ORNAMENT:
     if (i == n-1) return is_long (t[i]);
+    break;
+  case ORNAMENT:
+  case ART_BOX:
+    if (i == 0) return is_long (t[i]);
     break;
   default:
     break;
@@ -111,6 +114,7 @@ is_long (tree t) {
 
 static tree
 highlight (tree t, tree orig, int kind) {
+  (void) orig;
   switch (kind) {
   case TYPE_INVALID:
     return compound ("src-unknown", t);
@@ -156,6 +160,8 @@ highlight (tree t, tree orig, int kind) {
     return compound ("src-regular", t);
   case TYPE_DURATION:
     return compound ("src-length", t);
+  case TYPE_FONT_SIZE:
+    return compound ("src-numeric", t);
   case TYPE_OBSOLETE:
     return compound ("src-unknown", t);
   case TYPE_UNKNOWN:
@@ -418,9 +424,9 @@ edit_env_rep::rewrite_inactive (tree t, tree var, bool block, bool flush) {
   if (is_atomic (t)) {
     if (src_style == STYLE_SCHEME)
       return tree (CONCAT,
-		   tree (WITH, COLOR, "blue", "``"),
+		   tree (WITH, COLOR, src_tag_color, "\20"),
 		   var,
-		   tree (WITH, COLOR, "blue", "''"));
+		   tree (WITH, COLOR, src_tag_color, "\21"));
     return var;
   }
   switch (L(t)) {

@@ -12,7 +12,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (generic format-menu)
-  (:use (generic generic-edit)
+  (:use (generic embedded-menu)
 	(generic format-edit)
 	(generic format-geometry-edit)))
 
@@ -71,60 +71,110 @@
   ("Other" (make-interactive-with "opacity")))
 
 (menu-bind color-menu
-  (if (allow-pattern-colors?)
-      (pick-background "" (insert-go-to `(with "color" ,answer "") '(2 0))))
-  (if (not (allow-pattern-colors?))
-      (pick-color (make-with "color" answer)))
-  ---
-  ("Palette" (interactive-color (lambda (col) (make-with "color" col)) '()))
-  ("Other" (make-interactive-with "color")))
+  (with setter (lambda (col) (make-with "color" col))
+    (if (allow-pattern-colors?)
+        (pick-background "" (setter answer)))
+    (if (not (allow-pattern-colors?))
+        (pick-color (setter answer)))
+    ---
+    ("Palette" (interactive-color setter '()))
+    (if (allow-pattern-colors?)
+        ("Pattern" (open-pattern-selector setter "1cm")))
+    ("Other" (make-interactive-with "color"))))
 
 (menu-bind horizontal-space-menu
-  ("Stretchable" (interactive make-hspace))
-  ("Rigid" (interactive make-space))
-  ("Rigid box" (interactive make-var-space))
-  ("Tab" (make-htab "5mm"))
-  ("Custom tab" (interactive make-htab)))
+  (when (not (selection-active?))
+    ("Stretchable" (interactive make-hspace))
+    ("Rigid" (interactive make-space))
+    ("Rigid box" (interactive make-var-space))
+    ("Tab" (make-htab "5mm"))
+    ("Custom tab" (interactive make-htab))))
 
 (menu-bind adjust-menu
-  ;;("Move" (interactive make-move))
-  ;;("Shift" (interactive make-shift))
-  ("Move" (make-move "" ""))
-  ("Shift" (make-shift "" ""))
-  ---
-  ;;("Resize" (interactive make-resize))
-  ;;("Extend" (interactive make-extend))
-  ;;("Clip" (interactive make-clipped))
-  ("Resize" (make-resize "" "" "" ""))
-  ("Extend" (make-extend "" "" "" ""))
-  ("Clip" (make-clipped "" "" "" ""))
-  ---
-  ("Smash" (make 'smash))
-  ("Swell" (make 'swell)))
+  (when (not (selection-active-large?))
+    ("Move" (make-move "" ""))
+    ("Shift" (make-shift "" ""))
+    ---
+    ("Resize" (make-resize "" "" "" ""))
+    ("Extend" (make-extend "" "" "" ""))
+    ("Clip" (make-clipped "" "" "" ""))
+    ---
+    ("Smash" (make 'smash))
+    ("Reduce" (make-reduce-by "0.5ex"))
+    ("Inflate" (make 'inflate))))
+
+(menu-bind linear-transform-menu
+  (when (not (selection-active-large?))
+    ("Rotate" (make-with-like `(rotate "45" "")))
+    ("Dilate" (make-with-like `(dilate "1.2" "0.9" "")))
+    ("Skew" (make-with-like `(skew "0.333" "")))
+    ("Linear 2D" (make-with-like `(linear-2d "1.2" "0.2" "0.2" "1.2" "")))))
 
 (menu-bind format-special-menu
-  ("Group" (make-rigid))
-  ("Superpose" (make 'superpose))
-  ("Repeat object" (make 'repeat))
-  ("Decorate atoms" (make-arity 'datoms 2))
-  ;;("Decorate lines" (make-arity 'dlines 2))
-  ;;("Decorate pages" (make-arity 'dpages 2))
-  )
+  (when (not (selection-active-non-small?))
+    ("Group" (make-rigid))
+    ("Phantom" (make 'phantom))
+    ("Superpose" (make 'superpose))
+    ("Repeat object" (make 'repeat))
+    ("Decorate atoms" (make 'datoms 2))
+    ;;("Decorate lines" (make 'dlines 2))
+    ;;("Decorate pages" (make 'dpages 2))
+    ))
 
 (menu-bind transform-menu
   (link adjust-menu)
   ---
   (link format-special-menu))
 
+(menu-bind text-font-effects-menu
+  ("Embold" (make 'embold))
+  ("Blackboard embold" (make 'embbb))
+  ("Slanted" (make 'slanted))
+  ---
+  ("Magnify horizontally" (make 'hmagnified))
+  ("Magnify vertically" (make 'vmagnified))
+  ("Condensed" (make 'condensed))
+  ("Extended" (make 'extended))
+  ("Monospaced" (make 'monospaced))
+  ---
+  ("Degraded" (make 'degraded))
+  ("Distorted" (make 'distorted))
+  ("Gnawed" (make 'gnawed)))
+
+(menu-bind text-effects-menu
+  ("Blur" (make 'blur))
+  ("Outline" (make 'outline))
+  ("Thicken" (make 'thicken))
+  ("Erode" (make 'erode))
+  ---
+  ("Shadow" (make 'shadow))
+  ("Engrave" (make 'engrave))
+  ("Emboss" (make 'emboss))
+  ("Shadowed raise" (make 'shadowed-raise))
+  ("Outlined engrave" (make 'outlined-engrave))
+  ("Outlined emboss" (make 'outlined-emboss))
+  ;;("Burning" (make-effect 'burning))
+  ;;("Bubble" (make-effect 'bubble))
+  ---
+  ("Degrade" (make 'degrade))
+  ("Distort" (make 'distort))
+  ("Gnaw" (make 'gnaw))
+  ---
+  ("Make transparent" (make 'make-transparent))
+  ("Make opaque" (make 'make-opaque))
+  ("Recolor" (make 'recolor))
+  ("Skin" (make 'skin)))
+
 (menu-bind specific-menu
-  ("TeXmacs" (make-specific "texmacs"))
-  ("LaTeX" (make-specific "latex"))
-  ("HTML" (make-specific "html"))
-  ("Screen" (make-specific "screen"))
-  ("Printer" (make-specific "printer"))
-  ("Image" (make-specific "image"))
-  ("Even pages" (make-specific "even"))
-  ("Odd pages" (make-specific "odd")))
+  (when (not (selection-active-large?))
+    ("TeXmacs" (make-specific "texmacs"))
+    ("LaTeX" (make-specific "latex"))
+    ("HTML" (make-specific "html"))
+    ("Screen" (make-specific "screen"))
+    ("Printer" (make-specific "printer"))
+    ("Image" (make-specific "image"))
+    ("Even pages" (make-specific "even"))
+    ("Odd pages" (make-specific "odd"))))
 
 (menu-bind text-properties-menu
   (-> "Color" (link color-menu))
@@ -132,7 +182,10 @@
       (-> "Opacity" (link opacity-menu)))
   (-> "Space" (link horizontal-space-menu))
   (-> "Transform" (link transform-menu))
-  (-> "Specific" (link specific-menu)))
+  (-> "Specific" (link specific-menu))
+  (-> "Font effects" (link text-font-effects-menu))
+  (assuming (== (get-preference "bitmap effects") "on")
+    (-> "Graphical effects" (link text-effects-menu))))
 
 (menu-bind textual-properties-menu
   (-> "Color" (link color-menu))
@@ -140,36 +193,67 @@
       (-> "Opacity" (link opacity-menu)))
   (-> "Space" (link horizontal-space-menu))
   (-> "Transform" (link transform-menu))
-  (-> "Specific" (link specific-menu)))
+  (-> "Specific" (link specific-menu))
+  (-> "Font effects" (link text-font-effects-menu))
+  (assuming (== (get-preference "bitmap effects") "on")
+    (-> "Graphical effects" (link text-effects-menu))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Pen selection for graphical effects
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (effect-pen-icon t)
+  (with p (get-effect-pen t)
+    (if (string? p)
+        (string-append "tm_pen_" p ".xpm")
+        "tm_customized.xpm")))
+
+(tm-menu (select-effect-pen-menu t)
+  ("Gaussian" (set-effect-pen t "gaussian"))
+  ("Oval" (set-effect-pen t "oval"))
+  ("Rectangular" (set-effect-pen t "rectangular"))
+  ("Motion" (set-effect-pen t "motion")))
+
+(tm-menu (focus-misc-menu t)
+  (:require (pen-effect-context? t))
+  (-> "Effect pen" (dynamic (select-effect-pen-menu t))))
+
+(tm-menu (focus-misc-icons t)
+  (:require (pen-effect-context? t))
+  (=> (balloon (icon (eval (effect-pen-icon t))) "Select pen")
+      (dynamic (select-effect-pen-menu t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The Paragraph menu and submenus
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind vertical-space-menu
-  (group "Vertical space before")
-  ("Small skip" (make-vspace-before "0.5fn"))
-  ("Medium skip" (make-vspace-before "1fn"))
-  ("Big skip" (make-vspace-before "2fn"))
-  ("Other" (interactive make-vspace-before))
-  ---
-  (group "Vertical space after")
-  ("Small skip" (make-vspace-after "0.5fn"))
-  ("Medium skip" (make-vspace-after "1fn"))
-  ("Big skip" (make-vspace-after "2fn"))
-  ("Other" (interactive make-vspace-after)))
+  (when (not (selection-active?))
+    (group "Vertical space before")
+    ("Small skip" (make-vspace-before "0.5fn"))
+    ("Medium skip" (make-vspace-before "1fn"))
+    ("Big skip" (make-vspace-before "2fn"))
+    ("Other" (interactive make-vspace-before))
+    ---
+    (group "Vertical space after")
+    ("Small skip" (make-vspace-after "0.5fn"))
+    ("Medium skip" (make-vspace-after "1fn"))
+    ("Big skip" (make-vspace-after "2fn"))
+    ("Other" (interactive make-vspace-after))))
 
 (menu-bind indentation-menu
-  ("Disable indentation before" (make 'no-indent))
-  ("Enable indentation before" (make 'yes-indent))
-  ("Disable indentation after" (make 'no-indent*))
-  ("Enable indentation after" (make 'yes-indent*)))
+  (when (not (selection-active?))
+    ("Disable indentation before" (make 'no-indent))
+    ("Enable indentation before" (make 'yes-indent))
+    ("Disable indentation after" (make 'no-indent*))
+    ("Enable indentation after" (make 'yes-indent*))))
 
 (menu-bind line-break-menu
-  ("New line" (make 'next-line))
-  ("Line break" (make 'line-break))
-  ("No line break" (make 'no-break))
-  ("New paragraph" (make 'new-line)))
+  (when (not (selection-active?))
+    ("New line" (make 'next-line))
+    ("Line break" (make 'line-break))
+    ("No line break" (make 'no-break))
+    ("New paragraph" (make 'new-line))))
 
 (menu-bind paragraph-menu
   (-> "Alignment"
@@ -191,7 +275,7 @@
       ("Interparagraph space" (make-interactive-line-with "par-par-sep"))
       ---
       (link vertical-space-menu))
-  (-> "Hyphenation"
+  (-> "Line breaking"
       ("Normal" (make-line-with "par-hyphen" "normal"))
       ("Professional"
        (make-line-with "par-hyphen" "professional"))
@@ -222,33 +306,37 @@
   (refresh-window))
 
 (menu-bind page-header-menu
-  ("This page header" (make 'set-this-page-header))
-  ("Permanent header" (make 'set-header))
-  ("Odd page header" (make 'set-odd-page-header))
-  ("Even page header" (make 'set-even-page-header)))
+  (when (not (selection-active?))
+    ("This page header" (make 'set-this-page-header))
+    ("Permanent header" (make 'set-header))
+    ("Odd page header" (make 'set-odd-page-header))
+    ("Even page header" (make 'set-even-page-header))))
 
 (menu-bind page-footer-menu
-  ("This page footer" (make 'set-this-page-footer))
-  ("Permanent footer" (make 'set-footer))
-  ("Odd page footer" (make 'set-odd-page-footer))
-  ("Even page footer" (make 'set-even-page-footer)))
+  (when (not (selection-active?))
+    ("This page footer" (make 'set-this-page-footer))
+    ("Permanent footer" (make 'set-footer))
+    ("Odd page footer" (make 'set-odd-page-footer))
+    ("Even page footer" (make 'set-even-page-footer))))
 
 (menu-bind page-numbering-menu
-  ("Renumber this page" (make 'set-page-number))
-  ("Page number text" (make 'set-page-number-macro)))
+  (when (not (selection-active?))
+    ("Renumber this page" (make 'set-page-number))
+    ("Page number text" (make 'set-page-number-macro))))
 
 (menu-bind page-break-menu
-  (group "Page break before")
-  ("New page" (make 'new-page*))
-  ("New double page" (make 'new-dpage*))
-  ("Page break" (make 'page-break*))
-  ("No page break" (make 'no-page-break*))
-  ---
-  (group "Page break after")
-  ("New page" (make-new-page))
-  ("New double page" (make-new-dpage))
-  ("Page break" (make-page-break))
-  ("No page break" (make 'no-page-break)))
+  (when (and (not (selection-active?)) (in-main-flow?))
+    (group "Page break before")
+    ("New page" (make 'new-page*))
+    ("New double page" (make 'new-dpage*))
+    ("Page break" (make 'page-break*))
+    ("No page break" (make 'no-break-here*))
+    ---
+    (group "Page break after")
+    ("New page" (make-new-page))
+    ("New double page" (make-new-dpage))
+    ("Page break" (make-page-break))
+    ("No page break" (make 'no-break-here))))
 
 (menu-bind page-menu
   (-> "Header" (link page-header-menu))
@@ -270,7 +358,11 @@
   (group "Line break")
   (link line-break-menu)
   ---
-  (link page-break-menu))
+  (link page-break-menu)
+  ---
+  (group "Group")
+  ("Horizontal" (make 'hgroup))
+  ("Vertical" (make 'vgroup)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The main Format menu

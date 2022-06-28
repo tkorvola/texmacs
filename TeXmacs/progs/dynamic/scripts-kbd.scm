@@ -16,8 +16,6 @@
 	(dynamic scripts-edit)))
 
 (kbd-map
-  ("C-return" (script-eval))
-  ("A-return" (script-approx))
   ("script *" (make 'script-eval))
   ("script !" (make-script-input))
   ("script =" (toggle-keep-input))
@@ -25,4 +23,6 @@
   ("script l" (insert-go-to '(converter-eval "latex" "") '(1 0)))
   ("script L" (insert-go-to '(converter-input "latex" "" "") '(1 0)))
   ("script h" (insert-go-to '(converter-eval "html" "") '(1 0)))
-  ("script H" (insert-go-to '(converter-input "html" "" "") '(1 0))))
+  ("script H" (insert-go-to '(converter-input "html" "" "") '(1 0)))
+  ("std \\" (insert-go-to '(converter-eval "latex" "") '(1 0)))
+  ("std \\ var" (insert-go-to '(converter-input "latex" "" "") '(1 0))))

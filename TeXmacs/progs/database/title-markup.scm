@@ -112,23 +112,27 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (remove-annotations t)
-  (if (tm-func? t 'doc-note-ref 4)
-      (remove-annotations (tm-ref t 3))
-      t))
+  (cond ((tm-func? t 'doc-note-ref 4) (remove-annotations (tm-ref t 3)))
+        ((tm-func? t 'new-line) " ")
+        ((tm-func? t 'next-line) " ")
+        ((tm-func? t 'concat)
+         `(concat ,@(map remove-annotations (tm-children t))))
+        (else t)))
 
 (tm-define (title->running-title t)
   `(doc-running-title ,(remove-annotations (tm-ref t 0))))
 
 (tm-define (doc-data-hidden t)
-  `(concat
-     ,@(select t '(doc-footnote-text))
-     ,@(map title->running-title (select t '(doc-title)))
-     ,@(select t '(doc-running-title))
-     (doc-running-author
-       (comma-separated
-         ,@(map remove-annotations
-                (select t '(doc-author author-data author-name 0)))))
-     ,@(select t '(doc-running-author))))
+  (with names (select t '(doc-author author-data
+                          (:or author-name author-name-affiliation) 0))
+    `(concat
+       ,@(select t '(doc-footnote-text))
+       ,@(map title->running-title (select t '(doc-title)))
+       ,@(select t '(doc-running-title))
+       (doc-running-author
+        (comma-separated
+         ,@(map remove-annotations names)))
+       ,@(select t '(doc-running-author)))))
 
 (tm-define (doc-data-main t)
   `(document
@@ -141,27 +145,92 @@
      ,@(select t '(doc-misc))
      ,@(select t '(doc-inactive))))
 
-(tm-define (doc-data-sub t)
+(tm-define (xdoc-data-sub t)
   `(surround
      ,(doc-data-hidden t) (concat)
      (document
        (doc-make-title
          ,(doc-data-main t)))))
 
-(tm-define (doc-data t)
-  (:secure #t)
-  (with opts (map tree->stree (select t '(doc-title-options :%1)))
-    ;;(display* "t1= " t "\n")
-    (cond ((in? "cluster-all" opts)
-           (set! t (single-author-list t)))
+(tm-define (doc-data-sub t)
+  ;;(display* "--------------------------------------------------\n")
+  ;;(display* "source= " t "\n")
+  ;;(display* "--------------------------------------------------\n")
+  ;;(display* "hidden= " (doc-data-hidden t) "\n")
+  ;;(display* "--------------------------------------------------\n")
+  ;;(display* "main  = " (doc-data-main t) "\n")
+  `(doc-make-rich-title
+    ,(doc-data-hidden t)
+    (document ,(doc-data-main t))))
+
+(tm-define (doc-data-impl t opts)
+  ;;(display* "t1= " t "\n")
+  (cond ((in? "abbreviate-authors" opts)
+         (set! t (abbreviate-authors t))))
+  (cond ((in? "cluster-all" opts)
+         (set! t (single-author-list t)))
           ((in? "cluster-by-affiliation" opts)
            (set! t (factor-affiliation t))))           
-    ;;(display* "t2= " t "\n")
-    (set! t (add-notes t))
-    ;;(display* "t3= " t "\n")
-    (set! t (doc-data-sub t))
-    ;;(display* "t4= " t "\n")
-    t))
+  ;;(display* "t2= " t "\n")
+  (set! t (add-notes t))
+  ;;(display* "t3= " t "\n")
+  (cond ((in? "abbreviate-authors" opts)
+         (set! t (abbreviate-authors-bis t))))
+  ;;(display* "t4= " t "\n")
+  (set! t (doc-data-sub t))
+  ;;(display* "t5= " t "\n")
+  t)
+
+(tm-define (doc-data t xopts)
+  (:secure #t)
+  (let* ((opts1 (select t '(doc-title-options :%1)))
+         (opts2 (select xopts '(:%1)))
+         (opts  (map tree->stree (append opts1 opts2))))
+    (doc-data-impl t opts)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; AMS style titles
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (plain-footnote t) `(render-plain-footnote ,t))
+
+(define (ams-author-data t)
+  `(render-plain-footnote
+    (document ,@(select t '(author-affiliation))
+              ,@(select t '(author-email))
+              ,@(select t '(author-homepage))
+              ,@(select t '(author-note))
+              ,@(select t '(author-misc)))))
+
+(define (ams-doc-data-hidden t)
+  `(concat
+     ,@(map plain-footnote (select t '(doc-date)))
+     ,@(map plain-footnote (select t '(doc-note)))
+     ,@(cdr (doc-data-hidden t))
+     ,@(map ams-author-data (select t '(doc-author author-data)))))
+
+(define (ams-doc-data-main t)
+  `(document
+     ,@(select t '(doc-title))
+     ,@(select t '(doc-subtitle))
+     ,@(with authors (select t '(doc-author author-data author-name))
+         (cond ((null? authors) `())
+               ((null? (cdr authors)) `((author-name ,@authors)))
+               ((null? (cddr authors))
+                `((author-name (concat ,(car authors) " " (localize "and")
+                                       " " ,(cadr authors)))))
+               (else
+                 (with l (list-intersperse authors ", ")
+                   `((author-name (concat ,@(cDr l) (localize "and")
+                                          " " ,(cAr l))))))))
+     ,@(select t '(doc-misc))
+     ,@(select t '(doc-inactive))))
+
+(tm-define (doc-data-impl t opts)
+  (:require (in? "ams-title" opts))
+  `(doc-make-rich-title
+    ,(ams-doc-data-hidden t)
+    ,(ams-doc-data-main t)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Author data
@@ -171,6 +240,7 @@
   (:secure #t)
   `(document
      ,@(select t '(author-name))
+     ,@(select t '(author-name-affiliation))
      ,@(select t '(author-affiliation))
      ,@(select t '(author-affiliation-note))
      ,@(select t '(author-email))

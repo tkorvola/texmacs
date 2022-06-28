@@ -19,15 +19,20 @@
 	  (else (string-append s ";\n")))))
 
 (define (maxima-versions)
-  (if (os-mingw?) (list)
-      (with version-list (string->object (var-eval-system "maxima_detect"))
-	 (if (list? version-list) version-list (list)))))
+  (map (lambda (x)
+         (string-replace (string-replace x ", lisp" "") "version " ""))
+   (filter (lambda (x) (string-starts? x "version "))
+     (string-split (var-eval-system "maxima --list-avail") #\newline))))
 
 (define (maxima-launchers) ;; returns list of launchers for each version
   (if (os-mingw?)
-      `((:launch
-         ,(string-append "maxima.bat -p \"" (getenv "TEXMACS_PATH")
-                         "\\plugins\\maxima\\lisp\\texmacs-maxima.lisp\"")))
+      (if (url-exists? "$TEXMACS_HOME_PATH\\plugins\\maxima")
+          `((:launch
+            ,(string-append "maxima.bat -p \"" (getenv "TEXMACS_HOME_PATH")
+                            "\\plugins\\maxima\\lisp\\texmacs-maxima.lisp\"")))
+          `((:launch
+            ,(string-append "maxima.bat -p \"" (getenv "TEXMACS_PATH")
+                            "\\plugins\\maxima\\lisp\\texmacs-maxima.lisp\""))))
       (with version-list
           (if reconfigure-flag? (maxima-versions) (plugin-versions "maxima"))
         (if (and version-list (list? version-list) (nnull? version-list))
@@ -44,8 +49,12 @@
               (cons launch-default launch-rest))
             '()))))
 
+(plugin-add-macos-path "Maxima*" "Contents/Resources/maxima/bin" #t)
+(plugin-add-macos-path "Maxima*" "Contents/Resources/opt/bin" #t)
+(plugin-add-windows-path "Maxima*" "bin" #t)
+(plugin-add-windows-path "maxima*" "bin" #t)
+
 (plugin-configure maxima
-  (:winpath "Maxima*" "bin")
   (:require (url-exists-in-path? "maxima"))
   (:versions (maxima-versions))
   ,@(maxima-launchers)
@@ -54,14 +63,6 @@
   (:scripts "Maxima"))
 
 (when (supports-maxima?)
-  (define maxima-help #f)
-  (let ((help-list (string->object (var-eval-system "maxima_detect help"))))
-    (if help-list
-	(cond ((pair? help-list)
-	       (set! maxima-help (car help-list)))
-	      ((string? help-list)
-	       (set! maxima-help help-list)))))
-
   (import-from (maxima-kbd))
   (import-from (maxima-menus))
   (lazy-input-converter (maxima-input) maxima)

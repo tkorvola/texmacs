@@ -32,6 +32,7 @@ struct math_language_rep: language_rep {
   void set_left_spacing (string cl, string s);
   void set_right_spacing (string cl, string s);
   void set_limits (string cl, string s);
+  void set_macro (string sym, string s);
 
   void skip_spaces (string s, int& pos, space fn_spc, space& spc);
   string next_word (string s, int& pos);
@@ -56,6 +57,7 @@ math_language_rep::set_type (string cl, string s) {
   else if (s == "prefix") ot= OP_PREFIX;
   else if (s == "postfix") ot= OP_POSTFIX;
   else if (s == "infix") ot= OP_INFIX;
+  else if (s == "prefix-infix") ot= OP_PREFIX_INFIX;
   else if (s == "separator") ot= OP_SEPARATOR;
   else if (s == "opening-bracket") ot= OP_OPENING_BRACKET;
   else if (s == "middle-bracket") ot= OP_MIDDLE_BRACKET;
@@ -92,10 +94,13 @@ math_language_rep::set_right_penalty (string cl, string s) {
 
 void
 math_language_rep::set_left_spacing (string cl, string s) {
-  if      (s == "none")    tpr_class(cl).spc_before= SPC_NONE;
-  else if (s == "half")    tpr_class(cl).spc_before= SPC_HALF;
-  else if (s == "default") tpr_class(cl).spc_before= SPC_OPERATOR;
-  else if (s == "big")     tpr_class(cl).spc_before= SPC_BIGOP;
+  if      (s == "none")     tpr_class(cl).spc_before= SPC_NONE;
+  else if (s == "half")     tpr_class(cl).spc_before= SPC_HALF;
+  else if (s == "default")  tpr_class(cl).spc_before= SPC_OPERATOR;
+  else if (s == "wide")     tpr_class(cl).spc_before= SPC_WIDEOP;
+  else if (s == "big")      tpr_class(cl).spc_before= SPC_BIGOP;
+  else if (s == "multiply") tpr_class(cl).spc_before= SPC_MULTIPLY;
+  else if (s == "middle")   tpr_class(cl).spc_before= SPC_MIDDLE;
   else {
     failed_error << "Attempt to associate left spacing " << s
                  << " to " << cl << "\n";
@@ -105,10 +110,13 @@ math_language_rep::set_left_spacing (string cl, string s) {
 
 void
 math_language_rep::set_right_spacing (string cl, string s) {
-  if      (s == "none")    tpr_class(cl).spc_after= SPC_NONE;
-  else if (s == "half")    tpr_class(cl).spc_after= SPC_HALF;
-  else if (s == "default") tpr_class(cl).spc_after= SPC_OPERATOR;
-  else if (s == "big")     tpr_class(cl).spc_after= SPC_BIGOP;
+  if      (s == "none")     tpr_class(cl).spc_after= SPC_NONE;
+  else if (s == "half")     tpr_class(cl).spc_after= SPC_HALF;
+  else if (s == "default")  tpr_class(cl).spc_after= SPC_OPERATOR;
+  else if (s == "wide")     tpr_class(cl).spc_after= SPC_WIDEOP;
+  else if (s == "big")      tpr_class(cl).spc_after= SPC_BIGOP;
+  else if (s == "multiply") tpr_class(cl).spc_after= SPC_MULTIPLY;
+  else if (s == "middle")   tpr_class(cl).spc_after= SPC_MIDDLE;
   else {
     failed_error << "Attempt to associate right spacing " << s
                  << " to " << cl << "\n";
@@ -126,6 +134,12 @@ math_language_rep::set_limits (string cl, string s) {
                  << " to " << cl << "\n";
     FAILED ("invalid limits");
   }
+}
+
+void
+math_language_rep::set_macro (string sym, string s) {
+  tpr_member(sym)= copy (tpr_member(sym));
+  tpr_member(sym).macro= make_tree_label (s);
 }
 
 //math_language_rep::math_language_rep (string name, string s):
@@ -147,8 +161,8 @@ math_language_rep::math_language_rep (string name):
     C prop= ((C) (key >> 32));
     C sym = ((C) (key & 0xffffffff)) ^ prop;
     ASSERT (is_compound (packrat_decode[sym], "symbol", 1) &&
-	    is_compound (packrat_decode[prop], "property", 1),
-	    "invalid symbol or property");
+            is_compound (packrat_decode[prop], "property", 1),
+            "invalid symbol or property");
     string cl = packrat_decode[sym ][0]->label;
     string var= packrat_decode[prop][0]->label;
     string val= props[key];
@@ -170,6 +184,17 @@ math_language_rep::math_language_rep (string name):
       tpr_member (a[i])= tpr_class [cl];
     }
   }
+
+  it= iterate (props);
+  while (it->busy ()) {
+    D key = it->next ();
+    C prop= ((C) (key >> 32));
+    C sym = ((C) (key & 0xffffffff)) ^ prop;
+    string smb= packrat_decode[sym ][0]->label;
+    string var= packrat_decode[prop][0]->label;
+    string val= props[key];
+    if (var == "macro") set_macro (smb, val);
+  }
 }
 
 /******************************************************************************
@@ -182,7 +207,7 @@ math_language_rep::next_word (string s, int& pos) {
 
   if (pos>=N(s)) return string ("");
 
-  if ((s[pos]>='0') && (s[pos]<='9')) {
+  if (is_digit (s[pos])) {
     while ((pos<N(s)) && is_numeric (s[pos])) pos++;
     while (s[pos-1]=='.') pos--;
     return s (start, pos);
@@ -214,8 +239,8 @@ math_language_rep::advance (tree t, int& pos) {
     bool op_flag2=
       (pos==N(s)) ||
       (((pos+2)<N(s)) && is_alpha (s[pos]) && is_alpha (s[pos+1]));
-    if (op_flag1 || op_flag2) return &tp_operator_rep;
-    else return &tp_shortop_rep;
+    if (op_flag1 || op_flag2) return &tp_apply_rep;
+    else return &tp_short_apply_rep;
   }
   return &tpr_member(r);
 
@@ -314,6 +339,8 @@ math_symbol_type (string sym, string lang) {
     return "postfix";
   case OP_INFIX:
     return "infix";
+  case OP_PREFIX_INFIX:
+    return "prefix-infix";
   case OP_SEPARATOR:
     return "separator";
   case OP_OPENING_BRACKET:

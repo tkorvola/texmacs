@@ -28,6 +28,11 @@ SI
 italic_correction (box L, box R) {
   double slope_L= L->right_slope ();
   double slope_R= R->left_slope ();
+  //cout << L << ", " << slope_L << " | " << R << ", " << slope_R << LF;
+  if (L->get_type () == BIG_OP_BOX)
+    if (1.5 * slope_L >= slope_R && slope_L > 0)
+      if (R->get_type () != BIG_OP_BOX)
+        return L->right_correction () + R->left_correction ();
   if (slope_L == slope_R) return 0;
   if (slope_L * slope_R == 0.0)
     return L->right_correction () + R->left_correction ();
@@ -48,6 +53,7 @@ struct frac_box_rep: public composite_box_rep {
   frac_box_rep (path ip, box b1, box b2, font fn, font sfn, pencil pen);
   operator tree () { return tree (TUPLE, "frac", bs[0], bs[1]); }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
   int find_child (SI x, SI y, SI delta, bool force);
 };
 
@@ -84,8 +90,17 @@ frac_box_rep::frac_box_rep (
 
 box
 frac_box_rep::adjust_kerning (int mode, double factor) {
+  (void) mode;
   box num= bs[0]->adjust_kerning (0, factor);
   box den= bs[1]->adjust_kerning (0, factor);
+  return frac_box (ip, num, den, fn, sfn, pen);
+}
+
+box
+frac_box_rep::expand_glyphs (int mode, double factor) {
+  (void) mode;
+  box num= bs[0]->expand_glyphs (0, factor);
+  box den= bs[1]->expand_glyphs (0, factor);
   return frac_box (ip, num, den, fn, sfn, pen);
 }
 
@@ -110,6 +125,7 @@ struct sqrt_box_rep: public composite_box_rep {
   sqrt_box_rep (path ip, box b1, box b2, box sqrtb, font fn, pencil pen);
   operator tree () { return tree (TUPLE, "sqrt", bs[0]); }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
   int find_child (SI x, SI y, SI delta, bool force);
 };
 
@@ -123,7 +139,8 @@ sqrt_box_rep::sqrt_box_rep (
   SI wline= fn->wline;
   SI dx   = -fn->wfn/36, dy= -fn->wfn/36; // correction
   SI by   = sqrtb->y2+ dy;
-
+  if (sqrtb->x2 - sqrtb->x4 > wline) dx -= (sqrtb->x2 - sqrtb->x4);
+  
   pencil rpen= pen->set_width (wline);
   insert (b1, 0, 0);
   if (!is_nil (b2)) {
@@ -132,8 +149,16 @@ sqrt_box_rep::sqrt_box_rep (
     SI Y = sqrtb->y1;
     SI bw= sqrtb->w();
     SI bh= sqrtb->h();
-    if (bh < 3*bw) Y += bh >> 1;
-    else Y += (bw*3) >> 1;
+    if (fn->math_type == MATH_TYPE_TEX_GYRE) {
+      if (2*bh < 9*bw) Y += bh >> 1;
+      else if (occurs ("ermes", fn->res_name)) Y += (19*bw) >> 3;
+      else if (occurs ("agella", fn->res_name)) Y += (16*bw) >> 3;
+      else Y += (15*bw) >> 3;
+    }
+    else {
+      if (bh < 3*bw) Y += bh >> 1;
+      else Y += (bw*3) >> 1;
+    }
     insert (b2, min (X, M- b2->x2), Y- b2->y1+ sep);
   }
   insert (sqrtb, -sqrtb->x2, 0);
@@ -151,8 +176,18 @@ sqrt_box_rep::sqrt_box_rep (
 
 box
 sqrt_box_rep::adjust_kerning (int mode, double factor) {
+  (void) mode;
   box body = bs[0]->adjust_kerning (0, factor);
   box ramif= (N(bs) == 3? box (): bs[1]->adjust_kerning (0, factor/2));
+  box sqrtb= (N(bs) == 3? bs[1]: bs[2]);
+  return sqrt_box (ip, body, ramif, sqrtb, fn, pen);
+}
+
+box
+sqrt_box_rep::expand_glyphs (int mode, double factor) {
+  (void) mode;
+  box body = bs[0]->expand_glyphs (0, factor);
+  box ramif= (N(bs) == 3? box (): bs[1]->expand_glyphs (0, factor));
   box sqrtb= (N(bs) == 3? bs[1]: bs[2]);
   return sqrt_box (ip, body, ramif, sqrtb, fn, pen);
 }
@@ -179,6 +214,7 @@ struct neg_box_rep: public composite_box_rep {
   neg_box_rep (path ip, box b1, font fn, pencil pen);
   operator tree () { return tree (TUPLE, "neg", bs[0]); }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
   int find_child (SI x, SI y, SI delta, bool force);
 };
 
@@ -215,6 +251,12 @@ neg_box_rep::adjust_kerning (int mode, double factor) {
   return neg_box (ip, body, fn, pen);
 }
 
+box
+neg_box_rep::expand_glyphs (int mode, double factor) {
+  box body= bs[0]->expand_glyphs (mode, factor);
+  return neg_box (ip, body, fn, pen);
+}
+
 int
 neg_box_rep::find_child (SI x, SI y, SI delta, bool force) {
   (void) y;
@@ -234,6 +276,7 @@ struct tree_box_rep: public composite_box_rep {
   tree_box_rep (path ip, array<box> bs, font fn, pencil pen);
   operator tree () { return "tree box"; }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
   int find_child (SI x, SI y, SI delta, bool force);
 };
 
@@ -280,10 +323,21 @@ tree_box_rep::tree_box_rep (path ip, array<box> bs, font fn2, pencil pen2):
 
 box
 tree_box_rep::adjust_kerning (int mode, double factor) {
+  (void) mode;
   int n= (N(bs)+1)>>1;
   array<box> adj (n);
   for (int i=0; i<n; i++)
     adj[i]= bs[i]->adjust_kerning (0, factor);
+  return tree_box (ip, adj, fn, pen);
+}
+
+box
+tree_box_rep::expand_glyphs (int mode, double factor) {
+  (void) mode;
+  int n= (N(bs)+1)>>1;
+  array<box> adj (n);
+  for (int i=0; i<n; i++)
+    adj[i]= bs[i]->expand_glyphs (0, factor);
   return tree_box (ip, adj, fn, pen);
 }
 
@@ -308,15 +362,75 @@ tree_box_rep::find_child (SI x, SI y, SI delta, bool force) {
 * Computation of wide accent
 ******************************************************************************/
 
-void
+bool
 compute_wide_accent (path ip, box b, string s,
                      font fn, pencil pen, bool request_wide, bool above,
                      box& wideb, SI& sep) {
-  bool wide= (b->w() >= (fn->wfn)) || request_wide;
+  bool unicode= (fn->type == FONT_TYPE_UNICODE);
+  bool stix= (fn->math_type == MATH_TYPE_STIX);
+  bool tex_gyre= (fn->math_type == MATH_TYPE_TEX_GYRE);
+  bool wide= (b->w() > (fn->wquad)) || request_wide;
   if (ends (s, "dot>") || (s == "<acute>") ||
       (s == "<grave>") || (s == "<abovering>")) wide= false;
+  if (wide && !request_wide && b->wide_correction (0) != 0) wide= false;
+  bool very_wide= false;
+  SI   accw= fn->wfn;
   if (wide) {
+    if (tex_gyre) {
+      if (s == "^" || s == "<hat>" ||
+          s == "~" || s == "<tilde>" ||
+          s == "<check>")
+        very_wide= (b->w() >= ((8*fn->wfn) >> 2));
+      else if (ends (s, "brace>") || ends (s, "brace*>")) {
+        if (starts (s, "<sq"))
+          very_wide= (b->w() >= ((11*fn->wfn) >> 2));
+        else very_wide= (b->w() >= ((15*fn->wfn) >> 2));
+      }
+      else very_wide= true;
+    }
+    else if (!unicode) {
+      if (s == "^" || s == "<hat>" || s == "~" || s == "<tilde>")
+        very_wide= (b->w() >= ((9*fn->wfn) >> 2));
+      else very_wide= true;
+    }
+    else if (stix) very_wide= true;
+    /*
+    else if (s == "^" || s == "<hat>" || s == "~" || s == "<tilde>" ||
+             s == "<bar>" || s == "<vect>" || s == "<check>" ||
+             s == "<breve>" || s == "<invbreve>") {
+      box wb= text_box (decorate_middle (ip), 0, s, fn, pen);
+      accw= wb->x4 - wb->x3;
+      if (b->w() >= 16*accw) very_wide= true;
+    }
+    */
+    else very_wide= true;
+  }
+  if (wide && stix) {
+    if (s == "^") s= "<hat>";
+    if (s == "~") s= "<tilde>";
+    if (s == "<hat>" || s == "<tilde>" || s == "<check>" ||
+        ends (s, "brace>") || ends (s, "brace*>")) {
+      font rfn= rubber_font (fn);
+      SI width= b->x2- b->x1 - fn->wfn/4;
+      wideb= wide_stix_box (decorate_middle (ip),
+                            "<rubber-" * s (1, N(s)-1) * ">",
+                            rfn, pen, width);
+      if (wideb->w() >= width) {
+        if (b->right_slope () != 0)
+          wideb= shift_box (decorate_middle (ip), wideb,
+                            (SI) (-0.5 * b->right_slope () * fn->yx), 0);
+        sep= above? -fn->yx: fn->sep;
+        if (above) {
+          if (s == "<overbrace>" || s == "<squnderbrace*>") sep= 2 * fn->sep;
+          if (s == "<poverbrace>") sep= 3 * fn->sep;
+        }
+        return wide;
+      }
+    }
+  }
+  if (very_wide) {
     SI w= fn->wline;
+    if (stix) w= (SI) (1.189 * w);
     pencil wpen= pen->set_width (w);
     if ((s == "^") || (s == "<hat>"))
       wideb= wide_hat_box   (decorate_middle (ip), b->x1, b->x2, wpen);
@@ -328,9 +442,9 @@ compute_wide_accent (path ip, box b, string s,
       wideb= wide_vect_box  (decorate_middle (ip), b->x1, b->x2, wpen);
     else if (s == "<check>")
       wideb= wide_check_box (decorate_middle (ip), b->x1, b->x2, wpen);
-    else if (s == "<breve>")
+    else if (s == "<breve>" || s == "<punderbrace>" || s == "<punderbrace*>")
       wideb= wide_breve_box (decorate_middle (ip), b->x1, b->x2, wpen);
-    else if (s == "<invbreve>")
+    else if (s == "<invbreve>" || s == "<poverbrace>" || s == "<poverbrace*>")
       wideb= wide_invbreve_box(decorate_middle (ip), b->x1, b->x2, wpen);
     else if (s == "<squnderbrace>" || s == "<squnderbrace*>")
       wideb= wide_squbr_box (decorate_middle (ip), b->x1, b->x2, wpen);
@@ -340,14 +454,76 @@ compute_wide_accent (path ip, box b, string s,
                           "<rubber-" * s (1, N(s)-1) * ">",
                           fn, pen, b->x2- b->x1);
     sep= fn->sep;
+    if (stix || !unicode) sep= (SI) (1.5 * sep);
   }
-  else {
-    wideb= text_box (decorate_middle (ip), 0, s, fn, pen);
-    if (fn->type == FONT_TYPE_UNICODE && b->right_slope () != 0)
+  else if (wide && tex_gyre) {
+    string ws= "<wide-" * s (1, N(s)-1) * ">";
+    SI width= b->x2- b->x1 - fn->wfn/4;
+    wideb= wide_box (decorate_middle (ip), ws, fn, pen, width);
+    if (b->right_slope () != 0) {
+      bool times= stix || (tex_gyre && occurs ("ermes", fn->res_name));
+      double factor= ((times || !above)? 0.2: 0.5);
+      wideb= shift_box (decorate_middle (ip), wideb,
+                        (SI) (-factor * b->right_slope () * fn->yx), 0);
+    }
+    sep= above? -fn->yx: fn->sep;
+  }
+  else if (wide && !unicode) {
+    string ss= s (1, N(s)-1);
+    if (ss == "^") ss= "hat";
+    if (ss == "~") ss= "tilde";
+    string ws= "<wide-" * ss * ">";
+    SI width= b->x2- b->x1 - fn->wfn/4;
+    wideb= wide_box (decorate_middle (ip), ws, fn, pen, width);
+    if (b->right_slope () != 0) {
+      double factor= (above? 0.5: 0.2);
+      wideb= shift_box (decorate_middle (ip), wideb,
+                        (SI) (-factor * b->right_slope () * fn->yx), 0);
+    }
+    sep= above? -fn->yx: fn->sep;
+  }
+  else if (wide) {
+    SI pad= fn->wfn - accw;
+    pad= (SI) ((0.75 * accw * pad) / (b->w() - pad));
+    double sx= ((double) (b->w() - pad)) / ((double) accw);
+    sx= floor (4.0*sx) / 4.0;
+    double sy= sqrt (sqrt (sx));
+    font sfn= fn->magnify (sx, sy);
+    wideb= text_box (decorate_middle (ip), 0, s, sfn, pen);
+    wideb= resize_box (decorate_middle (ip), wideb,
+                       max (wideb->x1, wideb->x3), wideb->y1,
+                       min (wideb->x2, wideb->x4), wideb->y2);
+    if (unicode && b->right_slope () != 0)
       wideb= shift_box (decorate_middle (ip), wideb,
                         (SI) (-0.5 * b->right_slope () * fn->yx), 0);
     sep= above? -fn->yx: fn->sep;
+    if (above) sep -= 3 * (sy - 1.0) * fn->sep;
   }
+  else {
+    wideb= text_box (decorate_middle (ip), 0, s, fn, pen);
+    if (unicode && b->right_slope () != 0) {
+      bool times= stix || (tex_gyre && occurs ("ermes", fn->res_name));
+      double factor= ((times || !above)? 0.2: 0.5);
+      wideb= shift_box (decorate_middle (ip), wideb,
+                        (SI) (-factor * b->right_slope () * fn->yx), 0);
+    }
+    sep= above? -fn->yx: fn->sep;
+  }
+  if (above && unicode) {
+    SI min_d= fn->yx / 8;
+    SI max_d= fn->yx / 3;
+    if (wideb->y1 + sep <  min_d) sep= min_d - wideb->y1;
+    if (wideb->y1 + sep >= max_d) sep= max_d - wideb->y1;
+  }
+  if (!unicode && !wide && !above)
+    wideb= vresize_box (wideb->ip, wideb, wideb->y1 + fn->yx, wideb->y2);
+  else if (unicode && s == "<vect>") {
+    if (wide);
+    else if (above) sep -= fn->yx + (fn->sep >> 1);
+    else wideb= vresize_box (wideb->ip, wideb, wideb->y1 + fn->yx, wideb->y2);
+  }
+  else if (stix || tex_gyre) sep += fn->sep >> 1;
+  return wide;
 }
 
 /******************************************************************************
@@ -360,12 +536,14 @@ struct wide_box_rep: public composite_box_rep {
   font   fn;
   pencil pen;
   bool   request_wide;
+  bool   wide;
   bool   above;
   SI     sep;
   SI     dw, dh, dd;
   wide_box_rep (path ip, box b, string s, font fn, pencil p, bool wf, bool af);
   operator tree () { return tree (TUPLE, "wide", bs[0]); }
   box adjust_kerning (int mode, double factor);
+  box expand_glyphs (int mode, double factor);
   int find_child (SI x, SI y, SI delta, bool force);
   double left_slope ();
   double right_slope ();
@@ -373,11 +551,13 @@ struct wide_box_rep: public composite_box_rep {
   SI left_correction () {
     return ref->left_correction (); }
   SI right_correction () {
+    /*
     if (above) {
       SI rc= ref->right_correction () + dw;
       if (sx4 (1) >= (sx2 (1) - (dd>>1))) // corrects buggy extents wide chars
 	rc= max (rc, sx2(1)- x2+ dd);
       return rc; }
+    */
     return ref->right_correction (); }
   SI lsub_correction () {
     return ref->lsub_correction (); }
@@ -386,12 +566,14 @@ struct wide_box_rep: public composite_box_rep {
   SI rsub_correction () {
     return ref->rsub_correction (); }
   SI rsup_correction () {
+    /*
     if (above) {
       SI rc= ref->rsup_correction () + dw;
       if (sx4 (1) >= (sx2 (1) - (dd>>1))) // corrects buggy extents wide chars
 	rc= max (rc, sx2(1)- x2+ dd);
       return rc; }
-    return ref->rsub_correction (); }
+    */
+    return ref->rsup_correction (); }
   SI sub_lo_base (int level) {
     return ref->sub_lo_base (level); }
   SI sub_hi_lim  (int level) {
@@ -406,6 +588,9 @@ struct wide_box_rep: public composite_box_rep {
     if (above)
       return min (ref->sup_hi_lim (level) + dh, box_rep::sup_hi_lim (level));
     return ref->sup_hi_lim (level); }
+  SI wide_correction (int mode) {
+    return ref->wide_correction (mode); }
+  void get_bracket_extents (SI& lo, SI& hi);
 };
 
 wide_box_rep::wide_box_rep (
@@ -415,19 +600,25 @@ wide_box_rep::wide_box_rep (
     request_wide (request_wide2), above (above2)
 {
   box hi;
-  compute_wide_accent (ip, ref, s, fn, pen, request_wide, above, hi, sep);
+  wide= compute_wide_accent (ip, ref, s, fn, pen, request_wide, above, hi, sep);
   SI X, Y, dx;
   SI hw= max (ref->w(), hi->w()) >> 1;
   SI m = (ref->x1 + ref->x2) >> 1;
   insert (ref, 0, 0);
   if (above) {
     Y= ref->y2;
-    X= ((SI) (ref->right_slope () * Y)) + m;
+    X= m;
+    if (ref->right_slope () != 0)
+      X += ref->rsup_correction() + ((SI) (ref->right_slope() * fn->yx * 0.5));
+    X += ref->wide_correction (1);
+    //X= ((SI) (ref->right_slope () * (Y - fn->yx))) + m;
     insert (hi, X- ((hi->x1 + hi->x2)>>1), Y+ sep);
   }
   else {
     Y= ref->y1 - hi->y2;
-    X= ((SI) (ref->right_slope () * (Y - sep))) + m;
+    X= m - ((SI) (ref->right_slope () * sep));
+    X += ref->wide_correction (-1);
+    //X= ((SI) (ref->right_slope () * (Y - sep))) + m;
     insert (hi, X- ((hi->x1 + hi->x2)>>1), Y- sep);
   }
   position ();
@@ -439,13 +630,23 @@ wide_box_rep::wide_box_rep (
   dd= fn->sep;
   x1= m- hw- dx;
   x2= m+ hw- dx;
+  x1= min (x1, ref->x1);
+  x2= max (x2, ref->x2);
   if (!above) y1 += fn->sep - sep;
   finalize ();
 }
 
 box
 wide_box_rep::adjust_kerning (int mode, double factor) {
+  (void) mode;
   box body= ref->adjust_kerning (START_OF_LINE + END_OF_LINE, factor);
+  return wide_box (ip, body, s, fn, pen, request_wide, above);
+}
+
+box
+wide_box_rep::expand_glyphs (int mode, double factor) {
+  (void) mode;
+  box body= ref->expand_glyphs (0, factor);
   return wide_box (ip, body, s, fn, pen, request_wide, above);
 }
 
@@ -465,6 +666,22 @@ wide_box_rep::left_slope () {
 double
 wide_box_rep::right_slope () {
   return ref->right_slope ();
+}
+
+void
+wide_box_rep::get_bracket_extents (SI& lo, SI& hi) {
+  box_rep::get_bracket_extents (lo, hi);
+  SI dd= fn->yx / 2;
+  SI slo, shi;
+  ref->get_bracket_extents (slo, shi);
+  if (above) {
+    lo= slo;
+    hi= max (shi, hi - dd);
+  }
+  else {
+    lo= min (slo, lo + dd);
+    hi= shi;
+  }
 }
 
 /******************************************************************************

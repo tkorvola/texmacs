@@ -12,6 +12,9 @@
 #ifndef QT_SIMPLE_WIDGET_HPP
 #define QT_SIMPLE_WIDGET_HPP
 
+#include "hashset.hpp"
+#include "basic_renderer.hpp"
+
 #include "qt_widget.hpp"
 #include "QTMScrollView.hpp"
 #include "QTMWidget.hpp"
@@ -29,6 +32,11 @@
   */
 class qt_simple_widget_rep: public qt_widget_rep {
 
+    // We keep a pointer to ourselves to avoid accidental deletion by our own
+    // QTMWidget, who keeps a smart pointer to us.
+    // (not sure whether this works/is necessary, though)
+  //qt_widget self;
+  
   typedef struct t_slot_entry {
     int seq;
     slot_id id;
@@ -43,9 +51,11 @@ class qt_simple_widget_rep: public qt_widget_rep {
   
   int sequencer;
   
+  
 public:
   qt_simple_widget_rep ();
-
+  ~qt_simple_widget_rep ();
+  
   virtual bool is_editor_widget ();
   virtual void handle_get_size_hint (SI& w, SI& h);
   virtual void handle_notify_resize (SI w, SI h);
@@ -53,7 +63,7 @@ public:
   virtual void handle_keyboard_focus (bool has_focus, time_t t);
   virtual void handle_mouse (string kind, SI x, SI y, int mods, time_t t);
   virtual void handle_set_zoom_factor (double zoom);
-  virtual void handle_clear (SI x1, SI y1, SI x2, SI y2);
+  virtual void handle_clear (renderer win, SI x1, SI y1, SI x2, SI y2);
   virtual void handle_repaint (renderer win, SI x1, SI y1, SI x2, SI y2);
   
     ////////////////////// Handling of TeXmacs' messages
@@ -69,12 +79,39 @@ public:
   virtual QAction* as_qaction();
   virtual QWidget* as_qwidget();
   
+    ////////////////////// Qt widget counterparts
+
   QTMWidget*         canvas () { return qobject_cast<QTMWidget*> (qwid); }
   QTMScrollView* scrollarea () { return qobject_cast<QTMScrollView*> (qwid); }
+
+    ////////////////////// backing store management
+
+  static void repaint_all (); // called by qt_gui_rep::update()
+
+protected:
+  
+  static hashset<pointer> all_widgets;
+  rectangles   invalid_regions;
+  QPixmap      backingPixmap;  
+  QPoint       backing_pos;
+
+
+  void invalidate_rect (int x1, int y1, int x2, int y2);
+  void invalidate_all ();
+  bool is_invalid ();
+  void repaint_invalid_regions ();
+  basic_renderer get_renderer();
+  
+  
+  friend class QTMWidget;
 };
 
-inline qt_simple_widget_rep* concrete_simple_widget (widget w) { 
+inline qt_simple_widget_rep* concrete_simple_widget (qt_widget w) {
   return static_cast<qt_simple_widget_rep*>(w.rep); 
+}
+
+inline qt_simple_widget_rep* concrete_simple_widget (widget w) {
+  return static_cast<qt_simple_widget_rep*>(w.rep);
 }
 
 // Export for TeXmacs' use

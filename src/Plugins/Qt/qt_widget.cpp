@@ -33,6 +33,13 @@
  * qt_widget_rep: the base widget for the Qt port.
  ******************************************************************************/
 
+template<> void
+tm_delete<qt_widget_rep> (qt_widget_rep* ptr) {
+  void *mem= ptr->derived_this ();
+  ptr -> ~qt_widget_rep ();
+  fast_delete (mem);
+}
+
 static long widget_counter = 0;
 
 qt_widget_rep::qt_widget_rep(types _type, QWidget* _qwid)
@@ -45,9 +52,11 @@ qt_widget_rep::qt_widget_rep(types _type, QWidget* _qwid)
 qt_widget_rep::~qt_widget_rep() { 
   if (DEBUG_QT_WIDGETS)
     debug_widgets << "~qt_widget_rep: deleted a " << type_as_string() << LF;
-  
+
   // DON'T DO THIS! (several qt_widget_rep may have the same underlying QWidget)
-  //delete qwid; 
+  // UPD: really? when? And it wouldn't matter since we are using a guarded
+  // pointer
+//  delete qwid;
 }
 
 void
@@ -67,8 +76,30 @@ qt_widget_rep::send (slot s, blackbox val) {
     {
       check_type<bool> (val, s);
       bool focus = open_box<bool> (val);
-      if (focus && qwid && !qwid->hasFocus())
+      if (focus && qwid && !qwid->hasFocus()) {
+        qwid->activateWindow ();
         qwid->setFocus (Qt::OtherFocusReason);
+      }
+    }
+      break;
+    case SLOT_KEYBOARD_FOCUS_ON:
+    {
+      string field = open_box<string>(val);
+      if (qwid) {
+        QWidget* target = qwid->findChild<QWidget*> (to_qstring (field));
+        if (target == NULL)
+          target = qwid->findChild<QWidget*> ("default focus target");
+        if (target) target->setFocus(Qt::OtherFocusReason);
+      }
+      /* FIXME: This would be better than using QObject::findChild but it won't
+       work because the array of children is only sloppily used at best
+       (meaning some objects are not assigned as children of others...)
+       If this is ever made to work, we'll want to handle SLOT_KEYBOARD_FOCUS_ON
+       inside qt_input_text_widget_rep and possibly others
+
+      for (int i = 0; i < N(children); ++i)
+        if (!is_nil(children[i])) children[i]->send (s, val);
+       */
     }
       break;
     case SLOT_NAME:
@@ -83,13 +114,13 @@ qt_widget_rep::send (slot s, blackbox val) {
       if (DEBUG_QT_WIDGETS)
         debug_widgets << "Resending to " << N(children) << " children" << LF;
       for (int i = 0; i < N(children); ++i)
-        if (!is_nil(children[i])) concrete (children[i])->send (s, val);
+        if (!is_nil(children[i])) children[i]->send (s, val);
     }
       break;
     default:
       if (DEBUG_QT_WIDGETS)
         debug_widgets << "qt_widget_rep::send(), unhandled " << slot_name (s)
-        << " for widget of type: " << type_as_string() << "." << LF;
+                      << " for widget of type: " << type_as_string() << ".\n";
   }
 }
 
@@ -119,7 +150,7 @@ qt_widget_rep::as_qwidget () {
 QAction*
 qt_widget_rep::as_qaction() {
   QAction* a = new QTMAction (NULL); 
-  a->setEnabled(false);
+  a->setEnabled (false);
   return a;
 }
 
@@ -133,15 +164,8 @@ qt_widget_rep::as_qlayoutitem () {
 }
 
 
-/*! Returns the QMenu associated if any.
- 
- This method must not give ownership of the menu to the caller, thus
- allowing menu caching at the TeXmacs level. See the implementations in
- qt_ui_element_rep and qt_menu_rep.
- Called only by code which attaches root menus in the GUI elements.
- */
-QMenu*
-qt_widget_rep::get_qmenu () {
+QList<QAction*>*
+qt_widget_rep::get_qactionlist() {
   return NULL;
 }
 
@@ -164,7 +188,7 @@ qt_widget_rep::get_qmenu () {
  \return The new qt_window_widget.
 */
 widget
-qt_widget_rep::plain_window_widget (string name, command quit) {
+qt_widget_rep::plain_window_widget (string name, command quit, int border) {
   if (DEBUG_QT_WIDGETS)
     debug_widgets << "qt_widget_rep::plain_window_widget() around a "
                   << type_as_string() << LF;
@@ -191,7 +215,7 @@ qt_widget_rep::plain_window_widget (string name, command quit) {
   
   int l,t,r,b;
   win->layout()->getContentsMargins (&l, &t, &r, &b);
-  win->layout()->setContentsMargins (l+3, t+3, r+3, b+3);
+  win->layout()->setContentsMargins (l+border, t+border, r+border, b+border);
   win->setWindowTitle (to_qstring (name));  // HACK: remove me (see bug#40837)
   
   qt_window_widget_rep* wid = tm_new<qt_window_widget_rep> (win, name, quit);
@@ -208,7 +232,7 @@ qt_widget_rep::plain_window_widget (string name, command quit) {
  */
 widget
 qt_widget_rep::make_popup_widget () {
-  return tm_new<qt_popup_widget_rep> (this, command());
+  return tm_new<qt_popup_widget_rep> ((widget_rep*)this, command());
 }
 
 /*! Interface for the creation of popups.
@@ -219,6 +243,13 @@ qt_widget_rep::popup_window_widget (string s) {
   widget wid= make_popup_widget();
   ASSERT(concrete(wid) != this, "Loop in call to popup_window_widget()");
   return concrete(wid)->popup_window_widget(s);
+}
+
+widget
+qt_widget_rep::tooltip_window_widget (string s) {
+  widget wid= make_popup_widget();
+  ASSERT(concrete(wid) != this, "Loop in call to tooltip_window_widget()");
+  return concrete(wid)->tooltip_window_widget(s);
 }
 
 tm_ostream& operator << (tm_ostream& out, qt_widget w) {
@@ -262,6 +293,11 @@ plain_window_widget (widget w, string name, command q) {
 widget
 popup_window_widget (widget w, string s) {
   return concrete(w)->popup_window_widget (s);
+}
+
+widget
+tooltip_window_widget (widget w, string s) {
+  return concrete(w)->tooltip_window_widget (s);
 }
 
 /*! A factory for a popup widget container whose contents are to be unmapped as 
@@ -320,6 +356,12 @@ widget horizontal_list (array<widget> a) {
 widget vertical_list (array<widget> a) { 
   qt_widget wid = qt_ui_element_rep::create (qt_widget_rep::vertical_list, a);
   wid->add_children (a);
+  return abstract (wid);
+}
+widget division_widget (string name, widget w) {
+  qt_widget wid = qt_ui_element_rep::create (qt_widget_rep::division_widget,
+                                             name, w);
+  wid->add_child (w);
   return abstract (wid);
 }
 widget aligned_widget (array<widget> lhs, array<widget> rhs, SI hsep, SI vsep,
@@ -488,8 +530,8 @@ widget input_text_widget (command call_back, string type, array<string> def,
 widget color_picker_widget (command call_back, bool bg, array<tree> proposals) {
   return tm_new<qt_color_picker_widget_rep> (call_back, bg, proposals);
 }
-widget file_chooser_widget (command cmd, string type, bool save) {
-  return tm_new<qt_chooser_widget_rep> (cmd, type, save);
+widget file_chooser_widget (command cmd, string type, string prompt) {
+  return tm_new<qt_chooser_widget_rep> (cmd, type, prompt);
 }
 widget printer_widget (command cmd, url ps_pdf_file) {
   return tm_new<qt_printer_widget_rep> (cmd, ps_pdf_file);
@@ -502,11 +544,16 @@ widget ink_widget (command cb) {
   NOT_IMPLEMENTED("Ink widget");
   (void) cb; return widget();
 }
+widget tree_view_widget (command cmd, tree data, tree actions) {
+  qt_widget wid = qt_ui_element_rep::create (qt_widget_rep::tree_view_widget,
+                                             cmd, data, actions);
+  return abstract (wid);
 
+}
   //// Widgets which are not strictly required by TeXmacs have void implementations
 
 widget empty_widget () { NOT_IMPLEMENTED("empty_widget"); return widget(); }
-widget extend (widget w, array<widget> a) { (void) a; return w; }
+widget extend_widget (widget w, array<widget> a) { (void) a; return w; }
 widget wait_widget (SI width, SI height, string message) {
   (void) width; (void) height; (void) message; return widget();
 }

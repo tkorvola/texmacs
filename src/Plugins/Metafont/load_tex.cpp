@@ -10,11 +10,12 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "config.h"
 #include "load_tex.hpp"
 #include "path.hpp"
 #include "boot.hpp"
 #include "Freetype/tt_file.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "data_cache.hpp"
 
 #ifdef OS_WIN32
@@ -30,8 +31,8 @@
  */
 static int
 mag (double dpi, double size, double dsize) {
-  if ((size>=100) && (dsize<100)) dsize *= 100;
-  if ((dsize>=100) && (size<100))  size *= 100;
+  if ((size>=316) && (dsize<100)) dsize *= 100;
+  if ((dsize>=316) && (size<100))  size *= 100;
   return (int) (((size * dpi) / dsize) + 0.5);
 }
 
@@ -205,7 +206,7 @@ try_pk (string family, int size, int dpi, int dsize,
   if (tt_name != "") {
     if (font_glyphs::instances -> contains (tt_name))
       pk= font_glyphs (tt_name);
-    else pk= tt_font_glyphs (tt_name, tt_size, tt_dpi);
+    else pk= tt_font_glyphs (tt_name, tt_size, tt_dpi, tt_dpi);
     return true;
   }
 #endif // USE_FREETYPE
@@ -276,6 +277,7 @@ load_tex_pk (string family, int size, int dpi, int dsize,
 
 static void
 rubber_status (glyph& gl, int st) {
+  if (is_nil (gl)) return;
   gl -> status |= st;
   gl -> yoff    = 0;
 }
@@ -284,7 +286,7 @@ static void
 rubber_fix (tex_font_metric tfm, font_glyphs& pk) {
   // This routine is used so as to correct the anti-aliasing of
   // rubber TeX characters (in the vertical direction).
-  register int c;
+  int c;
   for (c=tfm->bc; c<=tfm->ec; c++) {
     if (tfm->tag (c)==3) {
       if (tfm->bot(c)!=0) rubber_status (pk->get (tfm->bot (c)), 1);

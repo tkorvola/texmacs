@@ -89,7 +89,7 @@ get_shape (array<string> v) {
 * Upgrade old family names
 ******************************************************************************/
 
-static string
+string
 upgrade_family_name (string f) {
   static hashmap<string,string> t ("");
   if (N(t) == 0) {
@@ -134,26 +134,32 @@ upgrade_family_name (string f) {
     t ("unbatang")= "UnBatang";
     t ("wqy-microhei")= "WenQuanYi Micro Hei";
     t ("wqy-zenhei")= "WenQuanYi Zen Hei";
-    t ("stix")= "Stix";
     t ("dejavu")= "DejaVu";
+    t ("stix")= "Stix";
+    t ("bonum")= "TeX Gyre Bonum";
+    t ("chancery")= "TeX Gyre Chorus";
     t ("pagella")= "TeX Gyre Pagella";
+    t ("schola")= "TeX Gyre Schola";
     t ("termes")= "TeX Gyre Termes";
 
     t ("adobe")= "Stix";
     t ("Duerer")= "duerer";
     t ("math-asana")= "Asana Math";
     t ("math-apple")= "Apple Symbols";
+    t ("math-bonum")= "TeX Gyre Bonum";
     t ("math-dejavu")= "DejaVu";
     t ("math-lucida")= "Lucida Grande";
     t ("math-pagella")= "TeX Gyre Pagella";
+    t ("math-schola")= "TeX Gyre Schola";
     t ("math-stix")= "Stix";
     t ("math-termes")= "TeX Gyre Termes";
 
     t ("modern")= "roman";
     t ("cyrillic")= "roman";
-    t ("sys-chinese")= "roman";
-    t ("sys-japanese")= "roman";
-    t ("sys-korean")= "roman";
+    t ("rm-cyrillic")= "roman";
+    t ("sys-chinese")= default_chinese_font_name ();
+    t ("sys-japanese")= default_japanese_font_name ();
+    t ("sys-korean")= default_korean_font_name ();
   }
   if (t->contains (f)) return t[f];
   else return f;
@@ -251,15 +257,25 @@ bool
 find_closest (string& family, string& variant, string& series, string& shape,
 	      int attempt) {
   static hashmap<tree,tree> closest_cache (UNINIT);
-  tree key= tuple (family, variant, series, shape, as_string (attempt));
+  tree val= tuple (copy (family), variant, series, shape);
+  tree key= tuple (copy (family), variant, series, shape, as_string (attempt));
   if (closest_cache->contains (key)) {
     tree t = closest_cache[key];
     family = t[0]->label;
     variant= t[1]->label;
     series = t[2]->label;
     shape  = t[3]->label;
-    return t != key;
+    return t != val;
   }
+  /*
+  else if (attempt == FONT_ATTEMPTS && family != "modern") {
+    family= "modern";
+    find_closest (family, variant, series, shape, 0);
+    tree t= tuple (family, variant, series, shape);
+    closest_cache (key)= t;
+    return t != val;
+  }
+  */
   else {
     //cout << "< " << family << ", " << variant
     //     << ", " << series << ", " << shape << "\n";
@@ -267,15 +283,32 @@ find_closest (string& family, string& variant, string& series, string& shape,
     lfn= apply_substitutions (lfn);
     array<string> pfn= search_font (lfn, attempt);
     array<string> nfn= logical_font (pfn[0], pfn[1]);
+    array<string> gfn= guessed_features (pfn[0], pfn[1]);
+    //cout << lfn << " -> " << pfn << ", " << nfn << ", " << gfn << "\n";
+    gfn << nfn;
     family= get_family (nfn);
     variant= get_variant (nfn);
     series= get_series (nfn);
     shape= get_shape (nfn);
+    if ( contains (string ("outline"), lfn) &&
+	!contains (string ("outline"), gfn))
+      variant= variant * "-poorbbb";
+    if ( contains (string ("bold"), lfn) &&
+	!contains (string ("bold"), gfn))
+      series= series * "-poorbf";
+    if ( contains (string ("smallcaps"), lfn) &&
+	!contains (string ("smallcaps"), gfn))
+      shape= shape * "-poorsc";
+    if ((contains (string ("italic"), lfn) ||
+         contains (string ("oblique"), lfn)) &&
+	!contains (string ("italic"), gfn) &&
+        !contains (string ("oblique"), gfn))
+      shape= shape * "-poorit";
     //cout << "> " << family << ", " << variant
     //     << ", " << series << ", " << shape << "\n";
     tree t= tuple (family, variant, series, shape);
     closest_cache (key)= t;
-    return t != key;
+    return t != val;
   }
 }
 
@@ -289,6 +322,7 @@ closest_font (string family, string variant, string series, string shape,
   if (font::instances->contains (s)) return font (s);
   find_closest (family, variant, series, shape, attempt);
   font fn= find_font (family, variant, series, shape, sz, dpi);
+  //cout << "Found " << fn->res_name << "\n";
   font::instances (s)= (pointer) fn.rep;
   return fn;
 }

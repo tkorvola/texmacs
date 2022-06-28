@@ -12,8 +12,10 @@
 #ifndef QT_WIDGET_HPP
 #define QT_WIDGET_HPP
 
+#include "fast_alloc.hpp"
 #include "widget.hpp"
 #include "message.hpp"
+#include <QPointer>
 
 class QWidget;
 class QLayoutItem;
@@ -60,13 +62,20 @@ class qt_widget;
  * as_qwidget() returns a regular QWidget, for example to be embedded in a
    standalone window.
  
- In all four cases a new instance of the QObject is created and ownership is
- transferred to the caller. One reason why the underlying QWidget is NOT owned
- by the qt_widget is that several qt_widgets may have the same underlying 
- QWidget. The only exceptional qt_widgets are those whose compiled widgets are
- windows to whom we leave the responsibility of deletion. They are the outmost
- widget, typically a QTMPlainWindow or a QTMWindow, who should be the parent of
- all the related QWidgets.
+ get_qmenu() returns the QMenu owned by the QAction returned by as_qaction().
+ This method also promotes the object upon which it was invoked to owner of the
+ QMenu. Again: calling wid->get_qmenu() creates the QMenu and leaves ownership
+ of it to wid.
+ 
+ In the first three cases a new instance of the QObject is created if neede
+ and ownership is transferred to the caller. One reason why the underlying
+ QWidget is NOT owned by the qt_widget is that several qt_widgets may have the
+ same underlying QWidget (UPD: which?). Another are the problems due to delayed
+ deletion of TeXmacs objects. The only exception to this rule are those
+ qt_widgets whose compiled widgets are windows to whom we leave the
+ responsibility of deletion. They are the outmost widget, typically a 
+ QTMPlainWindow or a QTMWindow, who should be the parent of all the related
+ QWidgets.
  
  Most of the UI items are implemented by qt_ui_element_rep, with some
  exceptions. Creation from the TeXmacs side is done using the global functions
@@ -75,10 +84,12 @@ class qt_widget;
 class qt_widget;
 
 class qt_widget_rep : public widget_rep {
+protected:
   array<widget> children;
 public:
   long                id;
-  QWidget*          qwid;
+  QPointer<QWidget> qwid;
+
   /*! A list of all supported widget types.
    FIXME: This enum breaks the basic inheritance rules, since we have to 
    update the base class each time we implement a new subclass. It's also some
@@ -97,7 +108,7 @@ public:
     aligned_widget,  tabs_widget,        icon_tabs_widget,   wrapped_widget,
     refresh_widget,  refreshable_widget, glue_widget,        resize_widget,
     texmacs_widget,  simple_widget,      embedded_tm_widget, popup_widget,
-    field_widget,    filtered_choice_widget
+    field_widget, filtered_choice_widget,tree_view_widget,   division_widget
   } ;
   
   types type;
@@ -106,9 +117,10 @@ public:
   virtual ~qt_widget_rep ();
   virtual inline string get_nickname () { return "popup"; }
   
-  virtual widget plain_window_widget (string name, command quit);
+  virtual widget plain_window_widget (string name, command quit, int b= 3);
   virtual widget make_popup_widget ();
   virtual widget popup_window_widget (string s);
+  virtual widget tooltip_window_widget (string s);
 
   void add_child (widget a);
   void add_children (array<widget> a);
@@ -117,9 +129,9 @@ public:
   
   virtual QAction*         as_qaction ();
   virtual QWidget*         as_qwidget ();
-  virtual QLayoutItem* as_qlayoutitem ();
-  virtual QMenu*            get_qmenu ();
-  
+  virtual QLayoutItem*     as_qlayoutitem ();
+  virtual QList<QAction*>* get_qactionlist();
+
 
   ////////////////////// Debugging
   
@@ -138,7 +150,8 @@ public:
       "wrapped_widget",     "refresh_widget",     "refreshable_widget",
       "glue_widget",        "resize_widget",      "texmacs_widget",
       "simple_widget",      "embedded_tm_widget", "popup_widget",
-      "field_widget",       "filtered_choice_widget"
+      "field_widget",   "filtered_choice_widget", "tree_view_widget",
+      "division_widget"
     };
     return string (qt_widget_type_strings[type]) * "\t id: " * as_string (id);
   }
@@ -181,6 +194,7 @@ public:
   }
 };
 
+template <> void tm_delete<qt_widget_rep>(qt_widget_rep *);
 
 /*! Reference counting mechanism.
 

@@ -1,9 +1,304 @@
-<TeXmacs|1.0.7.21>
+<TeXmacs|2.1>
 
-<style|<tuple|tmdoc|english>>
+<style|<tuple|tmdoc|english|old-spacing|old-dots|old-lengths>>
 
 <\body>
   <tmdoc-title|<TeXmacs> changelog>
+
+  <section|Changes from version 2.1 to 2.1.1>
+
+  <\itemize>
+    <item>Creation of various interface themes for <TeXmacs>, such as dark
+    and bright (2.1.1).
+
+    <item>Improved high resolution support under Linux and Windows (2.1.1).
+
+    <item>Progress on (not yet default) Qt5 version of <TeXmacs> (2.1.1).
+
+    <item>Updated font database for recent pre-installed Linux/Mac/Window
+    fonts (2.1.1).
+  </itemize>
+
+  <section|Changes from version 1.99.1 to 2.1>
+
+  <\itemize>
+    <item>Minor bug fixes (2.1).
+
+    <item>Various minor bug fixes (1.99.21).
+
+    <item>Updated plug-in for <name|Giac> (1.99.21).
+
+    <item>Better support for the most common <LaTeX> style files (1.99.20).
+
+    <item>Many corrections for the <LaTeX> export when using common <LaTeX>
+    styles (1.99.20).
+
+    <item>Various bug fixes (1.99.20).
+
+    <item>Added Slovak language support with the help of Peter Rap£an
+    (1.99.20).
+
+    <item>Many bug fixes (1.99.19).
+
+    <item>Improved Octave plugin with tab completion and multi-line input
+    (1.99.19).
+
+    <item>Enhanced structured search & replace: added preferences and
+    wildcards (1.99.19).
+
+    <item>Minor bug fixes (1.99.18).
+
+    <item>Minor progress on the remote editing tools (1.99.18).
+
+    <item>Continued bug fixes (1.99.17).
+
+    <item>Improved remote editing tools (1.99.17).
+
+    <item>New style package \P<tmpackage|comment>\Q for various kinds of
+    comments (1.99.17).
+
+    <item>Lightweight facility for managing user-defined keyboard shortcuts
+    (1.99.17).
+
+    <item>Improved customizability of item lists and enumerations (1.99.17).
+
+    <item>Further improvements for preview and help balloons (1.99.16).
+
+    <item>Possibility to find labels from their numeric value (1.99.16).
+
+    <item>Incorporation of a <verbatim|smart-ref> package for smart
+    references (1.99.16).
+
+    <item>Fix spell checking under Windows (1.99.16).
+
+    <item>Add <key|C-&> keyboard shortcut to toggle between equations and
+    equation arrays (1.99.16).
+
+    <item>Rudimentary support for Wacom-style pen tablets, Qt5 only
+    (1.99.16).
+
+    <item>Continued bug fixes (1.99.16).
+
+    <item>Improved help balloons and preview facility for references and
+    citations (1.99.15).
+
+    <item>Improved navigation and search tools for labels, references, and
+    citations (1.99.15).
+
+    <item>Indicate the current cursor position by shaking the mouse
+    (1.99.15).
+
+    <item>Various bug fixes (1.99.15).
+
+    <item>Release of <hlink|\PThe Jolly Writer\Q|https://www.scypress.com/book_info.html>\VYour
+    Guide to GNU <TeXmacs> (1.99.14).
+
+    <item>Many bug fixes (1.99.14).
+
+    <item>Improved Html export with better CSS stylability (1.99.14).
+
+    <item>Improved support for Qt5 (1.99.14).
+
+    <item>Improved Octave plugin (1.99.14).
+
+    <item>Continued bug fixes (1.99.13).
+
+    <item>Switch to Python 3 for plug-ins programmed in Python (1.99.13).
+
+    <item>A Parser Framework for programming languages (1.99.13).
+
+    <item>Improved Graphviz plugin with documentation in Chinese and syntax
+    highlight (1.99.13).
+
+    <item>Improved Maxima plugin with documentation in Chinese and bug fixes
+    (1.99.13).
+
+    <item>Improved Octave plugin on Windows for Octave 5.x (1.99.13).
+
+    <item>Many bug fixes (1.99.12).
+
+    <item>Make it easier to cite work on <TeXmacs> (1.99.12).
+
+    <item>Improved <name|Html> import/export filters and support for
+    <name|MathJax> (1.99.12).
+
+    <item>Faster native (<name|Qt>-based) image export of formulas to
+    <name|Html> (1.99.12).
+
+    <item>Improved large bracket sizes and script positioning (1.99.12).
+
+    <item>Various artwork related improvements (1.99.12).
+
+    <item>Interface for SymPy (1.99.12).
+
+    <item>Re-implement Asymptote, DraTex, Gnuplot, Graphviz, Xypic using
+    Python for full platform support (1.99.12).
+
+    <item>Documentation on how to write plugins using Python (1.99.12).
+
+    <item>Updates of the dictionaries for French and Dutch (1.99.12).
+
+    <item><scm|(run-all-tests)> aggregates and runs all the tests in <scheme>
+    (1.99.12).
+
+    <item>Support for <name|Java> language (1.99.12).
+
+    <item>Several bug fixes (1.99.11).
+
+    <item>Repositories for <name|Debian> and <name|Ubuntu> (1.99.11).
+
+    <item>Many bug fixes (1.99.10).
+
+    <item>Redesigned web site (1.99.10).
+
+    <item>Extended <name|Css> stylability when exporting to <name|Html>
+    (1.99.10).
+
+    <item>New <TeXmacs> videos on web site (1.99.10).
+
+    <item>Drag and drop for images (1.99.10).
+
+    <item>Unification of beamer and poster styles, work in progress
+    (1.99.10).
+
+    <item>Automatic retrieval of artwork from <verbatim|texmacs.org>
+    (1.99.10).
+
+    <item>New background patterns and pictures (1.99.10).
+
+    <item>Experimental pattern effects (1.99.10).
+
+    <item>Experimental <name|Sparkle> support under <name|MacOS> (1.99.10).
+
+    <item>Experimental and partial support for <name|Git> as a versioning
+    tool (1.99.10).
+
+    <item>Experimantal <name|Graph> plug-in for graphs drawn by various
+    external tools (1.99.10).
+
+    <item>User interface for new features in educational styles (1.99.10).
+
+    <item>Many bug fixes (1.99.9).
+
+    <item>Similar spell checking widgets as for search and replace (1.99.9).
+
+    <item>Improved educational styles (1.99.9).
+
+    <item>Multiple choice lists (1.99.9).
+
+    <item>A unified Graph plugin for Graphviz, Asymptote (1.99.9).
+
+    <item>Import improvements from the FriCAS project (1.99.9).
+
+    <item>Fixes and documentation for the Sage plugin (1.99.9).
+
+    <item>Several bug fixes (1.99.8).
+
+    <item>Support of binary packages for various GNU/<name|Linux>
+    distributions, constructed using <name|Suse> <name|OpenBuild> services
+    (1.99.8).
+
+    <item>Several new algorithms for micro typography: roots, mathematical
+    accents, etc. (1.99.7).
+
+    <item>New style for posters (1.99.7).
+
+    <item>Support for new ACM styles (1.99.7).
+
+    <item>Various bug fixes (1.99.7).
+
+    <item>New page breaker with better support for floating objects and
+    footnotes (1.99.6).
+
+    <item>Improved native <name|Pdf> generation based on <name|Hummus>
+    (1.99.6).
+
+    <item>Several new algorithms for micro typography: subscripts,
+    superscripts, etc. (1.99.6).
+
+    <item>Improved support for <TeX> <name|Gyre> fonts (1.99.6).
+
+    <item>Various bug fixes (1.99.6).
+
+    <item>Support for retina screens (1.99.5).
+
+    <item>Implementation of a better, still experimental, page breaking
+    algorithm (1.99.5).
+
+    <item>Various improvements for the laptop presentation mode (1.99.5).
+
+    <item>Simplified editor for graphical slides in laptop presentations
+    (1.99.5).
+
+    <item>Highly improved animations (1.99.5).
+
+    <item>An editing mode for simple animations based on morphing (1.99.5).
+
+    <item>Various graphical effects and font effects (1.99.5).
+
+    <item>Reorganizations in the configuration of <TeXmacs> (1.99.5).
+
+    <item>Improved rendering of pages, including a mode for double sided
+    rendering, and a panorama mode (1.99.5).
+
+    <item>High quality mathematical typesetting for many standard fonts
+    (1.99.5); see also the paper \PMathematical Font Art\Q presented at ICMS
+    2016.
+
+    <item>Rudimentary support for inking (1.99.5).
+
+    <item>Customizable snapping in graphics mode (1.99.5).
+
+    <item>Various enhancements and fixes for graphics mode (1.99.5).
+
+    <item>Various bug fixes (1.99.4).
+
+    <item>Various improvements for the table editor (1.99.4).
+
+    <item>Greek language support, with the help of Alkis Akritas (1.99.4).
+
+    <item>Experimental math editing mode that enforces syntactic correctness
+    (1.99.3).
+
+    <item>A series of improvements in the converter to <LaTeX> (1.99.3).
+
+    <item>Tool for examining errors in the <LaTeX> export (1.99.3).
+
+    <item>High quality support of STIX fonts (1.99.3).
+
+    <item>Various improvements concerning mathematical typesetting (1.99.3).
+
+    <item>Improved punctuation, including support for French punctuation
+    rules (1.99.3).
+
+    <item>Improved experimental client-server support (1.99.3).
+
+    <item>Encrypting/decrypting pieces of documents (1.99.3).
+
+    <item>New experimental bibliographic database management (1.99.3).
+
+    <item>New experimental database facilities (1.99.3).
+
+    <item>Added style package for literate programming (1.99.3).
+
+    <item>Consistent support for multiple bibliographies, indexes,
+    glossaries, <abbr|etc.> (1.99.3).
+
+    <item>Enabled new style fonts as the default (1.99.2).
+
+    <item>Use small amount of intercharacter stretching by default (1.99.2).
+
+    <item>Nicer search and replace system (1.99.2).
+
+    <item>Added support for the Croatian language (1.99.2).
+
+    <item>Added experimental \Pconservative\Q converters for <LaTeX>
+    (1.99.2).
+
+    <item>Various improvements for <LaTeX> converters (1.99.2).
+
+    <item>Various bug fixes (1.99.2).
+  </itemize>
 
   <section|Changes from version 1.0.7 to 1.99.1>
 
@@ -61,8 +356,8 @@
 
     <item>Improved portability of plug-in detection (1.0.7.19).
 
-    <item>Implementation of arbitrary zoom factors and ``fit to paragraph
-    width'' (1.0.7.18).
+    <item>Implementation of arbitrary zoom factors and \Pfit to paragraph
+    width\Q (1.0.7.18).
 
     <item>New widget for user preferences (1.0.7.18).
 
@@ -626,7 +921,7 @@
 
     <item>Better handling of parameters for page size and margins (1.0.3.8).
 
-    <item>Implementation of ``mutators'', tags which may modify themselves
+    <item>Implementation of \Pmutators\Q, tags which may modify themselves
     (1.0.3.8).
 
     <item>Let computer algebra sessions make use of mutators (1.0.3.8).
@@ -1068,7 +1363,7 @@
 
     <item>Visual environment information when editing (1.0.0.5).
 
-    <item>Letter and exam styles; old letter becomes ``generic'' (1.0.0.5).
+    <item>Letter and exam styles; old letter becomes \Pgeneric\Q (1.0.0.5).
 
     <item>Implementation of overline and underline macros (1.0.0.5).
 
@@ -1324,7 +1619,7 @@
 
     <item>Some minor bug corrections (0.3.4.10).
 
-    <item>Started ``lazyfication'' of typesetter (0.3.4.10).
+    <item>Started \Plazyfication\Q of typesetter (0.3.4.10).
 
     <item>Short documentation on tables (0.3.4.9).
 
@@ -1660,7 +1955,7 @@
 
     <item>Implementation of a file chooser (0.2.5-8).
 
-    <item>Menus have been made ``sticky'' (0.2.5-8).
+    <item>Menus have been made \Psticky\Q (0.2.5-8).
 
     <item>Corrected bugs in the russian language support (0.2.5-7).
 
@@ -1730,7 +2025,7 @@
     <item>Automatic generation of bibliographies using <verbatim|bibtex>
     (0.2.4c).
 
-    <item>Auto save recovery and ``no changes need to be saved'' (0.2.4b).
+    <item>Auto save recovery and \Pno changes need to be saved\Q (0.2.4b).
 
     <item>Nicer recursive dynamic commands (0.2.4b).
 
@@ -1806,7 +2101,7 @@
     <item>Implementation of symbol menus.
   </itemize>
 
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998\U2021|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -1815,3 +2110,6 @@
   Texts. A copy of the license is included in the section entitled "GNU Free
   Documentation License".>
 </body>
+
+<initial|<\collection>
+</collection>>

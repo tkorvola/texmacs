@@ -21,6 +21,9 @@
 #include "analyze.hpp"
 #include "scheme.hpp"
 #include "dictionary.hpp"
+#include "converter.hpp"
+#include "language.hpp"
+#include "locale.hpp"
 
 #ifdef OS_WIN32
 #include <X11/Xlib.h>
@@ -336,7 +339,7 @@ image_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
     }
 
     SI px= ren->pixel;
-    scalable im= load_scalable_image (url_system (file_name), ww, hh, px);
+    scalable im= load_scalable_image (url_system (file_name), ww, hh, "", px);
     ren->draw_scalable (im, PIXEL, PIXEL);
   }
 }
@@ -675,7 +678,7 @@ file_chooser_widget_rep::handle_get_string (get_string_event ev) {
       a[0]["file"]["input"] << get_string ("input", name);
       if (name == "#f") { ev->s= "#f"; return; }
       url u= url_system (scm_unquote (dir)) * url_system (scm_unquote (name));
-      ev->s= "(system->url " * scm_quote (as_string (u)) * ")";
+      ev->s= "(system->url " * scm_quote (convert(as_string (u), get_locale_charset () ,"Cork")) * ")";
     }
     if (type == "image") {
       string hsize, vsize, xpos, ypos;

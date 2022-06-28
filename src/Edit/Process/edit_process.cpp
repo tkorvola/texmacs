@@ -15,6 +15,7 @@
 #include "merge_sort.hpp"
 #include "Bibtex/bibtex.hpp"
 #include "Bibtex/bibtex_functions.hpp"
+#include "Sqlite3/sqlite3.hpp"
 #include "file.hpp"
 #include "convert.hpp"
 #include "scheme.hpp"
@@ -27,14 +28,46 @@ edit_process_rep::edit_process_rep () {}
 edit_process_rep::~edit_process_rep () {}
 
 /******************************************************************************
+* Removing labels
+******************************************************************************/
+
+// Labels in TOC, index or glossaries (list-of-anything) leads to redefinition
+// and impede typesetting. This generates errors reported via intrusive popups.
+// So we remove them.
+
+static tree
+remove_labels (tree t) {
+  if (is_atomic (t)) return t;
+  if (is_func (t, LABEL)) return "";
+  int i, n= N(t);
+  tree r (L(t));
+  for (i=0; i<n; i++) {
+    tree u= remove_labels (t[i]);
+    if (!is_concat (t) || u != "") r << u;
+  }
+  if (is_func (r, CONCAT, 0)) return "";
+  if (is_func (r, CONCAT, 1)) return r[0];
+  return r;
+}
+
+/******************************************************************************
 * Automatically generate a bibliography
 ******************************************************************************/
 
+void
+copy_bst_file (url base, string style) {
+  string bst= style * ".bst";
+  url u1= url ("$TEXMACS_HOME_PATH/system/bib", bst);
+  url u2= relative (base, bst);
+  if (!exists (u1) && exists (u2)) copy (u2, u1);
+}
+
 url
-find_bib_file (url base, string fname, string suffix= ".bib") {
+find_bib_file (url base, string fname,
+               string suffix= ".bib", bool rooted= false) {
   if (!ends (fname, suffix)) fname= fname * suffix;
   url bibf (fname);
-  if (exists (bibf))
+  if (exists (bibf) && (!rooted || is_rooted (bibf)))
     return bibf;
   if (exists (relative (base, bibf)))
     return relative (base, bibf);
@@ -43,10 +76,40 @@ find_bib_file (url base, string fname, string suffix= ".bib") {
   return url_none ();
 }
 
+bool
+supports_db () {
+  return get_preference ("database tool") == "on";
+}
+
+bool
+uses_natbib (tree t) {
+  if (is_atomic (t)) return false;
+  if (is_compound (t, "natbib-triple")) return true;
+  for (int i=0; i<N(t); i++)
+    if (uses_natbib (t[i])) return true;
+  return false;
+}
+
+tree
+arrange_bib (tree t) {
+  if (is_atomic (t))
+    return replace (t->label, "--", "\25");
+  else if (is_func (t, DOCUMENT, 0))
+    return tree (DOCUMENT, "");
+  else {
+    int i, n= N(t);
+    tree r (t, n);
+    for (i=0; i<n; i++)
+      r[i]= arrange_bib (t[i]);
+    return r;
+  }
+}
+
 void
 edit_process_rep::generate_bibliography (
   string bib, string style, string fname)
 {
+  if (N(style) == 0) style= "tm-plain";
   system_wait ("Generating bibliography, ", "please wait");
   if (DEBUG_AUTO)
     debug_automatic << "Generating bibliography"
@@ -54,35 +117,101 @@ edit_process_rep::generate_bibliography (
   tree bib_t= buf->data->aux[bib];
   if (buf->prj != NULL) bib_t= buf->prj->data->aux[bib];
   tree t;
+  copy_bst_file (buf->buf->name, style);
   url bib_file= find_bib_file (buf->buf->name, fname);
+  //cout << fname << " -> " << concretize (bib_file) << "\n";
+  url xbib_file= "$TEXMACS_PATH/misc/bib/texmacs.bib";
   if (is_none (bib_file)) {
     url bbl_file= find_bib_file (buf->buf->name, fname, ".bbl");
     if (is_none (bbl_file)) {
-      set_message ("Could not find bibliography file", "compile bibliography");
-      return;
+      if (supports_db ()) {
+        t= as_tree (call (string ("bib-compile"),
+                          bib, style, bib_t, xbib_file));
+        call (string ("bib-attach"), bib, bib_t, xbib_file);
+      }
+      else {
+        for (int i=0; i<N(bib_t); i++)
+          if (!is_atomic (bib_t[i]) || !starts (bib_t[i]->label, "TeXmacs:")) {
+            std_error << "Could not load BibTeX file " << fname << LF;
+            set_message ("Could not find bibliography file",
+                         "compile bibliography");
+            return;
+          }
+        t= as_tree (call (string ("bib-compile"),
+                          bib, style, bib_t, xbib_file));        
+      }
     }
-    t= bibtex_load_bbl (bib, bbl_file);
+    else t= bibtex_load_bbl (bib, bbl_file);
+    t= arrange_bib (t);
   }
-  //cout << fname << " -> " << concretize (bib_file) << "\n";
   else {
+    bool star= false;
+    if (!bibtex_present () || starts (style, "tm-"))
+      if (is_document (bib_t)) {
+        tree new_t (DOCUMENT);
+        for (int i=0; i<N(bib_t); i++)
+          if (bib_t[i] != "*") new_t << bib_t[i];
+          else {
+            string sbib;
+            if (load_string (bib_file, sbib, false))
+              std_error << "Could not load BibTeX file " << fname;
+            tree pt= parse_bib (sbib);
+            if (is_document (pt))
+              for (int j=0; j<N(pt); j++)
+                if (is_compound (pt[j], "bib-entry") && N(pt[j]) >= 2)
+                  new_t << pt[j][1];
+          }
+        bib_t= new_t;
+      }
+    for (int i=0; i<N(bib_t); i++)
+      if (bib_t[i] == "*") star= true;
     if (!bibtex_present () && !starts (style, "tm-")) {
-      if (style == "alpha") style= "tm-alpha";
+      if (style == "abbrv") style= "tm-abbrv";
       else if (style == "acm") style= "tm-acm";
+      else if (style == "alpha") style= "tm-alpha";
+      else if (style == "elsart-num") style= "tm-elsart-num";
       else if (style == "ieeetr") style= "tm-ieeetr";
       else if (style == "siam") style= "tm-siam";
+      else if (style == "unsrt") style= "tm-unsrt";
       else style= "tm-plain";
     }
-    if (starts (style, "tm-")) {
+    if (supports_db () && !is_rooted (bib_file))
+      bib_file= find_bib_file (buf->buf->name, fname, ".bib", true);
+    if (supports_db ()) {
+      //(void) call (string ("bib-import-bibtex"), bib_file);
+      array<object> args;
+      args << object (bib) << object (style)
+           << object (bib_t) << object (bib_file);
+      if (!star) args << object (xbib_file);
+      t= as_tree (call (string ("bib-compile"), args));
+    }
+    else if (starts (style, "tm-")) {
       string sbib;
-      load_string (bib_file, sbib, false);
+      if (load_string (bib_file, sbib, false))
+        std_error << "Could not load BibTeX file " << fname;
+      string xsbib;
+      if (!load_string (xbib_file, xsbib, false))
+        sbib << "\n" << xsbib;
       tree te= bib_entries (parse_bib (sbib), bib_t);
       object ot= tree_to_stree (te);
       eval ("(use-modules (bibtex " * style (3, N(style)) * "))");
-      t= stree_to_tree (call (string ("bibstyle"), style (3, N(style)), ot));
+      t= stree_to_tree (call (string ("bib-process"),
+                              bib, style (3, N(style)), ot));
     }
-    else {
-      string dir= concretize (head (buf->buf->name));
-      t= bibtex_run (bib, style, bib_file, bib_t);
+    else t= bibtex_run (bib, style, bib_file, bib_t);
+    t= arrange_bib (t);
+    if (supports_db ())
+      (void) call (string ("bib-attach"), bib, bib_t, bib_file, xbib_file);
+    if (uses_natbib (t) && !defined_at_init ("cite-author-year-package")) {
+      tree st= get_style ();
+      if (is_atomic (st)) st= tuple (st);
+      bool missing= true;
+      for (int i=0; i<N(st); i++)
+        if (st[i] == "cite-author-year") missing= false;
+      if (missing) {
+        st << "cite-author-year";
+        change_style (st);
+      }
     }
   }
   if (is_atomic (t) && starts (t->label, "Error:"))
@@ -100,7 +229,7 @@ edit_process_rep::generate_table_of_contents (string toc) {
     debug_automatic << "Generating table of contents [" << toc << "]\n";
   tree toc_t= buf->data->aux[toc];
   if (buf->prj != NULL) toc_t= copy (buf->prj->data->aux[toc]);
-  if (N(toc_t)>0) insert_tree (toc_t);
+  if (N(toc_t)>0) insert_tree (remove_labels (toc_t));
 }
 
 /******************************************************************************
@@ -116,7 +245,7 @@ index_name_sub (tree t, bool all) {
     int i, n= N(s);
     for (i=0; i<n; i++)
       if (is_iso_alpha (s[i]) || is_digit (s[i]) || (s[i] == ' ') ||
-	  (all && (s[i] >= ' '))) r << s[i];
+          (all && (s[i] >= ' '))) r << s[i];
     return r;
   }
   else if (is_concat (t)) {
@@ -135,7 +264,7 @@ index_name_sub (tree t, bool all) {
       if (s == "") s= index_name_sub (t[i], true);
       tree u= copy (followup [s]);
       for (j=0; j<N(u); j++)
-	if (u[j] == t[i]) break;
+        if (u[j] == t[i]) break;
       if (j == N(u)) { u << t[i]; followup (s)= u; }
       r << s;
       if (j != 0) r << "\n" << as_string (j);
@@ -156,7 +285,15 @@ index_name (tree t) {
     else t= t[0];
   }
   if (!is_tuple (t)) t= tuple (t);
-  return locase_all (index_name_sub (t, false));
+  string r= index_name_sub (t, false);
+  string l= locase_all (r);
+  for (int i=0; i<N(r); i++)
+    if (is_iso_upcase (r[i])) {
+      while (i<N(l) && l[i]!='\t') i++;
+      l= l(0,i) * "*" * l(i,N(l));
+      break;
+    }
+  return l;
 }
 
 static tree
@@ -189,15 +326,15 @@ insert_recursively (array<string>& a, string s, hashmap<string,tree>& h) {
 }
 
 static void
-make_entry (tree& D, tree t) {
+make_entry (tree& D, tree t, hashmap<string,tree> refs, bool rec) {
   // cout << "Make entry " << t << "\n";
   int i, j, n= N(t);
   for (i=0; i<n; i++)
     if (is_func (t[i], TUPLE, 1)) {
       bool flag= true;
       for (j=0; j<n; j++)
-	if (is_func (t[j], TUPLE, 2) && (t[i][0] == t[j][0]))
-	  flag= false;
+        if (is_func (t[j], TUPLE, 2) && (t[i][0] == t[j][0]))
+          flag= false;
       if (flag) D << t[i][0];
     }
 
@@ -205,29 +342,50 @@ make_entry (tree& D, tree t) {
     if (is_func (t[i], TUPLE, 2) && is_tuple (t[i][1], "range", 2)) {
       bool flag= true;
       for (j=i+1; j<n; j++)
-	if (is_func (t[j], TUPLE, 2) && is_tuple (t[j][1], "range", 2))
-	  if ((t[i][0] == t[j][0]) && (t[i][1][1] == t[j][1][1])) {
-	    t[i][1]= tree (CONCAT, t[i][1][2], "--", t[j][1][2]);
-	    t[j]= "";
-	    flag= false;
-	    break;
-	  }
-      if (flag) t[i][1]= tree (CONCAT, t[i][1][2], "--?");
+        if (is_func (t[j], TUPLE, 2) && is_tuple (t[j][1], "range", 2))
+          if ((t[i][0] == t[j][0]) && (t[i][1][1] == t[j][1][1])) {
+            t[i][1]= tree (CONCAT, t[i][1][2], "\25", t[j][1][2]);
+            t[j]= "";
+            flag= false;
+            break;
+          }
+      if (flag) t[i][1]= tree (CONCAT, t[i][1][2], "\25?");
     }
 
   hashmap<tree,tree> h ("");
+  hashmap<tree,string> last ("");
   for (i=0; i<n; i++)
     if (is_func (t[i], TUPLE, 2)) {
       tree l= t[i][0], r= t[i][1];
+      string prev= "", next= "";
+      if (is_func (r, PAGEREF, 1) &&
+          is_atomic (r[0]) &&
+          refs->contains (r[0]->label) &&
+          is_func (refs[r[0]->label], TUPLE, 2) &&
+          is_atomic (refs[r[0]->label][1])) {
+        if (last->contains (l)) prev= last[l];
+        next= refs[r[0]->label][1]->label;
+        last (l)= next;
+      }
       if (!h->contains (l)) h (l)= r;
       else {
-	tree rr= h[l];
-	if (rr == "") rr= r;
-	else if (r != "") {
-	  if (!is_concat (rr)) rr= tree (CONCAT, rr);
-	  rr << ", " << r;
-	}
-	h (l)= rr;
+        tree rr= h[l];
+        if (rr == "") rr= r;
+        else if (prev != "" && next == prev);
+        else if (is_int (prev) && is_int (next) &&
+                 as_int (next) == as_int (prev) + 1) {
+          if (!is_concat (rr))
+            rr= tree (CONCAT, rr, "\25", r);
+          else if (is_concat (rr) && N(rr) >= 2 && rr[N(rr)-2] == "\25")
+            rr[N(rr)-1]= r;
+          else
+            rr << "\25" << r;
+        }
+        else if (r != "") {
+          if (!is_concat (rr)) rr= tree (CONCAT, rr);
+          rr << ", " << r;
+        }
+        h (l)= rr;
       }
     }
 
@@ -235,12 +393,21 @@ make_entry (tree& D, tree t) {
     if (is_func (t[i], TUPLE, 2)) {
       tree l= t[i][0];
       if (h->contains (l)) {
-	int k= N(l);
-	tree e= compound ("index-" * as_string (k), copy (l[k-1]), h[l]);
-	if (h[l] == "")
-	  e= compound ("index-" * as_string (k) * "*", copy (l[k-1]));
-	D << e;
-	h->reset (l);
+        int k= N(l);
+        tree e;
+        if (rec) {
+          e= compound ("index+" * as_string (k));
+          if (h[l] == "") e= compound ("index+" * as_string (k) * "*");
+          for (int ch=0; ch<k; ch++) e << copy (l[ch]);
+          if (h[l] != "") e << h[l];
+        }
+        else {
+          e= compound ("index-" * as_string (k), copy (l[k-1]), h[l]);
+          if (h[l] == "")
+            e= compound ("index-" * as_string (k) * "*", copy (l[k-1]));
+        }
+        D << e;
+        h->reset (l);
       }
     }
 }
@@ -251,7 +418,11 @@ edit_process_rep::generate_index (string idx) {
   if (DEBUG_AUTO)
     debug_automatic << "Generating index [" << idx << "]\n";
   tree I= copy (buf->data->aux[idx]);
-  if (buf->prj != NULL) I= copy (buf->prj->data->aux[idx]);
+  hashmap<string,tree> R= buf->data->ref;
+  if (buf->prj != NULL) {
+    I= copy (buf->prj->data->aux[idx]);
+    R= buf->prj->data->ref;
+  }
   if (N(I)>0) {
     followup= hashmap<string,tree> (TUPLE);
     int i, n= N(I);
@@ -276,10 +447,12 @@ edit_process_rep::generate_index (string idx) {
     entry= new_entry;
     n= N(entry);
 
+    string brst= get_init_string ("index-break-style");
+    bool   rec = (brst == "recall");
     tree D (DOCUMENT);
     for (i=0; i<n; i++)
-      make_entry (D, h (entry[i]));
-    insert_tree (D);
+      make_entry (D, h (entry[i]), R, rec);
+    insert_tree (remove_labels (D));
   }
 }
 
@@ -302,30 +475,30 @@ edit_process_rep::generate_glossary (string gly) {
       else if (is_func (G[i], TUPLE, 3) && (G[i][0] == "normal")) {
         tree content= G[i][1];
         if (is_document (content) && N(content) == 1) content= content[0];;
-	tree L= compound ("glossary-1", content, G[i][2]);
-	D << L;
+        tree L= compound ("glossary-1", content, G[i][2]);
+        D << L;
       }
       else if (is_func (G[i], TUPLE, 4) && (G[i][0] == "normal")) {
         tree content= G[i][1];
         if (is_document (content) && N(content) == 1) content= content[0];;
-	tree L= compound ("glossary-2", content, G[i][2], G[i][3]);
-	D << L;
+        tree L= compound ("glossary-2", content, G[i][2], G[i][3]);
+        D << L;
       }
       else if (is_func (G[i], TUPLE, 3) && (G[i][0] == "dup")) {
-	int j;
-	for (j=0; j<N(D); j++)
-	  if ((is_compound (D[j], "glossary-1") ||
-	       is_compound (D[j], "glossary-2")) &&
-	      (D[j][1] == G[i][1]))
-	    {
-	      tree C= D[j][N(D[j])-1];
-	      if (!is_concat (C)) C= tree (CONCAT, C);
-	      C << ", ";
-	      C << G[i][2];
-	      D[j][N(D[j])-1]= C;
-	    }
+        int j;
+        for (j=0; j<N(D); j++)
+          if ((is_compound (D[j], "glossary-1") ||
+               is_compound (D[j], "glossary-2")) &&
+              (D[j][0] == G[i][1]))
+            {
+              tree C= D[j][N(D[j])-1];
+              if (!is_concat (C)) C= tree (CONCAT, C);
+              C << ", ";
+              C << G[i][2];
+              D[j][N(D[j])-1]= C;
+            }
       }
-    insert_tree (D);
+    insert_tree (remove_labels (D));
   }
 }
 
@@ -354,7 +527,7 @@ edit_process_rep::generate_aux_recursively (string which, tree st, path p) {
   for (i=0; i<n; i++)
     if (!is_aux (st[i])) {
       if (is_compound (st[i]))
-	generate_aux_recursively (which, st[i], p * i);
+        generate_aux_recursively (which, st[i], p * i);
     }
     else {
       tree t= st[i];
@@ -363,39 +536,39 @@ edit_process_rep::generate_aux_recursively (string which, tree st, path p) {
       go_to (doc_p * path (0, 0));
 
       /*
-	cout << "et= " << et << "\n";
-	cout << "tp= " << tp << "\n";
-	cout << "------------------------------------------------------\n";
+        cout << "et= " << et << "\n";
+        cout << "tp= " << tp << "\n";
+        cout << "------------------------------------------------------\n";
       */
       if (arity (t) >= 1) {
-	if ((arity(t) >= 3) &&
-	    (is_compound (t, "bibliography") ||
-	     is_compound (t, "bibliography*")) &&
-	    ((which == "") || (which == "bibliography")))
-	  generate_bibliography (as_string (t[0]), as_string (t[1]),
-				 as_string (t[2]));
-	if ((is_compound (t, "table-of-contents") ||
-	     is_compound (t, "table-of-contents*")) &&
-	    ((which == "") || (which == "table-of-contents")))
-	  generate_table_of_contents (as_string (t[0]));
-	if ((is_compound (t, "the-index") || is_compound (t, "the-index*")) &&
-	    ((which == "") || (which == "the-index")))
-	  generate_index (as_string (t[0]));
-	if ((is_compound (t, "the-glossary") ||
-	     is_compound (t, "the-glossary*")) &&
-	    ((which == "") || (which == "the-glossary")))
-	  generate_glossary (as_string (t[0]));
-	if (is_compound (t, "list-of-figures") &&
-	    ((which == "") || (which == "list-of-figures")))
-	  generate_glossary (as_string (t[0]));
-	if (is_compound (t, "list-of-tables") &&
-	    ((which == "") || (which == "list-of-tables")))
-	  generate_glossary (as_string (t[0]));
+        if ((arity(t) >= 3) &&
+            (is_compound (t, "bibliography") ||
+             is_compound (t, "bibliography*")) &&
+            ((which == "") || (which == "bibliography")))
+          generate_bibliography (as_string (t[0]), as_string (t[1]),
+                                 as_string (t[2]));
+        if ((is_compound (t, "table-of-contents") ||
+             is_compound (t, "table-of-contents*")) &&
+            ((which == "") || (which == "table-of-contents")))
+          generate_table_of_contents (as_string (t[0]));
+        if ((is_compound (t, "the-index") || is_compound (t, "the-index*")) &&
+            ((which == "") || (which == "the-index")))
+          generate_index (as_string (t[0]));
+        if ((is_compound (t, "the-glossary") ||
+             is_compound (t, "the-glossary*")) &&
+            ((which == "") || (which == "the-glossary")))
+          generate_glossary (as_string (t[0]));
+        if (is_compound (t, "list-of-figures") &&
+            ((which == "") || (which == "list-of-figures")))
+          generate_glossary (as_string (t[0]));
+        if (is_compound (t, "list-of-tables") &&
+            ((which == "") || (which == "list-of-tables")))
+          generate_glossary (as_string (t[0]));
       }
       /*
-	cout << "et= " << et << "\n";
-	cout << "tp= " << tp << "\n";
-	cout << "------------------------------------------------------\n\n\n";
+        cout << "et= " << et << "\n";
+        cout << "tp= " << tp << "\n";
+        cout << "------------------------------------------------------\n\n\n";
       */
     }
 }
@@ -404,6 +577,7 @@ void
 edit_process_rep::generate_aux (string which) {
   // path saved_path= tp;
   generate_aux_recursively (which, subtree (et, rp), rp);
+  init_update ();
   // if (which == "") go_to (saved_path);
   // ... may be problematic if cursor was inside regenerated content
 }

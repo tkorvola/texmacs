@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.20>
+<TeXmacs|1.99.13>
 
 <style|source>
 
@@ -36,33 +36,71 @@
     </src-comment>
   </active*>
 
-  <assign|unframed-render-enunciation|<value|render-enunciation>>
+  <assign|theorem-padding-above|<value|large-padding-above>>
+
+  <assign|theorem-padding-below|<value|large-padding-below>>
+
+  <if|<provides|beamer-style>|<assign|theorem-padding-above|0fn><assign|theorem-padding-below|0fn>>
+
+  \;
+
+  <provide|unframed-render-enunciation|<value|render-enunciation>>
+
+  <provide|unframed-render-theorem|<value|render-theorem>>
+
+  <provide|unframed-render-remark|<value|render-remark>>
+
+  <provide|unframed-render-proof|<value|render-proof>>
+
+  \;
 
   <assign|framed-render-enunciation|<\macro|which|body>
-    <\ornament>
-      <\unframed-render-enunciation|<arg|which>>
-        <arg|body>
-      </unframed-render-enunciation>
-    </ornament>
+    <\padded-normal|<value|theorem-padding-above>|<value|theorem-padding-below>>
+      <\surround|<no-indent>|>
+        <\decorated>
+          <\unframed-render-enunciation|<arg|which>>
+            <arg|body>
+          </unframed-render-enunciation>
+        </decorated>
+      </surround>
+    </padded-normal>
   </macro>>
 
-  <assign|enunciation-title-color|<macro|<if|<equal|<value|ornament-extra-color>|white>|<value|color>|<value|bg-color>>>>
-
-  <assign|enunciation-title-name|<macro|which|<with|color|<enunciation-title-color>|strong-color|<enunciation-title-color>|<enunciation-name|<arg|which>>>>>
-
   <assign|framed-render-enunciation*|<\macro|which|body>
-    <\with|enunciation-sep|>
-      <\ornament>
-        <\surround||<right-flush>>
-          <arg|body>
+    <\padded-normal|<value|theorem-padding-above>|<value|theorem-padding-below>>
+      <\with|enunciation-sep|>
+        <\surround|<no-indent>|>
+          <\decorated-titled|<with|strong-color|<value|color>|math-color|<value|color>|<arg|which>>>
+            <\surround|<no-indent>|<right-flush>>
+              <arg|body>
+            </surround>
+          </decorated-titled>
         </surround>
-      </ornament|<enunciation-title-name|<arg|which>>>
-    </with>
+      </with>
+    </padded-normal>
   </macro>>
 
   <assign|render-enunciation|<\macro|which|body>
-    <\with|dummy|<ornament|>>
+    <\with|dummy1|<ornament|>|d2|<value|theorem-padding-above>|d3|<value|theorem-padding-below>>
       <compound|<if|<value|frame-titles>|framed-render-enunciation*|framed-render-enunciation>|<arg|which>|<arg|body>>
+    </with>
+  </macro>>
+
+  \;
+
+  <assign|render-remark|<\macro|which|body>
+    <\with|render-enunciation|<value|unframed-render-enunciation>>
+      <\unframed-render-remark|<arg|which>>
+        <arg|body>
+      </unframed-render-remark>
+    </with>
+  </macro>>
+
+  <assign|render-proof|<\macro|which|body>
+    <\with|render-enunciation|<value|unframed-render-enunciation>>
+      <\unframed-render-proof|<arg|which>>
+        <arg|body>
+      </unframed-render-proof>
     </with>
   </macro>>
 </body>

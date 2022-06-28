@@ -12,7 +12,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (convert latex tmtex-springer)
-  (:use (convert latex tmtex)))
+  (:use (convert latex tmtex)
+        (convert latex latex-define)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Springer style options
@@ -31,6 +32,10 @@
 (tm-define (tmtex-transform-style x)
   (:mode springer-style?)
   (if (== x "llncs") x "svjour3"))
+
+(tm-define (tmtex-transform-style x)
+  (:mode svmono-style?)
+  x)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Springer metadata presentation
@@ -56,7 +61,8 @@
     (if (null? result) '()
       `((title (!concat ,@result))))))
 
-(define (svjour-make-doc-data titles subtits authors affs dates miscs notes tr ar)
+(define (svjour-make-doc-data
+         titles subtits authors affs dates miscs notes tr ar)
   `(!document
      ,@(svjour-make-title titles notes miscs)
      ,@subtits
@@ -96,12 +102,16 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (springer-clear-aff aff a filter?)
-  (with datas (cdadr a)
-    (if (and filter?
-             (== `(,aff)
-                 (filter (lambda (x) (== 'author-affiliation (car x))) datas)))
-      '()
-      `(doc-author (author-data ,@(filter (lambda (x) (!= aff x)) datas))))))
+  (if (pair? (cadr a))
+      (with datas (cdadr a)
+        (if (and filter?
+                 (== `(,aff)
+                     (filter (lambda (x) (func? x 'author-affiliation))
+                             datas)))
+            '()
+            `(doc-author
+              (author-data ,@(filter (lambda (x) (!= aff x)) datas)))))
+      '()))
 
 (define (next-affiliation l)
   (cond ((or (null? l) (nlist? l)) #f)
@@ -185,7 +195,7 @@
 
 (tm-define (tmtex-author-homepage t)
   (:mode springer-style?)
-  `(tmhomepage ,(tmtex (cadr t))))
+  `(tmfnhomepage ,(tmtex (cadr t))))
 
 (tm-define (tmtex-author-note t)
   (:mode springer-style?)
@@ -301,12 +311,14 @@
          (datas (cdadr a)))
     `(doc-author (author-data ,@(map (lambda (x)
                                        (if (!= aff x) x ref)) datas)))))
+
 (define (replace-affiliations l n)
   (with aff (next-affiliation l)
     (if (or (nlist? l) (not aff)) l
-      (let* ((n     (1+ n))
-             (l*    (map (lambda (x) (springer-replace-aff aff x n)) l)))
-        (replace-affiliations l* n)))))
+        (let* ((n    (1+ n))
+               (l*   (filter (lambda (x) (pair? (cadr x))) l))
+               (l**  (map (lambda (x) (springer-replace-aff aff x n)) l*)))
+          (replace-affiliations l** n)))))
 
 (define (tmtex-author-affiliation-ref t)
   `(inst ,(tmtex (cadr t))))
@@ -360,3 +372,38 @@
         `(((!begin "abstract")
           (!document ,@(map cadr abstract) ,@class)))))
     `(!document ,@abstract)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Springer specific macros
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(smart-table latex-texmacs-env-preamble
+  (:mode sv-style?)
+  ("theorem" #f)
+  ("proposition" #f)
+  ("lemma" #f)
+  ("corollary" #f)
+  ("definition" #f)
+  ("exercise" #f)
+  ("problem" #f)
+  ("solution" #f)
+  ("remark" #f)
+  ("note" #f)
+  ("case" #f)
+  ("conjecture" #f)
+  ("example" #f)
+  ("property" #f)
+  ("question" #f)
+  ("claim" #f))
+
+(smart-table latex-texmacs-environment
+  (:mode sv-style?)
+  ("proof" #f))
+
+(smart-table latex-texmacs-macro
+  (:mode sv-style?)
+  (qed #f))
+
+(smart-table latex-texmacs-macro
+  (:mode svmono-style?)
+  (chapter #f))

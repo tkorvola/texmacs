@@ -14,7 +14,25 @@
 #include "gui.hpp"
 #include "image_files.hpp"
 #include "true_color.hpp"
+#include "colors.hpp"
 #include "iterator.hpp"
+#include "file.hpp"
+#include "effect.hpp"
+
+/******************************************************************************
+* Unique id for pictures
+******************************************************************************/
+
+unsigned long long int
+unique_picture_id () {
+  static unsigned long long int n= -1;
+  n++;
+  if (n == (-((unsigned long long int) 1))) {
+    failed_error << "Unique id overflow for pictures" << LF;
+    FAILED ("Unique id overflow for pictures");
+  }
+  return n;
+}
 
 /******************************************************************************
 * Useful subroutines
@@ -123,17 +141,20 @@ error_picture (int w, int h) {
 static hashmap<tree,int> picture_count (0);
 static hashmap<tree,int> picture_blacklist (0);
 static hashmap<tree,picture> picture_cache;
+static hashmap<tree,int> picture_stamp (- (int) (((unsigned int) (-1)) >> 1));
 
 void
-picture_cache_reserve (url file_name, int w, int h) {
-  tree key= tuple (file_name->t, as_string (w), as_string (h));
+picture_cache_reserve (url file_name, int w, int h, tree eff, int pixel) {
+  (void) pixel;
+  tree key= tuple (file_name->t, as_string (w), as_string (h), eff);
   picture_count (key) ++;
   //cout << key << " -> " << picture_count[key] << "\n";
 }
 
 void
-picture_cache_release (url file_name, int w, int h) {
-  tree key= tuple (file_name->t, as_string (w), as_string (h));
+picture_cache_release (url file_name, int w, int h, tree eff, int pixel) {
+  (void) pixel;
+  tree key= tuple (file_name->t, as_string (w), as_string (h), eff);
   picture_count (key) --;
   //cout << key << " -> " << picture_count[key] << "\n";
   if (picture_count [key] <= 0) picture_blacklist (key) ++;
@@ -151,19 +172,57 @@ picture_cache_clean () {
     if (picture_count [key] <= 0) {
       picture_count -> reset (key);
       picture_cache -> reset (key);
+      picture_stamp -> reset (key);
       //cout << "Removed " << key << "\n";
     }
   }
   picture_blacklist= hashmap<tree,int> ();
 }
 
+#ifdef QTTEXMACS
+void qt_clean_picture_cache ();
+#endif
+
+void
+picture_cache_reset () {
+  picture_blacklist= hashmap<tree,int> ();
+  picture_cache= hashmap<tree,picture> ();
+  picture_stamp= hashmap<tree,int> ();
+#ifdef QTTEXMACS
+  qt_clean_picture_cache ();
+#endif
+}
+
+static bool
+picture_is_cached (url file_name, int w, int h, tree eff, int pixel) {
+  (void) pixel;
+  tree key= tuple (file_name->t, as_string (w), as_string (h), eff);
+  if (!picture_cache->contains (key)) return false;
+  int loaded= last_modified (file_name, false);
+  int cached= picture_stamp [key];
+  if (cached >= loaded) 
+    return true;
+  else {
+    clear_imgbox_cache (key[0]); // the size may have changed
+    // Note that the image may be displayed with a bad aspect ratio
+    // until the typesetter's image box is invalidated.
+    return false;
+  }
+}
+
 picture
-cached_load_picture (url file_name, int w, int h, bool permanent) {
-  tree key= tuple (file_name->t, as_string (w), as_string (h));
-  if (picture_cache->contains (key)) return picture_cache [key];
+cached_load_picture (url file_name, int w, int h, tree eff,
+                     int pixel, bool permanent) {
+  tree key= tuple (file_name->t, as_string (w), as_string (h), eff);
+  if (picture_is_cached (file_name, w, h, eff, pixel))
+    return picture_cache [key];
   //cout << "Loading " << key << "\n";
-  picture pic= load_picture (file_name, w, h);
-  if (permanent || picture_count[key] > 0) picture_cache (key)= pic;
+  picture pic= load_picture (file_name, w, h, eff, pixel);
+  if (permanent || picture_count[key] > 0) {
+    int pic_modif= last_modified (file_name, false);
+    picture_cache (key)= pic;
+    picture_stamp (key)= pic_modif;
+  }
   return pic;
 }
 
@@ -171,7 +230,6 @@ cached_load_picture (url file_name, int w, int h, bool permanent) {
 * xpm pictures
 ******************************************************************************/
 
-color xpm_to_color (string s);
 picture qt_load_xpm (url file_name);
 
 picture
@@ -229,7 +287,7 @@ load_xpm (url file_name) {
       while ((i<N(s)) && (s[i]!=' ') && (s[i]!='\t')) i++;
       def= locase_all (s (j, i));
     }
-    pmcs(name)= xpm_to_color (def);
+    pmcs(name)= xpm_color (def);
   }
 
   // setup pixmap
@@ -261,6 +319,8 @@ load_xpm (url file_name) {
 
 string
 picture_as_eps (picture pic, int dpi) {
+  (void) dpi;
+  if (DEBUG_CONVERT) debug_convert<< "in picture_as_eps " <<LF;
   static const char* d= "0123456789ABCDEF";
   int w_pt= pic->get_width (), h_pt= pic->get_height ();
   int ox= pic->get_origin_x (), oy= pic->get_origin_y ();

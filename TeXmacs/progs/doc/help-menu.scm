@@ -25,13 +25,14 @@
 (tm-menu (help-plugins-menu)
   (for (name (list-filter (map symbol->string (plugin-list))
                           plugin-documented?))
-    (with menu-name (session-name name)
+    (with menu-name `(verbatim ,(session-name name))
       ((eval menu-name)
        (load-help-article (string-append name))))))
 
 (menu-bind help-menu
-  (when (url-exists-in-help? "about/welcome/welcome.en.tm")
-	("Welcome" (load-help-buffer "about/welcome/welcome"))
+  (when (url-exists-in-help? "about/welcome/new-welcome.en.tm")
+	("Welcome" (load-help-article "about/welcome/new-welcome"))
+	("Getting started" (load-help-article "about/welcome/start"))
 	---)
   (if (detailed-menus?)
       (when (url-exists-in-help? "main/config/man-configuration.en.tm")
@@ -103,12 +104,15 @@
 	    ("Summary"
 	     (load-help-article "about/about-summary"))
 	    ("License"
-	     (load-help-buffer "$TEXMACS_PATH/LICENSE"))
+	     (load-document "$TEXMACS_PATH/LICENSE"))
 	    ("Philosophy"
 	     (load-help-article "about/philosophy/philosophy"))
 	    ("The TeXmacs authors"
 	     (load-help-article "about/authors/authors"))
 	    ---
+	    (when (and (updater-supported?) (not (updater-running?)))
+		  ("Check for updates"
+		   (updater-check-foreground)))
 	    (when (url-exists-in-help? "about/changes/changes-recent")
 		  ("What is new"
 		   (load-help-article "about/changes/changes-recent")))
@@ -142,14 +146,14 @@
 	     (load-help-article "about/contribute/interfaces/interfaces"))
 	    ("Become a TeXmacs developer"
 	     (load-help-article "about/contribute/develop/develop"))))
-      (when (url-exists-in-help? "about/projects/projects.en.tm")
-	(-> "Projects"
-	    ("Browse" (load-help-buffer "about/projects/projects"))
-	    ---
-	    ("Improving the current implementation"
-	     (load-help-buffer "about/projects/improvements"))
-	    ("Plans for the future"
-	     (load-help-buffer "about/projects/future"))))
+;;      (when (url-exists-in-help? "about/projects/projects.en.tm")
+;;	(-> "Projects"
+;;	    ("Browse" (load-help-buffer "about/projects/projects"))
+;;	    ---
+;;	    ("Improving the current implementation"
+;;	     (load-help-buffer "about/projects/improvements"))
+;;	    ("Plans for the future"
+;;	     (load-help-buffer "about/projects/future"))))
 ;;       (when (url-exists-in-help? "devel/format/format.en.tm")
 ;; 	(-> "Document format"
 ;; 	    ("Browse" (load-help-buffer "devel/format/format"))
@@ -230,32 +234,26 @@
 	    ("Writing TeXmacs bibliography styles"
 	     (load-help-article "devel/scheme/bibliography/bibliography"))
             ---
-            ("Browse modules documentation" (apidoc-all-modules)))))
-            ;("List all symbols" (apidoc-all-symbols)))))
+            ("Browse modules documentation" (apidoc-all-modules))
+            ("Browse symbols documentation" (apidoc-all-symbols)))))
   ---
   (-> "Search"
       ("Documentation" (interactive docgrep-in-doc))
       (if (detailed-menus?)
-	  ("Source code" (interactive docgrep-in-src)))
-      ("My documents" (interactive docgrep-in-texts)))
+          ("Source code" (interactive docgrep-in-src)))
+      ;;("My documents" (interactive docgrep-in-texts))
+      ("Recent documents" (interactive docgrep-in-recent)))
   (if (detailed-menus?)
       (-> "Full manuals"
-	  (when (url-exists-in-help? "main/man-user-manual.en.tm")
-	    ("User manual" (load-help-book "main/man-user-manual")))
-;; 	  (when (url-exists-in-help? "tutorial/tut-tutorial.en.tm")
-;; 	    ("Tutorial" (load-help-book "tutorial/tut-tutorial")))
-	  (when (url-exists-in-help? "devel/source/source.en.tm")
-	    ("Developers guide" (load-help-book "devel/source/source")))
-	  (when (url-exists-in-help? "devel/scheme/scheme.en.tm")
-	    ("Scheme developers guide" (load-help-book "devel/scheme/scheme")))
-	  ---
-	  (when (style-has? "tmdoc-style")
-	    ("Compile article" (tmdoc-expand-this "article"))
-	    ("Compile book" (tmdoc-expand-this "book"))))
-;;       (when (url-exists-in-path? "wget")
-;; 	(-> "Online help"
-;; 	    ("Wiki" (load-buffer "tmfs://file/+R28HzRqmu}tA69.scm"))
-;; 	    ("Browse web" (load-help-online "index.en.tm"))
-;; 	    ("Update from web" (update-help-online))
-;; 	    ))
-      ))
+          (when (url-exists-in-help? "main/man-user-manual.en.tm")
+            ("User manual" (load-help-book "main/man-user-manual")))
+          ;; (when (url-exists-in-help? "tutorial/tut-tutorial.en.tm")
+          ;;   ("Tutorial" (load-help-book "tutorial/tut-tutorial")))
+          (when (url-exists-in-help? "devel/source/source.en.tm")
+            ("Developers guide" (load-help-book "devel/source/source")))
+          (when (url-exists-in-help? "devel/scheme/scheme.en.tm")
+            ("Scheme developers guide" (load-help-book "devel/scheme/scheme")))
+          ---
+          (when (style-has? "tmdoc-style")
+            ("Compile article" (tmdoc-expand-this "article"))
+            ("Compile book" (tmdoc-expand-this "book"))))))

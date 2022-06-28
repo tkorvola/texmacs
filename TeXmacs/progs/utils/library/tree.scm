@@ -64,19 +64,19 @@
 			    (string->list (tm->string t2))))
 	(else 0)))
 
-(define (tree-focus ref l)
+(define (tree-focus-index ref l)
   (cond ((null? l) #f)
 	((tree-inside? (car l) ref) 0)
-	((and (list? (car l)) (tree-focus ref (car l))) 0)
+	((and (list? (car l)) (tree-focus-index ref (car l))) 0)
 	(else
-	 (with r (tree-focus ref (cdr l))
+	 (with r (tree-focus-index ref (cdr l))
 	   (if r (+ r 1) #f)))))
 
-(define (tree-get-focus ref t l)
+(define (tree-get-focus-index ref t l)
   (if (or (== t ref) (not (tree-inside? t ref)))
-      (tree-focus ref l)
-      (with r (tree-focus t l)
-	(if r r (tree-get-focus ref (tree-up t) l)))))
+      (tree-focus-index ref l)
+      (with r (tree-focus-index t l)
+	(if r r (tree-get-focus-index ref (tree-up t) l)))))
 
 (tm-define (tree-set-diff ref t)
   (:type (-> tree content void))
@@ -114,7 +114,7 @@
 	   (if (== (tm-car ref) (tm-car t)) ref
 	       (tree-assign-node! ref (tm-car t))))
 	  (else
-	   (with pos (tree-focus ref (tm-cdr t))
+	   (with pos (tree-focus-index ref (tm-cdr t))
 	     (if (or (not pos) (tree-is-buffer? ref))
                  (tree-assign! ref t)
 		 (let* ((tl (tm->list t))
@@ -122,7 +122,7 @@
 			(mid  (list-ref tl (+ pos 1)))
 			(tail (list-tail tl (+ pos 2)))
 			(merged (append head tail)))
-		   (tree-set-diff! ref mid)
+                   (set! ref (tree-set-diff ref mid))
 		   (tree-insert-node! ref pos merged))))))))
 
 (tm-define-macro (tree-set-diff! ref t)
@@ -286,11 +286,12 @@
   (if (null? l) (tree-get-path t)
       (with i (cAr l)
 	(if (or (== i :start) (== i :end) (integer? i))
-	    (with u (apply tree-ref (cons t (cDr l)))
-	      (cond ((not u) #f)
-		    ((== i :start) (path-start (root-tree) (tree->path u)))
-		    ((== i :end) (path-end (root-tree) (tree->path u)))
-		    ((integer? i) (rcons (tree->path u) i))))
+	    (let* ((u (apply tree-ref (cons t (cDr l))))
+                   (p (and u (tree->path u))))
+	      (cond ((not p) #f)
+		    ((== i :start) (path-start (root-tree) p))
+		    ((== i :end) (path-end (root-tree) p))
+		    ((integer? i) (rcons p i))))
 	    (with u (apply tree-ref (cons t l))
 	      (and u (tree->path u)))))))
 
@@ -349,18 +350,22 @@
   (:synopsis "Correct the tree @(tree-ref t . l) and its ancestors")
   (cpp-tree-correct-upwards (apply tree-ref (cons t l))))
 
+(tm-define (update-tree t . l)
+  (:synopsis "Re-typeset and render the tree @(tree-ref t . l)")
+  (and-let* ((u (apply tree-ref (cons t l)))
+             (p (tree->path u)))
+    (update-path p)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Try a modification with possibility for cancelation
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define-macro (try-modification . body)
-  `(let* ((mark-nr (mark-new))
-	  (mark-cursor (cursor-path)))
+  `(with mark-nr (mark-new)
      (mark-start mark-nr)
+     (archive-state)
      (with mark-ok (begin ,@body)
        (if mark-ok
 	   (mark-end mark-nr)
-	   (begin
-	     (mark-cancel mark-nr)
-	     (go-to-path mark-cursor)))
+           (mark-cancel mark-nr))
        mark-ok)))

@@ -27,6 +27,17 @@ string propose_title (string old_title, url u, tree doc);
 * Check for changes in the buffer
 ******************************************************************************/
 
+void
+tm_buffer_rep::attach_notifier () {
+  if (notify) return;
+  string id= as_string (buf->name, URL_UNIX);
+  tree& st (subtree (the_et, rp));
+  call ("buffer-initialize", id, st, buf->name);
+  lns= link_repository (true);
+  lns->insert_locus (id, st, "buffer-notify");
+  notify= true;
+}
+
 bool
 tm_buffer_rep::needs_to_be_saved () {
   if (buf->read_only) return false;
@@ -183,7 +194,7 @@ propose_title (string old_title, url u, tree doc) {
     string no_name= translate ("No name");
     for (int i=0; i<N(no_name); i++)
       if (((unsigned char) (no_name[i])) >= (unsigned char) 128)
-	{ no_name= "No name"; break; }
+        { no_name= "No name"; break; }
     name= no_name * " [" * name (8, N(name) - 3) * "]";
   }
   if ((name == "") || (name == "."))
@@ -235,8 +246,10 @@ set_title_buffer (url name, string title) {
 void
 set_buffer_data (url name, new_data data) {
   array<url> vs= buffer_to_views (name);
-  for (int i=0; i<N(vs); i++)
+  for (int i=0; i<N(vs); i++) {
     view_to_editor (vs[i]) -> set_data (data);
+    view_to_editor (vs[i]) -> init_update ();
+  }
 }
 
 void
@@ -392,15 +405,34 @@ pretend_buffer_autosaved (url name) {
     view_to_editor (vs[i]) -> notify_save (false);
 }
 
+void
+attach_buffer_notifier (url name) {
+  tm_buffer buf= concrete_buffer (name);
+  if (is_nil (buf)) return;
+  buf->attach_notifier ();
+}
+
 /******************************************************************************
 * Loading
 ******************************************************************************/
 
 tree
 attach_subformat (tree t, url u, string fm) {
-  if (fm != "verbatim" && fm != "scheme" && fm != "cpp") return t;
+  if (fm != "scheme" &&
+      fm != "java" &&
+      fm != "scala" &&
+      fm != "python" &&
+      fm != "julia" &&
+      fm != "cpp" &&
+      fm != "mathemagix" &&
+      fm != "scilab" &&
+      fm != "verbatim") return t;
   string s= suffix (u);
   if (s == "scm") fm= "scheme";
+  if (s == "java") fm= "java";
+  if (s == "scala") fm= "scala";
+  if (s == "py")  fm= "python";
+  if (s == "jl")  fm= "julia";
   if (s == "cpp" || s == "hpp" || s == "cc" || s == "hh") fm= "cpp";
   if (s == "mmx" || s == "mmh") fm= "mathemagix";
   if (s == "sce" || s == "sci") fm= "scilab";
@@ -470,14 +502,39 @@ load_style_tree (string package) {
   return "";
 }
 
+tree
+with_package_definitions (string package, tree body) {
+  // FIXME: it would be more robust to execute the package
+  // yet an alternative idea is to fetch the complete environment of
+  // a style using get_style_env.
+  tree w (WITH);
+  tree doc= load_style_tree (package);
+  if (!is_func (doc, DOCUMENT)) return body;
+  for (int i=0; i<N(doc); i++)
+    if (is_func (doc[i], ASSIGN, 2))
+      w << doc[i][0] << doc[i][1];
+  w << body;
+  return w;
+}
+
 /******************************************************************************
 * Saving
 ******************************************************************************/
 
 bool
 export_tree (tree doc, url u, string fm) {
+  tree aux= doc;
+  // NOTE: hook for encryption
+  tree init= extract (aux, "initial");
+  if (fm == "texmacs")
+    for (int i=0; i<N(init); i++)
+      if (is_func (init[i], ASSOCIATE, 2) && init[i][0] == "encryption") {
+	aux= as_tree (call ("tree-export-encrypted", u, aux));
+	break;
+      }
+  // END hook
   if (fm == "generic") fm= "verbatim";
-  string s= tree_to_generic (doc, fm * "-document");
+  string s= tree_to_generic (aux, fm * "-document");
   if (s == "* error: unknown format *") return true;
   return save_string (u, s);
 }
@@ -499,11 +556,14 @@ buffer_export (url name, url dest, string fm) {
     body= vw->ed->exec_verbatim (body);
   if (fm == "html")
     body= vw->ed->exec_html (body);
-  if (fm == "latex")
-    body= vw->ed->exec_latex (body);
+  //if (fm == "latex")
+  //body= vw->ed->exec_latex (body);
 
   vw->ed->get_data (vw->buf->data);
   tree doc= attach_data (body, vw->buf->data, !vw->ed->get_save_aux());
+
+  if (fm == "latex")
+    doc= change_doc_attr (doc, "view", as_string (abstract_view (vw)));
 
   object arg1 (vw->buf->buf->name);
   object arg2 (body);
@@ -512,6 +572,21 @@ buffer_export (url name, url dest, string fm) {
     doc << compound ("links", links);
   
   return export_tree (doc, dest, fm);
+}
+
+tree
+latex_expand (tree doc, url name) {
+  tm_view vw= concrete_view (get_recent_view (name));
+  tree body= vw->ed->exec_latex (extract (doc, "body"));
+  return change_doc_attr (doc, "body", body);
+}
+
+tree
+latex_expand (tree doc) {
+  tm_view vw= concrete_view (url (as_string (extract (doc, "view"))));
+  tree body= vw->ed->exec_latex (extract (doc, "body"));
+  doc= change_doc_attr (doc, "body", body);
+  return remove_doc_attr (doc, "view");
 }
 
 bool

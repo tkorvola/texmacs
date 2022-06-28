@@ -23,7 +23,7 @@ enum format_type {
 
 enum lazy_type {
   LAZY_DOCUMENT, LAZY_PARAGRAPH, LAZY_SURROUND,
-  LAZY_CANVAS, LAZY_ORNAMENT,
+  LAZY_CANVAS, LAZY_ORNAMENT, LAZY_ART_BOX,
   LAZY_CONCAT, LAZY_TABLE, LAZY_ATOM,
   LAZY_BOX, LAZY_HSTREAM, LAZY_HDONE, LAZY_VSTREAM, LAZY_VDONE, LAZY_PAGES
 };
@@ -81,6 +81,8 @@ struct lazy_rep: public abstract_struct {
   virtual format query (lazy_type request, format fm);
     // retrieve formatting information as a function of 'fm'
     // before production of a lazy structure of type 'request'
+  virtual void propagate ();
+    // hack to propagate environment properties such as 'no_indent_after'
 };
 
 struct lazy {

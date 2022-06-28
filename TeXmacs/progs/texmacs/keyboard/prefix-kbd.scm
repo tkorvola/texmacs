@@ -35,6 +35,7 @@
   ("cmd" "A-")
   ("altcmd" "M-")
   ("special" "M-C-")
+  ("extra" "M-A-")
   ("accent" "M-" #t)
   ("copyto" "M-W")
   ("cutto" "emacs W")
@@ -74,6 +75,7 @@
   ("cmd" "A-")
   ("altcmd" "M-")
   ("special" "A-C-")
+  ("extra" "M-A-")
   ("accent" "M-" #t)
   ("copyto" "std C")
   ("cutto" "std X")
@@ -111,6 +113,7 @@
   ("cmd" "A-")
   ("altcmd" "M-")
   ("special" "A-C-")
+  ("extra" "M-A-")
   ("accent" "M-" #t)
   ("copyto" "std C")
   ("cutto" "std X")
@@ -148,6 +151,7 @@
   ("cmd" "C-")
   ("altcmd" "M-C-")
   ("special" "A-C-")
+  ("extra" "M-A-")
   ("copyto" "std C")
   ("cutto" "std X")
   ("pastefrom" "std V")
@@ -186,6 +190,7 @@
   ("cmd" "A-")
   ("altcmd" "M-")
   ("special" "A-C-")
+  ("extra" "M-A-")
   ("accent" "M-" #t)
   ("copyto" "std C")
   ("cutto" "std X")
@@ -253,16 +258,19 @@
 
   ("symbol" "S-F5" #t)
   ("text:symbol" "S-F5" #t)
+  ("math:misc" "F5" #t)
 
-  ("math:greek" "F5" #t)
+  ("math:up" "F5" #t)
   ("math:bold" "F6" #t)
-  ("math:bold:up" "C-F6" #t)
-  ("math:bold:greek" "math:bold math:greek" #t)
-  ("math:bold:cal" "math:bold math:cal" #t)
   ("math:cal" "F7" #t)
   ("math:frak" "F8" #t)
-  ("math:bbb" "S-F6" #t)
   ("math:symbol" "S-F5" #t)
+  ("math:bbb" "S-F6" #t)
+  ("math:greek" "S-F7" #t)
+
+  ("math:bold:up" "math:bold math:up" #t)
+  ("math:bold:cal" "math:bold math:cal" #t)
+  ("math:bold:greek" "math:bold math:greek" #t)
   ("math:symbol:circled" "math:symbol @" #t)
   ("math:symbol:limits" "math:symbol L" #t)
 
@@ -273,6 +281,14 @@
   ("math:middle" "math m" #t)
   ("math:right" "math r" #t)
   ("math:syntax" "math x" #t))
+
+(kbd-wildcards
+  ("S-C-" "C-S-" #t)
+  ("S-A-" "A-S-" #t)
+  ("S-M-" "M-S-" #t)
+  ("C-A-" "A-C-" #t)
+  ("C-M-" "M-C-" #t)
+  ("A-M-" "M-A-" #t))
 
 (kbd-wildcards
   ("tilde tilde" "tilde")
@@ -339,6 +355,7 @@
 (kbd-map
   (:mode in-math?)
   ("math" "" "Insert mathematical markup")
+  ("math:up" "" "Insert an upright character")
   ("math:greek" "" "Insert a Greek character")
   ("math:bold" "" "Insert a bold character")
   ("math:bold:up" "" "Insert an upright bold character")

@@ -11,7 +11,7 @@
 
 #include "edit_interface.hpp"
 #include "tm_buffer.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "link.hpp"
 #include "analyze.hpp"
 #include "drd_mode.hpp"
@@ -37,8 +37,8 @@ void disable_double_clicks ();
 void
 edit_interface_rep::mouse_click (SI x, SI y) {
   if (eb->action ("click", x, y, 0) != "") return;
-  start_x   = x;
-  start_y   = y;
+  start_x= x;
+  start_y= y;
   send_mouse_grab (this, true);
 }
 
@@ -61,6 +61,8 @@ edit_interface_rep::mouse_adjust_selection (SI x, SI y, int mods) {
   if (inside_graphics () || mods <=1) return;
   if (eb->action ("drag", x, y, 0) != "") return;
   go_to (x, y);
+  end_x= x;
+  end_y= y;
   path sp= find_innermost_scroll (eb, tp);
   path p1= tree_path (sp, start_x, start_y, 0);
   path p2= tree_path (sp, end_x  , end_y  , 0);
@@ -124,7 +126,7 @@ edit_interface_rep::mouse_drag (SI x, SI y) {
 void
 edit_interface_rep::mouse_select (SI x, SI y, int mods, bool drag) {
   if (eb->action ("select" , x, y, 0) != "") return;
-  if (!is_nil (mouse_ids) && (mods & ShiftMask) == 0 && !drag) {
+  if (!is_nil (mouse_ids) && (mods & (ShiftMask+Mod2Mask)) == 0 && !drag) {
     call ("link-follow-ids", object (mouse_ids), object ("click"));
     disable_double_clicks ();
     return;
@@ -161,7 +163,7 @@ edit_interface_rep::mouse_paste (SI x, SI y) { (void) x; (void) y;
 }
 
 void
-edit_interface_rep::mouse_adjust (SI x, SI y) {
+edit_interface_rep::mouse_adjust (SI x, SI y, int mods) {
   if (eb->action ("adjust", x, y, 0) != "") return;
   x= (SI) (x * magf);
   y= (SI) (y * magf);
@@ -170,7 +172,10 @@ edit_interface_rep::mouse_adjust (SI x, SI y) {
     SI wx, wy;
     ::get_position (get_window (this), wx, wy);
     widget wid;
-    SERVER (menu_widget ("(vertical (link texmacs-popup-menu))", wid));
+    string menu= "texmacs-popup-menu";
+    if ((mods & (ShiftMask + ControlMask)) != 0)
+      menu= "texmacs-alternative-popup-menu";
+    SERVER (menu_widget ("(vertical (link " * menu * "))", wid));
     widget popup_wid= ::popup_widget (wid);
     popup_win= ::popup_window_widget (popup_wid, "Popup menu");
 #if defined (QTTEXMACS) || defined(AQUATEXMACS)
@@ -213,10 +218,10 @@ edit_interface_rep::mouse_scroll (SI x, SI y, bool up) {
       new_p= max (min (new_p, 100.0), 0.0);
       tree new_yt= as_string (new_p) * "%";
       if (new_yt != old_yt && is_accessible (obtain_ip (old_yt))) {
-	object fun= symbol_object ("tree-set");
-	object cmd= list_object (fun, old_yt, new_yt);
-	exec_delayed (scheme_cmd (cmd));
-	temp_invalid_cursor= true;
+        object fun= symbol_object ("tree-set");
+        object cmd= list_object (fun, old_yt, new_yt);
+        exec_delayed (scheme_cmd (cmd));
+        temp_invalid_cursor= true;
       }
     }
   }
@@ -275,6 +280,9 @@ edit_interface_rep::update_mouse_loci () {
     return;
   }
 
+#ifdef USE_EXCEPTIONS
+  try {
+#endif
   int old_mode= set_access_mode (DRD_ACCESS_SOURCE);
   path cp= path_up (tree_path (path (), last_x, last_y, 0));
   set_access_mode (old_mode);
@@ -296,7 +304,7 @@ edit_interface_rep::update_mouse_loci () {
       tree lt= l->item;
       path lp= reverse (obtain_ip (lt));
       selection sel= eb->find_check_selection (lp * start(lt), lp * end(lt));
-      rs2 << outline (sel->rs, pixel);
+      rs2 << outlines (sel->rs, pixel);
       l= l->next;
     }
     ids1= as_list_string (call ("link-active-ids", object (ids1)));
@@ -307,6 +315,11 @@ edit_interface_rep::update_mouse_loci () {
     mouse_ids= ids1 * ids2;
   }
   if (locus_new_rects != locus_rects) notify_change (THE_LOCUS);
+#ifdef USE_EXCEPTIONS
+  }
+  catch (string msg) {}
+  handle_exceptions ();
+#endif
 }
 
 void
@@ -350,9 +363,12 @@ disable_double_clicks () {
 }
 
 static string
-detect_left_drag (void* handle, string type, SI x, SI y, time_t t, SI d) {
+detect_left_drag (void* handle, string type, SI x, SI y, time_t t,
+                  int m, SI d) {
   if (left_handle != handle) drag_left_reset ();
   left_handle= handle;
+  if (left_dragging && type == "move" && (m&1) == 0)
+    type= "release-left";
   if (type == "press-left") {
     left_dragging= true;
     left_started = true;
@@ -403,9 +419,12 @@ drag_right_reset () {
 }
 
 static string
-detect_right_drag (void* handle, string type, SI x, SI y, time_t t, SI d) {
+detect_right_drag (void* handle, string type, SI x, SI y, time_t t,
+                   int m, SI d) {
   if (right_handle != handle) drag_right_reset ();
   right_handle= handle;
+  if (right_dragging && type == "move" && (m&4) == 0)
+    type= "release-right";
   if (type == "press-right") {
     right_dragging= true;
     right_started = true;
@@ -446,13 +465,35 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, int mods, time_t t) {
     //cout << "Ignored " << type << ", " << x << ", " << y << "; " << mods << ", " << t << "\n";
     return;
   }
+  if (t > last_event) last_event= t;
+  if (((x > last_x && !tremble_right) || (x < last_x && tremble_right)) &&
+      (abs (x - last_x) > abs (y - last_y)) &&
+      type == "move") {
+    tremble_count= min (tremble_count + 1, 35);
+    tremble_right= (x > last_x);
+    if (texmacs_time () - last_change > 500) {
+      tremble_count= max (tremble_count - 1, 0);
+      env_change = env_change | (THE_CURSOR + THE_FREEZE);
+      last_change= texmacs_time ();
+    }
+    else if (tremble_count > 3) {
+      env_change = env_change | (THE_CURSOR + THE_FREEZE);
+      last_change= texmacs_time ();
+    }
+    //cout << "Tremble+ " << tremble_count << LF;
+  }
   last_x= x; last_y= y; last_t= t;
   bool move_like=
     (type == "move" || type == "dragging-left" || type == "dragging-right");
   if ((!move_like) || (is_attached (this) && !check_event (MOTION_EVENT)))
     update_mouse_loci ();
-  if (type == "move")
+  if (!is_nil (mouse_ids) && type == "move") {
+    notify_change (THE_FREEZE);
+    // NOTE: this notification is needed to prevent the window to scroll to
+    // the current cursor position when hovering over the locus
+    // but a cleaner solution would be welcome
     call ("link-follow-ids", object (mouse_ids), object ("mouse-over"));
+  }
 
   if (type == "leave")
     set_pointer ("XC_top_left_arrow");
@@ -464,7 +505,9 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, int mods, time_t t) {
     popup_win= widget ();
   }
 
-  if (inside_graphics (false)) {
+  //if (inside_graphics (false)) {
+  //if (inside_graphics ()) {
+  if (inside_graphics (type != "release-left")) {
     if (mouse_graphics (type, x, y, mods, t)) return;
     if (!over_graphics (x, y))
       eval ("(graphics-reset-context 'text-cursor)");
@@ -497,7 +540,7 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, int mods, time_t t) {
       drag_left_reset ();
   }
   if (type == "press-middle") mouse_paste (x, y);
-  if (type == "press-right") mouse_adjust (x, y);
+  if (type == "press-right") mouse_adjust (x, y, mods);
   if (type == "press-up") mouse_scroll (x, y, true);
   if (type == "press-down") mouse_scroll (x, y, false);
 
@@ -512,6 +555,42 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, int mods, time_t t) {
 /******************************************************************************
 * Event handlers
 ******************************************************************************/
+
+static tree
+relativize (tree t, url base) {
+  if (is_atomic (t)) return t;
+  else {
+    tree r (t, N(t));
+    for (int i=0; i<N(t); i++)
+      r[i]= relativize (t[i], base);
+    if (is_func (r, IMAGE) && N(r) >= 1 && is_atomic (r[0])) {
+      url name= url_system (r[0]->label);
+      if (descends (name, head (base)))
+        r[0]= as_string (delta (base, name));
+    }
+    return r;
+  }
+}
+
+static void
+call_drop_event (string kind, SI x, SI y, SI ticket, time_t t, url base) {
+#ifdef QTTEXMACS
+  (void) kind; (void) x; (void) y; (void) t;
+  extern hashmap<int, tree> payloads;
+  tree doc = payloads [ticket];
+  payloads->reset (ticket);
+  array<object> args;
+  args << object (x) << object (y) << object (relativize (doc, base));
+  call ("mouse-drop-event", args);
+  //eval (list_object (symbol_object ("insert"), relativize (doc, base)));
+  //array<object> args;
+  //args << object (kind) << object (x) << object (y)
+  //<< object (doc) << object ((double) t);
+  //call ("mouse-event", args);
+#else
+  (void) kind; (void) x; (void) y; (void) ticket; (void) t;
+#endif
+}
 
 static void
 call_mouse_event (string kind, SI x, SI y, SI m, time_t t) {
@@ -534,34 +613,48 @@ delayed_call_mouse_event (string kind, SI x, SI y, SI m, time_t t) {
 
 void
 edit_interface_rep::handle_mouse (string kind, SI x, SI y, int m, time_t t) {
+  if (is_nil (buf)) return;
   bool started= false;
 #ifdef USE_EXCEPTIONS
   try {
 #endif
-    if (is_nil (eb)) apply_changes ();
-    start_editing ();
-    started= true;
-    x= ((SI) (x / magf));
-    y= ((SI) (y / magf));
+  if (is_nil (eb) || (env_change & (THE_TREE + THE_ENVIRONMENT)) != 0) {
+    //cout << "handle_mouse in " << buf->buf->name << ", " << got_focus << LF;
     //cout << kind << " (" << x << ", " << y << "; " << m << ")"
     //     << " at " << t << "\n";
+    if (!got_focus) return;
+    apply_changes ();
+  }
+  start_editing ();
+  started= true;
+  x= ((SI) (x / magf));
+  y= ((SI) (y / magf));
+  //cout << kind << " (" << x << ", " << y << "; " << m << ")"
+  //     << " at " << t << "\n";
 
+  if (kind == "drop") {
+    call_drop_event (kind, x, y, m, t, buf->buf->name);
+    if (inside_graphics (true))
+      mouse_graphics ("drop-object", x, y, m, t);
+  }
+  else {
     string rew= kind;
     SI dist= (SI) (5 * PIXEL / magf);
-    rew= detect_left_drag ((void*) this, rew, x, y, t, dist);
+    rew= detect_left_drag ((void*) this, rew, x, y, t, m, dist);
     if (rew == "start-drag-left") {
       call_mouse_event (rew, left_x, left_y, m, t);
       delayed_call_mouse_event ("dragging-left", x, y, m, t);
     }
     else {
-      rew= detect_right_drag ((void*) this, rew, x, y, t, dist);
+      rew= detect_right_drag ((void*) this, rew, x, y, t, m, dist);
       if (rew == "start-drag-right") {
         call_mouse_event (rew, right_x, right_y, m, t);
         delayed_call_mouse_event ("dragging-right", x, y, m, t);
       }
       else call_mouse_event (rew, x, y, m, t);
     }
-    end_editing ();
+  }
+  end_editing ();
 #ifdef USE_EXCEPTIONS
   }
   catch (string msg) {

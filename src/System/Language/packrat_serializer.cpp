@@ -72,10 +72,13 @@ packrat_parser_rep::serialize (tree t, path p) {
       int start= pos;
       tm_char_forwards (s, pos);
       if (pos == start+1)
-	current_string << s[start];
+        current_string << s[start];
       else {
-	string ss= s (start, pos);
-        tree r= the_drd->get_syntax (ss);
+        // FIXME: where did we use this kind of syntactical substitutions?
+        tree r (UNINIT);
+        string ss= s (start, pos);
+        if (N(ss) != 1 && existing_tree_label (ss))
+          r= the_drd->get_syntax (as_tree_label (ss));
         //if (r != UNINIT) cout << "Rewrite " << ss << " -> " << r << "\n";
         if (r == UNINIT) current_string << ss;
         else serialize (r, path (-1));
@@ -103,6 +106,7 @@ packrat_parser_rep::serialize (tree t, path p) {
         serialize (t[i], p * i);
       break;
     case RIGID:
+    case HGROUP:
       serialize (t[0], p * 0);
       break;
     case HIDDEN:
@@ -137,12 +141,20 @@ packrat_parser_rep::serialize (tree t, path p) {
     case PAGE_BREAK:
     case VAR_NO_PAGE_BREAK:
     case NO_PAGE_BREAK:
+    case VAR_NO_BREAK_HERE:
+    case NO_BREAK_HERE:
+    case NO_BREAK_START:
+    case NO_BREAK_END:
     case VAR_NEW_PAGE:
     case NEW_PAGE:
     case VAR_NEW_DPAGE:
     case NEW_DPAGE:
       break;
 
+    case WIDE:
+    case NEG:
+      serialize (t[0], p * 0);
+      break;
     case SYNTAX:
       serialize (t[1], path (-1));
       break;
@@ -157,7 +169,8 @@ packrat_parser_rep::serialize (tree t, path p) {
       if (t[0] == "mode" && t[1] != "math");
       else serialize (t[N(t)-1], p * (N(t)-1));
       break;
-    case VALUE: {
+    case VALUE:
+    case OR_VALUE: {
       tree r= the_drd->get_syntax (t);
       //if (r != UNINIT) cout << "Rewrite " << t << " -> " << r << "\n";
       if (r != UNINIT) serialize (r, path (-1));
@@ -175,6 +188,7 @@ packrat_parser_rep::serialize (tree t, path p) {
     case LINK:
     case URL:
     case SCRIPT:
+    case OBSERVER:
     case FIND_ACCESSIBLE:
       break;
     case HLINK:
@@ -183,9 +197,12 @@ packrat_parser_rep::serialize (tree t, path p) {
       break;
     case SET_BINDING:
     case GET_BINDING:
+    case HAS_BINDING:
+    case HIDDEN_BINDING:
     case LABEL:
     case REFERENCE:
     case PAGEREF:
+    case GET_ATTACHMENT:
     case WRITE:
     case TOC_NOTIFY:
       break;
@@ -194,6 +211,9 @@ packrat_parser_rep::serialize (tree t, path p) {
       serialize (t[1], p * 1);
       break;
     case FLAG:
+      break;
+    case HYPHENATE_AS:
+      serialize (t[1], p * 1);
       break;
 
     default:

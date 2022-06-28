@@ -34,6 +34,7 @@ class string {
   inline string (): rep (tm_new<string_rep> ()) {}
   inline string (int n): rep (tm_new<string_rep> (n)) {}
   string (char c);
+  string (char c, int n);
   string (const char *s);
   string (const char *s, int n);
   inline char& operator [] (int i) { return rep->a[i]; }
@@ -53,6 +54,7 @@ string&  operator << (string& a, string b);
 string   operator * (const char* a, string b);
 string   operator * (string a, string b);
 string   operator * (string a, const char* b);
+bool     operator < (string a, string b);
 bool     operator <= (string a, string b);
 int      hash (string s);
 
@@ -69,6 +71,7 @@ string   as_string (long long int i);
 string   as_string (unsigned long int i);
 string   as_string (double x);
 string   as_string (const char* s);
+bool     is_empty  (string s);
 bool     is_bool   (string s);
 bool     is_int    (string s);
 bool     is_double (string s);

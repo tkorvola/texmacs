@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.20>
+<TeXmacs|1.99.13>
 
 <style|source>
 
@@ -70,6 +70,8 @@
 
   <assign|sectional-sep|<macro|.<space|2spc>>>
 
+  <assign|sectional-post-sep|<macro|<space|2spc>>>
+
   <assign|chapter-title|<macro|name|<style-with|src-compact|none|<sectional-centered-bold|<vspace*|3fn><with|font-shape|small-caps|<really-large|<arg|name>>><vspace|2fn>>>>>
 
   <assign|chapter-numbered-title|<macro|name|<style-with|src-compact|none|<chapter*|<style-with|src-compact|none|<very-huge|<chapter-text>
@@ -86,6 +88,18 @@
       Other customization.
     </src-comment>
   </active*>
+
+  <assign|tmhtml-render-enunciation|<\macro|which|body>
+    <\padded*>
+      <surround|<html-class|enunciation-name|<arg|which>>|<yes-indent*>|<arg|body>>
+    </padded*>
+  </macro>>
+
+  <assign|tmhtml-render-theorem|<\macro|which|body>
+    <\html-div-class|theorem>
+      <render-enunciation|<theorem-name|<arg|which><theorem-sep>>|<with|font-shape|italic|<arg|body>>>
+    </html-div-class>
+  </macro>>
 
   <assign|theorem-name|<macro|name|<with|font-shape|small-caps|<arg|name>>>>
 

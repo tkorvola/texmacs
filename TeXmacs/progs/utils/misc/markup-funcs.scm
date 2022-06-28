@@ -42,7 +42,7 @@
 			 ,(cAr l))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Rewriting document titles as a function of several style parameters
+;; Select
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (rewrite-select pat)
@@ -66,7 +66,118 @@
     (list 'quote (cons 'tuple (select body (map rewrite-select pat))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Listings
+;; Navigation
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (decode-tm-arg a)
+  (with s (and (tree? a) (tree-atomic? a) (tree->string a))
+    (cond ((not s) :same)
+          ((and (string->number s) (integer? (string->number s)))
+           (string->number s))
+          ((== s "up") :up)
+          ((== s "next") :next)
+          ((== s "previous") :previous)
+          ((== s "first") :first)
+          ((== s "last") :last)
+          (else :same))))
+
+(tm-define (ext-tm-ref body args)
+  (:secure #t)
+  (let* ((a (map decode-tm-arg (tm-children args)))
+         (r (apply tm-ref (cons body a))))
+    (if (tree? r) r "false")))
+
+(tm-define (ext-tm-arity body args)
+  (:secure #t)
+  (let* ((a (map decode-tm-arg (tm-children args)))
+         (r (apply tm-ref (cons body a))))
+    (if (tree? r) (number->string (tree-arity r)) "false")))
+
+(tm-define (ext-tm-index body args)
+  (:secure #t)
+  (let* ((a (map decode-tm-arg (tm-children args)))
+         (r (apply tm-ref (cons body a))))
+    (if (tree? r) (number->string (tree-index r)) "false")))
+
+(tm-define (ext-tm-last? body args)
+  (:secure #t)
+  (let* ((a (map decode-tm-arg (tm-children args)))
+         (r (apply tm-ref (cons body a))))
+    (if (and (tree? r) (tree-up r)
+             (== (tree-index r) (- (tree-arity (tree-up r)) 1)))
+        "true" "false")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Language suffix
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (ext-language-suffix)
+  (:secure #t)
+  (with s (language-to-locale (get-output-language))
+    (if (>= (string-length s) 2) (substring s 0 2) "en")))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Applying a macro recursively to paragraphs
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define ext-apply-on-paragraphs-root #f)
+
+(define (ext-mark r t var rew)
+  (let* ((rp (tree->path r))
+         (tp (tree->path t)))
+    (if (and rp tp (list-starts? tp rp))
+        (let* ((p (list-drop tp (length rp)))
+               (ss (map number->string p)))
+          `(mark (arg ,var ,@ss) ,rew))
+        rew)))
+
+(define (ext-apply-on-paragraphs-sub macro-name t)
+  (cond ((tree-is? t 'document)
+         (with fun (cut ext-apply-on-paragraphs macro-name <>)
+           `(document ,@(map fun (tm-children t)))))
+        ((tree-multi-line? t)
+         (with fun (cut ext-apply-on-paragraphs-sub macro-name <>)
+           (with rew (cons (tm-label t) (map fun (tm-children t)))
+             (ext-mark ext-apply-on-paragraphs-root t "body" rew))))
+        (else t)))
+
+(tm-define (ext-apply-on-paragraphs macro-name t)
+  (:secure #t)
+  (set! ext-apply-on-paragraphs-root t)
+  (cond ((tree-multi-line? t)
+         (ext-apply-on-paragraphs-sub macro-name t))
+        ((tree-atomic? macro-name)
+         `(,(string->symbol (tree->string macro-name)) ,t))
+        (else t)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Line numbering
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define ext-numbered-root #f)
+
+(define (ext-numbered-sub t)
+  (cond ((tree-is? t 'document)
+         `(document ,@(map ext-numbered-line (tm-children t))))
+        ((tree-multi-line? t)
+         (with rew (cons (tm-label t) (map ext-numbered-sub (tm-children t)))
+           (ext-mark ext-numbered-root t "body" rew)))
+        (else t)))
+
+(define (ext-numbered-line t)
+  (if (tree-multi-line? t)
+      (ext-numbered-sub t)
+      `(numbered-line ,t)))
+
+(tm-define (ext-numbered body)
+  (:secure #t)
+  (set! ext-numbered-root body)
+  (if (tm-func? body 'document)
+      `(numbered-block (document ,@(map ext-numbered-line (tm-children body))))
+      body))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Fancy listings
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (ext-listing-row body row)

@@ -21,15 +21,15 @@
 * debugging
 ******************************************************************************/
 
-static int debug_status= 0;
+static long int debug_status= 0;
 
 bool
 debug (int which, bool write_flag) {
   if (write_flag) {
-    debug_status= debug_status | (1 << which);
+    debug_status= debug_status | (((long int) 1) << which);
     return 0;
   }
-  else return (debug_status & (1 << which)) > 0;
+  else return (debug_status & (((long int) 1) << which)) > 0;
 }
 
 int
@@ -46,8 +46,8 @@ debug_on (int status) {
 
 static void
 debug_set (int which, bool on) {
-  if (on) debug_status= debug_status | (1 << which);
-  else debug_status= debug_status & (~(1 << which));
+  if (on) debug_status= debug_status | (((long int) 1) << which);
+  else debug_status= debug_status & (~(((long int) 1) << which));
 }
 
 void
@@ -64,12 +64,16 @@ debug_set (string s, bool on) {
   else if (s == "keyboard") debug_set (DEBUG_FLAG_KEYBOARD, on);
   else if (s == "packrat") debug_set (DEBUG_FLAG_PACKRAT, on);
   else if (s == "flatten") debug_set (DEBUG_FLAG_FLATTEN, on);
+  else if (s == "parser") debug_set (DEBUG_FLAG_PARSER, on);
   else if (s == "correct") debug_set (DEBUG_FLAG_CORRECT, on);
+  else if (s == "convert") debug_set (DEBUG_FLAG_CONVERT, on);
+  else if (s == "remote") debug_set (DEBUG_FLAG_REMOTE, on);
+  else if (s == "live") debug_set (DEBUG_FLAG_LIVE, on);
 }
 
 static bool
 debug_get (int which) {
-  return (debug_status & (1 << which)) != 0;
+  return (debug_status & (((long int) 1) << which)) != 0;
 }
 
 bool
@@ -87,6 +91,9 @@ debug_get (string s) {
   else if (s == "packrat") return debug_get (DEBUG_FLAG_PACKRAT);
   else if (s == "flatten") return debug_get (DEBUG_FLAG_FLATTEN);
   else if (s == "correct") return debug_get (DEBUG_FLAG_CORRECT);
+  else if (s == "convert") return debug_get (DEBUG_FLAG_CONVERT);
+  else if (s == "remote") return debug_get (DEBUG_FLAG_REMOTE);
+  else if (s == "live") return debug_get (DEBUG_FLAG_LIVE);
   else return false;
 }
 
@@ -132,7 +139,8 @@ debug_message_sub (string channel, string msg) {
 void
 debug_message (string channel, string msg) {
   debug_message_sub (channel, msg);
-  if (texmacs_started) call ("notify-debug-message", object (channel));
+  if (texmacs_started && channel != "debug-widgets")
+    call ("notify-debug-message", object (channel));
 }
 
 void
@@ -140,7 +148,8 @@ debug_formatted (string channel, tree msg) {
   int n= N(debug_messages);
   if (n>0 && is_tuple (debug_messages[n-1], channel)) {
     debug_messages[n-1][2]= msg;
-    if (texmacs_started) call ("notify-debug-message", object (channel));
+    if (texmacs_started && channel != "debug-widgets")
+      call ("notify-debug-message", object (channel));
   }
 }
 
@@ -163,6 +172,17 @@ get_debug_messages (string kind, int max_number) {
 }
 
 void
+clear_debug_messages (string channel) {
+  tree r= tree (TUPLE);
+  for (int i=0; i<N(debug_messages); i++)
+    if (is_func (debug_messages[i], TUPLE, 3) &&
+        debug_messages[i][0] != channel)
+      r << debug_messages[i];
+  debug_messages= r;
+  debug_lf_flag = false;
+}
+
+void
 clear_debug_messages () {
   debug_messages= tree (TUPLE);
   debug_lf_flag = false;
@@ -177,6 +197,10 @@ void
 tm_throw (const char* msg) {
   the_exception= msg;
   the_report   = get_crash_report (msg);
+  cout << "Throwing " << msg << LF;
+  cout << "-------------------------------------------------\n";
+  cout << the_report << LF;
+  cout << "-------------------------------------------------\n";
   throw string (msg);
 }
 
@@ -259,7 +283,7 @@ os_win32 () {
 
 bool
 os_mingw () {
-#if defined (__MINGW__) || defined (__MINGW32__)
+#ifdef OS_MINGW
   return true;
 #else
   return false;
@@ -294,14 +318,17 @@ default_look_and_feel_impl () {
   if (os_mingw () || os_win32 ()) return "windows";
   if (os_macos ()) return "macos";
   string session= get_env ("DESKTOP_SESSION");
+  if (session == "") session= get_env ("XDG_CURRENT_DESKTOP");
+  session= locase_all (session);
   if (occurs ("gnome", session))    return "gnome";
   if (occurs ("cinnamon", session)) return "gnome";
   if (occurs ("mate", session))     return "gnome";
-  if (occurs ("ubuntu", session))   return "unity";
+  //if (occurs ("ubuntu", session))   return "unity";
   if (occurs ("kde", session))      return "kde";
-  if (occurs ("xfce", session))     return "xfce";
-  if (occurs ("lxde", session))     return "lxde";
-  return "emacs";
+  //if (occurs ("xfce", session))     return "xfce";
+  //if (occurs ("lxde", session))     return "lxde";
+  //return "emacs";
+  return "gnome"; // default UI (much more "standard" than emacs) 
 }
 
 const char*
