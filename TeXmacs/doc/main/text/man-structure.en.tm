@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.7>
+<TeXmacs|1.0.7.11>
 
 <style|tmdoc>
 
@@ -22,11 +22,11 @@
   As soon as you have selected a document style, you can organize your text
   into sections (see <menu|Insert|Section>) and use specific
   <def-index|environments> (also called <em|tags>). Examples of environments
-  are theorem, proposition, remark and so on (see <menu|Insert|Environment>).
+  are theorem, proposition, remark and so on (see <menu|Insert|Enunciation>).
   Other examples are lists of items (see <menu|Insert|Itemize>) or numbered
   lists (see <menu|Insert|Enumerate>). Further examples of frequently used
   tags are <markup|strong> (for writing ``important'' text), <markup|name>
-  (for writing names of persons),<nbsp>etc.
+  (for writing names of persons), etc.
 
   When you get more acquainted with <TeXmacs>, it is possible to add your own
   new environments in your own style file. Assume for instance that you often
@@ -48,17 +48,18 @@
   <\quote-env>
     The following theorem is due to <name|Euler>:
 
-    <\big-focus>
+    <\big-envbox>
       <\theorem>
         <small-focus|<math|\<mathe\><rsup|\<mathpi\>*\<mathi\>>=\<um\>1<value|math-cursor>>>.
       </theorem>
-    </big-focus>
+    </big-envbox>
   </quote-env>
 
-  At the position of the cursor, the cyan boxes indicate the active tags: in
-  this case, the cursor is both inside a theorem and a formula. The innermost
-  active tag (the formula <math|\<mathe\><rsup|\<mathpi\>*\<mathi\>>=\<um\>1>
-  in our example) is called the <em|current focus>.
+  At the position of the cursor, the grey and cyan boxes indicate the active
+  tags: in this case, the cursor is both inside a theorem and a formula. The
+  innermost active tag (the formula <math|\<mathe\><rsup|\<mathpi\>*\<mathi\>>=\<um\>1>
+  in our example) is surrounded by a cyan box and called the <em|current
+  focus>.
 
   The contents of the <menu|Focus> menu and <em|focus toolbar> (the lowest
   toolbar) are highly context dependent and determined as a function of the
@@ -69,7 +70,7 @@
   <\quote-env>
     The following theorem is due to <name|Euler>:
 
-    <\big-focus>
+    <\big-envbox>
       <\theorem>
         \;
 
@@ -79,7 +80,7 @@
           </equation*>
         </big-focus>
       </theorem>
-    </big-focus>
+    </big-envbox>
   </quote-env>
 
   Similarly, the arrow buttons on the left hand side of the focus toolbar
@@ -111,5 +112,6 @@
 <\initial>
   <\collection>
     <associate|language|english>
+    <associate|preamble|false>
   </collection>
 </initial>

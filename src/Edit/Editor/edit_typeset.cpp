@@ -115,6 +115,7 @@ use_modules (tree t) {
 
 void
 edit_typeset_rep::typeset_style_use_cache (tree style) {
+  //cout << "Typesetting style using cache " << style << LF;
   bool ok;
   hashmap<string,tree> H;
   tree t;
@@ -125,6 +126,7 @@ edit_typeset_rep::typeset_style_use_cache (tree style) {
     drd->set_environment (H);
   }
   if (!ok) {
+    //cout << "Typeset without cache " << style << LF;
     if (!is_tuple (style)) FAILED ("tuple expected as style");
     tree t (USE_PACKAGE, A (style));
     env->exec (t);
@@ -214,6 +216,10 @@ edit_typeset_rep::typeset_exec_until (path p) {
     typeset_invalidate_env ();
   typeset_prepare ();
   if (enable_fastenv) {
+    if (!(rp < p)) {
+      cerr << "TeXmacs] erroneous path " << p << "\n";
+      FAILED ("invalid typesetting path");
+    }
     tree t= subtree (et, rp);
     path q= path_up (p / rp);
     while (!is_nil (q)) {
@@ -413,7 +419,20 @@ edit_typeset_rep::exec_html (tree t, path p) {
   tree patch= as_tree (eval ("(stree->tree (tmhtml-env-patch))"));
   hashmap<string,tree> P (UNINIT, patch);
   H->join (P);
-  return exec (t, H);
+  tree w (WITH);
+  if (H->contains ("html-title"))
+    w << string ("html-title") << H["html-title"];
+  if (H->contains ("html-css"))
+    w << string ("html-css") << H["html-css"];
+  if (H->contains ("html-head-javascript"))
+    w << string ("html-head-javascript") << H["html-head-javascript"];
+  if (H->contains ("html-head-javascript-src"))
+    w << string ("html-head-javascript-src") << H["html-head-javascript-src"];
+  if (N(w) == 0) return exec (t, H);
+  else {
+    w << t;
+    return exec (w, H);
+  }
   //tree r= exec (t, H);
   //cout << "In: " << t << "\n";
   //cout << "Out: " << r << "\n";

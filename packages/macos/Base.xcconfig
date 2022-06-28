@@ -1,0 +1,59 @@
+// TeXmacs private settings
+
+TM_CXXWARNING = -Wall -Wno-return-type
+TM_CXXTEMPLATE = 
+TM_CXXOPTIMIZE = -O2 -fno-rtti -fno-exceptions
+TM_CXXDEBUG = -ggdb 
+TM_CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG) -INONE/include 
+TM_CPPFLAGS =  -DQT_GUI_LIB -DQT_CORE_LIB -DQT_SHARED -I/usr/local/Qt4.7/mkspecs/macx-g++ -I. -I/Library/Frameworks/QtCore.framework/Versions/4/Headers -I/usr/include/QtCore -I/Library/Frameworks/QtGui.framework/Versions/4/Headers -I/usr/include/QtGui -I/usr/include -I. -I. -F/Library/Frameworks
+TM_CXXX11 =  -I/opt/local/include
+TM_CXXCOCOA = 
+TM_CXXQT = -pipe -g -gdwarf-2 -Wall -W $(QT_DEFINES)
+TM_CXXGUI = $(CXXQT)
+TM_CXXAXEL = 
+TM_CXXCAIRO = 
+TM_CXXIMLIB2 = 
+TM_CXXFREETYPE =  -I/opt/local/include/freetype2 -I/opt/local/include
+TM_CXXICONV = 
+TM_CXXGUILE = -I/opt/local/include -I/opt/local/include -D_THREAD_SAFE 
+TM_LD = g++
+TM_LDFLAGS = -framework Cocoa -framework IOKit -headerpad_max_install_names
+TM_LDSTATIC = -static
+TM_LDSHARED = -dynamic
+TM_LDPATH = 
+TM_LDDL = -ldl
+TM_LDX11 =  -L/opt/local/lib -R/opt/local/lib -lXext -lX11
+TM_LDCOCOA = 
+TM_LDQT = -Wl,-F/Library/Frameworks -L/Library/Frameworks -framework QtGui -L/tmp/qt-stuff-6474/source/qt-everywhere-opensource-src-4.7.0/lib -Wl,-F/tmp/qt-stuff-6474/source/qt-everywhere-opensource-src-4.7.0/lib -framework QtCore 
+TM_LDGUI = $(LDQT)
+TM_LDAXEL = 
+TM_LDCAIRO = 
+TM_LDIMLIB2 = 
+TM_LDFREETYPE =  -L/opt/local/lib -lfreetype -lz -lbz2
+TM_LDICONV =  -liconv
+TM_LDGUILE = -I/opt/local/include -D_THREAD_SAFE  -L/opt/local/lib -lguile -lltdl -L/opt/local/lib -lgmp -lm -lltdl
+
+TM_MOC = /usr/bin/moc
+TM_MOCFLAGS = -DQT_GUI_LIB -DQT_CORE_LIB -DQT_SHARED -I/usr/local/Qt4.7/mkspecs/macx-g++ -I. -I/Library/Frameworks/QtCore.framework/Versions/4/Headers -I/usr/include/QtCore -I/Library/Frameworks/QtGui.framework/Versions/4/Headers -I/usr/include/QtGui -I/usr/include -I. -I. -F/Library/Frameworks
+
+
+TM_BASE = $(SRCROOT)/../..
+TM_HEADER_SEARCH_PATHS = $(TM_BASE)/src/System $(TM_BASE)/src/System/Boot $(TM_BASE)/src/System/Classes $(TM_BASE)/src/System/Files $(TM_BASE)/src/System/Link $(TM_BASE)/src/System/Misc $(TM_BASE)/src/System/Language $(TM_BASE)/src/Kernel/Abstractions $(TM_BASE)/src/Kernel/Containers $(TM_BASE)/src/Kernel/Types $(TM_BASE)/src/Data/Convert $(TM_BASE)/src/Data/Drd $(TM_BASE)/src/Data/History $(TM_BASE)/src/Data/Observers $(TM_BASE)/src/Data/String $(TM_BASE)/src/Data/Tmfs $(TM_BASE)/src/Data/Tree $(TM_BASE)/src/Guile $(TM_BASE)/src/Graphics/Bitmap_fonts $(TM_BASE)/src/Graphics/Fonts $(TM_BASE)/src/Graphics/Gui $(TM_BASE)/src/Graphics/Mathematics $(TM_BASE)/src/Graphics/Renderer $(TM_BASE)/src/Plugins $(TM_BASE)/src/Edit $(TM_BASE)/src/Typeset $(TM_BASE)/src/Typeset/Bridge $(TM_BASE)/src/Typeset/Concat $(TM_BASE)/src/Typeset/Page $(TM_BASE)/src/Style/Memorizer $(TM_BASE)/src/Style/Environment $(TM_BASE)/src/Style/Evaluate $(TM_BASE)/TeXmacs/include
+
+
+// Disable universal binaries
+//ARCHS = $(NATIVE_ARCH)
+ARCHS = $(NATIVE_ARCH_ACTUAL)
+ONLY_ACTIVE_ARCH = YES
+
+
+// Basic settings
+
+//FRAMEWORK_SEARCH_PATHS = 
+//LIBRARY_SEARCH_PATHS =
+HEADER_SEARCH_PATHS =  $(TM_HEADER_SEARCH_PATHS)
+INFOPLIST_FILE = $(TM_BASE)/packages/macos/Info-Xcode.plist
+INFOPLIST_PREPROCESS = YES
+INFOPLIST_EXPAND_BUILD_SETTINGS = YES
+GCC_PRECOMPILE_PREFIX_HEADER = NO
+
