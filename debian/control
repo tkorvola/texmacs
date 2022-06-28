@@ -19,7 +19,6 @@ Build-Depends: autotools-dev,
                libx11-dev,
                libxt-dev,
                netpbm,
-               quilt,
                r-base-core (>= 2.0),
                x11proto-core-dev,
                xfig
