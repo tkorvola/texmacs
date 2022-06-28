@@ -1,4 +1,4 @@
-<TeXmacs|1.0.6.8>
+<TeXmacs|1.0.6.10>
 
 <style|source>
 
@@ -50,6 +50,9 @@
       <with|color|blue|math-display|true|<arg|body>>
     </cell>>>>>
   </macro>>
+
+  <assign|scheme-input|<macro|prompt|body|<style-with|src-compact|none|<generic-input|<with|color|dark
+  green|<arg|prompt>>|<with|color|black|<arg|body>>>>>>
 
   <\active*>
     <\src-comment>

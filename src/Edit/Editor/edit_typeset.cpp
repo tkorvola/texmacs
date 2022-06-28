@@ -19,7 +19,7 @@
 #include "Bridge/impl_typesetter.hpp"
 #ifdef EXPERIMENTAL
 #include "../../Style/Environment/std_environment.hpp"
-#endif EXPERIMENTAL
+#endif // EXPERIMENTAL
 
 //box empty_box (path ip, int x1=0, int y1=0, int x2=0, int y2=0);
 
@@ -214,6 +214,16 @@ edit_typeset_rep::get_env_value (string var, path p) {
 
 tree
 edit_typeset_rep::get_env_value (string var) {
+ /* FIXME: tp is wrong (and consequently, crashes TeXmacs)
+  *   when we call this routine from inside the code which
+  *   is triggered by a button, for example.
+  *
+  * Test: fire TeXmacs, then open a new Graphics, then click
+  *   on the icon for going in spline mode. Then it crashes,
+  *   because we call (get-env-tree) from inside the Scheme.
+  *   If we call (get-env-tree-at ... (cDr (cursor-path))),
+  *   then it works.
+  */
   return get_env_value (var, tp);
 }
 

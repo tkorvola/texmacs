@@ -14,6 +14,7 @@
 #include "X/x_window.hpp"
 #include "iterator.hpp"
 #include "converter.hpp"
+#include "socket_server.hpp"
 
 #ifdef OS_WIN32
 #include <sys/time.h>
@@ -326,7 +327,7 @@ x_display_rep::event_loop () {
   int count  = 0;
   int delay  = MIN_DELAY;
 
-  while (nr_windows>0) {
+  while (nr_windows>0 || number_of_servers () != 0) {
     request_partial_redraw= false;
 
     // Get events
@@ -342,6 +343,7 @@ x_display_rep::event_loop () {
       delay= MIN_DELAY;
       wait = false;
     }
+    if (nr_windows == 0) continue;
 
     // Don't typeset when resizing window
     if (XPending (dpy) > 0)
@@ -360,6 +362,7 @@ x_display_rep::event_loop () {
     }
     else wait= true;
     if (the_interpose_handler != NULL) the_interpose_handler ();
+    if (nr_windows == 0) continue;
 
     // Popup help balloons
     if (!nil (balloon_wid))

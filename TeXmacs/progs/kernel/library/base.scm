@@ -140,27 +140,21 @@
   (map list->string
        (list-fold-right string-split-lines/kons '(()) (string->list s))))
 
-(define (string-search-separator s sep)
-  (if (char? sep)
-      (string-index s sep)
-      (with pos (string-search-forwards sep 0 s)
-	(and (>= pos 0) pos))))
-
-(provide-public (string-tokenize s sep)
+(provide-public (string-tokenize-by-char s sep)
   "Cut string @s into pieces using @sep as a separator."
-  (with d (string-search-separator s sep)
+  (with d (string-index s sep)
     (if d
 	(cons (substring s 0 d)
-	      (string-tokenize (substring s (+ 1 d) (string-length s)) sep))
+	      (string-tokenize-by-char (substring s (+ 1 d) (string-length s)) sep))
 	(list s))))
 
-(define-public (string-tokenize-n s sep n)
-  "As @string-tokenize, but only cut first @n pieces"
-  (with d (string-search-separator s sep)
+(define-public (string-tokenize-by-char-n s sep n)
+  "As @string-tokenize-by-char, but only cut first @n pieces"
+  (with d (string-index s sep)
     (if (or (= n 0) (not d))
 	(list s)
 	(cons (substring s 0 d)
-	      (string-tokenize-n (substring s (+ 1 d) (string-length s))
+	      (string-tokenize-by-char-n (substring s (+ 1 d) (string-length s))
 				 sep
 				 (- n 1))))))
 
@@ -173,7 +167,7 @@
 
 (define-public (string-tokenize-comma s)
   "Cut string @s into pieces using comma as a separator and remove whitespace."
-  (map string-trim-both (string-tokenize s #\,)))
+  (map string-trim-both (string-tokenize-by-char s #\,)))
 
 (define-public (string-recompose-comma l)
   "Turn list @l of strings into comma separated string."
@@ -190,7 +184,7 @@
 
 (define-public (string->alist s)
   "Parse @s of the form \"var1=val1/.../varn=valn\" as an association list."
-  (map string->property-pair (string-tokenize s "/")))
+  (map string->property-pair (string-tokenize-by-char s #\/)))
 
 (define-public (alist->string l)
   "Pretty print the association list @l as a string."
@@ -232,6 +226,15 @@
   "Parse @s and build scheme object"
   (call-with-input-string s read))
 
+(define-public (object->string* obj)
+  (cond ((null? obj) (object->string obj))
+	((pair? obj) (object->string obj))
+	((number? obj) (object->string obj))
+	((string? obj) (object->string obj))
+	((symbol? obj) (object->string obj))
+	((tree? obj) (object->string (tree->stree obj)))
+	(else (object->string #f))))
+
 (define-public (func? x f . opts)
   "Is @x a list with first stree @f? Optionally test the length of @x."
   (let ((n (length opts)))
@@ -254,3 +257,29 @@
 
 (define-public (position-new . opts)
   (position-new-path (if (null? opts) (cursor-path) (car opts))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Urls and buffers
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-public (url->list u)
+  (cond ((url-none? u) '())
+	((url-or? u) (append (url->list (url-ref u 1))
+			     (url->list (url-ref u 2))))
+	(else (list u))))
+
+(define-public (list->url l)
+  (cond ((null? l) (url-none))
+	((null? (cdr l)) (car l))
+	(else (url-or (car l) (list->url (cdr l))))))
+
+(define-public (buffer->tree u)
+  (with t (get-buffer-tree u)
+    (and (tree-active? t) t)))
+
+(define-public (tree->buffer t)
+  (and-with p (tree->path t)
+    (get-name-buffer-path p)))
+
+(define-public (buffer-list)
+  (url->list (get-all-buffers)))

@@ -386,7 +386,8 @@
 	      )
 	      ((== type 'detailed)
 	       (if nsubd
-		   (set-car! (cdr (list-ref aspect 3)) nsubd)
+		   (set-car! (cdr (list-ref aspect 3))
+			     (number->string nsubd))
 		   (set-car! (cdr (list-ref aspect 3))
 			     (cadr (list-ref
 				     (get-default-val "gr-grid-aspect")
@@ -399,7 +400,7 @@
       )
       (with aspect
 	    `(tuple (tuple "axes" "none") (tuple "1" "none")
-		    (tuple ,nsubd "none"))
+		    (tuple ,(number->string nsubd) "none"))
 	(if (not nsubd)
 	    (set-car! (cdr (list-ref aspect 3))
 		      (cadr (list-ref
@@ -540,9 +541,12 @@
   (with old-mode (graphics-mode)
      (graphics-enter-mode old-mode val)
      (graphics-set-property "gr-mode"
-	(cond ((or (symbol? val) (string? val))
-	       (list 'tuple 'edit val))
+	(cond ((string? val)
+	       (list 'tuple "edit" val))
+	      ((symbol? val)
+	       (list 'tuple "edit" (sy2s val)))
 	      ((pair? val)
+               (set! val (map symbol->string val))
 	       (cons 'tuple val))))))
 
 (tm-define (graphics-group-mode? mode)
@@ -781,7 +785,7 @@
      (if (and (> newud 100) (< newud 10000000))
      (with magn (multiply-magnification
                    (graphics-get-property "magnification") e)
-        (create-graphical-object #f #f #f #f)
+        (graphics-decorations-reset)
         (graphics-set-property "gr-frame" newfr)
         (if magn  
             (graphics-set-property "magnification" magn))))))
@@ -799,7 +803,7 @@
                                  (tuple ,(add x dx)
                                         ,(add y dy))))
      )         
-     (create-graphical-object #f #f #f #f)
+     (graphics-decorations-reset)
      (graphics-set-property "gr-frame" newfr)))
 
 (tm-define (graphics-change-extents dw dh)
@@ -813,7 +817,7 @@
          (set! w w2))
      (if (> (length-decode h2) 0)
          (set! h h2))
-     (create-graphical-object #f #f #f #f)
+     (graphics-decorations-reset)
      (graphics-set-extents w h)))
 
 (tm-define (graphics-change-geo-valign dirn)

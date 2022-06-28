@@ -401,15 +401,49 @@ tmg_tree_arity (SCM arg1) {
 }
 
 SCM
-tmg_tree_child (SCM arg1, SCM arg2) {
-  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-child");
-  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-child");
+tmg_tree_child_ref (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-child-ref");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-child-ref");
 
   tree in1= scm_to_tree (arg1);
   int in2= scm_to_int (arg2);
 
   // SCM_DEFER_INTS;
   tree out= tree_ref (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_child_setS (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-child-set!");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-child-set!");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "tree-child-set!");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_set (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_child_insert (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "tree-child-insert");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-child-insert");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "tree-child-insert");
+
+  content in1= scm_to_content (arg1);
+  int in2= scm_to_int (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_child_insert (in1, in2, in3);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
@@ -426,6 +460,19 @@ tmg_tree_ip (SCM arg1) {
   // SCM_ALLOW_INTS;
 
   return path_to_scm (out);
+}
+
+SCM
+tmg_tree_activeP (SCM arg1) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-active?");
+
+  tree in1= scm_to_tree (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= tree_active (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
 }
 
 SCM
@@ -617,6 +664,134 @@ tmg_tree_extents (SCM arg1) {
 
   // SCM_DEFER_INTS;
   tree out= tree_extents (in1);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_assign (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-assign");
+  SCM_ASSERT_CONTENT (arg2, SCM_ARG2, "tree-assign");
+
+  tree in1= scm_to_tree (arg1);
+  content in2= scm_to_content (arg2);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_assign (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_var_insert (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-var-insert");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-var-insert");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "tree-var-insert");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_insert (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_remove (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-remove");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-remove");
+  SCM_ASSERT_INT (arg3, SCM_ARG3, "tree-remove");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+  int in3= scm_to_int (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_remove (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_split (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-split");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-split");
+  SCM_ASSERT_INT (arg3, SCM_ARG3, "tree-split");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+  int in3= scm_to_int (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_split (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_join (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-join");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-join");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_join (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_assign_node (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-assign-node");
+  SCM_ASSERT_TREE_LABEL (arg2, SCM_ARG2, "tree-assign-node");
+
+  tree in1= scm_to_tree (arg1);
+  tree_label in2= scm_to_tree_label (arg2);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_assign_node (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_insert_node (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-insert-node");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-insert-node");
+  SCM_ASSERT_CONTENT (arg3, SCM_ARG3, "tree-insert-node");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+  content in3= scm_to_content (arg3);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_insert_node (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return tree_to_scm (out);
+}
+
+SCM
+tmg_tree_remove_node (SCM arg1, SCM arg2) {
+  SCM_ASSERT_TREE (arg1, SCM_ARG1, "tree-remove-node");
+  SCM_ASSERT_INT (arg2, SCM_ARG2, "tree-remove-node");
+
+  tree in1= scm_to_tree (arg1);
+  int in2= scm_to_int (arg2);
+
+  // SCM_DEFER_INTS;
+  tree out= tree_remove_node (in1, in2);
   // SCM_ALLOW_INTS;
 
   return tree_to_scm (out);
@@ -2066,6 +2241,36 @@ tmg_url_temp () {
 }
 
 SCM
+tmg_url_scratch (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "url-scratch");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "url-scratch");
+  SCM_ASSERT_INT (arg3, SCM_ARG3, "url-scratch");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  int in3= scm_to_int (arg3);
+
+  // SCM_DEFER_INTS;
+  url out= url_scratch (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
+}
+
+SCM
+tmg_url_scratchP (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "url-scratch?");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  bool out= is_scratch (in1);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
 tmg_string_save (SCM arg1, SCM arg2) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-save");
   SCM_ASSERT_URL (arg2, SCM_ARG2, "string-save");
@@ -2206,6 +2411,625 @@ tmg_system_2 (SCM arg1, SCM arg2, SCM arg3) {
 
   // SCM_DEFER_INTS;
   system (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_set (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-set");
+  SCM_ASSERT_COLLECTION (arg2, SCM_ARG2, "tmfs-set");
+
+  string in1= scm_to_string (arg1);
+  collection in2= scm_to_collection (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_set (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_reset (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-reset");
+  SCM_ASSERT_COLLECTION (arg2, SCM_ARG2, "tmfs-reset");
+
+  string in1= scm_to_string (arg1);
+  collection in2= scm_to_collection (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_reset (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_get (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-get");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_get (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_new_save (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-new-save");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-new-save");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_save (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_new_remove (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-new-remove");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tmfs_remove (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_new_load (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-new-load");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_load (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_ressource () {
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_ressource ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_ressource_head (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-ressource-head");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_get_head (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_ressource_versions (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-ressource-versions");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_get_versions (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_save_ressource (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-save-ressource");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-save-ressource");
+  SCM_ASSERT_PROPERTIES (arg3, SCM_ARG3, "tmfs-save-ressource");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  properties in3= scm_to_properties (arg3);
+
+  // SCM_DEFER_INTS;
+  tmfs_save_ressource (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_load_ressource_file (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-load-ressource-file");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_load_ressource_file (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_load_ressource_properties (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-load-ressource-properties");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  properties out= tmfs_load_ressource_properties (in1);
+  // SCM_ALLOW_INTS;
+
+  return properties_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_user (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-create-user");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_user (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_search_user (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-search-user");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_search_user (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_set_user (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-set-user");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  tmfs_set_user (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_get_user () {
+  // SCM_DEFER_INTS;
+  string out= tmfs_get_user ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_allowsP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-allows?");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-allows?");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= tmfs_allows (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
+tmg_tmfs_set_attributes (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-set-attributes");
+  SCM_ASSERT_PROPERTIES (arg2, SCM_ARG2, "tmfs-set-attributes");
+
+  string in1= scm_to_string (arg1);
+  properties in2= scm_to_properties (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_set_attributes (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_get_attributes (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-get-attributes");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  properties out= tmfs_get_attributes (in1);
+  // SCM_ALLOW_INTS;
+
+  return properties_to_scm (out);
+}
+
+SCM
+tmg_tmfs_add_attributes (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-add-attributes");
+  SCM_ASSERT_PROPERTIES (arg2, SCM_ARG2, "tmfs-add-attributes");
+
+  string in1= scm_to_string (arg1);
+  properties in2= scm_to_properties (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_add_attributes (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_remove_attributes (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-remove-attributes");
+  SCM_ASSERT_PROPERTIES (arg2, SCM_ARG2, "tmfs-remove-attributes");
+
+  string in1= scm_to_string (arg1);
+  properties in2= scm_to_properties (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_remove_attributes (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_change_attributes (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-change-attributes");
+  SCM_ASSERT_PROPERTIES (arg2, SCM_ARG2, "tmfs-change-attributes");
+
+  string in1= scm_to_string (arg1);
+  properties in2= scm_to_properties (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_change_attributes (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_query (SCM arg1) {
+  SCM_ASSERT_PROPERTIES (arg1, SCM_ARG1, "tmfs-query");
+
+  properties in1= scm_to_properties (arg1);
+
+  // SCM_DEFER_INTS;
+  solutions out= tmfs_query (in1);
+  // SCM_ALLOW_INTS;
+
+  return solutions_to_scm (out);
+}
+
+SCM
+tmg_solutions_2collection (SCM arg1, SCM arg2) {
+  SCM_ASSERT_SOLUTIONS (arg1, SCM_ARG1, "solutions->collection");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "solutions->collection");
+
+  solutions in1= scm_to_solutions (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  collection out= as_collection (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_file (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-create-file");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-create-file");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_file (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_file_in (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-create-file-in");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-create-file-in");
+  SCM_ASSERT_STRING (arg3, SCM_ARG3, "tmfs-create-file-in");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+  string in3= scm_to_string (arg3);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_file (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_search_file (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-search-file");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_search_file (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_save_file (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-save-file");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-save-file");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_save_file (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_load_file (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-load-file");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_load_file (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_project (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-create-project");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_project (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_search_project (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-search-project");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_search_project (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_get_file_projects (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-get-file-projects");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_get_file_projects (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_get_project_files (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-get-project-files");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  collection out= tmfs_get_project_files (in1);
+  // SCM_ALLOW_INTS;
+
+  return collection_to_scm (out);
+}
+
+SCM
+tmg_tmfs_create_branch (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-create-branch");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "tmfs-create-branch");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  string out= tmfs_create_branch (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_tmfs_set_root (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-set-root");
+  SCM_ASSERT_URL (arg2, SCM_ARG2, "tmfs-set-root");
+
+  string in1= scm_to_string (arg1);
+  url in2= scm_to_url (arg2);
+
+  // SCM_DEFER_INTS;
+  tmfs_set_root (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_get_root (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "tmfs-get-root");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  url out= tmfs_get_root (in1);
+  // SCM_ALLOW_INTS;
+
+  return url_to_scm (out);
+}
+
+SCM
+tmg_tmfs_import (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "tmfs-import");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  tmfs_import (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_tmfs_export (SCM arg1) {
+  SCM_ASSERT_URL (arg1, SCM_ARG1, "tmfs-export");
+
+  url in1= scm_to_url (arg1);
+
+  // SCM_DEFER_INTS;
+  tmfs_export (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_server_start () {
+  // SCM_DEFER_INTS;
+  server_start ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_server_stop () {
+  // SCM_DEFER_INTS;
+  server_stop ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_server_read (SCM arg1) {
+  SCM_ASSERT_INT (arg1, SCM_ARG1, "server-read");
+
+  int in1= scm_to_int (arg1);
+
+  // SCM_DEFER_INTS;
+  string out= server_read (in1);
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_server_write (SCM arg1, SCM arg2) {
+  SCM_ASSERT_INT (arg1, SCM_ARG1, "server-write");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "server-write");
+
+  int in1= scm_to_int (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  server_write (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_client_start (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "client-start");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  client_start (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_client_stop () {
+  // SCM_DEFER_INTS;
+  client_stop ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_client_read () {
+  // SCM_DEFER_INTS;
+  string out= client_read ();
+  // SCM_ALLOW_INTS;
+
+  return string_to_scm (out);
+}
+
+SCM
+tmg_client_write (SCM arg1) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "client-write");
+
+  string in1= scm_to_string (arg1);
+
+  // SCM_DEFER_INTS;
+  client_write (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_enter_secure_mode () {
+  // SCM_DEFER_INTS;
+  enter_secure_mode ();
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -2821,8 +3645,11 @@ initialize_glue_basic () {
   scm_new_procedure ("tree-label", (FN) tmg_tree_label, 1, 0, 0);
   scm_new_procedure ("tree-children", (FN) tmg_tree_children, 1, 0, 0);
   scm_new_procedure ("tree-arity", (FN) tmg_tree_arity, 1, 0, 0);
-  scm_new_procedure ("tree-child", (FN) tmg_tree_child, 2, 0, 0);
+  scm_new_procedure ("tree-child-ref", (FN) tmg_tree_child_ref, 2, 0, 0);
+  scm_new_procedure ("tree-child-set!", (FN) tmg_tree_child_setS, 3, 0, 0);
+  scm_new_procedure ("tree-child-insert", (FN) tmg_tree_child_insert, 3, 0, 0);
   scm_new_procedure ("tree-ip", (FN) tmg_tree_ip, 1, 0, 0);
+  scm_new_procedure ("tree-active?", (FN) tmg_tree_activeP, 1, 0, 0);
   scm_new_procedure ("tree-eq?", (FN) tmg_tree_eqP, 2, 0, 0);
   scm_new_procedure ("subtree", (FN) tmg_subtree, 2, 0, 0);
   scm_new_procedure ("tree-range", (FN) tmg_tree_range, 3, 0, 0);
@@ -2837,6 +3664,14 @@ initialize_glue_basic () {
   scm_new_procedure ("tree-load-inclusion", (FN) tmg_tree_load_inclusion, 1, 0, 0);
   scm_new_procedure ("tree-as-string", (FN) tmg_tree_as_string, 1, 0, 0);
   scm_new_procedure ("tree-extents", (FN) tmg_tree_extents, 1, 0, 0);
+  scm_new_procedure ("tree-assign", (FN) tmg_tree_assign, 2, 0, 0);
+  scm_new_procedure ("tree-var-insert", (FN) tmg_tree_var_insert, 3, 0, 0);
+  scm_new_procedure ("tree-remove", (FN) tmg_tree_remove, 3, 0, 0);
+  scm_new_procedure ("tree-split", (FN) tmg_tree_split, 3, 0, 0);
+  scm_new_procedure ("tree-join", (FN) tmg_tree_join, 2, 0, 0);
+  scm_new_procedure ("tree-assign-node", (FN) tmg_tree_assign_node, 2, 0, 0);
+  scm_new_procedure ("tree-insert-node", (FN) tmg_tree_insert_node, 3, 0, 0);
+  scm_new_procedure ("tree-remove-node", (FN) tmg_tree_remove_node, 2, 0, 0);
   scm_new_procedure ("path-inf?", (FN) tmg_path_infP, 2, 0, 0);
   scm_new_procedure ("path-inf-eq?", (FN) tmg_path_inf_eqP, 2, 0, 0);
   scm_new_procedure ("path-less?", (FN) tmg_path_lessP, 2, 0, 0);
@@ -2942,6 +3777,8 @@ initialize_glue_basic () {
   scm_new_procedure ("url-newer?", (FN) tmg_url_newerP, 2, 0, 0);
   scm_new_procedure ("url-last-modified", (FN) tmg_url_last_modified, 1, 0, 0);
   scm_new_procedure ("url-temp", (FN) tmg_url_temp, 0, 0, 0);
+  scm_new_procedure ("url-scratch", (FN) tmg_url_scratch, 3, 0, 0);
+  scm_new_procedure ("url-scratch?", (FN) tmg_url_scratchP, 1, 0, 0);
   scm_new_procedure ("string-save", (FN) tmg_string_save, 2, 0, 0);
   scm_new_procedure ("string-load", (FN) tmg_string_load, 1, 0, 0);
   scm_new_procedure ("system-move", (FN) tmg_system_move, 2, 0, 0);
@@ -2952,6 +3789,53 @@ initialize_glue_basic () {
   scm_new_procedure ("system-search-score", (FN) tmg_system_search_score, 2, 0, 0);
   scm_new_procedure ("system-1", (FN) tmg_system_1, 2, 0, 0);
   scm_new_procedure ("system-2", (FN) tmg_system_2, 3, 0, 0);
+  scm_new_procedure ("tmfs-set", (FN) tmg_tmfs_set, 2, 0, 0);
+  scm_new_procedure ("tmfs-reset", (FN) tmg_tmfs_reset, 2, 0, 0);
+  scm_new_procedure ("tmfs-get", (FN) tmg_tmfs_get, 1, 0, 0);
+  scm_new_procedure ("tmfs-new-save", (FN) tmg_tmfs_new_save, 2, 0, 0);
+  scm_new_procedure ("tmfs-new-remove", (FN) tmg_tmfs_new_remove, 1, 0, 0);
+  scm_new_procedure ("tmfs-new-load", (FN) tmg_tmfs_new_load, 1, 0, 0);
+  scm_new_procedure ("tmfs-create-ressource", (FN) tmg_tmfs_create_ressource, 0, 0, 0);
+  scm_new_procedure ("tmfs-ressource-head", (FN) tmg_tmfs_ressource_head, 1, 0, 0);
+  scm_new_procedure ("tmfs-ressource-versions", (FN) tmg_tmfs_ressource_versions, 1, 0, 0);
+  scm_new_procedure ("tmfs-save-ressource", (FN) tmg_tmfs_save_ressource, 3, 0, 0);
+  scm_new_procedure ("tmfs-load-ressource-file", (FN) tmg_tmfs_load_ressource_file, 1, 0, 0);
+  scm_new_procedure ("tmfs-load-ressource-properties", (FN) tmg_tmfs_load_ressource_properties, 1, 0, 0);
+  scm_new_procedure ("tmfs-create-user", (FN) tmg_tmfs_create_user, 1, 0, 0);
+  scm_new_procedure ("tmfs-search-user", (FN) tmg_tmfs_search_user, 1, 0, 0);
+  scm_new_procedure ("tmfs-set-user", (FN) tmg_tmfs_set_user, 1, 0, 0);
+  scm_new_procedure ("tmfs-get-user", (FN) tmg_tmfs_get_user, 0, 0, 0);
+  scm_new_procedure ("tmfs-allows?", (FN) tmg_tmfs_allowsP, 2, 0, 0);
+  scm_new_procedure ("tmfs-set-attributes", (FN) tmg_tmfs_set_attributes, 2, 0, 0);
+  scm_new_procedure ("tmfs-get-attributes", (FN) tmg_tmfs_get_attributes, 1, 0, 0);
+  scm_new_procedure ("tmfs-add-attributes", (FN) tmg_tmfs_add_attributes, 2, 0, 0);
+  scm_new_procedure ("tmfs-remove-attributes", (FN) tmg_tmfs_remove_attributes, 2, 0, 0);
+  scm_new_procedure ("tmfs-change-attributes", (FN) tmg_tmfs_change_attributes, 2, 0, 0);
+  scm_new_procedure ("tmfs-query", (FN) tmg_tmfs_query, 1, 0, 0);
+  scm_new_procedure ("solutions->collection", (FN) tmg_solutions_2collection, 2, 0, 0);
+  scm_new_procedure ("tmfs-create-file", (FN) tmg_tmfs_create_file, 2, 0, 0);
+  scm_new_procedure ("tmfs-create-file-in", (FN) tmg_tmfs_create_file_in, 3, 0, 0);
+  scm_new_procedure ("tmfs-search-file", (FN) tmg_tmfs_search_file, 1, 0, 0);
+  scm_new_procedure ("tmfs-save-file", (FN) tmg_tmfs_save_file, 2, 0, 0);
+  scm_new_procedure ("tmfs-load-file", (FN) tmg_tmfs_load_file, 1, 0, 0);
+  scm_new_procedure ("tmfs-create-project", (FN) tmg_tmfs_create_project, 1, 0, 0);
+  scm_new_procedure ("tmfs-search-project", (FN) tmg_tmfs_search_project, 1, 0, 0);
+  scm_new_procedure ("tmfs-get-file-projects", (FN) tmg_tmfs_get_file_projects, 1, 0, 0);
+  scm_new_procedure ("tmfs-get-project-files", (FN) tmg_tmfs_get_project_files, 1, 0, 0);
+  scm_new_procedure ("tmfs-create-branch", (FN) tmg_tmfs_create_branch, 2, 0, 0);
+  scm_new_procedure ("tmfs-set-root", (FN) tmg_tmfs_set_root, 2, 0, 0);
+  scm_new_procedure ("tmfs-get-root", (FN) tmg_tmfs_get_root, 1, 0, 0);
+  scm_new_procedure ("tmfs-import", (FN) tmg_tmfs_import, 1, 0, 0);
+  scm_new_procedure ("tmfs-export", (FN) tmg_tmfs_export, 1, 0, 0);
+  scm_new_procedure ("server-start", (FN) tmg_server_start, 0, 0, 0);
+  scm_new_procedure ("server-stop", (FN) tmg_server_stop, 0, 0, 0);
+  scm_new_procedure ("server-read", (FN) tmg_server_read, 1, 0, 0);
+  scm_new_procedure ("server-write", (FN) tmg_server_write, 2, 0, 0);
+  scm_new_procedure ("client-start", (FN) tmg_client_start, 1, 0, 0);
+  scm_new_procedure ("client-stop", (FN) tmg_client_stop, 0, 0, 0);
+  scm_new_procedure ("client-read", (FN) tmg_client_read, 0, 0, 0);
+  scm_new_procedure ("client-write", (FN) tmg_client_write, 1, 0, 0);
+  scm_new_procedure ("enter-secure-mode", (FN) tmg_enter_secure_mode, 0, 0, 0);
   scm_new_procedure ("connection-declared?", (FN) tmg_connection_declaredP, 1, 0, 0);
   scm_new_procedure ("connection-status", (FN) tmg_connection_status, 2, 0, 0);
   scm_new_procedure ("connection-start", (FN) tmg_connection_start, 3, 0, 0);

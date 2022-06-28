@@ -131,6 +131,7 @@
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting documentation\n")
+(lazy-keyboard (doc tmdoc-kbd) in-tmdoc?)
 (lazy-menu (doc help-menu) help-menu)
 (lazy-define (doc tmdoc) tmdoc-expand-help tmdoc-expand-help-manual
 	     tmdoc-expand-this tmdoc-include)
@@ -187,7 +188,6 @@
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "------------------------------------------------------\n")
-(delayed (:idle 200) (recover-auto-save))
 (delayed (:idle 10000) (delayed-auto-save))
 (texmacs-banner)
 ;(display "Initialization done\n")
