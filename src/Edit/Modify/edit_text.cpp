@@ -12,6 +12,7 @@
 #include "edit_text.hpp"
 #include "file.hpp"
 #include "analyze.hpp"
+#include "Scheme/object.hpp"
 
 /******************************************************************************
 * Constructors and destructors
@@ -197,6 +198,7 @@ edit_text_rep::prepare_for_insert () {
 
 void
 edit_text_rep::insert_tree (tree t, path p_in_t) {
+  if (!as_bool (call ("like-emacs?"))) selection_cut ("none");
   if (is_atomic (t) && (p_in_t == end (t)) &&
       is_atomic (subtree (et, path_up (tp))))
     insert (tp, t);
@@ -344,8 +346,7 @@ edit_text_rep::make_htab (string spc) {
 
 void
 edit_text_rep::make_image (
-  string file_name, bool link, string w, string h,
-  string x1, string y1, string x2, string y2)
+  string file_name, bool link, string w, string h, string x, string y)
 {
   url image= url_system (file_name);
   string type= "";
@@ -372,6 +373,6 @@ edit_text_rep::make_image (
     }
     t << tuple (tree (RAW_DATA, s), type);
   }
-  t << w << h << tree (x1) << tree (y1) << tree (x2) << tree (y2);
+  t << tree (w) << tree (h) << tree (x) << tree (y);
   insert_tree (t);
 }
