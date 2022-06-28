@@ -109,7 +109,9 @@ qt_view_widget_rep::send (slot s, blackbox val) {
       if (DEBUG_QT)
         cout << "Ignored!\n";
       break;
-      
+    case SLOT_REFRESH:
+      // This message is sent to refresh special widgets. Usually we just ignore it.
+      break;
     default:
       FAILED ("unhandled slot type");
   }
@@ -151,6 +153,7 @@ qt_view_widget_rep::query (slot s, int type_id) {
       return close_box<renderer> (r);
     }      
 #endif
+      
     case SLOT_POSITION:
     {
       typedef pair<SI,SI> coord2;
@@ -160,6 +163,15 @@ qt_view_widget_rep::query (slot s, int type_id) {
         cout << "Position (" << pt.x() << "," << pt.y() << ")\n";
       return close_box<coord2> (from_qpoint (pt));
     }
+
+    case SLOT_SIZE:
+    {
+      typedef pair<SI,SI> coord2;
+      TYPE_CHECK (type_id == type_helper<coord2>::id);
+      QSize s= view->size();
+      return close_box<coord2> (from_qsize (s));
+    }
+      
     default:
       FAILED ("cannot handle slot type");
       return blackbox ();
@@ -217,14 +229,14 @@ qt_view_widget_rep::write (slot s, blackbox index, widget w) {
 }
 
 
-/**
+/*!
  * Sets the view's title to _title, then constructs a wrapper widget for the
  * view and returns it.
  */
 widget
-qt_view_widget_rep::plain_window_widget (string _title) {
+qt_view_widget_rep::plain_window_widget (string _title, command q) {
   view->setWindowTitle (to_qstring (_title));
-  widget wid= tm_new<qt_window_widget_rep> (view);
+  widget wid= tm_new<qt_window_widget_rep> (view, q);
     //FIXME: is this the right thing to do?
   return wid;
 }

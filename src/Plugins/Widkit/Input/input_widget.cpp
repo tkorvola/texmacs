@@ -15,7 +15,7 @@
 #include "window.hpp"
 #include "Widkit/attribute_widget.hpp"
 #include "Widkit/layout.hpp"
-#include "Scheme/object.hpp"
+#include "scheme.hpp"
 
 #ifdef OS_WIN32
 #define URL_CONCATER  '\\'
@@ -120,26 +120,21 @@ input_widget_rep::cancel () {
 
 void
 input_widget_rep::handle_get_size (get_size_event ev) {
-  SI ex, ey;
-  if (win == NULL) gui_maximal_extents (ex, ey);
-  else win->get_size (ex, ey);
-  font fn= get_default_styled_font (style);
+  SI ww = decode_length (width, this, style);
+  SI dww= (SI) ((2*dw) / SHRINK);
   if (ends (width, "w") && is_double (width (0, N(width) - 1))) {
-    double x= as_double (width (0, N(width) - 1));
+    font fn= get_default_styled_font (style);
     if (ev->mode == -1) ev->w= 0;
     else if (ev->mode == 0);
-    else if (ev->mode == 1) ev->w= (SI) (x * ex);
-    ev->w= max (ev->w, (4 * fn->wquad + 2*dw) / SHRINK);
+    else if (ev->mode == 1) ev->w= ww;
+    ev->w= max (ev->w, (4*fn->wquad) / SHRINK + dww);
   }
-  else if (ends (width, "em") && is_double (width (0, N(width) - 2))) {
-    double x= as_double (width (0, N(width) - 2));
-    ev->w= (SI) ((x * fn->wquad + 2*dw) / SHRINK);
-  }
-  else if (ends (width, "px") && is_double (width (0, N(width) - 2))) {
-    double x= as_double (width (0, N(width) - 2));
-    ev->w= (SI) (x * PIXEL + (2*dw / SHRINK));
-  }
-  else if (ev->mode == 1) ev->w= ex;
+  else if (ends (width, "em") && is_double (width (0, N(width) - 2)))
+    ev->w= ww + dww;
+  else if (ends (width, "px") && is_double (width (0, N(width) - 2)))
+    ev->w= ww + dww;
+  else if (ev->mode == 1)
+    ev->w= ww;
   ev->h= text_h;
   abs_round (ev->w, ev->h);
 }
@@ -207,6 +202,8 @@ input_widget_rep::handle_keypress (keypress_event ev) {
   while ((N(key) >= 5) && (key(0,3) == "Mod") && (key[4] == '-') &&
 	 (key[3] >= '1') && (key[3] <= '5')) key= key (5, N(key));
   if (key == "space") key= " ";
+  if (key == "<") key= "<less>";
+  if (key == ">") key= "<gtr>";
 
   /* tab-completion */
   if ((key == "tab" || key == "S-tab") && N(tabs) != 0) {
@@ -297,6 +294,7 @@ input_widget_rep::handle_keypress (keypress_event ev) {
   }
   else {
     if (starts (key, "<#"));
+    else if (key == "<less>" || key == "<gtr>");
     else {
       if (N(key)!=1) return;
       int i (key[0]);
@@ -341,6 +339,7 @@ input_widget_rep::handle_mouse (mouse_event ev) {
     (void) get_selection ("primary", t, sel, "verbatim");
     if (is_tuple (t, "extern", 1)) {
       string ins= as_string (t[1]);
+      ins= tm_encode (ins);
       s= s (0, pos) * ins * s(pos, N(s));
       pos += N(ins);
       this << emit_invalidate_all ();

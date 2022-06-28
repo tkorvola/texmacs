@@ -50,6 +50,9 @@
 
 QTMAction::QTMAction(QObject *parent) : QAction(parent) { 
   QObject::connect(the_gui->gui_helper, SIGNAL(refresh()), this, SLOT(doRefresh()));
+  _timer = new QTimer(this);
+  QObject::connect(_timer, SIGNAL(timeout()), this, SLOT(doShowToolTip()));
+  
 }
 
 QTMAction::~QTMAction() { 
@@ -66,23 +69,33 @@ QTMAction::doRefresh() {
   }
 }
 
-
-void 
-QTMCommand::apply()  {
-  if (!is_nil(cmd)) { the_gui->process_command(cmd); }
+void
+QTMAction::showToolTip()
+{
+  _timer->start(500);   // Restarts the timer if already running
+  _pos = QCursor::pos();
 }
 
-
-void 
-QTMKeyCommand::apply()  {
-  if (N(ks)) { 
-    QTMWidget *w = qobject_cast<QTMWidget*>(qApp->focusWidget());
-    if (w && w->tm_widget()) {
-      if (DEBUG_QT)
-        cout << "shortcut: " << ks << LF;
-      the_gui -> process_keypress (w->tm_widget(), ks, texmacs_time());
-    }
-  }
+/*
+ * This is the best I could come up with: under MacOSX menu items receive no
+ * mouse events, nor are they QWidgets whose geometry we can query. As far as I
+ * know, it is not possible to know whether the menu item currently under the
+ * cursor is this particular one, so in order to avoid displaying outdated
+ * toolTips (because the user moved fast over items) we compute distances.
+ * This is obviously wrong, and will behave weirdly under certain resolutions,
+ * for given menu item sizes, etc. Also, one typically moves for a while 
+ * horizontally over the first item in an extensible menu, so once the user
+ * stops, the distance is bigger than the given constant and no tooltip is
+ * displayed.
+ */
+void
+QTMAction::doShowToolTip() {
+  static int step = QApplication::font().pointSize();
+  _timer->stop();
+  if((QCursor::pos() - _pos).manhattanLength() < step)  // Hideous HACK
+    QToolTip::showText(QCursor::pos(), toolTip());
+  else
+    QToolTip::hideText();
 }
 
 
@@ -128,8 +141,9 @@ qt_menu_rep::popup_window_widget (string s) {
 }
 
 widget
-qt_menu_rep::plain_window_widget (string s) {
+qt_menu_rep::plain_window_widget (string s, command q) {
   item->menu()->setWindowTitle (to_qstring (s));
+  (void) q; // FIXME: to be ignored?
   return this;
 }
 
@@ -212,31 +226,5 @@ simple_widget_rep::as_qaction () {
   QIcon icon (pxm);
   a->setIcon (icon);
   return a;
-}
-
-void
-rerootActions (QWidget* dest, QWidget* src) {
-  QList<QAction *> list = dest->actions();
-  while (!list.isEmpty()) {
-    QAction* a= list.takeFirst();
-    dest->removeAction (a);
-    //    delete a;
-    a->deleteLater();
-  }
-  list = src->actions();
-  while (!list.isEmpty()) {
-    QAction* a= list.takeFirst();
-    dest->addAction (a);
-    a->setParent (dest);
-  }
-}
-
-void
-QTMLazyMenu::force () {
-  if (DEBUG_QT)  
-    cout << "Force lazy menu" << LF;
-  widget w= pm ();
-  QMenu *menu2 = concrete(w)->get_qmenu();
-  rerootActions (this, menu2);
 }
 

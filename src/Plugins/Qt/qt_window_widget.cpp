@@ -19,11 +19,12 @@
 #include <QWidget>
 #include <QVariant>
 
-qt_window_widget_rep::qt_window_widget_rep (QWidget* _wid):
-widget_rep(), wid(_wid)
+qt_window_widget_rep::qt_window_widget_rep (QWidget* _wid, command q):
+widget_rep(), wid(_wid), quit(q)
 {
   wid->setProperty ("texmacs_window_widget",
                     QVariant::fromValue ((void*) this));
+  (void) q;
   nr_windows++;
 }
 
@@ -104,6 +105,10 @@ qt_window_widget_rep::send (slot s, blackbox val) {
     case SLOT_UPDATE:
       NOT_IMPLEMENTED ;
         //send_update (THIS, val);
+      break;
+    case SLOT_REFRESH:
+        //NOT_IMPLEMENTED ;
+        //send_refresh (THIS, val);
       break;
       
     default:

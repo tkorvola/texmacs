@@ -48,6 +48,7 @@ protected:
 
 protected:
   SI            last_x, last_y;
+  time_t        last_t;
   SI            start_x, start_y;
   SI            end_x, end_y;
   bool          made_selection;
@@ -118,6 +119,9 @@ public:
   void full_screen_mode (bool flag);
   void before_menu_action ();
   void after_menu_action ();
+  cursor search_cursor (path p);
+  selection search_selection (path start, path end);
+  rectangle get_window_extents ();
 
   /* keyboard handling */
   int  get_input_mode ();
@@ -182,7 +186,6 @@ public:
 
   friend class interactive_command_rep;
   friend class tm_window_rep;
-  friend class tm_project_rep;
 };
 
 #endif // defined EDIT_INTERFACE_H

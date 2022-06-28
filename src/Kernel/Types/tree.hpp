@@ -88,6 +88,7 @@ public:
   friend list<tree> as_trees (list<pointer> l);
   friend class tree_pointer_rep;
   friend class tree_position_rep;
+  friend class tree_addendum_rep;
   friend class edit_observer_rep;
   friend class undo_observer_rep;
   friend class tree_links_rep;
@@ -119,7 +120,7 @@ public:
 
 // generic_rep in generic_tree.hpp
 
-template<> struct type_helper<tree> { static tree init; };
+template<> struct type_helper<tree> { static int id; static tree init; };
 
 typedef tree scheme_tree;
 

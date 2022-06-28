@@ -25,7 +25,7 @@ widget the_keyboard_focus (NULL);
  ******************************************************************************/
 
 widget
-qt_widget_rep::plain_window_widget (string s) {
+qt_widget_rep::plain_window_widget (string s, command ) {
   (void) s;
   return widget ();
 }
@@ -137,16 +137,18 @@ qt_glue_widget_rep::as_qwidget() {
   return w;
 }
 
-
 /******************************************************************************
 * Global functions we export for the creation of widgets by TeXmacs
 ******************************************************************************/
 
 // Window widgets creating functions
+
+/*! Creates a decorated window using the given widget.
+ * The window will have name s, contents w and perform command q upon closing.
+ */
 widget
-plain_window_widget (widget w, string s) {
-  // creates a decorated window with name s and contents w
-  return concrete(w)->plain_window_widget (s);
+plain_window_widget (widget w, string s, command q) {
+  return concrete(w)->plain_window_widget (s, q);
 }
 
 widget
@@ -197,6 +199,27 @@ popup_widget (widget w) {
   return concrete(w)->make_popup_widget();
 }
 
+#include "qt_ui_element.hpp"
+
+widget
+glue_widget (bool hx, bool vx, SI w, SI h) {
+  
+  // an empty widget of minimal width w and height h and which is horizontally
+  // resp. vertically extensible if hx resp. vx is true
+  
+  // glue_widget is used when detaching a canvas from the texmacs window
+  // in view of attaching another one, e.g. when changing buffer.
+  //return glue_widget("", hx, vx, w, h);
+  // Bypass qt_glue_widget and use QSpacers instead:
+  return qt_ui_element_rep::create (qt_ui_element_rep::glue_widget,
+                                    hx, vx, w/PIXEL, h/PIXEL);
+}
+
+widget
+glue_widget (tree col, bool hx, bool vx, SI w, SI h) {
+  return tm_new<qt_glue_widget_rep> (col, hx, vx, w, h);
+}
+
 /******************************************************************************
 *  Widgets which are not strictly required by TeXmacs
 *  their implementation is void
@@ -207,23 +230,6 @@ empty_widget () {
   // an empty widget of size zero
   NOT_IMPLEMENTED;
   return widget();
-}
-
-widget
-glue_widget (bool hx, bool vx, SI w, SI h) {
-
-  // an empty widget of minimal width w and height h and which is horizontally
-  // resp. vertically extensible if hx resp. vx is true
-  
-  // glue_widget is used when detaching a canvas from the texmacs window
-  // in view of attaching another one, e.g. when changing buffer.
-  
-  return glue_widget("", hx, vx, w, h);
-}
-
-widget
-glue_widget (tree col, bool hx, bool vx, SI w, SI h) {
-  return tm_new<qt_glue_widget_rep> (col, hx, vx, w, h);
 }
 
 widget

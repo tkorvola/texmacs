@@ -19,10 +19,13 @@
 #include <QString>
 #include <QColor>
 
+class QStringList;
+
 typedef quartet<SI,SI,SI,SI> coord4;
 typedef pair<SI,SI> coord2;
 
 QColor to_qcolor (const string& );
+QColor to_qcolor (color c);
 string from_qcolor (const QColor& );
 QRect to_qrect (const coord4 & p);
 QPoint to_qpoint (const coord2 & p);
@@ -30,16 +33,17 @@ QSize to_qsize (const coord2 & p);
 coord4 from_qrect (const QRect & rect);
 coord2 from_qpoint (const QPoint & pt);
 coord2 from_qsize (const QSize & s);
+QString to_qstylesheet(int style);
+QString to_qstylesheet(int style, color c);
+QSize qt_decode_length (string width, QWidget* qwid);
+
+QStringList to_qstringlist(array<string> l);
+array<string> from_qstringlist(const QStringList& l);
 QString to_qstring (string s);
-// convert a string with texmacs internal encoding to 
-// a QString via Utf8 encoding
-QString utf8_to_qstring (string s);
-// convert an utf8 texmacs string to a QString
-string from_qstring (const QString & s);
-// convert a QString to a TeXmacs utf8 string
-string from_qstring_utf8 (const QString & s);
-// convert a QString to a TeXmacs cork string
-string qt_translate (string s);
+QString utf8_to_qstring (string s);  //<! convert a string with texmacs internal encoding to a QString via Utf8 encoding
+string from_qstring (const QString & s);  //<! convert an utf8 texmacs string to a QString
+string from_qstring_utf8 (const QString & s);  //<! convert a QString to a TeXmacs utf8 string
+string qt_translate (string s); //!< convert a QString to a TeXmacs cork string
 bool qt_supports (url u);
 void qt_image_size (url image, int& w, int& h);
 void qt_convert_image (url image, url dest, int w =0, int h =0);

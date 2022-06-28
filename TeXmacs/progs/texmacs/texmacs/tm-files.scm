@@ -43,17 +43,21 @@
 (tm-define current-save-target (url-none))
 
 (define (secure-save-buffer file fm)
-  (dialogue
-    (when (or (not (url-exists? file))
-	      (dialogue-confirm?
-	       "File already exists. Overwrite existing file?" #f))
+  (if (not (url-exists? file))
       (texmacs-save-buffer file fm)
-      (activate-highlighting))))
+      (user-confirm
+	  "File already exists. Overwrite existing file?" #f
+	(lambda (answ)
+	  (when answ
+	    (texmacs-save-buffer file fm)
+	    (activate-highlighting))))))
 
 (tm-define (save-buffer . l)
-  (if (and (pair? l) (url? (car l))) (set! current-save-target (car l)))
+  (if (and (pair? l) (url? (car l)))
+      (set! current-save-target (car l)))
   (cond ((= (length l) 0) (save-buffer (get-name-buffer)))
-	((url-scratch? (car l)) (choose-file save-buffer "Save TeXmacs file" "texmacs"))
+	((url-scratch? (car l))
+	 (choose-file save-buffer "Save TeXmacs file" "texmacs"))
 	((= (length l) 1) (texmacs-save-buffer (car l) "generic"))
 	(else (secure-save-buffer (car l) (cadr l)))))
 
@@ -85,14 +89,18 @@
          (question (if (== suffix "#")
                        "Rescue file from crash?"
                        "Load more recent autosave file?")))
-    (dialogue
-      (if (and (!= fm "help")
-               (not (url-rooted-web? file))
-               (!= suffix "")
-               (dialogue-confirm? question #t))
-          (texmacs-load-buffer (url-glue file suffix) fm where #t)
-          (texmacs-load-buffer file fm where #f))
-      (activate-highlighting))))
+    (if (and (!= fm "help")
+	     (not (url-rooted-web? file))
+	     (!= suffix ""))
+	(user-confirm question #t
+	  (lambda (answ)
+	    (if answ
+		(texmacs-load-buffer (url-glue file suffix) fm where #t)
+		(texmacs-load-buffer file fm where #f))
+	    (activate-highlighting)))
+	(begin
+	  (texmacs-load-buffer file fm where #f)
+	  (activate-highlighting)))))
 
 (tm-define (load-buffer . l)
   (with file (url-append "$TEXMACS_FILE_PATH" (car l))
@@ -169,3 +177,31 @@
   (:interactive #t)
   (print-to-file "$TEXMACS_HOME_PATH/system/tmp/tmpprint.ps")
   (interactive-print '() "$TEXMACS_HOME_PATH/system/tmp/tmpprint.ps"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Deprecated functionality
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (set-abbr-buffer name abbr)
+  (deprecated-function "set-abbr-buffer" "buffer-set-short-name")
+  (buffer-set-short-name (this-buffer) abbr))
+
+(tm-define (get-abbr-buffer name)
+  (deprecated-function "get-abbr-buffer" "buffer-get-short-name")
+  (buffer-get-short-name (this-buffer)))
+
+(tm-define (set-buffer name doc)
+  (deprecated-function "set-buffer" "buffer-revert-tree")
+  (buffer-revert-tree name doc))
+
+(tm-define (set-buffer-tree name doc)
+  (deprecated-function "set-buffer-tree" "buffer-set-tree")
+  (set-buffer-tree name doc))
+
+(tm-define (get-buffer-tree name)
+  (deprecated-function "get-buffer-tree" "buffer-get-tree")
+  (get-buffer-tree name))
+
+(tm-define (get-name-buffer-path p)
+  (deprecated-function "get-name-buffer-path" "path->buffer")
+  (path->buffer name))

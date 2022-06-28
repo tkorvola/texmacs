@@ -21,6 +21,7 @@
 #include "server.hpp"
 #include "timer.hpp"
 #include "data_cache.hpp"
+#include "tm_window.hpp"
 #ifdef AQUATEXMACS
 void mac_fix_paths ();
 #endif
@@ -28,6 +29,7 @@ void mac_fix_paths ();
 #ifdef QTTEXMACS
 #include "Qt/qt_utilities.hpp"
 #include <QApplication>
+#include <QDir>
 #endif
 
 #ifdef MACOSX_EXTENSIONS
@@ -93,13 +95,17 @@ TeXmacs_init_paths (int& argc, char** argv) {
 #endif
 
 #if (defined(QTTEXMACS) && defined(Q_WS_MAC)) 
-  // the following line inibith external plugin loading
+  // the following line can inibith external plugin loading
   // QCoreApplication::setLibraryPaths(QStringList());
   // ideally we would like to control the external plugins
   // and add the most useful (gif, jpeg, svg converters)
   // to the bundle package. I still do not have a reliable solution
   // so just allow everything that is reachable.
-  {
+	
+  // plugins need to be installed in TeXmacs.app/Contents/Plugins	
+	QCoreApplication::addLibraryPath( QDir::cleanPath(QCoreApplication::applicationDirPath().append("/../Plugins")) );
+  // cout << from_qstring ( QCoreApplication::libraryPaths () .join("\n") ) << LF;
+	{
     // ensure that private versions of the Qt frameworks have priority on
     // other instances.
     // in the event that we load qt plugins which could possibly link to
@@ -327,7 +333,7 @@ TeXmacs_main (int argc, char** argv) {
     if ((N(s)>=2) && (s(0,2)=="--")) s= s (1, N(s));
     if ((s[0] != '-') && (s[0] != '+')) {
       if (DEBUG_STD) cout << "TeXmacs] Loading " << s << "...\n";
-      sv->load_buffer (url_system (s), "generic", 1);
+      load_buffer (url_system (s), "generic", 1);
     }
     if ((s == "-b") || (s == "-initialize-buffer") ||
 	(s == "-c") || (s == "-convert") ||
@@ -339,17 +345,16 @@ TeXmacs_main (int argc, char** argv) {
   }
   if (install_status == 1) {
     if (DEBUG_STD) cout << "TeXmacs] Loading welcome message...\n";
-    sv->load_buffer (
-      "$TEXMACS_PATH/doc/about/welcome/first.en.tm", "help", 1);
+    load_buffer ("$TEXMACS_PATH/doc/about/welcome/first.en.tm", "help", 1);
   }
   else if (install_status == 2) {
     if (DEBUG_STD) cout << "TeXmacs] Loading upgrade message...\n";
-    sv->load_buffer (
+    load_buffer (
       "$TEXMACS_HOME_PATH/doc/about/changes/changes-recent.en.tm", "help", 1);
   }
-  if (sv->no_bufs ()) {
+  if (no_bufs ()) {
     if (DEBUG_STD) cout << "TeXmacs] Creating 'no name' buffer...\n";
-    sv->open_window ();
+    open_window ();
   }
 
   bench_print ();
@@ -428,6 +433,7 @@ immediate_options (int argc, char** argv) {
 
 int
 main (int argc, char** argv) {
+  windows_delayed_refresh (1000000000);
   immediate_options (argc, argv);
   set_env ("LC_NUMERIC", "POSIX");
 #ifdef MACOSX_EXTENSIONS
@@ -458,7 +464,7 @@ main (int argc, char** argv) {
 //#ifdef EXPERIMENTAL
 //  test_environments ();
 //#endif
-  start_guile (argc, argv, TeXmacs_main);
+  start_scheme (argc, argv, TeXmacs_main);
   cout.close ();
   cerr.close ();
   return 0;

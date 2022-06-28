@@ -5,8 +5,8 @@
 # Qt
 PKG             := qt
 $(PKG)_IGNORE   :=
-$(PKG)_VERSION  := 4.7.2
-$(PKG)_CHECKSUM := 84414f82bbc9e8d356b986d5d1ebee89d06e4f2e
+$(PKG)_VERSION  := 4.8.0
+$(PKG)_CHECKSUM := 2ba35adca8fb9c66a58eca61a15b21df6213f22e
 $(PKG)_SUBDIR   := $(PKG)-everywhere-opensource-src-$($(PKG)_VERSION)
 $(PKG)_FILE     := $(PKG)-everywhere-opensource-src-$($(PKG)_VERSION).tar.gz
 $(PKG)_WEBSITE  := http://qt.nokia.com/
@@ -15,7 +15,7 @@ $(PKG)_DEPS     :=
 #gcc libodbc++ postgresql freetds openssl libgcrypt zlib libpng jpeg libmng tiff sqlite libiconv
 
 define $(PKG)_UPDATE
-    wget -q -O- 'http://qt.gitorious.org/qt/qt/commits' | \
+    curl -s -L  'http://qt.gitorious.org/qt/qt/commits' | \
     grep '<li><a href="/qt/qt/commit/' | \
     $(SED) -n 's,.*<a[^>]*>v\([0-9][^<-]*\)<.*,\1,p' | \
     tail -1
@@ -54,11 +54,17 @@ define $(PKG)_BUILD
         -nomake docs \
         -nomake examples \
         -nomake tools \
-        -qt-sql-sqlite \
         -system-zlib \
-        -system-sqlite \
+        -qt-libtiff \
+        -qt-libpng \
+        -qt-libmng \
+        -qt-libjpeg \
         -openssl \
-        -arch "ppc x86_64 x86" \
+        -no-sql-db2 -no-sql-ibase -no-sql-mysql -no-sql-oci \
+		-no-sql-odbc -no-sql-psql -no-sql-sqlite -no-sql-sqlite2 \
+		-no-sql-sqlite_symbian -no-sql-tds \
+        -arch '$(BUILD_ARCH)' \
+		-sdk '$(MACOS_SDK)'  \
         -v
 
     $(MAKE) -C '$(1)' -j '$(JOBS)'

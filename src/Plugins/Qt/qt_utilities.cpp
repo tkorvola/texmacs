@@ -19,6 +19,7 @@
 #include <QDateTime>
 #include <QTextCodec>
 #include <QHash>
+#include <QStringList>
 
 #include <QPrinter>
 #include <QPrintDialog>
@@ -28,13 +29,13 @@
 #include "converter.hpp"
 #include "language.hpp"
 
+#include "qt_gui.hpp"    // gui_maximal_extents()
+
 #ifdef USE_GS
 #include "Ghostscript/gs_utilities.hpp"
 #endif
 
-/**
- * some debugging infrastucture
- */
+/*! some debugging infrastucture */
 tm_ostream&
 operator << (tm_ostream& out, QRect rect) {
   return out << "(" << rect.x() << "," << rect.y() << ","
@@ -57,6 +58,83 @@ QSize
 to_qsize (const coord2 & p) {
   float c= 1.0/PIXEL;
   return QSize (p.x1*c, p.x2*c);
+}
+
+
+QString
+parse_tm_style(int style) {
+  QString sheet;
+  if (style & WIDGET_STYLE_MINI)  // use smaller text font inside widget
+    sheet += "font-size: 10pt;";
+  if (style & WIDGET_STYLE_MONOSPACED)  // use monospaced font inside widget
+    sheet += "font-family: \"monospace\";";
+  if (style & WIDGET_STYLE_GREY)  // use grey text font
+    sheet += "font-color: #eeeeee";
+  if (style & WIDGET_STYLE_PRESSED)   // indicate that a button is currently pressed
+    sheet += "";
+  if (style & WIDGET_STYLE_INERT)  // only render but don't associate any action to widget
+    sheet += "";
+  if (style & WIDGET_STYLE_BUTTON)  // indicate that a button should explicitly rendered as a button
+    sheet += "";
+  if (style & WIDGET_STYLE_CENTERED)  // use centered text
+    sheet += "text-align: center;";
+  if (style & WIDGET_STYLE_BOLD)
+    sheet += "font-weight: bold;";
+  return sheet;
+}
+
+/*! */
+QString
+to_qstylesheet(int style) {
+  return "* {" + parse_tm_style(style) + "}";
+}
+
+QString
+to_qstylesheet(int style, color c) {
+  int r,g,b,a;
+  get_rgb_color(c, r, g, b, a);
+  a = a*100/255;
+  return "* {" + parse_tm_style(style)
+    + QString("color: rgba(%1, %2, %3, %4%);").arg(r).arg(g).arg(b).arg(a)
+    + "}";
+}
+
+
+/*! Try to convert a TeXmacs lenght (em, px, w, h) in a QSize.
+ *
+ * Uses the widget current size to compute relative sizes as specified with "1w"
+ * Should not affect the widget size in that particular case.
+ * FIXME: should we use the constant PIXEL somewhere? 
+ */
+QSize
+qt_decode_length (string width, QWidget* qwid) {
+  QSize size;
+  if (qwid)
+    size= qwid->minimumSizeHint();
+  else 
+    gui_maximal_extents (size.rwidth(), size.rheight());
+  
+  if (ends (width, "w") && is_double (width (0, N(width) - 1))) {
+    double x= as_double (width (0, N(width) - 1));
+    size.rwidth() *= x;
+  }
+  else if (ends (width, "h") && is_double (width (0, N(width) - 1))) {
+    double y= as_double (width (0, N(width) - 1));
+    size.rheight() *= y;
+  }
+  else if (ends (width, "em") && is_double (width (0, N(width) - 2))) {
+    double x= as_double (width (0, N(width) - 2));
+    if (qwid) {
+      size.setWidth(x * qwid->fontInfo().pointSize()); 
+    } else {
+      size.setWidth(x * QApplication::font().pointSize());
+    }
+  }
+  else if (ends (width, "px") && is_double (width (0, N(width) - 2))) {
+    double x= as_double (width (0, N(width) - 2));
+    size.setWidth(x);
+  }
+  return size;
 }
 
 coord4
@@ -85,6 +163,21 @@ from_qsize (const QSize & s) {
   return coord2 (c1, c2);
 }
 
+QStringList
+to_qstringlist(array<string> l) {
+  QStringList ql;
+  for(int i=0; i<N(l); ++i)
+    ql << to_qstring(l[i]);
+  return ql;
+}
+
+array<string>
+from_qstringlist(const QStringList& l) {
+  array<string> tl (l.size());
+  for(QStringList::const_iterator it = l.begin(); it != l.end(); ++it)
+    tl << from_qstring(*it);
+  return tl;
+}
 
 QString
 to_qstring (string s) {
@@ -122,8 +215,6 @@ from_qstring (const QString &s) {
   return utf8_to_cork (from_qstring_utf8(s));
 }
 
-// <MBD> 
-
 // Although slow to build, this should provide better lookup times than
 // linearly traversing the array of colors.
 static QHash<QString, QColor> _NamedColors;
@@ -156,16 +247,19 @@ to_qcolor (const string& col) {
   return QColor(100,100,100);  // FIXME? 
 }
 
-/*!
- * Returns a color encoded as a string with hexadecimal RGB values, 
- * as in #e3a1ff
- */
+/*! Returns a color encoded as a string with hexadecimal RGB values, as in #e3a1ff */
 string
 from_qcolor (const QColor& col) {
   return from_qstring(col.name());
 }
 
-// </MBD> 
+// FIXME: Unnecessary? QColor::setRgba() does this.
+QColor
+to_qcolor(color c) {
+  int r, g, b, a;
+  get_rgb_color (c, r, g, b, a);
+  return QColor (r, g, b, a);
+}
 
 
 string

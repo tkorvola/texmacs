@@ -16,7 +16,6 @@
 	(generic generic-edit)
 	(generic format-edit)
 	(generic format-geometry-edit)
-	(generic document-menu)
         (source source-edit)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -132,7 +131,7 @@
          (fm (type->format type))
          (w (type->width type)))
     (assuming (== name "")
-      (glue #f #f 5 0))
+      //)
     (assuming (!= name "")
       (glue #f #f 3 0)
       (mini #t (group (eval s))))
@@ -351,17 +350,23 @@
   (dynamic (focus-ancestor-icons t))
   (assuming (focus-can-move? t)
     (minibar (dynamic (focus-move-icons t)))
-    (glue #f #f 5 0))
+    //)
   (assuming (focus-can-insert-remove? t)
     (minibar (dynamic (focus-insert-icons t)))
-    (glue #f #f 5 0))
+    //)
   (minibar (dynamic (focus-tag-icons t)))
   (dynamic (focus-extra-icons t))
   (dynamic (focus-hidden-icons t))
-  (glue #f #f 5 0))
+  //)
 
 (tm-menu (texmacs-focus-icons)
   (assuming (in-graphics?)
     (dynamic (graphics-focus-icons)))
   (assuming (not (in-graphics?))
     (dynamic (standard-focus-icons (focus-tree)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Immediately load document-menu
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(use-modules (generic document-menu))
