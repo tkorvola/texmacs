@@ -19,8 +19,6 @@ private:
   box go_box;           // The graphical object typesetted as a box
   double gr_x, gr_y;    // Last (x, y) position of the mouse
   gr_selections gs;     // Last graphical_select (x, y)
-  array<point> pts;     // Last control points
-  array<point> ci, cgi; // Last Curves & Grid/curves intersections (x, y)
   grid gr0;             // Last grid
 
 protected:
@@ -31,6 +29,7 @@ public:
   edit_graphics_rep ();
   ~edit_graphics_rep ();
 
+  path   graphics_path ();
   bool   inside_graphics (bool b);
   bool   inside_active_graphics (bool b);
   bool   over_graphics (SI x, SI y);
@@ -50,6 +49,7 @@ public:
   void   invalidate_graphical_object ();
   void   draw_graphical_object (renderer ren);
   bool   mouse_graphics (string s, SI x, SI y, int mods, time_t t);
+  void   back_in_text_at (tree t, path p, bool forward);
 };
 
 #endif // defined EDIT_GRAPHICS_H

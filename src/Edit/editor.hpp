@@ -96,6 +96,7 @@ protected:
   virtual void back_around (tree t, path p, bool forward) = 0;
   virtual void back_prime (tree t, path p, bool forward) = 0;
   virtual void back_in_around (tree t, path p, bool forward) = 0;
+  virtual void back_in_long_arrow (tree t, path p, bool forward) = 0;
   virtual void back_in_wide (tree t, path p, bool forward) = 0;
   virtual void back_in_tree (tree t, path p, bool forward) = 0;
   virtual void pre_remove_around (path p) = 0;
@@ -105,6 +106,7 @@ protected:
   virtual void back_general (path p, bool forward) = 0;
   virtual void back_in_with (tree t, path p, bool forward) = 0;
   virtual void back_in_general (tree t, path p, bool forward) = 0;
+  virtual void back_in_text_at (tree t, path p, bool forward) = 0;
 
   /* other protected subroutines */
   virtual tree kbd (string s) = 0;
@@ -157,7 +159,7 @@ public:
   virtual void mouse_click (SI x, SI y) = 0;
   virtual bool mouse_extra_click (SI x, SI y) = 0;
   virtual void mouse_drag (SI x, SI y) = 0;
-  virtual void mouse_select (SI x, SI y, int mods) = 0;
+  virtual void mouse_select (SI x, SI y, int mods, bool drag) = 0;
   virtual void mouse_paste (SI x, SI y) = 0;
   virtual void mouse_adjust (SI x, SI y) = 0;
   virtual void mouse_scroll (SI x, SI y, bool up) = 0;

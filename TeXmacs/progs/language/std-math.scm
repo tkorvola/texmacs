@@ -100,23 +100,18 @@
     (:operator associative)
     (Relation-infix Post)
     (Pre Relation-infix)
-    Relation-symbol)
+    Relation-symbol
+    Arrow-symbol
+    (:<long-arrow :any :/ Expression :>)
+    (:<long-arrow :any :/ Slot :/ Expression :>))
 
   (define Relation-prefix
     (:operator)
     (Relation-prefix Post)
-    Relation-symbol)
-
-  (define Arrow-infix
-    (:operator associative)
-    (Arrow-infix Post)
-    (Pre Arrow-infix)
-    Arrow-symbol)
-
-  (define Arrow-prefix
-    (:operator)
-    (Arrow-prefix Post)
-    Arrow-symbol)
+    Relation-symbol
+    Arrow-symbol
+    (:<long-arrow :any :/ Expression :>)
+    (:<long-arrow :any :/ Slot :/ Expression :>))
 
   (define Union-infix
     (:operator associative)
@@ -227,6 +222,15 @@
     Close-symbol
     (:<right :args :>))
 
+  (define Middle
+    (:operator associative)
+    Middle-symbol
+    (:<mid :args :>))
+
+  (define Comma
+    (:operator associative)
+    Ponctuation-symbol)
+
   (define Separator
     (:operator associative)
     Ponctuation-symbol
@@ -278,14 +282,18 @@
     Relaxed-expressions)
 
   (define Relaxed-expressions
-    (Relaxed-expressions Separator Relaxed-expression)
+    (Relaxed-expressions Middle Relaxed-expression-list)
+    Relaxed-expression-list)
+
+  (define Relaxed-expression-list
+    Informal-relation
+    (Relaxed-expression-list Comma Relaxed-expression)
     Relaxed-expression)
 
   (define Relaxed-expression
     Assignment
     (Assign-prefix Modeling)
-    (Relation-prefix Arrow)
-    (Arrow-prefix Union)
+    (Relation-prefix Union)
     (Times-prefix Power)
     (Over-prefix Power)
     (Power-prefix Prefixed)
@@ -299,7 +307,12 @@
     (:<Postfix :args :>))
 
   (define Expressions
-    (Expressions Separator Expression)
+    (Expressions Middle Expression-list)
+    Expression-list)
+
+  (define Expression-list
+    Informal-relation
+    (Expression-list Comma Expression)
     Expression)
 
   (define Expression
@@ -309,6 +322,13 @@
     Infix
     Prefix
     Postfix)
+
+  (define Informal-relation
+    (Union-list Relation-infix Union))
+
+  (define Union-list
+    (Union-list Comma Union)
+    (Union Comma Union))
   
   (define Assignment
     (Modeling Assign-infix Assignment)
@@ -358,11 +378,7 @@
     Relation)
 
   (define Relation
-    (Relation Relation-infix Arrow)
-    Arrow)
-
-  (define Arrow
-    (Arrow Arrow-infix Union)
+    (Relation Relation-infix Union)
     Union)
 
   (define Union

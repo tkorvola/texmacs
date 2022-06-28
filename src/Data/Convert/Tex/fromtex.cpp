@@ -65,9 +65,14 @@ filter_preamble (tree t) {
   for (i=0; i<n; i++) {
     tree u= t[i];
     if (is_tuple (u, "\\title") ||
-	     is_tuple (u, "\\author") ||
-	     is_tuple (u, "\\address"))
+        is_tuple (u, "\\author") ||
+        is_tuple (u, "\\address"))
       title_info << u;
+    else if (is_tuple (u, "\\affiliation")) {
+      tree v= copy (u);
+      v[0]= "\\address";
+      title_info << v;
+    }
     else if (is_tuple (u, "\\thanks")) {
       tree v= copy (u);
       v[0]= "\\title-thanks";
@@ -889,6 +894,49 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\href", 2))
     return tree (APPLY, "hlink", l2e (t[2]), t2e (t[1]));
 
+  if (is_tuple (t, "\\xminus", 1))
+    return tree (LONG_ARROW, "<rubber-minus>", l2e (t[1]));
+  if (is_tuple (t, "\\xleftarrow", 1))
+    return tree (LONG_ARROW, "<rubber-leftarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xrightarrow", 1))
+    return tree (LONG_ARROW, "<rubber-rightarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xleftrightarrow", 1))
+    return tree (LONG_ARROW, "<rubber-leftrightarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xmapsto", 1))
+    return tree (LONG_ARROW, "<rubber-mapsto>", l2e (t[1]));
+  if (is_tuple (t, "\\xmapsfrom", 1))
+    return tree (LONG_ARROW, "<rubber-mapsfrom>", l2e (t[1]));
+  if (is_tuple (t, "\\xequal", 1))
+    return tree (LONG_ARROW, "<rubber-equal>", l2e (t[1]));
+  if (is_tuple (t, "\\xLeftarrow", 1))
+    return tree (LONG_ARROW, "<rubber-Leftarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xRightarrow", 1))
+    return tree (LONG_ARROW, "<rubber-Rightarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xLeftrightarrow", 1))
+    return tree (LONG_ARROW, "<rubber-Leftrightarrow>", l2e (t[1]));
+  if (is_tuple (t, "\\xminus*", 2))
+    return tree (LONG_ARROW, "<rubber-minus>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xleftarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-leftarrow>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xrightarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-rightarrow>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xleftrightarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-leftrightarrow>",
+                 l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xmapsto*", 2))
+    return tree (LONG_ARROW, "<rubber-mapsto>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xmapsfrom*", 2))
+    return tree (LONG_ARROW, "<rubber-mapsfrom>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xequal*", 2))
+    return tree (LONG_ARROW, "<rubber-equal>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xLeftarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-Leftarrow>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xRightarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-Rightarrow>", l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\xLeftrightarrow*", 2))
+    return tree (LONG_ARROW, "<rubber-Leftrightarrow>",
+                 l2e (t[1]), l2e (t[2]));
+
   // Start TeXmacs specific markup
   if (is_tuple (t, "\\tmmathbf", 1))
     return tree (CONCAT,
@@ -1675,18 +1723,25 @@ finalize_misc (tree t) {
   if (is_atomic (t)) return t;
   else if (is_compound (t, "verbatim", 1) &&
            is_atomic (t[0]) && is_hyper_link (t[0]->label)) {
-    return compound ("href", t[0]);
+    return compound ("href", finalize_misc (t[0]));
   }
   else if (is_func (t, WITH, 3) && t[0] == FONT_FAMILY && t[1] == "tt" &&
            is_atomic (t[2]) && is_hyper_link (t[2]->label)) {
-    return compound ("href", t[2]);
+    return compound ("href", finalize_misc (t[2]));
   }
   else if (is_compound (t, "flushleft", 1) ||
            is_compound (t, "leftaligned", 1))
-    return compound ("left-aligned", t[0]);
+    return compound ("left-aligned", finalize_misc (t[0]));
   else if (is_compound (t, "flushright", 1) ||
            is_compound (t, "rightaligned", 1))
-    return compound ("right-aligned", t[0]);
+    return compound ("right-aligned", finalize_misc (t[0]));
+  else if (is_compound (t, "acknowledgments", 1))
+    return compound ("acknowledgments*", finalize_misc (t[0]));
+  else if (is_compound (t, "text", 1) &&
+           is_func (t[0], WITH, 3) &&
+           t[0][0] == "font-family" &&
+           t[0][1] == "rm")
+    return compound ("math-up", finalize_misc (t[0][2]));
   else {
     int i, n= N(t);
     tree r (t, n);

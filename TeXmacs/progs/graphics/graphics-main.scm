@@ -14,14 +14,193 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (graphics graphics-main)
-  (:use (utils library cursor) (utils library tree)
-        (graphics graphics-utils)))
+  (:use (graphics graphics-utils)))
 
 ;; TODO: Have a look at if there is still some part of the previous
 ;;   mess due to unsafe synchro (fetching grids, egrid-as-vgrid?, etc.)
 
 ;; REMARK: Otherwise, except for some details described in FIXMEs comments
 ;;   below, this code is clean.
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Global properties of graphics
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (graphics-geometry)
+  (with geo (tree->stree (get-env-tree "gr-geometry"))
+    (if (match? geo '(tuple "geometry" :%2))
+	(append geo '("center"))
+	(if (match? geo '(tuple "geometry" :%3))
+	    geo
+	    '(tuple "geometry" "1par" "0.6par" "center")))))
+
+(tm-define (graphics-set-width w)
+  (:argument w "Width of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,w ,(cadddr geo) ,align)))
+    (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-set-height h)
+  (:argument h "Height of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,(caddr geo) ,h ,align)))
+    (graphics-set-property "gr-geometry" new-geo)))
+
+(define (geo-valign-has-value? val)
+  (let* ((geo (graphics-geometry))
+	 (align (car (cddddr geo))))
+    (== val align)))
+
+(tm-define (graphics-set-geo-valign a)
+  (:argument a "Alignment of the graphics")
+  (:check-mark "*" geo-valign-has-value?)
+  (let* ((geo (graphics-geometry))
+	 (new-geo `(tuple "geometry" ,(caddr geo) ,(cadddr geo) ,a)))
+    (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-set-extents w h)
+  (:argument w "Width of the graphics")
+  (:argument h "Height of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,w ,h ,align)))
+    (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-cartesian-frame)
+  (with frame (tree->stree (get-env-tree "gr-frame"))
+    (if (match? frame '(tuple "scale" :%2))
+	frame
+	'(tuple "scale" "1cm" (tuple "0.5par" "0cm")))))
+
+(define (graphics-unit-has-value? val)
+  (let* ((fr (graphics-cartesian-frame))
+	 (unit (caddr fr)))
+    (== val unit)))
+
+(tm-define (graphics-set-unit u)
+  (:argument u "Graphical unit")
+  (:check-mark "*" graphics-unit-has-value?)
+  (with frame (graphics-cartesian-frame)
+    (with new-frame `(tuple "scale" ,u ,(cAr frame))
+      (graphics-set-property "gr-frame" new-frame))))
+
+(define (graphics-origin-has-value? x y)
+  (let* ((fr (graphics-cartesian-frame))
+	 (orig (cAr fr)))
+    (if (pair? x)
+        (set! x (length-add (cadr x) (caddr x))))
+    (if (pair? y)
+        (set! y (length-add (cadr y) (caddr y))))
+    ;; FIXME: The 2 (if)s above lack perfection...
+    (== `(tuple ,x ,y) orig)))
+
+(tm-define (graphics-set-origin x y)
+  (:argument x "Origin's x-coordinate")
+  (:argument y "Origin's y-coordinate")
+  (:check-mark "*" graphics-origin-has-value?)
+  (with frame (graphics-cartesian-frame)
+    (with new-frame (append (cDr frame) `((tuple ,x ,y)))
+      (graphics-set-property "gr-frame" new-frame))))
+
+(tm-define (length-extract-unit len)
+  (define l (reverse (string->list len)))
+  (define (traverse l)
+    (if (pair? l)
+        (if (char-alphabetic? (car l))
+            (traverse (cdr l))
+            (set-cdr! l '()))))
+  (traverse l)
+  (set! l (reverse l))
+  (if (and (pair? l) (not (char-alphabetic? (car l))))
+      (set! l (cdr l)))
+  (list->string l)) ;; TODO: Move this in the utils (?)
+
+(tm-define (graphics-auto-crop?)
+  (== (graphics-get-property "gr-auto-crop") "true"))
+
+(tm-define (graphics-toggle-auto-crop)
+  (:check-mark "v" graphics-auto-crop?)
+  (with new (if (graphics-auto-crop?) "false" "true")
+    (graphics-set-property "gr-auto-crop" new)))
+
+(define (graphics-has-crop-padding? val)
+  (== (graphics-get-property "gr-crop-padding") val))
+
+(tm-define (graphics-set-crop-padding val)
+  (:argument val "Padding around cropped graphics")
+  (:check-mark "*" graphics-has-crop-padding?)
+  (graphics-set-property "gr-crop-padding" val))
+
+(tm-define (graphics-zoom e)
+  (let* ((fr (graphics-cartesian-frame))
+         (u (caddr fr))
+         (newu (length-mult e u))
+         (newud (length-decode newu))
+         (x1 (cadr (cadddr fr)))
+         (y1 (caddr (cadddr fr)))
+         (x2 (length-add x1 "-0.5gw"))
+         (y2 (length-add y1 "-0.5gh"))
+         (x3 (length-mult e x2))
+         (y3 (length-mult e y2))
+         (x4 (length-add x3 "0.5gw"))
+         (y4 (length-add y3 "0.5gh"))
+         (x5 (if (and (string? x4) (string-ends? x4 "gw")) x4 x1))
+         (y5 (if (and (string? y4) (string-ends? y4 "gh")) y4 y1))
+         (newfr `(tuple "scale" ,newu (tuple ,x4 ,y4))))
+    (if (and (> newud 100) (< newud 10000000))
+        (with magn (multiply-magnify (graphics-get-property "magnify") e)
+          (graphics-decorations-reset)
+          (graphics-set-property "gr-frame" newfr)
+          (graphics-set-property "magnify" magn)))))
+
+(tm-define (graphics-set-zoom z)
+  (with magn (graphics-get-property "magnify")
+    (if (or (not magn) (== magn "default")) (set! magn "1"))
+    (graphics-zoom (/ z (string->number magn)))))
+
+(tm-define (graphics-move-origin dx dy)
+  (define (add l1 l2)
+    (if (pair? l1)
+        `(tmlen ,(f2s (+ (s2f (cadr l1)) (length-decode l2))))
+        (length-add l1 l2)))  
+  (when (not (graphics-auto-crop?))
+    (let* ((fr (graphics-cartesian-frame))
+           (x (cadr (cadddr fr)))
+           (y (caddr (cadddr fr)))
+           (newfr `(tuple "scale" ,(caddr fr)
+                          (tuple ,(add x dx) ,(add y dy)))))
+      (graphics-decorations-reset)
+      (graphics-set-property "gr-frame" newfr))))
+
+(tm-define (graphics-change-extents dw dh)
+  (when (not (graphics-auto-crop?))
+    (let* ((geo (graphics-geometry))
+           (w (caddr geo))
+           (h (cadddr geo)) 
+           (w2 (length-add w dw))
+           (h2 (length-add h dh)))
+      (if (> (length-decode w2) 0)
+          (set! w w2))
+      (if (> (length-decode h2) 0)
+          (set! h h2))
+      (graphics-decorations-reset)
+      (graphics-set-extents w h))))
+
+(tm-define (graphics-change-geo-valign down?)
+  (let* ((geo (graphics-geometry))
+         (a (car (cddddr geo))))
+    (graphics-set-geo-valign
+     (if down?
+         (cond ((== a "top") "center")
+               ((== a "center") "bottom")
+               ((== a "bottom") "top")
+               (else "default"))
+         (cond ((== a "top") "bottom")
+               ((== a "center") "top")
+               ((== a "bottom") "center")
+               (else "default"))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Grids
@@ -51,56 +230,44 @@
   (set! graphics-current-base "10")
   (with grid (tree->stree (get-env-tree (if visual? "gr-grid" "gr-edit-grid")))
     (cond ((match? grid '(tuple "empty"))
-	   (set! graphics-current-type "empty")
-	  )
+	   (set! graphics-current-type "empty"))
 	  ((match? grid '(tuple "cartesian"))
-	   (set! graphics-current-type "cartesian")
-	  )
+	   (set! graphics-current-type "cartesian"))
 	  ((match? grid '(tuple "cartesian" :%1))
 	   (set! graphics-current-type "cartesian")
-	   (set! graphics-current-step (list-ref grid 2))
-	  )
+	   (set! graphics-current-step (list-ref grid 2)))
 	  ((match? grid '(tuple "cartesian" :%2))
 	   (set! graphics-current-type "cartesian")
 	   (set! graphics-current-center (list-ref grid 2))
-	   (set! graphics-current-step (list-ref grid 3))
-	  )
+	   (set! graphics-current-step (list-ref grid 3)))
 	  ((match? grid '(tuple "polar"))
-	   (set! graphics-current-type "polar")
-	  )
+	   (set! graphics-current-type "polar"))
 	  ((match? grid '(tuple "polar" :%1))
 	   (set! graphics-current-type "polar")
-	   (set! graphics-current-step (list-ref grid 2))
-	  )
+	   (set! graphics-current-step (list-ref grid 2)))
 	  ((match? grid '(tuple "polar" :%2))
 	   (set! graphics-current-type "polar")
 	   (set! graphics-current-step (list-ref grid 2))
-	   (set! graphics-current-astep (list-ref grid 3))
-	  )
+	   (set! graphics-current-astep (list-ref grid 3)))
 	  ((match? grid '(tuple "polar" :%3))
 	   (set! graphics-current-type "polar")
 	   (set! graphics-current-center (list-ref grid 2))
 	   (set! graphics-current-step (list-ref grid 3))
-	   (set! graphics-current-astep (list-ref grid 4))
-	  )
+	   (set! graphics-current-astep (list-ref grid 4)))
 	  ((match? grid '(tuple "logarithmic"))
-	   (set! graphics-current-type "logarithmic")
-	  )
+	   (set! graphics-current-type "logarithmic"))
 	  ((match? grid '(tuple "logarithmic" :%1))
 	   (set! graphics-current-type "logarithmic")
-	   (set! graphics-current-step (list-ref grid 2))
-	  )
+	   (set! graphics-current-step (list-ref grid 2)))
 	  ((match? grid '(tuple "logarithmic" :%2))
 	   (set! graphics-current-type "logarithmic")
 	   (set! graphics-current-step (list-ref grid 2))
-	   (set! graphics-current-base (list-ref grid 3))
-	  )
+	   (set! graphics-current-base (list-ref grid 3)))
 	  ((match? grid '(tuple "logarithmic" :%3))
 	   (set! graphics-current-type "logarithmic")
 	   (set! graphics-current-center (list-ref grid 2))
 	   (set! graphics-current-step (list-ref grid 3))
-	   (set! graphics-current-base (list-ref grid 4))
-	  ))))
+	   (set! graphics-current-base (list-ref grid 4))))))
 
 (tm-define (graphics-get-grid-type visual?)
   (graphics-fetch-grid-vars #f visual?)
@@ -108,9 +275,7 @@
 
 (define (get-actual-grid-type visual?)
   (with grid (tree->stree (get-env-tree (if visual? "gr-grid" "gr-edit-grid")))
-     (if (and (pair? grid) (> (length grid) 1))
-	 (cadr grid)
-	 #f)))
+    (and (pair? grid) (> (length grid) 1) (cadr grid))))
 
 (define (graphics-set-grid visual?)
   (let* ((type     (string->symbol graphics-current-type))
@@ -120,58 +285,48 @@
 	 (base     graphics-current-base)
 	 (prop     (if visual? "gr-grid" "gr-edit-grid"))
 	 (prop-old (if visual? "gr-grid-old" "gr-edit-grid-old"))
-	 (the-grid #f)
-    )
+	 (the-grid #f))
     (cond ((== type 'empty)
-	   (set! the-grid
-		`(tuple "empty"))
-	  )
+	   (set! the-grid `(tuple "empty")))
 	  ((== type 'cartesian)
-	   (set! the-grid
-		`(tuple "cartesian" ,center ,step))
-	  )
+	   (set! the-grid `(tuple "cartesian" ,center ,step)))
 	  ((== type 'polar)
-	   (set! the-grid
-		`(tuple "polar" ,center ,step ,astep))
-	  )
+	   (set! the-grid `(tuple "polar" ,center ,step ,astep)))
 	  ((== type 'logarithmic)
-	   (set! the-grid
-		`(tuple "logarithmic" ,center ,step ,base)))
-    )
+	   (set! the-grid `(tuple "logarithmic" ,center ,step ,base))))
     (if the-grid
-    (begin
-       (with grid-old (tree->stree (get-env-tree prop-old))
-	  (if (and (== (get-actual-grid-type visual?) "empty")
-		   (> (length grid-old) 1)
-		   (== (cadr the-grid) (cadr grid-old)))
-	      (graphics-set-property prop grid-old)
-	      (begin
-		 (graphics-set-property prop the-grid)
-		 (if (!= type 'empty)
-		     (graphics-set-property prop-old the-grid)))))))
+        (with grid-old (tree->stree (get-env-tree prop-old))
+          (if (and (== (get-actual-grid-type visual?) "empty")
+                   (> (length grid-old) 1)
+                   (== (cadr the-grid) (cadr grid-old)))
+              (graphics-set-property prop grid-old)
+              (begin
+                (graphics-set-property prop the-grid)
+                (if (!= type 'empty)
+                    (graphics-set-property prop-old the-grid))))))
     (if visual? (update-edit-grid 'grid-change))))
 
 (define (grids-defaulted?)
   (with p (cDr (cursor-path))
-     (and (== (get-upwards-property p "gr-grid") nothing)
-	  (== (get-upwards-property p "gr-grid-old") nothing)
-	  (== (get-upwards-property p "gr-edit-grid") nothing)
-	  (== (get-upwards-property p "gr-edit-grid-old") nothing)
-	  (== (get-upwards-property p "gr-edit-grid-aspect") nothing)
-	  (== (get-upwards-property p "gr-grid-aspect") nothing)
-	  (== (get-upwards-property p "gr-grid-aspect-props") nothing))))
+    (and (== (get-upwards-property p "gr-grid") nothing)
+         (== (get-upwards-property p "gr-grid-old") nothing)
+         (== (get-upwards-property p "gr-edit-grid") nothing)
+         (== (get-upwards-property p "gr-edit-grid-old") nothing)
+         (== (get-upwards-property p "gr-edit-grid-aspect") nothing)
+         (== (get-upwards-property p "gr-grid-aspect") nothing)
+         (== (get-upwards-property p "gr-grid-aspect-props") nothing))))
 
 (tm-define (graphics-reset-grids)
   (:check-mark "*" grids-defaulted?)
   (graphics-remove-property "gr-grid")
   (graphics-remove-property "gr-grid-old")
   (if (grid-as-visual-grid?)
-  (begin
-     (graphics-remove-property "gr-edit-grid")
-     (graphics-remove-property "gr-edit-grid-old")
-     (graphics-remove-property "gr-edit-grid-aspect")
-     (graphics-remove-property "gr-grid-aspect")
-     (graphics-remove-property "gr-grid-aspect-props"))))
+      (begin
+        (graphics-remove-property "gr-edit-grid")
+        (graphics-remove-property "gr-edit-grid-old")
+        (graphics-remove-property "gr-edit-grid-aspect")
+        (graphics-remove-property "gr-grid-aspect")
+        (graphics-remove-property "gr-grid-aspect-props"))))
 
 (define (visual-type-has-value? type)
   (graphics-fetch-grid-vars #f #t)
@@ -182,54 +337,47 @@
   (:check-mark "*" visual-type-has-value?)
   (graphics-fetch-grid-vars type #t)
   (with new-polar? #f
-     (if (and (== type 'polar)
-	      (!= type (string->symbol graphics-current-type))
-	 )
-	 (let* ((aspect (graphics-grid-aspect #t))
-		(nsubds (aspect-ref aspect 3))
-	    )
-	    (if nsubds
-		(set! nsubds (cadr nsubds)))
-	    (set! new-polar? #t)
-	    (graphics-set-grid-aspect 'detailed nsubds #t)
-	    (set! graphics-current-astep (f2s default-polar-astep))))
-     (set! graphics-current-type (symbol->string type))
-     (graphics-set-grid #t)
-     (graphics-fetch-grid-vars type #t)
-     (if new-polar? (begin
-	 (set! graphics-current-type (symbol->string type))
-	 (set! graphics-current-astep (f2s default-polar-astep))
-	 (update-edit-grid 'grid-change)))))
+    (if (and (== type 'polar)
+             (!= type (string->symbol graphics-current-type)))
+        (let* ((aspect (graphics-grid-aspect #t))
+               (nsubds (aspect-ref aspect 3)))
+          (if nsubds (set! nsubds (cadr nsubds)))
+          (set! new-polar? #t)
+          (graphics-set-grid-aspect 'detailed nsubds #t)
+          (set! graphics-current-astep (f2s default-polar-astep))))
+    (set! graphics-current-type (symbol->string type))
+    (graphics-set-grid #t)
+    (graphics-fetch-grid-vars type #t)
+    (if new-polar?
+        (begin
+          (set! graphics-current-type (symbol->string type))
+          (set! graphics-current-astep (f2s default-polar-astep))
+          (update-edit-grid 'grid-change)))))
 
 (define (edit-type-has-value? type)
   (graphics-fetch-grid-vars #f #f)
   (set! type (cadr type))
-  (if (== type 'default)
-      (set! type 'empty))
+  (if (== type 'default) (set! type 'empty))
   (== type (string->symbol graphics-current-type)))
 
 (tm-define (graphics-set-edit-grid type)
   (:check-mark "*" edit-type-has-value?)
   (cond ((or (== type 'default)
-	     (== type 'grid-change)
-	 )
+	     (== type 'grid-change))
 	 (let* ((aspect (graphics-grid-aspect-props))
 		(nsubds0 (cadr (list-ref aspect (- (length aspect) 1))))
 		(nsubds (if (number? nsubds0)
 			    nsubds0
 			    (if (string? nsubds0)
 				(string->number nsubds0)
-				#f)))
-	    )
-	    (if (or (== nsubds #f) (not (grid-aspect-show-subunits?)))
-		(set! nsubds 1))
-	    (if (== type 'default)
-		(graphics-fetch-grid-vars 'cartesian #t))
-	    (if (!= graphics-current-type "logarithmic")
-	    (begin
-	       (graphics-set-grid-aspect 'update nsubds #f)))
-	    (graphics-set-grid #f))
-	)
+				#f))))
+           (if (or (== nsubds #f) (not (grid-aspect-show-subunits?)))
+               (set! nsubds 1))
+           (if (== type 'default)
+               (graphics-fetch-grid-vars 'cartesian #t))
+           (if (!= graphics-current-type "logarithmic")
+               (graphics-set-grid-aspect 'update nsubds #f))
+           (graphics-set-grid #f)))
 	(else
 	  (grid-as-visual-grid! #f)
 	  (graphics-fetch-grid-vars type #f)
@@ -242,8 +390,7 @@
 
 ;; Setting grid properties
 (tm-define (graphics-set-grid-center x y visual?)
-  (if (not visual?)
-      (grid-as-visual-grid! #f))
+  (if (not visual?) (grid-as-visual-grid! #f))
   (graphics-fetch-grid-vars #f visual?)
   (set! graphics-current-center `(point ,x ,y))
   (graphics-set-grid visual?))
@@ -254,8 +401,7 @@
 
 (tm-define (graphics-set-grid-step val visual?)
   (:check-mark "*" grid-step-has-value?)
-  (if (not visual?)
-      (grid-as-visual-grid! #f))
+  (if (not visual?) (grid-as-visual-grid! #f))
   (graphics-fetch-grid-vars #f visual?)
   (set! graphics-current-step val)
   (graphics-set-grid visual?))
@@ -266,8 +412,7 @@
 
 (tm-define (graphics-set-grid-astep val visual?)
   (:check-mark "*" grid-astep-has-value?)
-  (if (not visual?)
-      (grid-as-visual-grid! #f))
+  (if (not visual?) (grid-as-visual-grid! #f))
   (graphics-fetch-grid-vars #f visual?)
   (set! graphics-current-astep val)
   (graphics-set-grid visual?))
@@ -278,8 +423,7 @@
 
 (tm-define (graphics-set-grid-base val visual?)
   (:check-mark "*" grid-base-has-value?)
-  (if (not visual?)
-      (grid-as-visual-grid! #f))
+  (if (not visual?) (grid-as-visual-grid! #f))
   (graphics-fetch-grid-vars #f visual?)
   (set! graphics-current-base val)
   (graphics-set-grid visual?))
@@ -308,10 +452,10 @@
 
 ;; Setting visual grid aspect properties
 (tm-define (graphics-set-grid-aspect-properties c0 c1 s2 c2)
-  (:argument c0 "Color(axes)")
-  (:argument c1 "Color(unit)")
+  (:argument c0 "Color axes")
+  (:argument c1 "Color units")
   (:argument s2 "Subdivisions per unit")
-  (:argument c2 "Color(subds)")
+  (:argument c2 "Color subdivisions")
   (with aspect `(tuple (tuple "axes" ,c0) (tuple "1" ,c1) (tuple ,s2 ,c2))
     (graphics-set-property "gr-grid-aspect" aspect)
     (graphics-set-property "gr-grid-aspect-props" aspect))
@@ -319,60 +463,55 @@
 
 (define (cmp-aspect-items x y)
   (if (== (cadr x) "axes") #t
-  (if (== (cadr y) "axes") #f
-  (let* ((xval (s2f (cadr x)))
-	 (yval (s2f (cadr y))))
-    (< xval yval)))))
+      (if (== (cadr y) "axes") #f
+          (let* ((xval (s2f (cadr x)))
+                 (yval (s2f (cadr y))))
+            (< xval yval)))))
 
 (define (graphics-grid-aspect-props)
   (define res #f)
   (with aspect
       ;;(tree->stree (get-env-tree "gr-grid-aspect-props"))
-	(get-upwards-property
-	   (cDr (cursor-path)) "gr-grid-aspect-props")
-      ;;FIXME: The synchro still doesn't work with (get-env-tree),
-      ;;  so we proceed differently. Take this into account everywhere
-      ;;  else (depends on if (get-env-tree) is gonna be fixed or not.
-      ;;  If not, then we should avoid using it, and rely on the way
-      ;;  above (if it doesn't raises other problems...)).
+      (get-upwards-property
+       (cDr (cursor-path)) "gr-grid-aspect-props")
+    ;;FIXME: The synchro still doesn't work with (get-env-tree),
+    ;;  so we proceed differently. Take this into account everywhere
+    ;;  else (depends on if (get-env-tree) is gonna be fixed or not.
+    ;;  If not, then we should avoid using it, and rely on the way
+    ;;  above (if it doesn't raises other problems...)).
     (if (match? aspect '(tuple (tuple :%2) (tuple :%2) :*))
 	(set! res aspect)
 	(begin
 	  (set! aspect (graphics-path-property
-			  (graphics-graphics-path) "gr-grid-aspect"))
+                        (graphics-graphics-path) "gr-grid-aspect"))
 	  (if (match? aspect '(tuple (tuple :%2) (tuple :%2) :*))
 	      (set! res aspect)
-	      (set! res (get-default-val "gr-grid-aspect")))))
-  )
+	      (set! res (get-default-val "gr-grid-aspect"))))))
   (cons 'tuple (sort (cdr res) cmp-aspect-items)))
 
 (define (graphics-grid-aspect visual?)
   (with gr (if visual? "gr-grid-aspect" "gr-edit-grid-aspect")
-  (with aspect (tree->stree (get-env-tree gr))
-     (if (not (match? aspect '(tuple (tuple :%2) (tuple :%2) :*)))
-	 (set! res (get-default-val gr)))
-     (cons 'tuple (sort (cdr aspect) cmp-aspect-items)))))
+    (with aspect (tree->stree (get-env-tree gr))
+      (if (not (match? aspect '(tuple (tuple :%2) (tuple :%2) :*)))
+          (set! res (get-default-val gr)))
+      (cons 'tuple (sort (cdr aspect) cmp-aspect-items)))))
 
 (define (aspect-ref a i)
-  (if (and (pair? a) (integer? i) (> (length a) i))
-      (list-ref a i)
-      #f))
+  (and (pair? a) (integer? i) (> (length a) i) (list-ref a i)))
 
 (define (nsubd-has-value? type nsubd visual?)
   (with aspect (graphics-grid-aspect visual?)
-     (with ref (aspect-ref aspect 3)
-	(if ref
-	    (if (number? nsubd)
-		(== (number->string nsubd) (cadr ref))
-		(let* ((aspect (get-default-val
-				 (if visual?
-				     "gr-grid-aspect"
-				     "gr-edit-grid-aspect")))
-		       (val    (cadr (list-ref aspect 3)))
-		   )
-		   (== (cadr ref) val))
-	    )
-	    #f))))
+    (with ref (aspect-ref aspect 3)
+      (if ref
+          (if (number? nsubd)
+              (== (number->string nsubd) (cadr ref))
+              (let* ((aspect (get-default-val
+                              (if visual?
+                                  "gr-grid-aspect"
+                                  "gr-edit-grid-aspect")))
+                     (val (cadr (list-ref aspect 3))))
+                (== (cadr ref) val)))
+          #f))))
 
 (tm-define (graphics-set-grid-aspect type nsubd visual?)
   (:check-mark "*" nsubd-has-value?)
@@ -381,30 +520,26 @@
 	(cond ((== type 'units-only)
 	       (graphics-set-property "gr-grid-aspect-props" aspect)
 	       (set-cdr! (cddr aspect) '())
-	       (graphics-set-property "gr-grid-aspect" aspect)
-	      )
+	       (graphics-set-property "gr-grid-aspect" aspect))
 	      ((== type 'detailed)
 	       (if nsubd
 		   (set-car! (cdr (list-ref aspect 3))
 			     (number->string nsubd))
 		   (set-car! (cdr (list-ref aspect 3))
 			     (cadr (list-ref
-				     (get-default-val "gr-grid-aspect")
-					 3)))
-	       )
+                                    (get-default-val "gr-grid-aspect")
+                                    3))))
 	       (graphics-set-property "gr-grid-aspect" aspect)
-	       (graphics-set-property "gr-grid-aspect-props" aspect))
-	)
-	(update-edit-grid 'default)
-      )
+	       (graphics-set-property "gr-grid-aspect-props" aspect)))
+	(update-edit-grid 'default))
       (with aspect
-	    `(tuple (tuple "axes" "none") (tuple "1" "none")
-		    (tuple ,(number->string nsubd) "none"))
+          `(tuple (tuple "axes" "none") (tuple "1" "none")
+                  (tuple ,(number->string nsubd) "none"))
 	(if (not nsubd)
 	    (set-car! (cdr (list-ref aspect 3))
 		      (cadr (list-ref
-			      (get-default-val "gr-edit-grid-aspect")
-			      3))))
+                             (get-default-val "gr-edit-grid-aspect")
+                             3))))
 	(graphics-set-property "gr-edit-grid-aspect" aspect)
 	(if (!= type 'update)
 	    (grid-as-visual-grid! #f)))))
@@ -412,31 +547,28 @@
 (tm-define (graphics-interactive-set-grid-nsubds visual?)
   (:interactive #t)
   (interactive
-    (lambda (x) (graphics-set-grid-aspect 'detailed (string->number x) visual?))
+      (lambda (x)
+        (graphics-set-grid-aspect 'detailed (string->number x) visual?))
     "Number of subunit steps"))
 
 ;; Setting visual grid aspect properties (colors)
 (define (grid-aspect-ofs where)
   (cond ((== where 'axes) 1)
-	 ((== where 'units) 2)
-	 ((== where 'subunits) 3)
-	 (else #f)))
+        ((== where 'units) 2)
+        ((== where 'subunits) 3)
+        (else #f)))
 
 (define (grid-color-has-value? where color)
   (let* ((i (grid-aspect-ofs (cadr where)))
 	 (aspect (graphics-grid-aspect #t))
 	 (aspect-props (graphics-grid-aspect-props))
 	 (ref (aspect-ref aspect i))
-	 (ref-props (aspect-ref aspect-props i))
-    )
+	 (ref-props (aspect-ref aspect-props i)))
     (if (== color "default")
 	(let* ((aspect (get-default-val "gr-grid-aspect"))
-	       (ref2   (aspect-ref aspect i))
-	   )
-	   (if (and ref2 (or ref ref-props))
-	       (== (caddr ref2) (if ref (caddr ref) (caddr ref-props)))
-	       #f)
-	)
+	       (ref2 (aspect-ref aspect i)))
+          (and ref2 (or ref ref-props)
+               (== (caddr ref2) (if ref (caddr ref) (caddr ref-props)))))
 	(if ref
 	    (== color (caddr ref))
 	    (== color (caddr ref-props))))))
@@ -446,22 +578,19 @@
   (define i 0)
   (let* ((i (grid-aspect-ofs where))
 	 (aspect (graphics-grid-aspect #t))
-	 (aspect-props (graphics-grid-aspect-props))
-    )
+	 (aspect-props (graphics-grid-aspect-props)))
     (if i
-    (begin
-       (if (== color "default")
-	   (let* ((aspect (get-default-val "gr-grid-aspect"))
-		  (ref2   (aspect-ref aspect i))
-	      )
-	      (set! color (caddr ref2)))
-       )
-       (set-car! (cddr (list-ref aspect-props i)) color)
-       (graphics-set-property "gr-grid-aspect-props" aspect-props)
-       (if (and (pair? aspect) (> (length aspect) 3))
-       (begin
-	  (set-car! (cddr (list-ref aspect i)) color)
-	  (graphics-set-property "gr-grid-aspect" aspect)))))))
+        (begin
+          (if (== color "default")
+              (let* ((aspect (get-default-val "gr-grid-aspect"))
+                     (ref2 (aspect-ref aspect i)))
+                (set! color (caddr ref2))))
+          (set-car! (cddr (list-ref aspect-props i)) color)
+          (graphics-set-property "gr-grid-aspect-props" aspect-props)
+          (if (and (pair? aspect) (> (length aspect) 3))
+              (begin
+                (set-car! (cddr (list-ref aspect i)) color)
+                (graphics-set-property "gr-grid-aspect" aspect)))))))
 
 ;; Grid interface elements
 (tm-define (grid-as-visual-grid?)
@@ -481,9 +610,8 @@
     (and (pair? aspect) (> (length aspect) 3))))
 
 (tm-define (grid-show-subunits?)
-  (let* ((grid   (tree->stree (get-env-tree "gr-grid")))
-	 (aspect (tree->stree (get-env-tree "gr-grid-aspect")))
-    )
+  (let* ((grid (tree->stree (get-env-tree "gr-grid")))
+	 (aspect (tree->stree (get-env-tree "gr-grid-aspect"))))
     (and (pair? grid) (pair? aspect) (> (length aspect) 3))))
 
 (tm-define (grid-toggle-show-subunits)
@@ -498,361 +626,103 @@
 	 (prop-old (if visual? "gr-grid-old" "gr-edit-grid-old"))
 	 (p (cDr (cursor-path)))
 	 (gr (get-upwards-property p prop))
-	 (gr-old (get-upwards-property p prop-old))
-     )
-     (if (!= gr-old nothing)
-	 (if (or (== gr nothing)
-		 (== (cadr gr) "empty"))
-	     (graphics-set-property prop gr-old)
-	     (graphics-set-property prop '(tuple "empty")))
-	 (if (!= gr nothing)
-	 (begin
-	    (graphics-set-property prop '(tuple "empty"))
-	    (graphics-set-property prop-old gr))))))
+	 (gr-old (get-upwards-property p prop-old)))
+    (if (!= gr-old nothing)
+        (if (or (== gr nothing)
+                (== (cadr gr) "empty"))
+            (graphics-set-property prop gr-old)
+            (graphics-set-property prop '(tuple "empty")))
+        (if (!= gr nothing)
+            (begin
+              (graphics-set-property prop '(tuple "empty"))
+              (graphics-set-property prop-old gr))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Graphics edit properties
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
 ;; Graphics edit mode
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (tm-define (graphics-mode)
   (with m (tree->stree (get-env-tree "gr-mode"))
-     (cond ((string? m)
+    (cond ((string? m)
 	   `(edit ,(string->symbol m)))
-	   ((pair? m)
-	    (map string->symbol (cdr m))))))
+          ((pair? m)
+           (map string->symbol (cdr m))))))
 
 (define (graphics-mode-has-value? mode)
-  (if (string? mode)
-      (set! mode `(edit ,(string->symbol mode))))
   (if (and (pair? mode) (eq? (car mode) 'quote))
       (set! mode (cadr mode)))
-; FIXME: The parameters of a call inside
-;   a menu are non evaluated, thus when
-;   we write (foo '(a b)) in a menu, we
-;   receive (quote (a b)) as a parameter.
-;   This is why we had to add the crap (if)
-;   above...
   (== mode (graphics-mode)))
 
 (tm-define (graphics-set-mode val)
   (:check-mark "v" graphics-mode-has-value?)
   (graphics-group-start)
-  (with old-mode (graphics-mode)
-     (graphics-enter-mode old-mode val)
-     (graphics-set-property "gr-mode"
-	(cond ((string? val)
-	       (list 'tuple "edit" val))
-	      ((symbol? val)
-	       (list 'tuple "edit" (sy2s val)))
-	      ((pair? val)
-               (set! val (map symbol->string val))
-	       (cons 'tuple val))))))
+  (graphics-enter-mode (graphics-mode) val)
+  (graphics-set-property "gr-mode" `(tuple ,@(map symbol->string val))))
 
 (tm-define (graphics-group-mode? mode)
-  (and (pair? mode) (eq? (car mode) 'group-edit)))
+  (func? mode 'group-edit 1))
 
-;; Graphics current edit properties
-(define (opacity-has-value? opacity)
-  (== opacity (graphics-get-property "gr-opacity")))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Attributes for graphical objects
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (graphics-test-property? var)
+  (lambda (val)
+    (or (== val (graphics-get-property var))
+        (and (== (graphics-get-property var) "default")
+             (== val (graphics-attribute-default var))))))
 
 (tm-define (graphics-set-opacity val)
   (:argument val "Opacity")
-  (:check-mark "*" opacity-has-value?)
-  (graphics-change-property "gr-opacity" val))
-
-(define (color-has-value? color)
-  (== color (graphics-get-property "gr-color")))
+  (:check-mark "*" (graphics-test-property? "gr-opacity"))
+  (graphics-set-property "gr-opacity" val))
 
 (tm-define (graphics-set-color val)
   (:argument val "Color")
-  (:check-mark "*" color-has-value?)
-  (graphics-change-property "gr-color" val))
-
-(define (point-style-has-value? val)
-  (== val (graphics-get-property "gr-point-style")))
+  (:check-mark "*" (graphics-test-property? "gr-color"))
+  (graphics-set-property "gr-color" val))
 
 (tm-define (graphics-set-point-style val)
   (:argument val "Point style")
-  (:check-mark "*" point-style-has-value?)
-  (graphics-change-property "gr-point-style" val))
-
-(define (line-width-has-value? val)
-  (== val (graphics-get-property "gr-line-width")))
+  (:check-mark "*" (graphics-test-property? "gr-point-style"))
+  (graphics-set-property "gr-point-style" val))
 
 (tm-define (graphics-set-line-width val)
   (:argument val "Line width")
-  (:check-mark "*" line-width-has-value?)
-  (graphics-change-property "gr-line-width" val))
-
-(define (convert-dash-style val)
-  (define (convert-1 ch)
-    (if (or (eq? ch #\0) (eq? ch #\space)) "0" "1"))
-  (if (and (string? val) (not (equal? val "")))
-      (cons 'tuple (map convert-1 (string->list val)))
-      'none))
-
-(define (dash-style-has-value? val)
-  (with sty (graphics-get-property "gr-dash-style")
-    (if (string? sty)
-	(== val sty)
-	(== (convert-dash-style val) sty))))
+  (:check-mark "*" (graphics-test-property? "gr-line-width"))
+  (graphics-set-property "gr-line-width" val))
 
 (tm-define (graphics-set-dash-style val)
   (:argument val "Dash style")
-  (:check-mark "*" dash-style-has-value?)
-  (graphics-change-property
-   "gr-dash-style"
-   (if (== val "default")
-       "default"
-       (convert-dash-style val))))
-
-(tm-define (decode-dash x)
-  (cond ((== x "default") "---")
-        ((== x '(tuple "1" "0")) ". . . . .")
-        ((== x '(tuple "1" "1" "1" "0" "0")) "- - - - -")
-        ((== x '(tuple "1" "1" "1" "1" "0" "1" "0")) "- . - . -")
-        (else "other")))
-
-(define (dash-style-unit-has-value? val)
-  (== val (graphics-get-property "gr-dash-style-unit")))
+  (:check-mark "*" (graphics-test-property? "gr-dash-style"))
+  (graphics-set-property "gr-dash-style" val))
 
 (tm-define (graphics-set-dash-style-unit val)
   (:argument val "Dash style unit")
-  (:check-mark "*" dash-style-unit-has-value?)
-  (graphics-change-property "gr-dash-style-unit" val))
-
-(define (fill-color-has-value? color)
-  (== color (graphics-get-property "gr-fill-color")))
+  (:check-mark "*" (graphics-test-property? "gr-dash-style-unit"))
+  (graphics-set-property "gr-dash-style-unit" val))
 
 (tm-define (graphics-set-fill-color val)
   (:argument val "Fill color")
-  (:check-mark "*" fill-color-has-value?)
-  (graphics-change-property "gr-fill-color" val))
+  (:check-mark "*" (graphics-test-property? "gr-fill-color"))
+  (graphics-set-property "gr-fill-color" val))
 
-(define default-line-arrows
-  ;; REMARK: the points of the arrow are specified
-  ;; in absolute coordinates using tuples. Alternatively,
-  ;; one might include the arrows in a (with "gr-frame" ...) tag,
-  ;; but this does not yet work due to incorrect frame retrieval
-  ;; in edit_graphics.cpp.
-  #("none"
-    (tuple
-     (with "dash-style" "none"
-	(line (tuple "-10ln" "6ln") (tuple "0ln" "0ln")
-	      (tuple "-10ln" "-6ln"))))
-    (tuple
-     (with "dash-style" "none"
-	(line (tuple "10ln" "6ln") (tuple "0ln" "0ln")
-	      (tuple "10ln" "-6ln")))
-     (with "dash-style" "none"
-	(line (tuple "-10ln" "6ln") (tuple "0ln" "0ln")
-	      (tuple "-10ln" "-6ln"))))))
+(tm-define (graphics-set-arrow-begin val)
+  (:argument val "Left arrow")
+  (:check-mark "*" (graphics-test-property? "gr-arrow-begin"))
+  (graphics-set-property "gr-arrow-begin" val))
 
-(define (line-arrows-has-value? arrows)
-  (with gr-arrows (graphics-get-property "gr-line-arrows")
-     (if (pair? gr-arrows)
-       ; FIXME: Shitty workaround around the <quote|none> bug...
-	 (set-car! (cddadr gr-arrows) "none"))
-     (if (number? arrows)
-	 (== (vector-ref default-line-arrows arrows) gr-arrows)
-	 (== arrows gr-arrows))))
+(tm-define (graphics-set-arrow-end val)
+  (:argument val "Right arrow")
+  (:check-mark "*" (graphics-test-property? "gr-arrow-end"))
+  (graphics-set-property "gr-arrow-end" val))
 
-(tm-define (graphics-set-line-arrows arrows)
-  (:argument val "Arrows")
-  (:check-mark "*" line-arrows-has-value?)
-  (cond ((string? arrows)
-	 (graphics-change-property "gr-line-arrows" arrows))
-        ((integer? arrows)
-         (graphics-change-property
-          "gr-line-arrows"
-          (vector-ref default-line-arrows arrows)))
-	((pair? arrows)
-	 (graphics-change-property "gr-line-arrows" arrows))))
-
-(tm-define (decode-arrows val)
-  (cond ((== val "default") "---")
-        ((== val (vector-ref default-line-arrows 0)) "---")
-        ((== val (vector-ref default-line-arrows 1)) "--->")
-        ((== val (vector-ref default-line-arrows 2)) "<--->")
-        (else "other")))
-
-(define (text-at-halign-has-value? val)
-  (== val (graphics-get-property "gr-text-at-halign")))
-
-(tm-define (graphics-set-textat-halign val)
+(tm-define (graphics-set-text-at-halign val)
   (:argument val "Text-at horizontal alignment")
-  (:check-mark "*" text-at-halign-has-value?)
-  (graphics-change-property "gr-text-at-halign" val))
+  (:check-mark "*" (graphics-test-property? "gr-text-at-halign"))
+  (graphics-set-property "gr-text-at-halign" val))
 
-(define (text-at-valign-has-value? val)
-  (== val (graphics-get-property "gr-text-at-valign")))
-
-(tm-define (graphics-set-textat-valign val)
+(tm-define (graphics-set-text-at-valign val)
   (:argument val "Text-at vertical alignment")
-  (:check-mark "*" text-at-valign-has-value?)
-  (graphics-change-property "gr-text-at-valign" val))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Global properties of graphics
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-define (graphics-geometry)
-  (with geo (tree->stree (get-env-tree "gr-geometry"))
-    (if (match? geo '(tuple "geometry" :%2))
-	(append geo '("center"))
-	(if (match? geo '(tuple "geometry" :%3))
-	    geo
-	    '(tuple "geometry" "1par" "0.6par" "center")))))
-
-(tm-define (graphics-set-width w)
-  (:argument w "Width of the graphics")
-  (let* ((geo (graphics-geometry))
-	 (align (if (>= (length geo) 5) (cAr geo) "center"))
-	 (new-geo `(tuple "geometry" ,w ,(cadddr geo) ,align))
-      )
-      (graphics-set-property "gr-geometry" new-geo)))
-
-(tm-define (graphics-set-height h)
-  (:argument h "Height of the graphics")
-  (let* ((geo (graphics-geometry))
-	 (align (if (>= (length geo) 5) (cAr geo) "center"))
-	 (new-geo `(tuple "geometry" ,(caddr geo) ,h ,align))
-      )
-      (graphics-set-property "gr-geometry" new-geo)))
-
-(define (geo-valign-has-value? val)
-  (let* ((geo (graphics-geometry))
-	 (align (car (cddddr geo)))
-      )
-      (== val align)))
-
-(tm-define (graphics-set-geo-valign a)
-  (:argument a "Alignment of the graphics")
-  (:check-mark "*" geo-valign-has-value?)
-  (let* ((geo (graphics-geometry))
-	 (new-geo `(tuple "geometry" ,(caddr geo) ,(cadddr geo) ,a))
-      )
-      (graphics-set-property "gr-geometry" new-geo)))
-
-(tm-define (graphics-set-extents w h)
-  (:argument w "Width of the graphics")
-  (:argument h "Height of the graphics")
-  (let* ((geo (graphics-geometry))
-	 (align (if (>= (length geo) 5) (cAr geo) "center"))
-	 (new-geo `(tuple "geometry" ,w ,h ,align))
-      )
-      (graphics-set-property "gr-geometry" new-geo)))
-
-(tm-define (graphics-cartesian-frame)
-  (with frame (tree->stree (get-env-tree "gr-frame"))
-    (if (match? frame '(tuple "scale" :%2))
-	frame
-	'(tuple "scale" "1cm" (tuple "0.5par" "0cm")))))
-
-(define (graphics-unit-has-value? val)
-  (let* ((fr (graphics-cartesian-frame))
-	 (unit (caddr fr))
-     )
-     (== val unit)))
-
-(tm-define (graphics-set-unit u)
-  (:argument u "Graphical unit")
-  (:check-mark "*" graphics-unit-has-value?)
-  (with frame (graphics-cartesian-frame)
-    (with new-frame `(tuple "scale" ,u ,(cAr frame))
-      (graphics-set-property "gr-frame" new-frame))))
-
-(define (graphics-origin-has-value? x y)
-  (let* ((fr (graphics-cartesian-frame))
-	 (orig (cAr fr))
-     )
-     (if (pair? x)
-	 (set! x (length-add (cadr x) (caddr x))))
-     (if (pair? y)
-	 (set! y (length-add (cadr y) (caddr y))))
-   ; FIXME: The 2 (if)s above lack perfection...
-     (== `(tuple ,x ,y) orig)))
-
-(tm-define (graphics-set-origin x y)
-  (:argument x "Origin's x-coordinate")
-  (:argument y "Origin's y-coordinate")
-  (:check-mark "*" graphics-origin-has-value?)
-  (with frame (graphics-cartesian-frame)
-    (with new-frame (append (cDr frame) `((tuple ,x ,y)))
-      (graphics-set-property "gr-frame" new-frame))))
-
-(tm-define (length-extract-unit len)
-  (define l (reverse (string->list len)))
-  (define (traverse l)
-     (if (pair? l)
-	 (if (char-alphabetic? (car l))
-	     (traverse (cdr l))
-	     (set-cdr! l '())))
-  )
-  (traverse l)
-  (set! l (reverse l))
-  (if (and (pair? l) (not (char-alphabetic? (car l))))
-      (set! l (cdr l))
-  )
-  (list->string l)) ;; TODO: Move this in the utils (?)
-
-(tm-define (graphics-zoom e)
-  (let* ((fr (graphics-cartesian-frame))
-         (u (caddr fr))
-         (newu (length-mult e u))
-         (newud (length-decode newu))
-         (newfr `(tuple "scale" ,newu ,(cAr fr)))
-     )            
-     (if (and (> newud 100) (< newud 10000000))
-     (with magn (multiply-magnification
-                   (graphics-get-property "magnification") e)
-        (graphics-decorations-reset)
-        (graphics-set-property "gr-frame" newfr)
-        (if magn  
-            (graphics-set-property "magnification" magn))))))
-
-(tm-define (graphics-move-origin dx dy)
-  (define (add l1 l2)
-     (if (pair? l1)
-        `(tmlen ,(f2s (+ (s2f (cadr l1)) (length-decode l2))))
-         (length-add l1 l2))
-  )  
-  (let* ((fr (graphics-cartesian-frame))
-         (x (cadr (cadddr fr)))
-         (y (caddr (cadddr fr)))
-         (newfr `(tuple "scale" ,(caddr fr)
-                                 (tuple ,(add x dx)
-                                        ,(add y dy))))
-     )         
-     (graphics-decorations-reset)
-     (graphics-set-property "gr-frame" newfr)))
-
-(tm-define (graphics-change-extents dw dh)
-  (let* ((geo (graphics-geometry))
-         (w (caddr geo))
-         (h (cadddr geo)) 
-         (w2 (length-add w dw))
-         (h2 (length-add h dh))
-     )
-     (if (> (length-decode w2) 0)
-         (set! w w2))
-     (if (> (length-decode h2) 0)
-         (set! h h2))
-     (graphics-decorations-reset)
-     (graphics-set-extents w h)))
-
-(tm-define (graphics-change-geo-valign dirn)
-  (let* ((geo (graphics-geometry))
-         (a (car (cddddr geo)))
-     )
-     (graphics-set-geo-valign
-        (if dirn
-            (cond ((== a "top") "bottom")
-                  ((== a "center") "top")
-                  ((== a "bottom") "center")
-                  (else "default"))
-            (cond ((== a "top") "center")
-                  ((== a "center") "bottom")
-                  ((== a "bottom") "top")
-                  (else "default"))))))
+  (:check-mark "*" (graphics-test-property? "gr-text-at-valign"))
+  (graphics-set-property "gr-text-at-valign" val))

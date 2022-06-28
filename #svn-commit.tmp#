@@ -1,7 +1,0 @@
-Fix 
---This line, and those below, will be ignored--
-
-M    src/Data/Convert/Texmacs/upgradetm.cpp
-M    src/Typeset/Concat/concater.cpp
-M    src/Typeset/Concat/concater.hpp
-M    src/Typeset/Concat/concat_text.cpp
