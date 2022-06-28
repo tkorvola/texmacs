@@ -29,13 +29,12 @@ tt_face_rep::tt_face_rep (string name): rep<tt_face> (name) {
   bad_face= true;
   if (ft_initialize ()) return;
   if (DEBUG_VERBOSE)
-    cout << "TeXmacs] Loading True Type font " << name << "\n";
+    debug_fonts << "Loading True Type font " << name << "\n";
   url u= tt_font_find (name);
   if (is_none (u)) return;
-  char* _name= as_charp (concretize (u));
-  if (ft_new_face (ft_library, _name, 0, &ft_face)) { tm_delete_array (_name); return; }
+  c_string _name (concretize (u));
+  if (ft_new_face (ft_library, _name, 0, &ft_face)) {  return; }
   ft_select_charmap (ft_face, ft_encoding_adobe_custom);
-  tm_delete_array (_name);
   bad_face= false;
 }
 
@@ -159,6 +158,13 @@ tt_font_glyphs_rep::get (int i) {
     if (pitch<0) buf -= pitch*h;
     int x, y;
     glyph G (w, h, -ox, oy);
+    // mg:
+    // the index variable is used by code who need the glyph_index for unicode characters
+    // to locate the right glyph in the font file
+    G->index = (face->ft_face->charmap->encoding == FT_ENCODING_UNICODE ?
+                glyph_index : i);
+    G->lwidth= (tt_si (slot->metrics.horiAdvance)+(PIXEL>>1))/PIXEL;
+
     for (y=0; y<h; y++) {
       for (x=0; x<w; x++) {
 	unsigned char c= buf[x>>3];

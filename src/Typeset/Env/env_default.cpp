@@ -32,6 +32,12 @@ initialize_default_env () {
 		       tuple ("1", "#c0c0c0"),
 		       tuple ("10", "#e0e0ff"));
 
+  tree gr_transf (TUPLE,
+                  tuple ("1.0", "0.0", "0.0", "0.0"),
+                  tuple ("0.0", "1.0", "0.0", "0.0"),
+                  tuple ("0.0", "0.0", "1.0", "0.0"),
+                  tuple ("0.0", "0.0", "0.0", "1.0"));         
+
   env (DPI)              = "600";       // resolution in dots per inch
   env (ZOOM_FACTOR)      = "1";         // zoom factor on screen
   env (PREAMBLE)         = "false";     // preamble mode ?
@@ -45,6 +51,9 @@ initialize_default_env () {
   env (THE_LABEL)        = "?";         // value of the next label
   env (THE_TAGS)         = tree(TUPLE); // current tags
   env (THE_MODULES)      = tree(TUPLE); // necessary modules and plug-ins
+  env (GLOBAL_TITLE)     = "";          // global document title
+  env (GLOBAL_AUTHOR)    = "";          // global document author
+  env (GLOBAL_SUBJECT)   = "";          // global document subject
 
   env (FONT)             = "roman";     // the font name in text mode
   env (FONT_FAMILY)      = "rm";        // the font family in text mode
@@ -58,6 +67,7 @@ initialize_default_env () {
   env (BG_COLOR)         = "white";     // the background color
   env (LOCUS_COLOR)      = "global";    // the color of loci
   env (VISITED_COLOR)    = "global";    // the color of visited loci
+  env (NO_PATTERNS)      = "false";     // disable background patterns
   env (LANGUAGE)         = "english";   // the language
   env (ATOM_DECORATIONS) = DATOMS;      // dots, underline, hyperlinks?, etc.
   env (LINE_DECORATIONS) = DLINES;      // boxed pars, nested envs, etc.
@@ -86,8 +96,11 @@ initialize_default_env () {
   env (PROG_SESSION)     = "default";   // computer algebra session name
 
   env (PAR_MODE)         = "justify";   // outline method
-  env (PAR_FLEXIBILITY)  = "1000.0";    // threshold for switching to ragged
+  env (PAR_FLEXIBILITY)  = "1000";      // threshold for switching to ragged
   env (PAR_HYPHEN)       = "professional"; // quality of hyphenation
+  env (PAR_SPACING)      = "plain";     // spacing mode (for CJK)
+  env (PAR_KERNING_STRETCH)= "0";       // extra kerning around characters
+  env (PAR_KERNING_MARGIN) = "false";   // use marginal kerning (protrusion)
   env (PAR_WIDTH)        = "auto";      // width of paragraph
   env (PAR_LEFT)         = "0cm";       // left indentation
   env (PAR_RIGHT)        = "0cm";       // right indentation
@@ -109,8 +122,8 @@ initialize_default_env () {
   env (PAGE_WIDTH_MARGIN)  = "false";   // compute margins from par-width?
   env (PAGE_HEIGHT_MARGIN) = "false";   // compute margins from par-width?
   env (PAGE_SCREEN_MARGIN) = "true";    // special margins for screen editing?
-  env (PAGE_BREAKING)    = "optimal";   // quality of page breaking
-  env (PAGE_FLEXIBILITY) = "1.0";       // flexibility factor of stretch
+  env (PAGE_BREAKING)    = "professional";  // quality of page breaking
+  env (PAGE_FLEXIBILITY) = "1";         // flexibility factor of stretch
   env (PAGE_NR)          = "0";         // the page number
   env (PAGE_THE_PAGE)    = the_page;    // the page number as text
   env (PAGE_WIDTH)       = "auto";      // physical width of pages
@@ -137,7 +150,7 @@ initialize_default_env () {
   env (PAGE_SCREEN_RIGHT)= "5mm";       // right margin for screen editing
   env (PAGE_SCREEN_TOP)  = "15mm";      // top margin for screen editing
   env (PAGE_SCREEN_BOT)  = "15mm";      // bottom margin for screen editing
-  env (PAGE_SHOW_HF)     = "false";     // show header and footer
+  env (PAGE_SHOW_HF)     = "true";      // show header and footer
   env (PAGE_FNOTE_SEP)   = "1.0fn";     // space between text & footnotes
   env (PAGE_FNOTE_BARLEN)= "7.5fn";     // length of footnote separating bar
   env (PAGE_FLOAT_SEP)   = "1.5fn";     // space between text & floats
@@ -203,6 +216,7 @@ initialize_default_env () {
   env (GR_GRID_ASPECT)      = gr_grid_aspect; // grid aspect
   env (GR_EDIT_GRID)        = gr_edit_grid;   // edit grid
   env (GR_EDIT_GRID_ASPECT) = gr_grid_aspect; // edit grid (subdivisions)
+  env (GR_TRANSFORMATION)   = gr_transf;      // 3D transformation
 
   env (GR_MAGNIFY)       = "default";   // magnify of new objects
   env (GR_OPACITY)       = "default";   // opacity of new objects
@@ -255,13 +269,16 @@ initialize_default_env () {
   env (CANVAS_BAR_WIDTH)      = "1em";          // width of scroll bars
   env (CANVAS_BAR_PADDING)    = "0.25em";       // distance of scrollbars
   env (CANVAS_BAR_COLOR)      = "grey";         // color of bar
-  env (ORNAMENT_SHAPE)        = "rectangular";  // shape of the ornament
+  env (ORNAMENT_SHAPE)        = "classic";      // shape of the ornament
+  env (ORNAMENT_TITLE_STYLE)  = "classic";      // title style
   env (ORNAMENT_BORDER)       = "1ln";          // border width
-  env (ORNAMENT_HPADDING)     = "0px";          // horizontal padding of body
-  env (ORNAMENT_VPADDING)     = "0px";          // vertical padding of body
-  env (ORNAMENT_COLOR)        = "light grey";   // background color
-  env (ORNAMENT_SUNNY_COLOR)  = "white";        // sunny color
-  env (ORNAMENT_SHADOW_COLOR) = "dark grey";    // shadow color
+  env (ORNAMENT_SWELL)        = "0.5";          // border swell
+  env (ORNAMENT_HPADDING)     = "1spc";         // horizontal padding of body
+  env (ORNAMENT_VPADDING)     = "1spc";         // vertical padding of body
+  env (ORNAMENT_COLOR)        = "";             // background color
+  env (ORNAMENT_EXTRA_COLOR)  = "white";        // background color for titles
+  env (ORNAMENT_SUNNY_COLOR)  = "black";        // sunny color
+  env (ORNAMENT_SHADOW_COLOR) = "black";        // shadow color
 
   /* hiding and showing content */
   env ("shown")= identity_m;
@@ -285,14 +302,18 @@ initialize_default_env () {
   tree tagflag (FLAG, tree (ARG, "Id"), "blue", "Id");
   tree reftxt (GET_BINDING, tree (ARG, "Id"));
   tree preftxt (GET_BINDING, tree (ARG, "Id"), "1");
+  tree act_id (ID, tree (HARD_ID, tree (ARG, "args", "0")));
+  tree act_script (MAP_ARGS, "find-accessible", "script", "args", "1");
+  tree act_ln (LINK, "action", copy (act_id), copy (act_script));
   env ("hlink")= tree (MACRO, "body", "destination",
 		       tree (LOCUS, copy (src_id), ln1,
                              tree (ARG, "body")));
-  env ("action")= tree (MACRO, "body", "destination", "where",
-			tree (LOCUS, copy (src_id), ln2,
-                              tree (ARG, "body")));
+  env ("action")= tree (XMACRO, "args",
+			tree (LOCUS, copy (act_id), copy (act_ln),
+                              tree (ARG, "args", "0")));
   env ("label")= tree (MACRO, "Id", 
-		       tree (LOCUS, copy (ref_id), ln4, tree (CONCAT, labflag, labtxt)));
+		       tree (LOCUS, copy (ref_id), ln4,
+			     tree (CONCAT, labflag, labtxt)));
   env ("tag")= tree (MACRO, "Id", "body",
 		     tree (WITH, "the-tags", merged,
 			   tree (SURROUND, tagflag, "",

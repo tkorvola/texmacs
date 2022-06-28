@@ -24,28 +24,33 @@ RESOURCE(language);
 * The text property class
 ******************************************************************************/
 
-#define TP_NORMAL     0
-#define TP_HYPH       1
-#define TP_SPACE      2
-#define TP_DSPACE     3
-#define TP_BLANK      4
-#define TP_PERIOD     5
-#define TP_OPERATOR   6
-#define TP_SHORTOP    7
-#define TP_OTHER      8
+#define TP_NORMAL         0
+#define TP_HYPH           1
+#define TP_SPACE          2
+#define TP_DSPACE         3
+#define TP_BLANK          4
+#define TP_PERIOD         5
+#define TP_OPERATOR       6
+#define TP_SHORTOP        7
+#define TP_OTHER          8
+#define TP_CJK_NORMAL     9
+#define TP_CJK_NO_BREAK  10
+#define TP_CJK_PERIOD    11
 
-#define SPC_NONE      0
-#define SPC_SPACE     1
-#define SPC_DSPACE    2
-#define SPC_PERIOD    3
-#define SPC_TINY      4
-#define SPC_HALF      5
-#define SPC_OPERATOR  6
-#define SPC_BIGOP     7
+#define SPC_NONE          0
+#define SPC_SPACE         1
+#define SPC_DSPACE        2
+#define SPC_PERIOD        3
+#define SPC_TINY          4
+#define SPC_HALF          5
+#define SPC_OPERATOR      6
+#define SPC_BIGOP         7
+#define SPC_CJK_NORMAL    8
+#define SPC_CJK_PERIOD    9
 
-#define HYPH_STD      10000
-#define HYPH_PANIC    1000000
-#define HYPH_INVALID  100000000
+#define HYPH_STD       10000
+#define HYPH_PANIC     1000000
+#define HYPH_INVALID   100000000
 
 #define OP_UNKNOWN            0
 #define OP_TEXT               1
@@ -132,6 +137,7 @@ string locale_to_language (string s);
 string language_to_locale (string s);
 string language_to_local_ISO_charset (string s);
 string get_locale_language ();
+string get_locale_charset ();
 #if defined(__MINGW__) || defined(__MINGW32__) || defined(OS_WIN32)
 namespace win32 {
   string get_date (string lan, string fm);

@@ -25,6 +25,7 @@
 (tm-define (style-menu) (get-style-menu))
 (tm-define (add-package-menu) (get-add-package-menu))
 (tm-define (remove-package-menu) (get-remove-package-menu))
+(tm-define (toggle-package-menu) (get-toggle-package-menu))
 (menu-bind bookmarks-menu)
 (menu-bind test-menu)
 (menu-bind help-icons (if (in-session?) (link session-help-icons)))
@@ -64,7 +65,7 @@
   (=> "View" (link view-menu))
   (=> "Go" (link go-menu))
   (if (detailed-menus?) (=> "Tools" (link tools-menu)))
-  (if (with-remote-connections?)
+  (if (nnull? remote-list)
       (=> "Remote" (link remote-menu)))
   (if (with-debugging-tool?)
       (=> "Debug" (link debug-menu)))
@@ -105,7 +106,7 @@
   (-> "View" (link view-menu))
   (-> "Go" (link go-menu))
   (if (detailed-menus?) (-> "Tools" (link tools-menu)))
-  (if (with-remote-connections?) (-> "Remote" (link remote-menu)))
+  (if (nnull? remote-list) (-> "Remote" (link remote-menu)))
   (if (with-debugging-tool?) (-> "Debug" (link debug-menu)))
   (if (nnull? (test-menu)) (-> "Test" (link test-menu)))
   ---
@@ -124,8 +125,12 @@
       ((balloon (icon "tm_print.xpm") "Print") (interactive-print-buffer)))
   (if (not (experimental-qt-gui?))
       (=> (balloon (icon "tm_print.xpm") "Print") (link print-menu)))
-  ((balloon (icon "tm_preferences.xpm") "Change the TeXmacs preferences")
-   (open-preferences))
+  (if (use-menus?)
+      (=> (balloon (icon "tm_preferences.xpm") "Change the TeXmacs preferences")
+          (link preferences-menu)))
+  (if (use-popups?)
+      ((balloon (icon "tm_preferences.xpm") "Change the TeXmacs preferences")
+       (open-preferences)))
   (if (detailed-menus?)
       ;;(=> (balloon (icon "tm_style.xpm") "Select a document style")
       ;;(link document-style-menu))
@@ -176,13 +181,18 @@
         (else (cons t (upward-context-trees (tree-up t))))))
 
 (tm-widget (texmacs-side-tool t)
-  ((eval (symbol->string (tree-label t)))
-   (tree-select t)))
+  (horizontal
+    (mini #t
+      ((eval (symbol->string (tree-label t)))
+       (tree-select t)))
+    >>>))
 
 (tm-widget (texmacs-side-tools)
   (for (t (upward-context-trees (cursor-tree)))
     (dynamic (texmacs-side-tool t))
-    ===))
+    ===)
+  (glue #t #t 0 0)
+  ("                              " (noop)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The mode dependent icon bar

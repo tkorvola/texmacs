@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.15>
+<TeXmacs|1.0.7.21>
 
 <style|<tuple|source|std>>
 
@@ -31,18 +31,20 @@
   <assign|algorithm-sep|<macro|<enunciation-sep>>>
 
   <assign|render-code|<\macro|body>
-    <\padded-normal|1fn|1fn>
-      <\indent>
-        <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1.5fn>>
-          <arg|body>
-        </with>
-      </indent>
-    </padded-normal>
+    <\surround||<no-indent*>>
+      <\padded*>
+        <\indent>
+          <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
+            <arg|body>
+          </with>
+        </indent>
+      </padded*>
+    </surround>
   </macro>>
 
   <assign|render-algorithm|<\macro|name|body>
-    <\padded-normal|1fn|1fn>
-      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1.5fn>>
+    <\padded*>
+      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
         <surround||<vspace|0.5fn>|<algorithm-name|<arg|name>>>
 
         <\surround||<yes-indent*>>
@@ -51,12 +53,12 @@
           </indent>
         </surround>
       </with>
-    </padded-normal>
+    </padded*>
   </macro>>
 
   <assign|render-specified-algorithm|<\macro|name|intro|body>
-    <\padded-normal|1fn|1fn>
-      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1.5fn>>
+    <\padded*>
+      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
         <\surround||<vspace|0.5fn>>
           <algorithm-name|<arg|name>>
 
@@ -69,7 +71,7 @@
           </indent>
         </surround>
       </with>
-    </padded-normal>
+    </padded*>
   </macro>>
 
   <new-algorithm|algorithm|Algorithm>
@@ -89,7 +91,7 @@
   </cell>>>>>>>
 
   <assign|render-big-algorithm|<\macro|type|name|fig|cap>
-    <padded-normal|1fn|1fn|<tabular*|<tformat|<twith|table-width|1par>|<cwith|3|3|1|1|cell-hyphen|t>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|2|2|1|1|cell-height|0.5fn>|<cwith|3|3|1|1|cell-lsep|1.5fn>|<cwith|3|3|1|1|cell-rsep|1.5fn>|<table|<row|<cell|<arg|fig>>>|<row|<cell|>>|<row|<\cell>
+    <padded-normal|<enunciation-padding>|<enunciation-padding>|<tabular*|<tformat|<twith|table-width|1par>|<cwith|3|3|1|1|cell-hyphen|t>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|2|2|1|1|cell-height|0.5fn>|<cwith|3|3|1|1|cell-lsep|1.5fn>|<cwith|3|3|1|1|cell-rsep|1.5fn>|<table|<row|<cell|<arg|fig>>>|<row|<cell|>>|<row|<\cell>
       <small|<\surround|<figure-name|<arg|name><figure-sep>><list-caption|<arg|type>|<arg|cap>>|>
         <arg|cap>
       </surround>>
@@ -106,8 +108,10 @@
     </src-comment>
   </active*>
 
+  <assign|indent-indentation|1tab>
+
   <assign|indent*|<\macro|body>
-    <\with|par-left|<plus|<value|par-left>|1.5fn>>
+    <\with|par-left|<plus|<value|par-left>|<value|indent-indentation>>>
       <arg|body>
     </with>
   </macro>>
@@ -122,6 +126,8 @@
 
   <assign|tabbed|<macro|body|<tformat|<twith|table-valign|T>|<twith|table-width|1par>|<twith|table-hmode|min>|<cwith|1|-1|1|-1|cell-halign|l>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-2|1|-1|cell-bsep|<plus|<value|par-sep>|<value|par-line-sep>>>|<cwith|1|-1|-1|-1|cell-hpart|1>|<cwith|1|-1|-1|-1|cell-hyphen|t>|<arg|body>>>>
 
+  <assign|tabbed*|<macro|body|<tformat|<twith|table-valign|T>|<twith|table-width|1par>|<twith|table-hmode|min>|<cwith|1|-1|1|-1|cell-halign|l>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0spc>|<cwith|1|-1|1|-1|cell-tsep|0spc>|<cwith|1|-1|-1|-1|cell-hpart|1>|<cwith|1|-1|-1|-1|cell-hyphen|t>|<cwith|1|-1|-1|-1|cell-vcorrect|n>|<arg|body>>>>
+
   <\active*>
     <\src-comment>
       Standard languages
@@ -134,13 +140,17 @@
 
   <assign|mathemagix|<macro|<name|Mathemagix>>>
 
-  <assign|shell|<macro|body|<with|mode|prog|prog-language|shell|<arg|body>>>>
+  <assign|scilab|<macro|<name|Scilab>>>
 
-  <assign|scm|<macro|body|<with|mode|prog|prog-language|scheme|<arg|body>>>>
+  <assign|shell|<macro|body|<with|mode|prog|prog-language|shell|font-family|rm|<arg|body>>>>
 
-  <assign|cpp|<macro|body|<with|mode|prog|prog-language|cpp|<arg|body>>>>
+  <assign|scm|<macro|body|<with|mode|prog|prog-language|scheme|font-family|rm|<arg|body>>>>
 
-  <assign|mmx|<macro|body|<with|mode|prog|prog-language|mathemagix|<arg|body>>>>
+  <assign|cpp|<macro|body|<with|mode|prog|prog-language|cpp|font-family|rm|<arg|body>>>>
+
+  <assign|scilab|<macro|body|<with|mode|prog|prog-language|scilab|font-family|rm|<arg|body>>>>
+
+  <assign|mmx|<macro|body|<with|mode|prog|prog-language|mathemagix|font-family|rm|<arg|body>>>>
 
   <\active*>
     <\src-comment>
@@ -178,6 +188,12 @@
     </pseudo-code>
   </macro>>
 
+  <assign|scilab-code|<\macro|body>
+    <\pseudo-code>
+      <scilab|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
   <assign|mmx-code|<\macro|body>
     <\pseudo-code>
       <mmx|<arg|body>>
@@ -198,6 +214,20 @@
   >>|<arg|body>>>>>
 
   <assign|minimal|<macro|body|<with|mode|prog|prog-language|minimal|<arg|body>>>>
+
+  <\active*>
+    <\src-comment>
+      Experimental listings
+    </src-comment>
+  </active*>
+
+  <assign|striped-table|<macro|body|<tformat|<cwith|1|-1|1|-1|cell-background|<if|<equal|<mod|<value|cell-row-nr>|2>|0>|#f4f4ff|>>|<twith|table-width|1par>|<twith|table-hmode|exact>|<arg|body>>>>
+
+  <assign|listing|<\macro|body>
+    <extern|ext-listing|<quote-arg|body>>
+  </macro>>
+
+  <drd-props|listing|arity|1|accessible|all>
 
   <\active*>
     <\src-comment>

@@ -116,7 +116,9 @@
 
 (tm-define (go-to-same-buffer fun)
   (with p (fun (root-tree) (cursor-path))
-    (if (list-starts? (cDr p) (buffer-path)) (go-to p))))
+    (when (list-starts? (cDr p) (buffer-path))
+      (go-to p)
+      (select-from-cursor))))
 
 (tm-define (go-to-next) (go-to-same-buffer path-next))
 (tm-define (go-to-previous) (go-to-same-buffer path-previous))
@@ -229,6 +231,21 @@
          (switch-to-buffer (unix->url name)))
         (else (set-message `(concat "Error: no buffer " (verbatim ,name))
                            "switch to buffer"))))
+
+(define-public-macro (with-buffer name . body)
+  (let* ((old (gensym))
+         (new (gensym))
+         (res (gensym)))
+    `(if (== ,name (current-buffer))
+	 (begin ,@body)
+	 (let* ((,old (current-buffer))
+                (,new ,name))
+	   (and (or (url? ,new) (string? ,new))
+                (buffer-exists? ,new)
+                (buffer-focus ,new)
+		(with ,res (begin ,@body)
+		  (buffer-focus ,old)
+		  ,res))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Search and replace

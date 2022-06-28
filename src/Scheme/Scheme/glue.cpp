@@ -13,14 +13,17 @@
 
 #include "promise.hpp"
 #include "tree.hpp"
+#include "tree_search.hpp"
 
 #include "boxes.hpp"
 #include "editor.hpp"
 #include "analyze.hpp"
 #include "convert.hpp"
 #include "file.hpp"
-#include "tmfs.hpp"
+#include "iterator.hpp"
 #include "Freetype/tt_tools.hpp"
+#include "Sqlite3/sqlite3.hpp"
+#include "Updater/tm_updater.hpp"
 
 tmscm 
 blackboxP (tmscm  t) {
@@ -93,13 +96,33 @@ get_bounding_rectangle (tree t) {
   editor ed= get_current_editor ();
   rectangle wr= ed -> get_window_extents ();
   path p= reverse (obtain_ip (t));
-  selection sel= ed->search_selection (p * 0, p * right_index (t));
-  rectangle selr= least_upper_bound (sel->rs) / 5;
+  selection sel= ed->search_selection (p * start (t), p * end (t));
+  SI sz= ed->get_pixel_size ();
+  double sf= ((double) sz) / 256.0;
+  rectangle selr= least_upper_bound (sel->rs) / sf;
   rectangle r= translate (selr, wr->x1, wr->y2);
   array<int> ret;
   ret << (r->x1) << (r->y1) << (r->x2) << (r->y2);
   //ret << (r->x1/PIXEL) << (r->y1/PIXEL) << (r->x2/PIXEL) << (r->y2/PIXEL);
   return ret;
+}
+
+bool
+supports_native_pdf () {
+#ifdef PDF_RENDERER
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool
+supports_ghostscript () {
+#ifdef USE_GS
+  return true;
+#else
+  return false;
+#endif
 }
 
 /******************************************************************************
@@ -671,6 +694,7 @@ typedef array<int> array_int;
 typedef array<string> array_string;
 typedef array<tree> array_tree;
 typedef array<url> array_url;
+typedef array<path> array_path;
 typedef array<widget> array_widget;
 typedef array<double> array_double;
 typedef array<array<double> > array_array_double;
@@ -827,11 +851,6 @@ tmscm_to_array_string (tmscm  p) {
   return a;
 }
 
-#define tmscm_is_property tmscm_is_array_string
-#define TMSCM_ASSERT_PROPERTY(p,arg,rout) TMSCM_ASSERT_ARRAY_STRING (p,arg,rout)
-#define property_to_tmscm array_string_to_tmscm
-#define tmscm_to_property tmscm_to_array_string
-
 static bool
 tmscm_is_array_tree (tmscm  p) {
   if (tmscm_is_null (p)) return true;
@@ -898,6 +917,7 @@ tmscm_is_array_url (tmscm  p) {
     tmscm_is_array_url (tmscm_cdr (p));
 }
 
+
 #define TMSCM_ASSERT_ARRAY_URL(p,arg,rout) \
 TMSCM_ASSERT (tmscm_is_array_url (p), p, arg, rout)
 
@@ -920,58 +940,29 @@ tmscm_to_array_url (tmscm  p) {
 }
 
 static bool
-tmscm_is_properties (tmscm  p) {
+tmscm_is_array_path (tmscm  p) {
   if (tmscm_is_null (p)) return true;
   else return tmscm_is_pair (p) &&
-    tmscm_is_property (tmscm_car (p)) &&
-    tmscm_is_properties (tmscm_cdr (p));
+    tmscm_is_path (tmscm_car (p)) &&
+    tmscm_is_array_path (tmscm_cdr (p));
 }
 
-#define TMSCM_ASSERT_PROPERTIES(p,arg,rout) \
-TMSCM_ASSERT (tmscm_is_properties (p), p, arg, rout)
+#define TMSCM_ASSERT_ARRAY_PATH(p,arg,rout) \
+TMSCM_ASSERT (tmscm_is_array_path (p), p, arg, rout)
 
-tmscm 
-properties_to_tmscm (array<property> a) {
+/* static */ tmscm 
+array_path_to_tmscm (array<path> a) {
   int i, n= N(a);
   tmscm  p= tmscm_null ();
-  for (i=n-1; i>=0; i--) p= tmscm_cons (property_to_tmscm (a[i]), p);
+  for (i=n-1; i>=0; i--) p= tmscm_cons (path_to_tmscm (a[i]), p);
   return p;
 }
 
-array<property>
-tmscm_to_properties (tmscm  p) {
-  array<property> a;
+/* static */ array<path>
+tmscm_to_array_path (tmscm  p) {
+  array<path> a;
   while (!tmscm_is_null (p)) {
-    a << tmscm_to_property (tmscm_car (p));
-    p= tmscm_cdr (p);
-  }
-  return a;
-}
-
-static bool
-tmscm_is_solutions (tmscm  p) {
-  if (tmscm_is_null (p)) return true;
-  else return tmscm_is_pair (p) &&
-    tmscm_is_solution (tmscm_car (p)) &&
-    tmscm_is_solutions (tmscm_cdr (p));
-}
-
-#define TMSCM_ASSERT_SOLUTIONS(p,arg,rout) \
-TMSCM_ASSERT (tmscm_is_solutions (p), p, arg, rout)
-
-tmscm 
-solutions_to_tmscm (array<solution> a) {
-  int i, n= N(a);
-  tmscm  p= tmscm_null ();
-  for (i=n-1; i>=0; i--) p= tmscm_cons (solution_to_tmscm (a[i]), p);
-  return p;
-}
-
-array<solution>
-tmscm_to_solutions (tmscm  p) {
-  array<solution> a;
-  while (!tmscm_is_null (p)) {
-    a << tmscm_to_solution (tmscm_car (p));
+    a << tmscm_to_path (tmscm_car (p));
     p= tmscm_cdr (p);
   }
   return a;
@@ -1036,23 +1027,6 @@ tmscm_to_list_tree (tmscm  p) {
 }
 
 /******************************************************************************
-* Other wrapper types
-******************************************************************************/
-
-#define TMSCM_ASSERT_COLLECTION(p,arg,rout) \
-TMSCM_ASSERT (tmscm_is_array_string (p), p, arg, rout)
-
-tmscm 
-collection_to_tmscm (collection ss) {
-  return array_string_to_tmscm (as_strings (ss));
-}
-
-collection
-tmscm_to_collection (tmscm  p) {
-  return as_collection (tmscm_to_array_string (p));
-}
-
-/******************************************************************************
 * Gluing
 ******************************************************************************/
 
@@ -1065,10 +1039,10 @@ tmscm_to_collection (tmscm  p) {
 #include "image_files.hpp"
 #include "web_files.hpp"
 #include "sys_utils.hpp"
-#include "tmfs.hpp"
 #include "client_server.hpp"
 #include "analyze.hpp"
 #include "wencoding.hpp"
+#include "base64.hpp"
 #include "tree_traverse.hpp"
 #include "tree_analyze.hpp"
 #include "tree_correct.hpp"
@@ -1079,6 +1053,7 @@ tmscm_to_collection (tmscm  p) {
 #include "timer.hpp"
 #include "Metafont/tex_files.hpp"
 #include "Freetype/tt_file.hpp"
+#include "LaTeX_Preview/latex_preview.hpp"
 #include "Bibtex/bibtex.hpp"
 #include "Bibtex/bibtex_functions.hpp"
 #include "link.hpp"

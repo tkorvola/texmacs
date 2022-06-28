@@ -30,7 +30,13 @@
     "halfexecutive" "ledger" "legal" "letter" "Monarch"
     "csheet" "dsheet" "flsa" "flse" "folio"
     "lecture note" "note" "quarto" "statement" "tabloid"
+    "16:9" "8:5" "3:2" "4:3" "5:4"
     "user"))
+
+(define standard-sizes
+  '("a0" "a1" "a2" "a3" "a4" "a5" "a6"
+    "b3" "b4" "b5" "b6"
+    "ledger" "legal" "letter" "folio"))
 
 (define (get-default-paper-size-bis)
   (with psize (getenv "PAPERSIZE")
@@ -44,6 +50,9 @@
 
 (tm-define (correct-paper-size s)
   (if (and (string? s) (in? s supported-sizes)) s "a4"))
+
+(tm-define (standard-paper-size s)
+  (if (and (string? s) (in? s standard-sizes)) s "user"))
 
 (tm-define (get-default-paper-size)
   (correct-paper-size (get-default-paper-size-bis)))
@@ -67,6 +76,8 @@
   (set-printer-dpi val))
 
 (define-preferences
+  ("native pdf" "on" noop)
+  ("native postscript" "on" noop)
   ("preview command" "default" notify-preview-command)
   ("printing command" "lpr" notify-printing-command)
   ("paper type" (get-default-paper-size) notify-paper-type)
@@ -97,14 +108,15 @@
   (:argument last "Last page"))
 
 (tm-define (preview-buffer)
-  (print-to-file "$TEXMACS_HOME_PATH/system/tmp/preview.ps")
+  (if (os-mingw?) (print-to-file "$TEXMACS_HOME_PATH/system/tmp/preview.pdf")
+               (print-to-file "$TEXMACS_HOME_PATH/system/tmp/preview.ps"))
   (cond ((!= preview-command "default")
 	 (shell (string-append preview-command
 			       " $TEXMACS_HOME_PATH/system/tmp/preview.ps &")))
 	((or (os-mingw?) (os-win32?))
-	 (shell (string-append "gsview32 \""
-			       (getenv "TEXMACS_HOME_PATH")
-			       "\\system\\tmp\\preview.ps\"")))
+	 (shell (string-append "cmd /c start "
+			       (string-append (getenv "TEXMACS_HOME_PATH")
+			             "\\system\\tmp\\preview.pdf"))))
 	((os-macos?)
          (shell "open $TEXMACS_HOME_PATH/system/tmp/preview.ps"))
         ((url-exists-in-path? "xdg-open")

@@ -27,7 +27,8 @@ CXXWARNING = @CONFIG_CXXWARNING@
 CXXTEMPLATE = @CONFIG_CXXTEMPLATE@
 CXXOPTIMIZE = @CONFIG_CXXOPTIMIZE@ @CONFIG_CXXDIALECT@
 CXXDEBUG = @CONFIG_CXXDEBUG@ 
-CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG) @CONFIG_CXXFLAGS@ @CXXFLAGS@
+CXXPROFILE = @CONFIG_CXXPROFILE@
+CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG) $(CXXPROFILE) @CONFIG_CXXFLAGS@ @CXXFLAGS@
 CPPFLAGS = @CPPFLAGS@ @QT_CPPFLAGS@ -D@CONFIG_GUI_DEFINE@
 CXXX11 = @X11_CFLAGS@
 CXXCOCOA = @COCOA_CFLAGS@
@@ -36,11 +37,15 @@ CXXGUI = $(CXX@CONFIG_GUI@)
 CXXAXEL = @AXEL_CFLAGS@
 CXXCAIRO = @CAIRO_CFLAGS@
 CXXIMLIB2 = @IMLIB2_CFLAGS@
+CXXSQLITE3 = @SQLITE3_CFLAGS@
 CXXFREETYPE = @FREETYPE_CFLAGS@
 CXXICONV = @ICONV_CFLAGS@
 CXXGUILE = @GUILE_CFLAGS@
+CXXSPARKLE = @SPARKLE_CFLAGS@
+CXXPDF = @PDF_CFLAGS@
+
 LD = @CXX@
-LDFLAGS = @LDFLAGS@ @CONFIG_BFLAGS@ @QT_LDFLAGS@
+LDFLAGS = @LDFLAGS@ @CONFIG_BFLAGS@ @QT_LDFLAGS@ $(CXXPROFILE)
 LDRT = @CONFIG_LDRT@
 LDSTATIC = @CONFIG_BSTATIC@
 LDSHARED = @CONFIG_BSHARED@
@@ -53,9 +58,12 @@ LDGUI = $(LD@CONFIG_GUI@)
 LDAXEL = @AXEL_LDFLAGS@
 LDCAIRO = @CAIRO_LDFLAGS@
 LDIMLIB2 = @IMLIB2_LDFLAGS@
+LDSQLITE3 = @SQLITE3_LDFLAGS@
 LDFREETYPE = @FREETYPE_LDFLAGS@
 LDICONV = @ICONV_LDFLAGS@
 LDGUILE = @GUILE_LDFLAGS@
+LDSPARKLE = @SPARKLE_LDFLAGS@
+
 AR = ar
 ARFLAGS = -r
 RM = rm -f
@@ -97,12 +105,12 @@ kernel_src   := $(call findsrc,Kernel)
 system_src   := $(call findsrc,System)
 data_src     := $(call findsrc,Data)
 graphics_src := $(call findsrc,Graphics)
-plugins_src  := $(call findsrc_in,Plugins,Bibtex Cairo Imlib2 \
-                                          Ispell Metafont Openssl @CONFIG_PDF@)
-plugins_c_src:= $(call findc_in,Plugins,@CONFIG_PDF@)
+plugins_src  := $(call findsrc_in,Plugins,Bibtex Cairo Imlib2 Sqlite3 \
+                                          Ispell Metafont Openssl Updater \
+                                          LaTeX_Preview)
 x11_src      := $(call findsrc_in,Plugins,@CONFIG_X11@)
 cocoa_m_src  := $(call findm_in,Plugins,@CONFIG_COCOA@ @CONFIG_MACOS@)
-cocoa_mm_src := $(call findmm_in,Plugins,@CONFIG_COCOA@ @CONFIG_MACOS@)
+cocoa_mm_src := $(call findmm_in,Plugins,@CONFIG_COCOA@ @CONFIG_MACOS@ @CONFIG_SPARKLE@)
 os_src       := $(call findsrc_in,Plugins,@CONFIG_OS_COMPAT@)
 qt_src       := $(call findsrc_in,Plugins,@CONFIG_QT@)
 gs_src       := $(call findsrc_in,Plugins,@CONFIG_GS@)
@@ -110,7 +118,8 @@ style_src    := $(call findsrc_in,Style,@CONFIG_EXPERIMENTAL@)
 typeset_src  := $(call findsrc,Typeset)
 edit_src     := $(call findsrc,Edit)
 texmacs_src  := $(call findsrc,Texmacs)
-scheme_src    := $(call findsrc_in,Scheme,Scheme Guile)
+scheme_src   := $(call findsrc_in,Scheme,Scheme Guile)
+pdf_src      := $(call findsrc_in,Plugins,@CONFIG_PDF@)
 freetype_src := $(call findsrc_in,Plugins,Freetype)
 
 # Each makefile will have its own Deps directory. Okay that is a bit
@@ -129,10 +138,9 @@ texmacs_cpp_deps := $(call make_cpp_deps,$(system_src) $(kernel_src) $(data_src)
  $(edit_src) $(scheme_src) $(graphics_src)\
  $(plugins_src) $(x11_src) $(texmacs_src)\
  $(typeset_src) $(style_src) $(qt_src) $(gs_src) $(os_src)\
- $(freetype_src))
+ $(pdf_src) $(freetype_src))
 texmacs_m_deps += $(call make_m_deps,$(cocoa_m_src))
 texmacs_mm_deps += $(call make_mm_deps,$(cocoa_mm_src))
-texmacs_c_deps += $(call make_c_deps,$(plugins_c_src))
 
 deps += $(texmacs_cpp_deps) $(texmacs_c_deps) $(texmacs_m_deps) $(texmacs_mm_deps)
 
@@ -148,8 +156,8 @@ system_incl   := $(call incl_flags,System System/Boot System/Classes \
   Data/Observers Data/Document Data/String Data/Tmfs Data/Tree \
   Scheme \
   Graphics/Bitmap_fonts Graphics/Fonts Graphics/Gui Graphics/Mathematics \
-  Graphics/Renderer Graphics/Handwriting \
-  Plugins)
+  Graphics/Renderer Graphics/Handwriting Graphics/Types Graphics/Pictures \
+  Graphics/Spacial Plugins)
 kernel_incl   := $(system_incl)
 data_incl     := $(system_incl)
 graphics_incl := $(system_incl)
@@ -168,6 +176,7 @@ scheme_incl    := $(typeset_incl) $(call incl_flags,Plugins Texmacs)
 edit_incl     := $(scheme_incl) \
   $(call incl_flags,Edit/Editor Edit/Interface Edit/Modify)
 texmacs_incl  := $(scheme_incl)
+pdf_incl      := $(system_incl)
 freetype_incl := $(system_incl)
 
 ###############################################################################
@@ -183,7 +192,7 @@ else
 qt_moc := QTMStyle.hpp QTMGuiHelper.hpp QTMInteractiveInputHelper.hpp \
   QTMMenuHelper.hpp QTMWidget.hpp  QTMWindow.hpp QTMScrollView.hpp \
   QTMPipeLink.hpp QTMInteractivePrompt.hpp QTMFileDialog.hpp \
-  QTMPrintDialog.hpp QTMPrinterSettings.hpp
+  QTMPrintDialog.hpp QTMPrinterSettings.hpp QTMApplication.hpp
 endif
 
 qt_moc_src = $(patsubst %.hpp, moc_%.cpp,$(qt_moc))
@@ -203,10 +212,11 @@ deps_incl = $(call incl_flags,System System/Boot System/Classes System/Files \
   Data/Observers Data/Document Data/String Data/Tmfs Data/Tree Graphics \
   Plugins Style/Environment Style/Evaluate Style/Memorizer \
   Typeset Edit Texmacs Scheme Graphics/Bitmap_fonts Graphics/Fonts \
-  Graphics/Gui Graphics/Mathematics Graphics/Renderer Graphics/Handwriting)
+  Graphics/Gui Graphics/Mathematics Graphics/Renderer Graphics/Pictures \
+  Graphics/Handwriting Graphics/Types Graphics/Spacial)
 
 deps_flags = $(deps_incl) \
- $(CPPFLAGS) $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXFREETYPE) \
+ $(CPPFLAGS) $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXSQLITE3) $(CXXFREETYPE) \
  $(CXXICONV) $(CXXGUILE) -I$(tmsrc)/include $(CXXGUI)
 # we should use -I- to separate local includes from system includes, but
 # headers of guile 1.6.0 use includes in quotes with names relative to the
@@ -258,10 +268,10 @@ moc_obj	     := $(call makeobj,$(qt_moc_src))
 qt_obj 	     := $(filter-out $(moc_obj), $(call makeobj,$(qt_src)))
 gs_obj       := $(call makeobj,$(gs_src))
 plugins_obj  := $(call makeobj,$(plugins_src))
-plugins_c_obj:= $(call makeobj_c,$(plugins_c_src))
 texmacs_obj  := $(call makeobj,$(texmacs_src))
 typeset_obj  := $(call makeobj,$(typeset_src))
 style_obj    := $(call makeobj,$(style_src))
+pdf_obj      := $(call makeobj,$(pdf_src))
 freetype_obj := $(call makeobj,$(freetype_src))
 
 # To enforce some degree of modularity, each object file must be
@@ -293,7 +303,8 @@ $(scheme_obj): Objects/%.o: %.cpp
 $(graphics_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(graphics_incl))
 $(plugins_obj): Objects/%.o: %.cpp
-	$(call cxx_incl,$(plugins_incl) $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXICONV))
+	$(call cxx_incl,$(plugins_incl) $(CXXAXEL) $(CXXCAIRO) $(CXXIMLIB2) $(CXXSQLITE3) $(CXXICONV) \
+                  $(CXXSPARKLE) $(CXXX11) )
 $(plugins_c_obj): Objects/%.o: %.c
 	$(call cc_incl,$(plugins_incl))
 $(x11_obj): Objects/%.o: %.cpp
@@ -305,17 +316,19 @@ $(qt_obj): Objects/%.o: %.cpp
 $(moc_obj): Objects/%.o: ./Plugins/Qt/%.cpp
 	$(call cxx_incl,$(qt_incl) $(CXXQT) $(CXXGUILE))
 $(gs_obj): Objects/%.o: %.cpp
-	$(call cxx_incl,$(gs_incl))
+	$(call cxx_incl,$(gs_incl)  $(CXXX11))
 $(cocoa_m_obj): Objects/%.o: %.m
 	$(call cxx_incl,$(cocoa_incl) $(CXXCOCOA))
 $(cocoa_mm_obj): Objects/%.o: %.mm
-	$(call cxx_incl,$(cocoa_incl) $(CXXCOCOA))
+	$(call cxx_incl,$(cocoa_incl) $(CXXCOCOA) $(CXXSPARKLE))
 $(texmacs_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(texmacs_incl))
 $(typeset_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(typeset_incl))
 $(style_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(style_incl))
+$(pdf_obj): Objects/%.o: %.cpp
+	$(call cxx_incl,$(pdf_incl) $(CXXFREETYPE) $(CXXPDF))
 $(freetype_obj): Objects/%.o: %.cpp
 	$(call cxx_incl,$(freetype_incl) $(CXXFREETYPE))
 
@@ -372,15 +385,17 @@ uses_style    := $(style_obj)
 uses_edit     := $(edit_obj)
 uses_scheme   := $(scheme_obj)
 uses_texmacs  := $(texmacs_obj)
+uses_pdf      := $(pdf_obj)
 uses_freetype := $(freetype_obj)
 
 # Compilation rules
 
 TEXMACS_objects := $(strip $(call uses,system kernel data graphics\
- plugins x11 os qt gs cocoa style typeset edit scheme texmacs freetype))
+ plugins x11 os qt gs cocoa style typeset edit scheme texmacs pdf freetype))
 
-link_options:=-L$(tmsrc)/lib $(LDRT) -lm $(LDPATH) $(LDGUI) $(LDGUILE) \
-  $(LDAXEL) $(LDCAIRO) $(LDIMLIB2) $(LDFREETYPE) $(LDICONV) $(LDDL)
+link_options:=-L$(tmsrc)/lib $(LDRT) -lm $(LDPATH) $(LDGUI) $(LDICONV) \
+   $(LDGUILE) $(LDAXEL) $(LDCAIRO) $(LDIMLIB2) $(LDSQLITE3) $(LDFREETYPE) \
+   $(LDDL) $(LDSPARKLE)
 
 $(tmsrc)/bin/texmacs.bin: Objects/texmacs-$(link).bin
 	$(CP) $^ $@

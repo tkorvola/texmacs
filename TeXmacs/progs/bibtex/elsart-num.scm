@@ -29,19 +29,17 @@
 (tm-define (bib-format-editor x)
   (:mode bib-elsart-num?)
   (let* ((a (bib-field x "editor")))
-    (if (bib-null? a)
+    (if (or (bib-null? a) (nlist? a))
 	""
 	(if (equal? (length a) 2)
 	    `(concat ,(bib-format-names a) ,(bib-translate " (Ed.)"))
 	    `(concat ,(bib-format-names a) ,(bib-translate " (Eds.)"))))))
 
-(tm-define (bib-format-edition x)
-  (:mode bib-elsart-num?)
+(define (bib-format-edition x)
   (let* ((e (bib-field x "edition")))
     (if (bib-null? e) "" `(concat ,e " Edition"))))
 
-(tm-define (bib-format-volume-or-number x)
-  (:mode bib-elsart-num?)
+(define (bib-format-volume-or-number x)
   (let* ((v (bib-field x "volume"))
 	 (n (bib-field x "number"))
 	 (s (bib-field x "series")))
@@ -63,7 +61,7 @@
   (:mode bib-elsart-num?)
   (let* ((p (bib-field x "pages")))
     (cond
-      ((bib-null? p) "")
+      ((or (bib-null? p) (nlist? p)) "")
       ((== (length p) 1) "")
       ((== (length p) 2) `(concat ,(bib-translate "pp. ") ,(list-ref p 1)))
       (else `(concat ,(bib-translate "pp. ")
@@ -77,7 +75,7 @@
 	 (y `(concat "(" ,(bib-field x "year") ")"))
 	 (p (let* ((pp (bib-field x "pages")))
 	      (cond
-               ((bib-null? pp) "")
+               ((or (bib-null? pp) (nlist? pp)) "")
 	       ((equal? 1 (length pp)) "")
 	       ((equal? 2 (length pp)) (list-ref pp 1))
 	       (else `(concat ,(list-ref pp 1) "--" ,(list-ref pp 2)))))))

@@ -27,6 +27,7 @@ slot_name (const slot s) {
     "SLOT_VISIBILITY",
     "SLOT_FULL_SCREEN",
     "SLOT_NAME",
+    "SLOT_MODIFIED",
     "SLOT_SIZE",
     "SLOT_POSITION",
     "SLOT_UPDATE",
@@ -220,4 +221,16 @@ get_default_styled_font (int style) {
   return get_default_font (tt, mini, bold);
 }
 
+#ifdef QTTEXMACS
 bool use_side_tools= false;
+#else
+bool use_side_tools= false;
+#endif
+
+array<SI>
+get_widget_size (widget w) {
+  // FIXME: this does not work yet (nor under Qt, nor under X11)
+  SI width, height;
+  get_size (w, width, height);
+  return array<SI> (width, height);
+}

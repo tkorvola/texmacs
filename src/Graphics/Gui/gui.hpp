@@ -24,7 +24,6 @@
 
 struct font;
 class widget;
-typedef unsigned int color;
 
 /******************************************************************************
 * Main routines
@@ -85,9 +84,11 @@ void load_system_font (string family, int size, int dpi,
 * Clipboard support
 ******************************************************************************/
 
-bool set_selection (string cb, tree t, string s, string format);
+bool set_selection (string cb, tree t,
+                    string s, string sv, string sh, string format);
   // Copy a selection 't' of a given 'format' to the clipboard 'cb',
   // where 's' contains the string serialization of t according to the format
+  // and possibly the variants 'sv' and 'sh' for verbatim and html
   // Returns true on success
 bool get_selection (string cb, tree& t, string& s, string format);
   // Retrieve the selection 't' of a given 'format' from the clipboard 'cb',
@@ -118,6 +119,8 @@ bool check_event (int type);
 void image_gc (string name= "*");
   // Garbage collect images of a given name (may use wildcards)
   // This routine only needs to be implemented if you use your own image cache
+array<SI> get_widget_size (widget w);
+  // Get size of a widget w
 void show_help_balloon (widget balloon, SI x, SI y);
   // Display a help balloon at position (x, y); the help balloon should
   // disappear as soon as the user presses a key or moves the mouse
@@ -128,5 +131,8 @@ void show_wait_indicator (widget base, string message, string argument);
   // the indicator should be removed if the message is empty
 void external_event (string type, time_t t);
   // External events, such as pushing a button of a remote infrared commander
+bool gui_interrupted (bool check = false);
+  // Probe whether external events are waiting to be handled
+  // Useful to stop lengthy repainting operations
 
 #endif // defined GUI_H

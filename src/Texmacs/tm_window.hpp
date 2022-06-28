@@ -37,6 +37,7 @@ public:
   tm_window_rep (tree doc, command quit);
   ~tm_window_rep ();
   void set_window_name (string s);
+  void set_modified (bool flag);
   void set_window_url (url u);
   void map ();
   void unmap ();
@@ -91,7 +92,7 @@ typedef tm_view_rep*   tm_view;
 typedef tm_window_rep* tm_window;
 
 widget texmacs_output_widget (tree doc, tree style);
-widget texmacs_input_widget (tree doc, tree style, command cmd, bool continuous);
+widget texmacs_input_widget (tree doc, tree style, url wname);
 
 int window_handle ();
 void window_create (int win, widget wid, string name, bool plain);
@@ -104,6 +105,6 @@ void window_set_size (int win, int w, int h);
 scheme_tree window_get_position (int win);
 void window_set_position (int win, int x, int y);
 void windows_delayed_refresh (int ms);
-void windows_refresh ();
+void windows_refresh (string kind= "auto");
 
 #endif // defined TM_WINDOW_H

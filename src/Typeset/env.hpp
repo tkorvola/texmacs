@@ -20,7 +20,7 @@
 #include "hashmap.hpp"
 #include "boxes.hpp"
 #include "url.hpp"
-#include "Graphics/frame.hpp"
+#include "frame.hpp"
 #include "link.hpp"
 
 #define DECORATION (-1)
@@ -44,26 +44,27 @@
 #define Env_Math_Condensed    12
 #define Env_Vertical_Pos      13
 #define Env_Color             14
-#define Env_Paragraph         15
-#define Env_Page              16
-#define Env_Page_Extents      17
-#define Env_Preamble          18
-#define Env_Geometry          19
-#define Env_Frame             20
-#define Env_Line_Width        21
-#define Env_Grid              22
-#define Env_Grid_Aspect       23
-#define Env_Src_Style         24
-#define Env_Src_Special       25
-#define Env_Src_Compact       26
-#define Env_Src_Close         27
-#define Env_Point_Style       28
-#define Env_Dash_Style        29
-#define Env_Dash_Style_Unit   30
-#define Env_Fill_Color        31
-#define Env_Line_Arrows       32
-#define Env_Text_At_Halign    33
-#define Env_Text_At_Valign    34
+#define Env_Pattern_Mode      15
+#define Env_Paragraph         16
+#define Env_Page              17
+#define Env_Page_Extents      18
+#define Env_Preamble          19
+#define Env_Geometry          20
+#define Env_Frame             21
+#define Env_Line_Width        22
+#define Env_Grid              23
+#define Env_Grid_Aspect       24
+#define Env_Src_Style         25
+#define Env_Src_Special       26
+#define Env_Src_Compact       27
+#define Env_Src_Close         28
+#define Env_Point_Style       29
+#define Env_Dash_Style        30
+#define Env_Dash_Style_Unit   31
+#define Env_Fill_Color        32
+#define Env_Line_Arrows       33
+#define Env_Text_At_Halign    34
+#define Env_Text_At_Valign    35
 
 /******************************************************************************
 * For style file editing
@@ -107,16 +108,12 @@
 #define INFO_DETAILED      3
 #define INFO_PAPER         4
 
-#define FILL_MODE_NOTHING  0
-#define FILL_MODE_NONE     1
-#define FILL_MODE_INSIDE   2
-#define FILL_MODE_BOTH     3
-
 /******************************************************************************
 * The edit environment
 ******************************************************************************/
 
 class edit_env;
+class ornament_parameters;
 class edit_env_rep: public concrete_struct {
 public:
   drd_info&                    drd;
@@ -139,6 +136,8 @@ public:
   hashmap<string,tree>&        global_aux;
   bool                         complete;    // typeset complete document ?
   bool                         read_only;   // write-protected ?
+  hashmap<string,tree>         missing;     // missing refs
+  array<tree>                  redefined;   // redefined labels
   link_repository              link_env;
 
   int          dpi;
@@ -159,8 +158,8 @@ public:
   bool         math_condensed;
   int          vert_pos;
   int          alpha;
-  color        col;
-  SI           lw;
+  pencil       pen;
+  bool         no_patterns;
   string       point_style;
   bool         preamble;
   int          info_level;
@@ -176,12 +175,11 @@ public:
   int          src_close;
   array<bool>  dash_style;
   SI           dash_style_unit;
-  int          fill_mode;
-  color        fill_color;
+  brush        fill_brush;
   array<tree>  line_arrows;
   string       text_at_halign;
   string       text_at_valign;
- 
+
   int          inactive_mode;
   tree         recover_env;
 
@@ -299,6 +297,7 @@ private:
   tree exec_px_length ();
   tree exec_gw_length ();
   tree exec_gh_length ();
+  tree exec_gu_length ();
   tree exec_msec_length ();
   tree exec_sec_length ();
   tree exec_min_length ();
@@ -306,12 +305,21 @@ private:
 
   tree exec_hard_id (tree t);
   tree exec_script (tree t);
+  tree exec_find_accessible (tree t);
   tree exec_set_binding (tree t);
   tree exec_get_binding (tree t);
 
   tree exec_pattern (tree t);
 
   tree exec_point (tree t);
+
+  tree exec_eff_move (tree t);
+  tree exec_eff_bubble (tree t);
+  tree exec_eff_gaussian (tree t);
+  tree exec_eff_oval (tree t);
+  tree exec_eff_rectangular (tree t);
+  tree exec_eff_motion (tree t);
+
   tree exec_box_info (tree t);
   tree exec_frame_direct (tree t);
   tree exec_frame_inverse (tree t);
@@ -384,12 +392,14 @@ public:
   void local_end (hashmap<string,tree>& prev_back);
 
   /* updating environment variables */
+  ornament_parameters get_ornament_parameters ();
   void   update_page_pars ();
   void   get_page_pars (SI& w, SI& h, SI& ww, SI& hh,
 			SI& odd, SI& even, SI& top, SI& bottom);
   tree   decode_arrow (tree t, string l, string h);
   void   update_font ();
   void   update_color ();
+  void   update_pattern_mode ();
   void   update_mode ();
   void   update_info_level ();
   void   update_language ();

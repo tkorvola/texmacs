@@ -139,7 +139,7 @@ bib_to_latex (string s) {
   while (pos < N(s)) {
     specialsav= special;
     string ch= bib_parse_char (s, pos, depth, special, math);
-    //    cerr << ch << " " << as_string (keepcase) << " " << as_string (depth) << "\n";
+    // convert_warning << ch << " " << as_string (keepcase) << " " << as_string (depth) << "\n";
     if (ch == "$$") r << "$";
     else if (special || math) r << ch;
     else if (bib_is_space (ch)) {
@@ -165,7 +165,7 @@ bib_to_latex (string s) {
   }
   for (int i= keepcase; i>0; i--) r << "}";
   r << "}";
-  //  cerr << r << "\n";
+  // convert_warning << r << "\n";
   return r;
 }
 
@@ -901,7 +901,7 @@ bib_parse_fields (tree& t) {
   int i= 0;
   int nb= bib_get_fields (t, fields);
   array<tree> latex= bib_latex_array (
-      latex_to_tree (parse_latex (fields, false, true)));
+      latex_to_tree (parse_latex (fields, false, true, false, false)));
   if (nb == N(latex)) bib_set_fields (t, latex, i);
 }
 

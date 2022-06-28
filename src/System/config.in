@@ -81,6 +81,9 @@
 /* Link imlib2 library with TeXmacs */
 #undef LINKED_IMLIB2
 
+/* Link sqlite3 library with TeXmacs */
+#undef LINKED_SQLITE3
+
 /* Enabling Mac OSX extensions */
 #undef MACOSX_EXTENSIONS
 
@@ -108,7 +111,7 @@
 /* Define to the version of this package. */
 #undef PACKAGE_VERSION
 
-/* Enabling experimental PDF renderer */
+/* Enabling native PDF renderer */
 #undef PDF_RENDERER
 
 /* Enabling Qt pipes */
@@ -137,6 +140,12 @@
 
 /* Use imlib2 library */
 #undef USE_IMLIB2
+
+/* Use Sparkle framework */
+#undef USE_SPARKLE
+
+/* Use sqlite3 library */
+#undef USE_SQLITE3
 
 /* Use C++ stack backtraces */
 #undef USE_STACK_TRACE

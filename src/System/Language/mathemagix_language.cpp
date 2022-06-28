@@ -39,7 +39,7 @@ mathemagix_language_rep::advance (tree t, int& pos) {
   if (c >= '0' && c <= '9') {
     parse_number (s, pos); return &tp_normal_rep; }
   if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
-      (c == '_') || (c == '$')) {
+      (c == '_') || (c == '$') || (c == '%')) {
     parse_alpha (s, pos); return &tp_normal_rep; }
   tm_char_forwards (s, pos);
   return &tp_normal_rep;
@@ -197,6 +197,7 @@ mathemagix_color_setup_keywords (hashmap<string, string> & t)  {
   t ("to")= c;
   t ("try")= c;
   t ("type")= c;
+  t ("union")= e;
   t ("unpacked")= c;
   t ("until")= c;
   t ("upgrade")= c;
@@ -205,6 +206,7 @@ mathemagix_color_setup_keywords (hashmap<string, string> & t)  {
   t ("virtual")= c;
   t ("while")= c;
   t ("with")= c;
+  t ("writable")= c;
   t ("xor")= c;
 }
 
@@ -240,7 +242,7 @@ belongs_to_identifier (char c) {
   return ((c<='9' && c>='0') ||
          (c<='Z' && c>='A') ||
 	 (c<='z' && c>='a') ||
-          c=='_' || c=='$'  || c=='?');
+          c=='_' || c=='$' || c=='%' || c=='?');
 }
 
 static inline bool

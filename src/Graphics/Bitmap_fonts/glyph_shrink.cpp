@@ -194,6 +194,7 @@ shrink (glyph gl, int xfactor, int yfactor,
   int new_depth= gl->depth+ log2i (nr);
   if (new_depth > 8) new_depth= 8;
   glyph CB (X2-X1, Y2-Y1, -X1, Y2-1, new_depth, gl->status);
+  CB->index = gl->index;
   for (Y=Y1; Y<Y2; Y++)
     for (X=X1; X<X2; X++) {
       sum=0;
@@ -214,8 +215,11 @@ shrink (glyph gl, int xfactor, int yfactor,
 
 glyph
 shrink (glyph gl, int xfactor, int yfactor, SI& xo, SI& yo) {
-  if ((gl->width==0) || (gl->height==0))
-    FAILED ("zero size character");
+  if ((gl->width==0) || (gl->height==0)) {
+    int nr= xfactor*yfactor;
+    int new_depth= gl->depth+ log2i (nr);
+    return glyph (0, 0, 0, 0, new_depth);
+  }
 
   int tx= xfactor/3;
   int ty= yfactor/3;

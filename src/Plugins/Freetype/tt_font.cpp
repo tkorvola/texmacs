@@ -34,6 +34,7 @@ struct tt_font_rep: font_rep {
 
   tt_font_rep (string name, string family, int size, int dpi);
 
+  bool supports (string c);
   void get_extents (string s, metric& ex);
   void get_xpositions (string s, SI* xpos);
   void draw_fixed (renderer ren, string s, SI x, SI y);
@@ -55,8 +56,8 @@ tt_font_rep::tt_font_rep (string name, string family2, int size2, int dpi2):
     fnm= std_font_metric (res_name, NULL, 0, -1);
     fng= std_font_glyphs (res_name, NULL, 0, -1);
     if (DEBUG_AUTO)
-      cout << "TeXmacs] Font " << family << " " << size
-	   << "pt at " << dpi << " dpi could not be loaded\n";
+      debug_fonts << "Font " << family << " " << size << "pt "
+                  << "at " << dpi << " dpi could not be loaded\n";
     
   }
 
@@ -94,8 +95,8 @@ tt_font_rep::tt_font_rep (string name, string family2, int size2, int dpi2):
 
   // get space length
   get_extents (" ", ex);
-  spc  = space ((3*(ex->x2-ex->x1))>>2, ex->x2-ex->x1, (ex->x2-ex->x1)<<1);
-  extra= spc;
+  spc  = space ((3*(ex->x2-ex->x1))>>2, ex->x2-ex->x1, (3*(ex->x2-ex->x1))>>1);
+  extra= spc/2;
   sep  = wfn/10;
 
   // get_italic space
@@ -108,6 +109,14 @@ tt_font_rep::tt_font_rep (string name, string family2, int size2, int dpi2):
 /******************************************************************************
 * Routines for font
 ******************************************************************************/
+
+bool
+tt_font_rep::supports (string c) {
+  if (N(c) == 1) return fnm->exists ((unsigned int) c[0]);
+  if (c == "<less>") return fnm->exists ((unsigned int) '<');
+  if (c == "<gtr>") return fnm->exists ((unsigned int) '>');
+  return false;
+}
 
 void
 tt_font_rep::get_extents (string s, metric& ex) {
@@ -204,7 +213,7 @@ tt_font (string family, int size, int dpi) {
 font
 tt_font (string family, int size, int dpi) {
   string name= "tt:" * family * as_string (size) * "@" * as_string(dpi);
-  cerr << "\n\nFont name= " << name << "\n";
+  failed_error << "Font name= " << name << "\n";
   FAILED ("true type support was disabled");
   return font ();
 }

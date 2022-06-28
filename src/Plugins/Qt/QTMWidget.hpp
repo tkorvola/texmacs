@@ -31,13 +31,13 @@ class basic_renderer_rep;
 class QTMWidget: public QTMScrollView {
   Q_OBJECT
 
-  mutable widget tmwid;
-
+  mutable widget       tmwid;
   rectangles invalid_regions;
   QPixmap      backingPixmap;
   QLabel*           imwidget;
   QPoint          cursor_pos;
-
+  long                    id;
+  
 public:
 
   static QSet<QTMWidget*> all_widgets;  // needed by qt_gui_rep::update()
@@ -48,13 +48,13 @@ public:
   
   void invalidate_rect (int x1, int y1, int x2, int y2);
   void invalidate_all ();
+  bool is_invalid ();
   void repaint_invalid_regions ();
 
   void scrollContentsBy (int dx, int dy);
   void setCursorPos (QPoint pos) { cursor_pos = pos; }
 
   qt_simple_widget_rep* tm_widget () const;
-  void              set_tm_widget (qt_simple_widget_rep* _tmwid);
   
   virtual QSize	sizeHint () const;
 
@@ -69,6 +69,7 @@ protected:
   virtual void mouseMoveEvent (QMouseEvent* event);
   virtual bool event (QEvent *event);
   virtual void resizeEvent (QResizeEvent *event);
+  virtual void resizeEventBis (QResizeEvent *e);
 
   virtual QVariant inputMethodQuery (Qt::InputMethodQuery query) const;
 

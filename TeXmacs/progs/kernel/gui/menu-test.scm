@@ -125,8 +125,7 @@
         '(with "bg-color" "#fcfcf8"
            (document (proof (document "Trivial."
                                       "But you may add more details."))))
-        '(style "generic")
-        (noop) #f))))
+        '(style "generic") #f))))
 
 (tm-widget (widget7)
   (padded
@@ -145,7 +144,19 @@
       (input (if answer (set! widget8-list (cons answer widget8-list)))
              "string" '() "1w")
       ===
-      (refresh widget8-sub))))
+      (refresh widget8-sub auto))))
+
+(tm-widget (widget9)
+  (padded
+    (with flag? #f
+      (refreshable "test"
+        (if (not flag?) (text "Flag is off"))
+        (if flag? (text "Flag is on")))
+      ===
+      (hlist
+        (toggle (begin (set! flag? answer) (refresh-now "test")) flag?)
+        ///
+        (text "Toggle here")))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Some test forms

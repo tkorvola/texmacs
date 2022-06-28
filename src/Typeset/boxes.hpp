@@ -20,17 +20,16 @@
 #include "font.hpp"
 #include "language.hpp"
 #include "hashmap.hpp"
-#include "Graphics/frame.hpp"
-#include "Graphics/grid.hpp"
-
-#define MAX_SI 0x7fffffff
-#define MIN_SI 0x80000000
+#include "frame.hpp"
+#include "grid.hpp"
 
 #define STD_BOX       0
 #define STACK_BOX     1
 #define CONTROL_BOX   2
 #define MOVE_BOX      3
 #define SCROLL_BOX    4
+#define TEXT_BOX      5
+#define SHORTER_BOX   6
 
 /******************************************************************************
 * The cursor class
@@ -147,7 +146,7 @@ public:
   virtual path      find_tag (string name);
 
   virtual int  reindex (int i, int item, int n);
-  void redraw (renderer ren, path p, rectangles& l);
+  virtual void redraw (renderer ren, path p, rectangles& l);
   void redraw (renderer ren, path p, rectangles& l, SI x, SI y);
 
   /*************************** positioning routines **************************/
@@ -172,6 +171,10 @@ public:
   SI distance (int i, SI x, SI y, SI delta);
   bool in_rectangle (SI x1, SI y1, SI x2, SI y2);
   bool contains_rectangle (SI x1, SI y1, SI x2, SI y2);
+
+  virtual box  adjust_kerning (int mode, double factor);
+  virtual void get_cell_extents (SI& l, SI& r);
+  virtual box  adjust_cell_geometry (SI dx, SI dl, SI dr);
 
   /******************* path conversions and cursor routines ******************/
 
@@ -227,9 +230,10 @@ public:
   virtual int       get_leaf_right_pos ();
   virtual string    get_leaf_string ();
   virtual font      get_leaf_font ();
-  virtual color     get_leaf_color ();
+  virtual pencil    get_leaf_pencil ();
   virtual language  get_leaf_language ();
   virtual tree      get_leaf_tree ();
+  virtual box       get_leaf_box ();
   virtual lazy      get_leaf_lazy ();
   virtual SI        get_leaf_offset (string search);
 
@@ -250,6 +254,7 @@ public:
   friend struct lazy_paragraph_rep;
   friend class  phrase_box_rep;
   friend class  remember_box_rep;
+  friend class  effect_box_rep;
   friend void make_eps (url dest, box b, int dpi= 600);
 };
 ABSTRACT_NULL_CODE(box);

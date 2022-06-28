@@ -33,9 +33,10 @@
 ;; Handler system
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define tmfs-handler-table (make-ahash-table))
+(define-public tmfs-handler-table (make-ahash-table))
 
 (define (object->tmstring s) (unescape-guile (object->string s)))
+(define (tmstring->object s) (string->object s))
 
 (define-public (tmfs-handler class action handle)
   (ahash-set! tmfs-handler-table (cons class action) handle))
@@ -62,7 +63,7 @@
   (with (class name) (tmfs-decompose-name u)
     (lazy-tmfs-force class)
     (cond ((ahash-ref tmfs-handler-table (cons class 'save)) =>
-           (lambda (handler) (handler name (string->object what))))
+           (lambda (handler) (handler name (tmstring->object what))))
           (else ((ahash-ref tmfs-handler-table (cons #t 'save)) u what)))))
 
 (define-public (tmfs-title u doc)
@@ -86,7 +87,7 @@
           ((ahash-ref tmfs-handler-table (cons class 'load))
            (== type "read"))
           (else
-           ((ahash-ref tmfs-handler-table (cons #t 'permission?)) u type)))))
+            ((ahash-ref tmfs-handler-table (cons #t 'permission?)) u type)))))
 
 (define-public (tmfs-master u)
   "Get a master url @u for linking and navigation."
@@ -156,14 +157,30 @@
   (with i (string-index s #\/)
     (and i (substring s (+ i 1) (string-length s)))))
 
+(define-public (tmfs->list s)
+  (if (not (tmfs-pair? s)) (list s)
+      (cons (tmfs-car s) (tmfs->list (tmfs-cdr s)))))
+
+(define-public (strip-colon s)
+  (if (and (>= (string-length s) 3)
+           (string-alpha? (substring s 0 1))
+           (== (substring s 1 3) ":/"))
+      (string-append (substring s 0 1)
+                     (substring s 2 (string-length s)))
+      s))
+
 (define-public (url->tmfs-string u)
   (if (url-descends? u (get-texmacs-path))
       (with base (url-append (get-texmacs-path) "x")
         (string-append "tm/" (url->unix (url-delta base u))))
       (let* ((protocol (url-root u))
              (file (url->unix (url-unroot u))))
-        (cond ((== protocol "") (string-append "here" file))
-              ((== protocol "default") (string-append "file/" file))
+        (cond ((== protocol "")
+               (string-append "here" file))
+              ((== protocol "default")
+               (if (os-mingw?)
+                   (string-append "file/" (strip-colon file))
+                   (string-append "file/" file)))
               (else (string-append protocol "/" file))))))
 
 (define-public (tmfs-string->url s)
@@ -173,7 +190,10 @@
              (file (unix->url (tmfs-cdr s))))
         (cond ((== protocol "tm") (url-append (get-texmacs-path) file))
               ((== protocol "here") file)
-              ((== protocol "file") (url-append (root->url "default") file))
+              ((== protocol "file")
+               (if (os-mingw?)
+                   (string->url (string-append "/" (tmfs-car s)))
+                   (url-append (root->url "default") file)))
               ((in? protocol '("http" "ftp"))
                (url-append (root->url protocol) file))
               (else (url-append (root->url "default") s))))))

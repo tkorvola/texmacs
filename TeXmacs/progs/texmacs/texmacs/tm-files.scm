@@ -44,6 +44,13 @@
        (switch-to-buffer name)
        r)))
 
+(define buffer-newly-created-table (make-ahash-table))
+
+(tm-define (buffer-newly-created? name)
+  (and name
+       (or (not (buffer-has-name? name))
+           (ahash-ref buffer-newly-created-table name))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Saving buffers
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -324,16 +331,21 @@
 (define (load-buffer-load name opts)
   ;;(display* "load-buffer-load " name ", " opts "\n")
   (with vname `(verbatim ,(url->system name))
-    (if (url-exists? name)
-        (if (buffer-load name)
-            (set-message `(concat "Could not load " ,vname) "Load file")
-            (load-buffer-open name opts))
-        (begin
-          (buffer-set-body name '(document ""))
-          (load-buffer-open name opts)
-          (set-message `(concat "Could not load " ,vname
-                                ". Created new document")
-                       "Load file")))))
+    (cond ((buffer-exists? name)
+           (load-buffer-open name opts))
+          ((url-exists? name)
+           (if (buffer-load name)
+               (set-message `(concat "Could not load " ,vname) "Load file")
+               (load-buffer-open name opts)))
+          (else
+	    (with uname (if (string? name) (string->url name) name)
+	      (buffer-set-body name '(document ""))
+	      (ahash-set! buffer-newly-created-table uname #t)
+	      (load-buffer-open name opts)
+	      (ahash-remove! buffer-newly-created-table uname)
+	      (set-message `(concat "Could not load " ,vname
+				    ". Created new document")
+			   "Load file"))))))
 
 (define (load-buffer-check-permissions name opts)
   ;;(display* "load-buffer-check-permissions " name ", " opts "\n")

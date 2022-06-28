@@ -11,6 +11,7 @@
 
 #include "tree_traverse.hpp"
 #include "drd_std.hpp"
+#include "drd_mode.hpp"
 #include "analyze.hpp"
 #include "hashset.hpp"
 #include "scheme.hpp"
@@ -18,6 +19,21 @@
 /******************************************************************************
 * Accessability
 ******************************************************************************/
+
+bool
+is_macro (tree_label l) {
+  return the_drd->get_var_type (l) != VAR_PARAMETER;
+}
+
+bool
+is_parameter (tree_label l) {
+  return the_drd->get_var_type (l) != VAR_MACRO;
+}
+
+string
+get_tag_type (tree_label l) {
+  return drd_decode_type (the_drd->get_type (l));
+}
 
 int
 minimal_arity (tree_label l) {
@@ -86,6 +102,17 @@ none_accessible (tree t) {
   return the_drd->none_accessible (L(t));
 }
 
+bool
+exists_accessible_inside (tree t) {
+  if (is_atomic (t)) return true;
+  if (!the_drd->is_child_enforcing (t)) return true;
+  for (int i=0; i<N(t); i++)
+    if (the_drd->is_accessible_child (t, i) &&
+        exists_accessible_inside (t[i]))
+      return true;
+  return false;
+}
+
 /******************************************************************************
 * Further properties
 ******************************************************************************/
@@ -118,6 +145,16 @@ get_child_type (tree t, int i) {
 tree
 get_env_child (tree t, int i, string var, tree val) {
   return the_drd->get_env_child (t, i, var, val);
+}
+
+tree
+get_env_child (tree t, int i, tree env) {
+  return the_drd->get_env_child (t, i, env);
+}
+
+tree
+get_env_descendant (tree t, path p, tree env) {
+  return the_drd->get_env_descendant (t, p, env);  
 }
 
 /******************************************************************************
@@ -189,7 +226,7 @@ path previous_any (tree t, path p) {
 ******************************************************************************/
 
 static path
-move_valid (tree t, path p, bool forward) {
+move_valid_sub (tree t, path p, bool forward) {
   ASSERT (is_inside (t, p), "invalid cursor");
   path q= p;
   while (true) {
@@ -198,6 +235,16 @@ move_valid (tree t, path p, bool forward) {
     if (valid_cursor (t, r)) return r;
     q= r;
   }
+}
+
+static path
+move_valid (tree t, path p, bool forward) {
+  bool inside= the_drd->is_accessible_path (t, p);
+  if (inside) return move_valid_sub (t, p, forward);
+  bool old_mode= set_access_mode (DRD_ACCESS_SOURCE);
+  path r= move_valid_sub (t, p, forward);
+  set_access_mode (old_mode);
+  return r;
 }
 
 path next_valid (tree t, path p) {
@@ -460,7 +507,7 @@ init_sections () {
     section_traverse_tags->insert (as_tree_label ("hide-part"));
   }
   if (N(section_tags) == 0) {
-    eval ("(use-modules (text std-text-drd))");
+    eval ("(use-modules (text text-drd))");
     object l= eval ("(append (section-tag-list) (section*-tag-list))");
     while (!is_null (l)) {
       section_tags->insert (as_tree_label (as_symbol (car (l))));

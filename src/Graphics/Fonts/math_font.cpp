@@ -16,7 +16,6 @@
 #include "translator.hpp"
 #include "convert.hpp"
 
-typedef int SI;
 bool operator == (font fn1, font fn2) { return fn1.rep == fn2.rep; }
 bool operator != (font fn1, font fn2) { return fn1.rep == fn2.rep; }
 
@@ -40,9 +39,11 @@ struct math_font_rep: font_rep {
   math_font_rep (string name, scheme_tree t, font base, font error, double zf);
   void init_font (int fn_nr, font& fn);
   void search_font (string& s, font& fn);
+  bool supports (string c);
   void get_extents (string s, metric& ex);
   void get_xpositions (string s, SI* xpos);
   void draw_fixed (renderer ren, string s, SI x, SI y);
+  void draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
   font magnify (double zoom);
   glyph get_glyph (string s);
 
@@ -148,6 +149,13 @@ math_font_rep::search_font (string& s, font& fn) {
 * Getting extents and drawing strings
 ******************************************************************************/
 
+bool
+math_font_rep::supports (string c) {
+  font fn;
+  search_font (c, fn);
+  return fn.operator -> () != error_fn.operator -> ();
+}
+
 void
 math_font_rep::get_extents (string s, metric& ex) {
   font fn;
@@ -175,6 +183,13 @@ math_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
   font fn;
   search_font (s, fn);
   fn->draw_fixed (ren, s, x, y);
+}
+
+void
+math_font_rep::draw_fixed (renderer ren, string s, SI x, SI y, SI xk) {
+  font fn;
+  search_font (s, fn);
+  fn->draw_fixed (ren, s, x, y, xk);
 }
 
 font

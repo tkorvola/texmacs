@@ -12,8 +12,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (generic generic-edit)
-  (:use (utils library tree) (utils library cursor) (utils edit variants)
-        (bibtex bib-complete)))
+  (:use (utils library tree)
+	(utils library cursor)
+	(utils edit variants)
+        (bibtex bib-complete)
+	(source macro-search)))
 
 (tm-define (generic-context? t) #t) ;; overridden in, e.g., graphics mode
 
@@ -118,7 +121,8 @@
                      "tab"))))
 
 (tm-define (kbd-variant t forwards?)
-  (:require (and (tree-in? t '(label reference pageref)) (cursor-inside? t)))
+  (:require (and (tree-in? t '(label reference pageref))
+                 (cursor-inside? t)))
   (if (complete-try?) (noop)))
 
 (tm-define (kbd-variant t forwards?)
@@ -141,6 +145,9 @@
   (kbd-variant (focus-tree) #t))
 (tm-define (kbd-shift-tab)
   (kbd-variant (focus-tree) #f))
+
+(tm-define (notify-activated t) (noop))
+(tm-define (notify-disactivated t) (noop))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Basic predicates
@@ -548,6 +555,46 @@
     beg))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Standard environment parameters for primitives
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (standard-parameters l)
+  (:require (== l "action"))
+  (list "locus-color"))
+
+(tm-define (standard-parameters l)
+  (:require (== l "locus"))
+  (list "locus-color" "visited-color"))
+
+(tm-define (standard-parameters l)
+  (:require (== l "ornament"))
+  (list "ornament-shape" "ornament-title-style" "ornament-border"
+	"ornament-hpadding" "ornament-vpadding"
+	"ornament-color" "ornament-extra-color"
+	"ornament-sunny-color" "ornament-shadow-color"))
+
+(tm-define (standard-parameters l)
+  (:require (in? l '("reference" "pageref" "label" "tag")))
+  (list))
+
+(tm-define (search-parameters l)
+  (:require (in? (if (string? l) l (symbol->string l))
+                 '("reference" "pageref" "hlink")))
+  (standard-parameters "locus"))
+
+(tm-define (parameter-choice-list l)
+  (:require (== l "ornament-shape"))
+  (list "classic" "rounded" "angular" "cartoon"
+        ;;"ring"
+        ))
+
+(tm-define (parameter-choice-list l)
+  (:require (== l "ornament-title-style"))
+  (list "classic"
+        "top left" "top center" "top right"
+        "bottom left" "bottom center" "bottom right"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Inserting various kinds of content
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -591,8 +638,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (thumbnail-suffixes)
-  (list->url (map url-wildcard
-                  '("*.gif" "*.jpg" "*.jpeg" "*.JPG" "*.JPEG"))))
+  (list->url
+    (map url-wildcard
+         '("*.gif" "*.jpg" "*.jpeg" "*.JPG" "*.JPEG" "*.png" "*.PNG"))))
 
 (define (fill-row l nr)
   (cond ((= nr 0) '())
@@ -628,6 +676,29 @@
 ;; Routines for floats
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(tm-define (make-marginal-note)
+  (:synopsis "Insert a marginal note.")
+  (wrap-selection-small
+    (insert-go-to `(inactive (marginal-note "normal" "c" "")) '(0 2 0))))
+
+(tm-define (test-marginal-note-hpos? hp)
+  (and-with t (tree-innermost 'marginal-note #t)
+    (tm-equal? (tree-ref t 0) hp)))
+(tm-define (set-marginal-note-hpos hp)
+  (:synopsis "Set the horizontal position of the marginal note to @hp.")
+  (:check-mark "v" test-marginal-note-hpos?)
+  (and-with t (tree-innermost 'marginal-note #t)
+    (tree-set t 0 hp)))
+
+(tm-define (test-marginal-note-valign? va)
+  (and-with t (tree-innermost 'marginal-note #t)
+    (tm-equal? (tree-ref t 1) va)))
+(tm-define (set-marginal-note-valign va)
+  (:synopsis "Set the vertical alignment of the marginal note to @va.")
+  (:check-mark "v" test-marginal-note-valign?)
+  (and-with t (tree-innermost 'marginal-note #t)
+    (tree-set t 1 va)))
+
 (tm-define (make-insertion s)
   (:synopsis "Make an insertion of type @s.")
   (with pos (if (== s "float") "tbh" "")
@@ -656,6 +727,87 @@
 (tm-define (toggle-insertion-positioning-not s)
   (:check-mark "v" not-test-insertion-positioning?)
   (toggle-insertion-positioning s))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Balloons
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (balloon-context? t)
+  (tree-in? t (balloon-tag-list)))
+
+(define (integer-floor x)
+  (inexact->exact (floor x)))
+
+(tm-define (display-balloon body balloon halign valign extents)
+  (:secure #t)
+  (with (x1 y1 x2 y2) (tree-bounding-rectangle body)
+    (let* ((zf (get-window-zoom-factor))
+           (sf (/ 5.0 zf))
+           (balloon* `(with "magnification" ,(number->string zf) ,balloon))
+           (w (widget-texmacs-output balloon* '(style "generic")))
+           (ww (integer-floor (/ (tree->number (tree-ref extents 0)) sf)))
+           (wh (integer-floor (/ (tree->number (tree-ref extents 1)) sf)))
+           (ha (tree->stree halign))
+           (va (tree->stree valign))
+           (x (cond ((== ha "Left") (- (- x1 ww) (* 3 256)))
+                    ((== ha "left") x1)
+                    ((== ha "center") (quotient (+ x1 x2 (- ww)) 2))
+                    ((== ha "right") (- (- x2 ww) (* 3 256)))
+                    ((== ha "Right") x2)
+                    (else x1)))
+           (y (cond ((== va "Bottom") (- y1 (* 5 256)))
+                    ((== va "bottom") (+ y1 wh))
+                    ((== va "center") (quotient (+ y1 y2 wh) 2))
+                    ((== va "top") y2)
+                    ((== va "Top") (+ y2 wh (* 5 256)))
+                    (else (- y1 (* 5 256))))))
+      ;;(display* "size= " (widget-size w) "\n")
+      (show-balloon w x y))))
+
+(tm-define (display-balloon* body balloon halign valign extents)
+  (:secure #t)
+  (with (mx my) (get-mouse-position)
+    (let* ((zf (get-window-zoom-factor))
+           (sf (/ 5.0 zf))
+           (balloon* `(with "magnification" ,(number->string zf) ,balloon))
+           (w (widget-texmacs-output balloon* '(style "generic")))
+           (ww (integer-floor (/ (tree->number (tree-ref extents 0)) sf)))
+           (wh (integer-floor (/ (tree->number (tree-ref extents 1)) sf)))
+           (ha (tree->stree halign))
+           (va (tree->stree valign))
+           (x (cond ((in? ha (list "Left" "left")) (- (- mx ww) (* 3 256)))
+                    ((== ha "center") (+ (- mx (quotient ww 2)) (* 5 256)))
+                    ((in? ha (list "right" "Right")) (+ mx (* 10 256)))
+                    (else (+ mx (* 3 256)))))
+           (y (cond ((in? va (list "Bottom" "bottom")) (- my (* 16 256)))
+                    ((== va "center") (- (+ my (quotient wh 2)) (* 8 256)))
+                    ((in? va (list "top" "Top")) (+ my wh (* 5 256)))
+                    (else (- my (* 5 256))))))
+      (show-balloon w x y))))
+
+(tm-define (make-balloon)
+  (:synopsis "Insert a balloon.")
+  (wrap-selection-small
+    (insert-go-to `(inactive (mouse-over-balloon "" "" "left" "Bottom"))
+                  '(0 0 0))))
+
+(tm-define (test-balloon-halign? ha)
+  (and-with t (tree-innermost balloon-context? #t)
+    (tm-equal? (tree-ref t 2) ha)))
+(tm-define (set-balloon-halign ha)
+  (:synopsis "Set the horizontal alignment of the marginal note to @ha.")
+  (:check-mark "v" test-balloon-halign?)
+  (and-with t (tree-innermost balloon-context? #t)
+    (tree-set t 2 ha)))
+
+(tm-define (test-balloon-valign? va)
+  (and-with t (tree-innermost balloon-context? #t)
+    (tm-equal? (tree-ref t 3) va)))
+(tm-define (set-balloon-valign va)
+  (:synopsis "Set the vertical alignment of the marginal note to @va.")
+  (:check-mark "v" test-balloon-valign?)
+  (and-with t (tree-innermost balloon-context? #t)
+    (tree-set t 3 va)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Sound and video

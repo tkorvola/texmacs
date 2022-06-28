@@ -14,6 +14,7 @@
 (texmacs-module (dynamic scripts-edit)
   (:use (utils library tree)
 	(utils library cursor)
+        (utils edit selections)
 	(utils plugins plugin-cmd)
 	(convert tools tmconcat)
 	(dynamic scripts-drd)))
@@ -56,12 +57,24 @@
   (tm-in? t '(script-eval script-result script-approx)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Style parameters
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (search-tag-parameters t)
+  (:require (tree-is? t 'script-input))
+  (let* ((ch  (tree-ref t 0))
+         (lan (if (tree-atomic? ch) (tree->string ch) "unknown"))
+         (var (string-append lan "-script-input"))
+         (gen "render-big-script"))         
+    (search-parameters (if (style-has? var) var gen))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; In place asynchronous plug-in evaluations
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (script-feed lan ses in out opts)
-  ;;(with ok? (supports-scripts? lan)
-  (with ok? (or (supports-scripts? lan) (supports-sessions? lan))
+  ;;(with ok? (scripts-defined? lan)
+  (with ok? (or (scripts-defined? lan) (session-defined? lan))
     (when (not ok?)
       (with m `(concat "Error: " (verbatim ,lan)
                        " is not a scripting language")
@@ -74,8 +87,7 @@
                       (tree-pointer-detach ptr)
                       (when (== check out)
                         (with-cursor (tree->path check :end)
-                          (tree-select out)
-                          (clipboard-cut "dummy")
+                          (tree-cut check)
                           (if (and (in-var-math?) (tm-func? r 'math 1))
                               (set! r (cadr r)))
                           (if (in? :declaration opts)
@@ -143,12 +155,12 @@
 	  ((tree-innermost script-src-context?)
 	   (let* ((t (tree-innermost script-src-context?))
 		  (input (tree->stree (tree-ref t 0))))
-	     (clipboard-cut-at (tree->path t))
+	     (tree-cut t)
 	     input))
 	  ((and (tree-innermost formula-context? #t) script-eval-math-flag?)
 	   (let* ((t (tree-innermost formula-context? #t))
 		  (input (tree->stree t)))
-	     (clipboard-cut-at (tree->path t))
+	     (tree-cut t)
 	     input))
 	  (else #f))))
 
@@ -228,7 +240,7 @@
 (define (script-background-eval in . opts)
   (let* ((lan (get-env "prog-scripts"))
 	 (ses (get-env "prog-session")))
-    (when (supports-scripts? lan)
+    (when (scripts-defined? lan)
       (silent-feed* lan ses in noop opts))))
 
 (tm-define (widget->script cas-var id)
@@ -240,7 +252,7 @@
   (let* ((lan (get-env "prog-scripts"))
 	 (ses (get-env "prog-session"))
 	 (prefix widget-prefix))
-    (when (supports-scripts? lan)
+    (when (scripts-defined? lan)
       (with return (lambda (r)
 		     (widget-with prefix
 		       (widget-set! id r)))
@@ -340,7 +352,7 @@
                  (xor (not forwards?)
                       (tree-is? t 1 'document))))
   (let* ((format (string-append (tree->string (tree-ref t 0)) "-snippet"))
-         (in (texmacs->code (tree-ref t 1))))
+         (in (texmacs->code (tree-ref t 1) "iso-8859-1")))
     (tree-select t)
     (clipboard-cut "primary")
     (insert (convert in format "texmacs-tree"))))
@@ -348,7 +360,7 @@
 (tm-define (alternate-toggle t)
   (:require (tree-is? t 'converter-input))
   (let* ((format (string-append (tree->string (tree-ref t 0)) "-snippet"))
-         (in (texmacs->code (tree-ref t 1))))
+         (in (texmacs->code (tree-ref t 1) "iso-8859-1")))
     (tree-set! t 2 (convert in format "texmacs-tree"))
     (tree-assign-node! t 'converter-output)
     (tree-go-to t 2 :end)))

@@ -49,16 +49,16 @@ gs_image_size_sub (string buf, int& w_pt, int& h_pt) {
   double X1, Y1, X2, Y2;
   int x1, y1, x2, y2;
   skip_spaces (buf, pos);
-  ok= ok && read_double (buf, pos, X1);
+  ok= read_double (buf, pos, X1) && ok;
   x1= (int) floor (X1);
   skip_spaces (buf, pos);
-  ok= ok && read_double (buf, pos, Y1);
+  ok= read_double (buf, pos, Y1) && ok;
   y1= (int) floor (Y1);
   skip_spaces (buf, pos);
-  ok= ok && read_double (buf, pos, X2);
+  ok= read_double (buf, pos, X2) && ok;
   x2= (int) ceil (X2);
   skip_spaces (buf, pos);
-  ok= ok && read_double (buf, pos, Y2);
+  ok= read_double (buf, pos, Y2) && ok;
   y2= (int) ceil (Y2);
   if (!ok) return false;
   w_pt= x2-x1;
@@ -78,8 +78,8 @@ gs_image_size (url image, int& w_pt, int& h_pt) {
     buf= eval_system (cmd);
   }
   if (!err && gs_image_size_sub (buf, w_pt, h_pt)) return;
-  cerr << "TeXmacs Cannot read image file '" << image << "'"
-       << " in gs_image_size" << LF;
+  convert_error << "Cannot read image file '" << image << "'"
+                << " in gs_image_size" << LF;
   w_pt= 0; h_pt= 0;
 }
 
@@ -112,7 +112,7 @@ gs_to_png (url image, url png, int w, int h) {
   else {
     string cmd= gs_prefix ();
     cmd << "-dQUIET -dNOPAUSE -dBATCH -dSAFER ";
-    cmd << "-sDEVICE=png16m -dGraphicsAlphaBits=4 -dEPSCrop ";
+    cmd << "-sDEVICE=png16m -dGraphicsAlphaBits=4 -dTextAlphaBits=4 -dEPSCrop ";
     cmd << "-g" << as_string (w) << "x" << as_string (h) << " ";
     int bbw, bbh;
     int rw, rh;
@@ -145,10 +145,17 @@ gs_to_eps (url image, url eps) {
 }
 
 void
-gs_to_pdf (url doc, url pdf) {
+gs_to_pdf (url doc, url pdf, bool landscape, double paper_h, double paper_w) {
   string cmd= gs_prefix ();
   cmd << "-dQUIET -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite ";
-  cmd << "-sOutputFile=" << sys_concretize (pdf) << " ";
+  if (landscape)
+    cmd << "-dDEVICEWIDTHPOINTS=" << as_string ((int) (28.36*paper_h+ 0.5))
+      << " -dDEVICEHEIGHTPOINTS=" << as_string ((int) (28.36*paper_w+ 0.5));
+  else
+    cmd << "-dDEVICEWIDTHPOINTS=" << as_string ((int) (28.36*paper_w+ 0.5))
+      << " -dDEVICEHEIGHTPOINTS=" << as_string ((int) (28.36*paper_h+ 0.5));
+
+  cmd << " -sOutputFile=" << sys_concretize (pdf) << " ";
   cmd << sys_concretize (doc);
   cmd << " -c \"[ /Title (" << as_string (tail(pdf)) << ") /DOCINFO pdfmark\" ";
 
@@ -156,6 +163,29 @@ gs_to_pdf (url doc, url pdf) {
   // incorrectly referring to the name of the temporary file
   // so we add some PS code to override the PDF document title with
   // the name of the PDF file.
+
+  system (cmd);
+}
+
+void
+gs_to_ps (url doc, url ps, bool landscape, double paper_h, double paper_w) {
+  string cmd= gs_prefix ();
+  cmd << "-dQUIET -dNOPAUSE -dBATCH -dSAFER -sDEVICE=ps2write ";
+  if (landscape)
+    cmd << "-dDEVICEWIDTHPOINTS=" << as_string ((int) (28.36*paper_h+ 0.5))
+      << " -dDEVICEHEIGHTPOINTS=" << as_string ((int) (28.36*paper_w+ 0.5));
+  else
+    cmd << "-dDEVICEWIDTHPOINTS=" << as_string ((int) (28.36*paper_w+ 0.5))
+      << " -dDEVICEHEIGHTPOINTS=" << as_string ((int) (28.36*paper_h+ 0.5));
+
+  cmd << " -sOutputFile=" << sys_concretize (ps) << " ";
+  cmd << sys_concretize (doc);
+  cmd << " -c \"[ /Title (" << as_string (tail(ps)) << ") /DOCINFO pdfmark\" ";
+
+  // NOTE: when converting from pdf to ps the title of the document is 
+  // incorrectly referring to the name of the temporary file
+  // so we add some PS code to override the PS document title with
+  // the name of the PS file.
 
   system (cmd);
 }

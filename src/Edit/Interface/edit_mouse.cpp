@@ -28,6 +28,8 @@
 #define Mod4Mask    16384
 #define Mod5Mask    32768
 
+void disable_double_clicks ();
+
 /******************************************************************************
 * Routines for the mouse
 ******************************************************************************/
@@ -122,8 +124,9 @@ edit_interface_rep::mouse_drag (SI x, SI y) {
 void
 edit_interface_rep::mouse_select (SI x, SI y, int mods, bool drag) {
   if (eb->action ("select" , x, y, 0) != "") return;
-  if (!is_nil (active_ids) && (mods & ShiftMask) == 0) {
-    call ("link-follow-ids", object (active_ids), object ("click"));
+  if (!is_nil (mouse_ids) && (mods & ShiftMask) == 0 && !drag) {
+    call ("link-follow-ids", object (mouse_ids), object ("click"));
+    disable_double_clicks ();
     return;
   }
   tree g;
@@ -238,6 +241,16 @@ edit_interface_rep::get_cursor () {
   return copy (the_cursor ());
 }
 
+array<SI>
+edit_interface_rep::get_mouse_position () {
+  rectangle wr= get_window_extents ();
+  SI sz= get_pixel_size ();
+  double sf= ((double) sz) / 256.0;
+  SI mx= ((SI) (last_x / sf)) + wr->x1;
+  SI my= ((SI) (last_y / sf)) + wr->y2;
+  return array<SI> (mx, my);
+}
+
 void
 edit_interface_rep::set_pointer (string name) {
   send_mouse_pointer (this, name);
@@ -255,7 +268,13 @@ edit_interface_rep::set_pointer (
 ******************************************************************************/
 
 void
-edit_interface_rep::update_active_loci () {
+edit_interface_rep::update_mouse_loci () {
+  if (is_nil (eb)) {
+    locus_new_rects= rectangles ();
+    mouse_ids= list<string> ();
+    return;
+  }
+
   int old_mode= set_access_mode (DRD_ACCESS_SOURCE);
   path cp= path_up (tree_path (path (), last_x, last_y, 0));
   set_access_mode (old_mode);
@@ -270,7 +289,7 @@ edit_interface_rep::update_active_loci () {
   }
 
   locus_new_rects= rectangles ();
-  active_ids= list<string> ();
+  mouse_ids= list<string> ();
   if (!is_nil (ids1 * ids2) && !has_changed (THE_FOCUS)) {
     list<tree> l= as_list_tree (call ("link-active-upwards", object (mt)));
     while (!is_nil (l)) {
@@ -285,9 +304,24 @@ edit_interface_rep::update_active_loci () {
     if (is_nil (ids1)) rs1= rectangles ();
     // FIXME: we should keep track which id corresponds to which rectangle
     locus_new_rects= rs1 * rs2;
-    active_ids= ids1 * ids2;
+    mouse_ids= ids1 * ids2;
   }
   if (locus_new_rects != locus_rects) notify_change (THE_LOCUS);
+}
+
+void
+edit_interface_rep::update_focus_loci () {
+  path p= path_up (tp);
+  list<string> ids;
+  while (rp <= p) {
+    ids << get_ids (subtree (et, p));
+    p= path_up (p);
+  }
+  focus_ids= list<string> ();
+  if (!is_nil (ids) && !has_changed (THE_FOCUS)) {
+    ids= as_list_string (call ("link-active-ids", object (ids)));
+    focus_ids= ids;
+  }
 }
 
 /******************************************************************************
@@ -300,6 +334,7 @@ static bool   left_dragging= false;
 static SI     left_x= 0;
 static SI     left_y= 0;
 static time_t left_last= 0;
+static int    double_click_delay= 500;
 
 void
 drag_left_reset () {
@@ -307,6 +342,11 @@ drag_left_reset () {
   left_dragging= false;
   left_x       = 0;
   left_y       = 0;
+}
+
+void
+disable_double_clicks () {
+  left_last -= (double_click_delay + 1);
 }
 
 static string
@@ -333,7 +373,7 @@ detect_left_drag (void* handle, string type, SI x, SI y, time_t t, SI d) {
       drag_left_reset ();
       return "end-drag-left";
     }
-    if ((t >= left_last) && ((t - left_last) <= 500)) {
+    if ((t >= left_last) && ((t - left_last) <= double_click_delay)) {
       left_last= t;
       return "double-left";
     }
@@ -410,9 +450,9 @@ edit_interface_rep::mouse_any (string type, SI x, SI y, int mods, time_t t) {
   bool move_like=
     (type == "move" || type == "dragging-left" || type == "dragging-right");
   if ((!move_like) || (is_attached (this) && !check_event (MOTION_EVENT)))
-    update_active_loci ();
+    update_mouse_loci ();
   if (type == "move")
-    call ("link-follow-ids", object (active_ids), object ("mouse-over"));
+    call ("link-follow-ids", object (mouse_ids), object ("mouse-over"));
 
   if (type == "leave")
     set_pointer ("XC_top_left_arrow");
@@ -494,28 +534,39 @@ delayed_call_mouse_event (string kind, SI x, SI y, SI m, time_t t) {
 
 void
 edit_interface_rep::handle_mouse (string kind, SI x, SI y, int m, time_t t) {
-  if (is_nil (eb)) apply_changes ();
-  start_editing ();
-  x= ((SI) (x / magf));
-  y= ((SI) (y / magf));
-  //cout << kind << " (" << x << ", " << y << "; " << m << ")"
-  //     << " at " << t << "\n";
+  bool started= false;
+#ifdef USE_EXCEPTIONS
+  try {
+#endif
+    if (is_nil (eb)) apply_changes ();
+    start_editing ();
+    started= true;
+    x= ((SI) (x / magf));
+    y= ((SI) (y / magf));
+    //cout << kind << " (" << x << ", " << y << "; " << m << ")"
+    //     << " at " << t << "\n";
 
-  string rew= kind;
-  SI dist= (SI) (5 * PIXEL / magf);
-  rew= detect_left_drag ((void*) this, rew, x, y, t, dist);
-  if (rew == "start-drag-left") {
-    call_mouse_event (rew, left_x, left_y, m, t);
-    delayed_call_mouse_event ("dragging-left", x, y, m, t);
-  }
-  else {
-    rew= detect_right_drag ((void*) this, rew, x, y, t, dist);
-    if (rew == "start-drag-right") {
-      call_mouse_event (rew, right_x, right_y, m, t);
-      delayed_call_mouse_event ("dragging-right", x, y, m, t);
+    string rew= kind;
+    SI dist= (SI) (5 * PIXEL / magf);
+    rew= detect_left_drag ((void*) this, rew, x, y, t, dist);
+    if (rew == "start-drag-left") {
+      call_mouse_event (rew, left_x, left_y, m, t);
+      delayed_call_mouse_event ("dragging-left", x, y, m, t);
     }
-    else call_mouse_event (rew, x, y, m, t);
+    else {
+      rew= detect_right_drag ((void*) this, rew, x, y, t, dist);
+      if (rew == "start-drag-right") {
+        call_mouse_event (rew, right_x, right_y, m, t);
+        delayed_call_mouse_event ("dragging-right", x, y, m, t);
+      }
+      else call_mouse_event (rew, x, y, m, t);
+    }
+    end_editing ();
+#ifdef USE_EXCEPTIONS
   }
-
-  end_editing ();
+  catch (string msg) {
+    if (started) cancel_editing ();
+  }
+  handle_exceptions ();
+#endif
 }

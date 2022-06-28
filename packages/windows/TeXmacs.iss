@@ -8,16 +8,16 @@ AppVerName=Texmacs
 DefaultDirName={pf}\TeXmacs
 DefaultGroupName=TeXmacs
 ;denis begin
-VersionInfoProductTextVersion=1.0.7.18
-VersionInfoVersion=1.0.7.18
+VersionInfoProductTextVersion=1.99.1
+VersionInfoVersion=1.99.1
 AppPublisher=MAGIX
 AppPublisherURL=http://www.texmacs.org/
-AppVersion=1.0.7.18
+AppVersion=1.99.1-8107
 ;denis end
 
 UninstallDisplayIcon={app}\TeXmacs.ico
 OutputDir=..\..\..\distr
-OutputBaseFilename=TeXmacs-1.0.7.18-installer
+OutputBaseFilename=TeXmacs-1.99.1.8107-installer
 ; SourceDir=../..
 ChangesAssociations=yes
 

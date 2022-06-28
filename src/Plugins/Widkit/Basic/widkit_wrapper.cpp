@@ -15,6 +15,7 @@
 #include "message.hpp"
 #include "window.hpp"
 #include "dictionary.hpp"
+#include "Scheme/object.hpp"
 
 #define THIS wk_widget (this)
 
@@ -250,9 +251,10 @@ user_canvas_widget (widget wid, int style) {
 }
 
 widget
-resize_widget (widget w, int style, string w1, string h1,
-               string w2, string h2, string w3, string h3) {
-  return abstract (resize_widget (concrete (w), style, w1, h1, w2, h2, w3, h3));
+resize_widget (widget w, int style, string w1, string h1, string w2, string h2,
+               string w3, string h3, string hpos, string vpos) {
+  return abstract (resize_widget (concrete (w), style,
+                                  w1, h1, w2, h2, w3, h3, hpos, vpos));
 }
 
 widget
@@ -328,8 +330,13 @@ ink_widget (command cb) {
 }
 
 widget
-refresh_widget (string tmwid) {
-  return abstract (refresh_wk_widget (tmwid));
+refresh_widget (string tmwid, string kind) {
+  return abstract (refresh_wk_widget (tmwid, kind));
+}
+
+widget
+refreshable_widget (object prom, string kind) {
+  return abstract (refreshable_wk_widget (prom, kind));
 }
 
 widget
@@ -359,7 +366,7 @@ destroy_window_widget (widget w) {
 void
 check_type_void (blackbox bb, string s) {
   if (!is_nil (bb)) {
-    cerr << "\nslot type= " << s << "\n";
+    failed_error << "slot type= " << s << "\n";
     FAILED ("type mismatch");
   }
 }
@@ -367,7 +374,7 @@ check_type_void (blackbox bb, string s) {
 template<class T> void
 check_type (blackbox bb, string s) {
   if (type_box (bb) != type_helper<T>::id) {
-    cerr << "\nslot type= " << s << "\n";
+    failed_error << "slot type= " << s << "\n";
     FAILED ("type mismatch");
   }
 }
@@ -395,7 +402,7 @@ principal_widget_check (wk_widget wid) {
   // Currently, we only allow geometry access of the unique child of
   // a window widget.
   if (bad_parent (wid)) {
-    cerr << "Widget= " << wid << "\n";
+    failed_error << "Widget= " << wid << "\n";
     FAILED ("invalid geometry access");
   }
 }
@@ -518,8 +525,8 @@ send_update (wk_widget w, blackbox val) {
 
 void
 send_refresh (wk_widget w, blackbox val) {
-  ASSERT (is_nil (val), "type mismatch");
-  w << emit_refresh ();
+  ASSERT (type_box (val) == type_helper<string>::id, "type mismatch");
+  w << emit_refresh (open_box<string> (val));
 }
 
 void
@@ -576,12 +583,12 @@ send_invalidate_all (wk_widget w, blackbox val) {
 
 void
 send_repaint (wk_widget w, blackbox val) {
-  typedef quartet<SI,SI,SI,SI> repaint;
+  typedef quintuple<renderer,SI,SI,SI,SI> repaint;
   ASSERT (type_box (val) == type_helper<repaint>::id, "type mismatch");
   repaint r= open_box<repaint> (val);
   bool stop_flag= false;
   // FIXME: we should assume local coordinates for repainting
-  w << emit_repaint (r.x1, r.x2, r.x3, r.x4, stop_flag);
+  w << emit_repaint (r.x1, r.x2, r.x3, r.x4, r.x5, stop_flag);
 }
 
 void
@@ -615,6 +622,10 @@ wk_widget_rep::send (slot s, blackbox val) {
     break;
   case SLOT_NAME:
     send_string (THIS, "window name", val);
+    break;
+  case SLOT_MODIFIED:
+    check_type<bool> (val, "SLOT_MODIFIED");
+    win->set_modified (open_box<bool> (val));
     break;
   case SLOT_SIZE:
     send_size (THIS, val);
@@ -812,10 +823,10 @@ wk_widget_rep::query (slot s, int type_id) {
     ASSERT (type_id == type_helper<int>::id,
 	    "int expected (SLOT_IDENTIFIER)");
     return close_box<int> (get_identifier (win));
-  case SLOT_RENDERER:
-    ASSERT (type_id == type_helper<renderer>::id,
-	    "renderer expected (SLOT_RENDERER)");
-    return close_box<renderer> (win->get_renderer ());
+  case SLOT_INVALID:
+      ASSERT (type_id == type_helper<bool>::id,
+              "bool expected (SLOT_INVALID_STATE)");
+      return close_box<bool> (win->is_invalid());
   case SLOT_SIZE:
     return query_size (THIS, type_id);
   case SLOT_POSITION:

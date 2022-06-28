@@ -81,8 +81,6 @@ get_from_web (url name) {
   if (!is_none (res)) return res;
 
 #ifdef OS_WIN32
-  char *urlPath;
-  char *tempFilePath;
   string urlString = as_string (name);
   url tmp = url_temp();
 	
@@ -98,15 +96,11 @@ get_from_web (url name) {
     urlString = "http://" * urlString;
   urlString= web_encode (urlString);
 
-  urlPath = as_charp(urlString);
-  tempFilePath = as_charp(as_string(tmp));
+  c_string urlPath (urlString);
+  c_string tempFilePath (as_string (tmp));
 
-  if(!URL_Get(urlPath, tempFilePath)){
-    tm_delete_array (urlPath);
-    tm_delete_array (tempFilePath);
+  if(!URL_Get(urlPath, tempFilePath))
     return url_none();
-  }
-
   else return set_cache (name, tmp);
 #else
   string test= var_eval_system ("which wget");
@@ -144,7 +138,11 @@ get_from_server (url u) {
   url tmp= url_temp ();
   (void) save_string (tmp, r, true);
 
-  return set_cache (u, tmp);
+  //return set_cache (u, tmp);
+  return tmp;
+  // FIXME: certain files could be cached, but others not
+  // for instance, files which are loaded in a delayed fashion
+  // would always be cached as empty files, which is erroneous.
 }
 
 bool

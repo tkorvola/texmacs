@@ -26,6 +26,7 @@ enum tree_label {
   HSPACE, VAR_VSPACE, VSPACE, SPACE, HTAB,
   MOVE, SHIFT, RESIZE, CLIPPED,
   REPEAT, _FLOAT, DATOMS, DLINES, DPAGES, DBOX,
+  LINE_NOTE, PAGE_NOTE,
 
   // zero-ary formatting directives
   // modify is_formatting predicate when inserting new tags
@@ -73,7 +74,7 @@ enum tree_label {
   FNBOT_LENGTH, FNTOP_LENGTH,
   SPC_LENGTH, XSPC_LENGTH,                        // font specific & stretchy
   PAR_LENGTH, PAG_LENGTH,                         // other
-  GW_LENGTH, GH_LENGTH,                           // width & height of graphics
+  GW_LENGTH, GH_LENGTH, GU_LENGTH,                // extents & unit of graphics
   TMPT_LENGTH, PX_LENGTH,                         // miscellaneous
   MSEC_LENGTH, SEC_LENGTH, MIN_LENGTH, HR_LENGTH,  // durations
 
@@ -85,8 +86,8 @@ enum tree_label {
 
   // linking primitives
   LOCUS, ID, HARD_ID,
-  LINK, URL, SCRIPT, HLINK, ACTION,
-  SET_BINDING, GET_BINDING, LABEL, REFERENCE, PAGEREF, WRITE,
+  LINK, URL, SCRIPT, FIND_ACCESSIBLE, HLINK, ACTION,
+  SET_BINDING, GET_BINDING, LABEL, REFERENCE, PAGEREF, WRITE, TOC_NOTIFY,
 
   // various other tags
   TUPLE, ATTR, TMLEN, COLLECTION, ASSOCIATE, BACKUP, PATTERN, GRADIENT,
@@ -99,13 +100,23 @@ enum tree_label {
   // graphical tags
   GRAPHICS,
   SUPERPOSE,
-  GR_GROUP, GR_LINEAR_TRANSFORM,
+  GR_GROUP, GR_TRANSFORM, GR_EFFECT,
   TEXT_AT, MATH_AT, _POINT,
   LINE, CLINE, ARC, CARC, SPLINE, VAR_SPLINE, CSPLINE,
   FILL, IMAGE,
   BOX_INFO, FRAME_DIRECT, FRAME_INVERSE,
   IS_EQUAL, IS_INTERSECTION,
   ON_CURVE, ON_TEXT_BORDER, ON_GRID,
+  TRANSFORM_3D, OBJECT_3D, TRIANGLE_3D,
+  LIGHT_3D, LIGHT_DIFFUSE, LIGHT_SPECULAR,
+
+  // graphical effects
+  EFF_MOVE, EFF_MAGNIFY, EFF_BUBBLE,
+  EFF_GAUSSIAN, EFF_OVAL, EFF_RECTANGULAR, EFF_MOTION,
+  EFF_BLUR, EFF_OUTLINE, EFF_THICKEN, EFF_ERODE,
+  EFF_SUPERPOSE, EFF_ADD, EFF_SUB, EFF_MUL, EFF_MIN, EFF_MAX, EFF_MIX,
+  EFF_NORMALIZE, EFF_MONOCHROME, EFF_COLOR_MATRIX,
+  EFF_MAKE_TRANSPARENT, EFF_MAKE_OPAQUE,
 
   // graphical interface markup
   CANVAS, ORNAMENT,

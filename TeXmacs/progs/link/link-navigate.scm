@@ -234,6 +234,16 @@
         (if (== source (vertex->id (car l))) tail
             (cons head tail)))))
 
+(tm-define (navigation-list-simplify l)
+  (with t (make-ahash-table)
+    (for (x l)
+      (with key (list (navigation-target x)
+                      (navigation-type x)
+                      (navigation-attributes x)
+                      (navigation-pos x))
+        (ahash-set! t key x)))
+    (map cdr (ahash-table->list t))))
+
 (tm-define (link-list->navigation-list l)
   (:synopsis "Transforms the link list @t into a navigation list")
   (if (null? l) l
@@ -243,8 +253,9 @@
              (attrs (link-item-attributes item))
              (vertices (link-item-vertices item))
              (h (navigation-list-sub type attrs 0 source vertices))
-             (r (link-list->navigation-list (cdr l))))
-        (list-remove-duplicates (append h r)))))
+             (r (link-list->navigation-list (cdr l)))
+             (nl (navigation-list-simplify (append h r))))
+        nl)))
 
 (tm-define (upward-navigation-list t)
   (link-list->navigation-list (upward-link-list t #t)))
@@ -349,7 +360,7 @@
     (open-auxiliary "Link page" doc)))
 
 (tm-define (build-navigation-page l)
-  (let* ((style (tree->stree (get-style-tree)))
+  (let* ((style `(tuple ,@(get-style-list)))
          (fun (lambda () (build-navigation-page-sub style l))))
     (resolve-navigation-list l fun)))
 
@@ -499,7 +510,9 @@
   (if (null? opt-location) (exec-delayed cmd)
       (exec-delayed-at cmd (car opt-location))))
 
-(tm-define (execute-script s secure-origin? . opt-location)
+(tm-define (old-execute-script s secure-origin? opt-location)
+  ;; NOTE: this code is deprecated; we should remove the old support
+  ;; when we will be sure that nobody uses it anymore.
   (let* ((secure-s (string-append "(secure? '" s ")"))
          (ok? (or secure-origin? (eval (string->object secure-s))))
          (cmd-s (string-append "(lambda () " s ")"))
@@ -512,9 +525,30 @@
                (when answ (execute-at cmd opt-location)))))
           (else (set-message "Unsecure script refused" "Evaluate script")))))
 
+(tm-define (new-execute-script s secure-origin? args)
+  (let* ((sym-fun (eval (string->object (string-append "'" s))))
+	 (sym-cmd (cons sym-fun (map (lambda (x) (list 'quote x)) args)))
+         (ok? (or secure-origin? (secure? sym-cmd)))
+	 (cmd (eval (list 'lambda (list) sym-cmd))))
+    (cond ((or ok? (== (get-preference "security") "accept all scripts"))
+           (exec-delayed cmd))
+          ((== (get-preference "security") "prompt on scripts")
+           (user-confirm `(concat "Execute " ,s "?") #f
+             (lambda (answ)
+               (when answ (exec-delayed cmd)))))
+          (else (set-message "Unsecure script refused" "Evaluate script")))))
+
+(tm-define (execute-script s secure-origin? . opt-location)
+  (if (and (string-starts? s "(") (string-ends? s ")")
+	   (not (string-starts? s "(lambda ")))
+      (old-execute-script s secure-origin? opt-location)
+      (new-execute-script s secure-origin? opt-location)))
+
 (define (go-to-vertex v attrs)
-  (cond ((func? v 'id 1) (go-to-id (cadr v) (cursor-path)))
-        ((func? v 'url 1) (go-to-url (escape-link-args (cadr v)) (cursor-path)))
+  (cond ((func? v 'id 1)
+	 (go-to-id (cadr v) (cursor-path)))
+        ((func? v 'url 1)
+	 (go-to-url (escape-link-args (cadr v)) (cursor-path)))
         ((func? v 'script)
          (with ok? (== (assoc-ref attrs "secure") "true")
            (apply execute-script (cons* (cadr v) ok? (cddr v)))))

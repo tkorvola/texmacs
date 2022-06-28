@@ -52,10 +52,10 @@ protected:
   time_t        last_t;
   SI            start_x, start_y;
   SI            end_x, end_y;
-  bool          made_selection;
   bool          table_selection;
   int           mouse_adjusting;  // mask with active key modifiers upon click
   rectangles    selection_rects;
+  array<rectangles> alt_selection_rects;
   rectangles    env_rects;
   rectangles    foc_rects;
   rectangles    sem_rects;
@@ -71,7 +71,8 @@ protected:
   renderer      stored;
   rectangles    locus_new_rects;
   rectangles    locus_rects;
-  list<string>  active_ids;
+  list<string>  mouse_ids;
+  list<string>  focus_ids;
   int           cur_sb, cur_wb;
   SI            cur_wx, cur_wy;
 
@@ -92,6 +93,7 @@ public:
   void set_zoom_factor (double zoom);
   void invalidate (SI x1, SI y1, SI x2, SI y2);
   void invalidate (rectangles rs);
+  void invalidate_all ();
   void update_visible ();
   void scroll_to (SI x, SI y1);
   void set_extents (SI x1, SI y1, SI x2, SI y2);
@@ -102,12 +104,12 @@ public:
   void draw_context (renderer ren, rectangle r);
   void draw_env (renderer ren);
   void draw_cursor (renderer ren);
-  void draw_selection (renderer ren);
+  void draw_selection (renderer ren, rectangle r);
   void draw_graphics (renderer ren);
-  void draw_pre (renderer ren, rectangle r);
-  void draw_post (renderer ren, rectangle r);
-  void draw_with_shadow (rectangle r);
-  void draw_with_stored (rectangle r);
+  void draw_pre (renderer win, renderer ren, rectangle r);
+  void draw_post (renderer win, renderer ren, rectangle r);
+  void draw_with_shadow (renderer win, rectangle r);
+  void draw_with_stored (renderer win, rectangle r);
 
   /* handle changes */
   void notify_change (int changed);
@@ -124,6 +126,7 @@ public:
   void full_screen_mode (bool flag);
   void before_menu_action ();
   void after_menu_action ();
+  void cancel_menu_action ();
   cursor search_cursor (path p);
   selection search_selection (path start, path end);
   rectangle get_window_extents ();
@@ -161,9 +164,11 @@ public:
   void mouse_adjust_selection (SI x, SI y, int mods);
   void mouse_scroll (SI x, SI y, bool up);
   cursor get_cursor ();
+  array<SI> get_mouse_position ();
   void set_pointer (string name);
   void set_pointer (string curs_name, string mask_name);
-  void update_active_loci ();
+  void update_mouse_loci ();
+  void update_focus_loci ();
 
   /* the footer */
   tree compute_text_footer (tree st);
@@ -181,14 +186,15 @@ public:
   void recall_message ();
 
   /* event handlers */
+  bool is_editor_widget ();
   void handle_get_size_hint (SI& w, SI& h);
   void handle_notify_resize (SI w, SI h);
   void handle_keypress (string key, time_t t);
   void handle_keyboard_focus (bool has_focus, time_t t);
   void handle_mouse (string kind, SI x, SI y, int mods, time_t t);
   void handle_set_zoom_factor (double zoomf);
-  void handle_clear (SI x1, SI y1, SI x2, SI y2);
-  void handle_repaint (SI x1, SI y1, SI x2, SI y2);
+  void handle_clear (renderer win, SI x1, SI y1, SI x2, SI y2);
+  void handle_repaint (renderer win, SI x1, SI y1, SI x2, SI y2);
 
   friend class interactive_command_rep;
   friend class tm_window_rep;

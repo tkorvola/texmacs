@@ -65,7 +65,7 @@ load_string (url u, string& s, bool fatal) {
     // End caching
 
     bench_start ("load file");
-    char* _name= as_charp (name);
+    c_string _name (name);
     // cout << "OPEN :" << _name << LF;
 #if defined (OS_WIN32)
     FILE* fin= _fopen (_name, "rb");
@@ -77,8 +77,8 @@ load_string (url u, string& s, bool fatal) {
     if (fin == NULL) {
       err= true;
       if (!occurs ("system", name))
-        cerr << "TeXmacs] warning, load error for " << name << ", "
-             << strerror(errno) << "\n";
+        std_warning << "Load error for " << name << ", "
+                    << strerror(errno) << "\n";
     }
     int size= 0;
     if (!err) {
@@ -88,7 +88,7 @@ load_string (url u, string& s, bool fatal) {
 	if (size<0) err= true;
       }
       if (err) {
-        cerr << "TeXmacs] warning, seek failed for " << as_string (u) << "\n";
+        std_warning << "Seek failed for " << as_string (u) << "\n";
         fclose (fin);
       }
     }
@@ -99,7 +99,6 @@ load_string (url u, string& s, bool fatal) {
       if (read < size) s->resize (read);
       fclose (fin);
     }
-    tm_delete_array (_name);
     bench_cumul ("load file");
 
     // Cache file contents
@@ -109,7 +108,7 @@ load_string (url u, string& s, bool fatal) {
     // End caching
   }
   if (err && fatal) {
-    cerr << "File name= " << as_string (u) << "\n";
+    failed_error << "File name= " << as_string (u) << "\n";
     FAILED ("file not readable");
   }
   return err;
@@ -120,7 +119,7 @@ save_string (url u, string s, bool fatal) {
   if (is_rooted_tmfs (u)) {
     bool err= save_to_server (u, s);
     if (err && fatal) {
-      cerr << "File name= " << as_string (u) << "\n";
+      failed_error << "File name= " << as_string (u) << "\n";
       FAILED ("file not writeable");
     }
     return err;
@@ -132,27 +131,27 @@ save_string (url u, string s, bool fatal) {
   bool err= !is_rooted_name (r);
   if (!err) {
     string name= concretize (r);
-    char* _name= as_charp (name);
+    {
+      c_string _name (name);
 #if defined (OS_WIN32)
-    FILE* fout= _fopen (_name, "wb");
+      FILE* fout= _fopen (_name, "wb");
 #elif defined (__MINGW__) || defined (__MINGW32__)
-    FILE* fout= fopen (_name, "wb");
+      FILE* fout= fopen (_name, "wb");
 #else
-    FILE* fout= fopen (_name, "w");
+      FILE* fout= fopen (_name, "w");
 #endif
-    if (fout == NULL) {
-      err= true;
-      cerr << "TeXmacs] warning, save error for " << name << ", "
-           << strerror(errno) << "\n";
+      if (fout == NULL) {
+        err= true;
+        std_warning << "Save error for " << name << ", "
+                    << strerror(errno) << "\n";
+      }
+      if (!err) {
+        int i, n= N(s);
+        for (i=0; i<n; i++)
+          fputc (s[i], fout);
+        fclose (fout);
+      }
     }
-    if (!err) {
-      int i, n= N(s);
-      for (i=0; i<n; i++)
-	fputc (s[i], fout);
-      fclose (fout);
-    }
-    tm_delete_array (_name);
-
     // Cache file contents
     bool file_flag= do_cache_file (name);
     bool doc_flag= do_cache_doc (name);
@@ -165,7 +164,7 @@ save_string (url u, string s, bool fatal) {
   }
 
   if (err && fatal) {
-    cerr << "File name= " << as_string (u) << "\n";
+    failed_error << "File name= " << as_string (u) << "\n";
     FAILED ("file not writeable");
   }
   return err;
@@ -195,9 +194,10 @@ get_attributes (url name, struct stat* buf,
         buf->st_mtime= ((unsigned int) as_int (r[1]));
         return false;
       } 
-      cerr << "TeXmacs] Inconsistent value in stat_cache.scm for key:" << name_s << LF;
-      cerr << "TeXmacs] The current value is:" << r << LF;
-      cerr << "TeXmacs] I'm resetting this key" << LF;
+      std_warning << "Inconsistent value in stat_cache.scm for key "
+                  << name_s << LF;
+      std_warning << "The current value is " << r << LF;
+      std_warning << "I'm resetting this key" << LF;
       // continue and recache, the current value is inconsistent. 
     }
   // End caching
@@ -206,7 +206,7 @@ get_attributes (url name, struct stat* buf,
 
   bench_start ("stat");
   bool flag;
-  char* temp= as_charp (name_s);
+  c_string temp (name_s);
 #ifdef OS_WIN32
   flag= _stat (temp, buf);
 #else
@@ -215,7 +215,6 @@ get_attributes (url name, struct stat* buf,
   (void) link_flag;
   // FIXME: configure should test whether lstat works
   // flag= (link_flag? lstat (temp, buf): stat (temp, buf));
-  tm_delete_array (temp);
   bench_cumul ("stat");
 
   // Cache stat results
@@ -380,7 +379,7 @@ url_temp (string suffix) {
   int rnd= random ();
 #endif
   string name= "tmp_" * as_string (rnd) * suffix;
-  url u ("$TEXMACS_HOME_PATH/system/tmp", name);
+  url u= url_temp_dir () * url (name);
   if (exists (u)) return url_temp (suffix);
   return u;
 }
@@ -446,9 +445,8 @@ read_directory (url u, bool& error_flag) {
   // End caching
 
   DIR* dp;
-  char* temp= as_charp (name);
+  c_string temp (name);
   dp= opendir (temp);
-  tm_delete_array (temp);
   error_flag= (dp==NULL);
   if (error_flag) return array<string> ();
 
@@ -469,6 +467,203 @@ read_directory (url u, bool& error_flag) {
   // End caching
 
   return dir;
+}
+
+/******************************************************************************
+* Commands on files
+******************************************************************************/
+
+void
+move (url u1, url u2) {
+  c_string _u1 (concretize (u1));
+  c_string _u2 (concretize (u2));
+  (void) rename (_u1, _u2);
+}
+
+void
+copy (url u1, url u2) {
+  string s;
+  if (!load_string (u1, s, false))
+    (void) save_string (u2, s, false);
+}
+
+void
+remove_sub (url u) {
+  if (is_none (u));
+  else if (is_or (u)) {
+    remove_sub (u[1]);
+    remove_sub (u[2]);
+  }
+  else {
+    c_string _u (concretize (u));
+    if (::remove (_u) && DEBUG_AUTO) {
+      std_warning << "Remove failed: " << strerror (errno) << LF;
+      std_warning << "File was: " << u << LF;
+    }
+  }
+}
+
+void
+remove (url u) {
+  remove_sub (expand (complete (u)));
+}
+
+void
+rmdir (url u) {
+  remove_sub (expand (complete (u, "dr")));
+}
+
+void
+mkdir (url u) {
+#if defined (HAVE_SYS_TYPES_H) && defined (HAVE_SYS_STAT_H)
+  if (exists (u)) return;
+  {
+    c_string _u (concretize (u));
+#if defined(__MINGW__) || defined(__MINGW32__)
+    (void) ::mkdir (_u);
+#else
+    (void) ::mkdir (_u, S_IRWXU + S_IRGRP + S_IROTH);
+#endif
+  }
+#else
+#if defined(__MINGW__) || defined(__MINGW32__)
+  system ("mkdir", u);
+#else
+  system ("mkdir -p", u);
+#endif
+#endif
+}
+
+void
+change_mode (url u, int mode) {
+#if defined (HAVE_SYS_TYPES_H) && defined (HAVE_SYS_STAT_H)
+  c_string _u (concretize (u));
+  (void) ::chmod (_u, mode);
+#else
+  string m0= as_string ((mode >> 9) & 7);
+  string m1= as_string ((mode >> 6) & 7);
+  string m2= as_string ((mode >> 3) & 7);
+  string m3= as_string (mode & 7);
+  system ("chmod -f " * m0 * m1 * m2 * m3, u);
+#endif
+}
+
+void
+ps2pdf (url u1, url u2) {
+#ifdef OS_WIN32
+  c_string _u1 (concretize (u1));
+  c_string _u2 (concretize (u2));
+  XPs2Pdf (_u1, _u2);
+#else
+#ifdef MACOSX_EXTENSIONS
+  mac_ps_to_pdf (u1, u2);
+#else
+  system ("ps2pdf", u1, u2);
+#endif
+#endif
+}
+
+/******************************************************************************
+* Tab-completion for file names
+******************************************************************************/
+
+#ifdef OS_WIN32
+#define URL_CONCATER  '\\'
+#else
+#define URL_CONCATER  '/'
+#endif
+
+static void
+file_completions_file (array<string>& a, url search, url u) {
+  if (is_or (u)) {
+    file_completions_file (a, search, u[1]);
+    file_completions_file (a, search, u[2]);
+  }
+  else {
+    url v= delta (search * url ("dummy"), u);
+    if (is_none (v)) return;
+    string s= as_string (v);
+    if (is_directory (u)) s= s * string (URL_CONCATER);
+    a << s;
+  }
+}
+
+static void
+file_completions_dir (array<string>& a, url search, url dir) {
+  if (is_or (search)) {
+    file_completions_dir (a, search[1], dir);
+    file_completions_dir (a, search[2], dir);
+  }
+  else if (is_or (dir)) {
+    file_completions_dir (a, search, dir[1]);
+    file_completions_dir (a, search, dir[2]);
+  }
+  else {
+    url u= search * dir * url_wildcard ("*");
+    u= complete (u, "r");
+    u= expand (u);
+    file_completions_file (a, search, u);
+  }
+}
+
+array<string>
+file_completions (url search, url dir) {
+  array<string> a;
+  file_completions_dir (a, search, dir);
+  return a;
+}
+
+/******************************************************************************
+* Grepping of strings with heavy caching
+******************************************************************************/
+
+hashmap<tree,tree>   grep_cache (url_none () -> t);
+hashmap<tree,string> grep_load_cache ("");
+hashmap<tree,tree>   grep_complete_cache (url_none () -> t);
+
+static bool
+bad_url (url u) {
+  if (is_atomic (u))
+    return u == url ("aapi") || u == url (".svn");
+  else if (is_concat (u))
+    return bad_url (u[1]) || bad_url (u[2]);
+  else return false;
+}
+
+string
+grep_load (url u) {
+  if (!grep_load_cache->contains (u->t)) {
+    //cout << "Loading " << u << "\n";
+    string s;
+    if (load_string (u, s, false)) s= "";
+    grep_load_cache (u->t)= s;
+  }
+  return grep_load_cache [u->t];
+}
+
+url
+grep_sub (string what, url u) {
+  if (is_or (u))
+    return grep_sub (what, u[1]) | grep_sub (what, u[2]);
+  else if (bad_url (u))
+    return url_none ();
+  else {
+    string contents= grep_load (u);
+    if (occurs (what, contents)) return u;
+    else return url_none ();
+  }
+}
+
+url
+grep (string what, url u) {
+  tree key= tuple (what, u->t);
+  if (!grep_cache->contains (key)) {
+    if (!grep_complete_cache->contains (u->t))
+      grep_complete_cache (u->t)= expand (complete (u)) -> t;
+    url found= grep_sub (what, as_url (grep_complete_cache [u->t]));
+    grep_cache (key)= found->t;
+  }
+  return as_url (grep_cache [key]);
 }
 
 /******************************************************************************
@@ -534,9 +729,10 @@ compute_score (string what, string in, array<int> pos, string suf) {
 
 int
 search_score (url u, array<string> a) {
-  string in, suf= suffix (u);
-  if (load_string (u, in, false)) return 0;
+  string in = grep_load (u);
+  if (N(in) == 0) return 0;
   in= locase_all (in);
+  string suf= suffix (u);
   int i, score= 1, n= N(a);
   for (i=0; i<n; i++) {
     string what= locase_all (a[i]);
@@ -547,144 +743,3 @@ search_score (url u, array<string> a) {
   }
   return score;
 }
-
-/******************************************************************************
-* Commands on files
-******************************************************************************/
-
-void
-move (url u1, url u2) {
-  char *_u1, *_u2;
-  _u1 = as_charp (concretize (u1));
-  _u2 = as_charp (concretize (u2));
-  (void) rename (_u1, _u2);
-  tm_delete_array (_u1);
-  tm_delete_array (_u2);
-}
-
-void
-copy (url u1, url u2) {
-  string s;
-  if (!load_string (u1, s, false))
-    (void) save_string (u2, s, false);
-}
-
-void
-remove (url u) {
-  u= expand (complete (u));
-  if (is_none (u));
-  else if (is_or (u)) {
-    remove (u[1]);
-    remove (u[2]);
-  }
-  else {
-    char *_u= as_charp (concretize (u));
-    (void) ::remove (_u);
-    tm_delete_array (_u);
-  }
-}
-
-void
-mkdir (url u) {
-#if defined (HAVE_SYS_TYPES_H) && defined (HAVE_SYS_STAT_H)
-  if (exists (u)) return;
-  char *_u= as_charp (concretize (u));
-#if defined(__MINGW__) || defined(__MINGW32__)
-  (void) ::mkdir (_u);
-#else
-  (void) ::mkdir (_u, S_IRWXU + S_IRGRP + S_IROTH);
-#endif
-  tm_delete_array (_u);
-#else
-#if defined(__MINGW__) || defined(__MINGW32__)
-  system ("mkdir", u);
-#else
-  system ("mkdir -p", u);
-#endif
-#endif
-}
-
-void
-change_mode (url u, int mode) {
-#if defined (HAVE_SYS_TYPES_H) && defined (HAVE_SYS_STAT_H)
-  char *_u= as_charp (concretize (u));
-  (void) ::chmod (_u, mode);
-  tm_delete_array (_u);
-#else
-  string m0= as_string ((mode >> 9) & 7);
-  string m1= as_string ((mode >> 6) & 7);
-  string m2= as_string ((mode >> 3) & 7);
-  string m3= as_string (mode & 7);
-  system ("chmod -f " * m0 * m1 * m2 * m3, u);
-#endif
-}
-
-void
-ps2pdf (url u1, url u2) {
-#ifdef OS_WIN32
-  char *_u1, *_u2;
-  _u1 = as_charp (concretize (u1));
-  _u2 = as_charp (concretize (u2));
-  XPs2Pdf (_u1, _u2);
-  tm_delete_array (_u1);
-  tm_delete_array (_u2);
-#else
-#ifdef MACOSX_EXTENSIONS
-  mac_ps_to_pdf (u1, u2);
-#else
-  system ("ps2pdf", u1, u2);
-#endif
-#endif
-}
-
-
-/******************************************************************************
- * Tab-completion for file names
- ******************************************************************************/
-
-#ifdef OS_WIN32
-#define URL_CONCATER  '\\'
-#else
-#define URL_CONCATER  '/'
-#endif
-
-static void
-file_completions_file (array<string>& a, url search, url u) {
-  if (is_or (u)) {
-    file_completions_file (a, search, u[1]);
-    file_completions_file (a, search, u[2]);
-  }
-  else {
-    url v= delta (search * url ("dummy"), u);
-    if (is_none (v)) return;
-    string s= as_string (v);
-    if (is_directory (u)) s= s * string (URL_CONCATER);
-    a << s;
-  }
-}
-
-static void
-file_completions_dir (array<string>& a, url search, url dir) {
-  if (is_or (search)) {
-    file_completions_dir (a, search[1], dir);
-    file_completions_dir (a, search[2], dir);
-  }
-  else if (is_or (dir)) {
-    file_completions_dir (a, search, dir[1]);
-    file_completions_dir (a, search, dir[2]);
-  }
-  else {
-    url u= search * dir * url_wildcard ("*");
-    u= complete (u, "r");
-    u= expand (u);
-    file_completions_file (a, search, u);
-  }
-}
-
-array<string>
-file_completions (url search, url dir) {
-  array<string> a;
-  file_completions_dir (a, search, dir);
-  return a;
-}
-

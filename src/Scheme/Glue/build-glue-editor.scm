@@ -66,14 +66,14 @@
   (temp-proof-fix temp_proof_fix (void))
 
   ;; document-wide modifications
+  (get-full-env get_full_env (tree))
+  (get-all-inits get_init_all (tree))
   (init-default-one init_default (void string))
   (init-env init_env (void string string))
   (init-env-tree init_env (void string content))
   (init-style init_style (void string))
-  (init-add-package init_add_package (void string))
-  (init-remove-package init_remove_package (void string))
   (get-style-tree get_style (tree))
-  (set-style-tree set_style (void tree))
+  (set-style-tree change_style (void tree))
   (get-env get_env_string (string string))
   (get-env-tree get_env_value (tree string))
   (get-env-tree-at get_env_value (tree string path))
@@ -121,7 +121,7 @@
 
   ;; modify tables
   (make-subtable make_subtable (void))
-  (table-disactivate table_disactivate (void))
+  (table-deactivate table_deactivate (void))
   (table-extract-format table_extract_format (void))
   (table-insert-row table_insert_row (void bool))
   (table-insert-column table_insert_column (void bool))
@@ -158,6 +158,7 @@
   (key-press-spell spell_keypress (bool string))
   (key-press-complete complete_keypress (bool string))
   (mouse-any mouse_any (void string int int int double))
+  (get-mouse-position get_mouse_position (array_int))
   (set-mouse-pointer set_pointer (void string string))
   (set-predef-mouse-pointer set_pointer (void string))
   
@@ -201,9 +202,11 @@
   (selection-get-end selection_get_end (path))
   (selection-path selection_get_path (path))
   (selection-set selection_set_paths (void path path))
+  (selection-set-range-set selection_set_range_set (void array_path))
   (clipboard-copy selection_copy (void string))
   (clipboard-cut selection_cut (void string))
   (clipboard-cut-at cut (void path))
+  (clipboard-cut-between cut (void path path))
   (clipboard-paste selection_paste (void string))
   (selection-move selection_move (void))
   (clipboard-clear selection_clear (void string))
@@ -215,6 +218,10 @@
   (set-manual-focus-path manual_focus_set (void path))
   (get-manual-focus-path manual_focus_get (path))
   (get-focus-path focus_get (path))
+  (set-alt-selection set_alt_selection (void string array_path))
+  (get-alt-selection get_alt_selection (array_path string))
+  (cancel-alt-selection cancel_alt_selection (void string))
+  (cancel-alt-selections cancel_alt_selections (void))
 
   ;; undo and redo
   (clear-undo-history clear_undo_history (void))
@@ -231,6 +238,9 @@
   (redo-possibilities redo_possibilities (int))
   (redo redo (void int))
   (show-history show_history (void))
+  (start-editing start_editing (void))
+  (end-editing end_editing (void))
+  (cancel-editing cancel_editing (void))
 
   ;; graphics
   (in-graphics? inside_graphics (bool))
@@ -265,12 +275,14 @@
   (clear-buffer clear_buffer (void))
   (tex-buffer tex_buffer (void))
   (clear-local-info clear_local_info (void))
+  (refresh-window invalidate_all (void))
   (update-path typeset_invalidate (void path))
   (update-current-buffer typeset_invalidate_all (void))
   (generate-all-aux generate_aux (void))
   (generate-aux generate_aux (void string))
   (notify-page-change notify_page_change (void))
   (notify-change notify_change (void int))
+  (get-metadata get_metadata (string string))
   (print-to-file print_to_file (void url))
   (print-pages-to-file print_to_file (void url string string))
   (print print_buffer (void))

@@ -146,8 +146,10 @@ view_to_window (url u) {
 editor
 view_to_editor (url u) {
   tm_view vw= concrete_view (u);
-  if (vw == NULL) cout << "TeXmacs] view is " << u << "\n";
-  ASSERT (vw != NULL, "view admits no editor");
+  if (vw == NULL) {
+    failed_error << "View is " << u << "\n";
+    FAILED ("View admits no editor");
+  }
   return vw->ed;
 }
 
@@ -288,9 +290,7 @@ delete_view (url u) {
       buf->vws= a;
     }
   notify_delete_view (u);
-  // tm_delete (vw);
-  // FIXME: causes very annoying segfault;
-  // recently introduced during reorganization
+  tm_delete (vw);
 }
 
 void
@@ -402,8 +402,24 @@ focus_on_editor (editor ed) {
     }
   */
 
-  cout << "Warning: editor no longer exists, "
-       << "may indicate synchronization error\n";
-  //cout << "Warning: name of buffer: " << ed->buf->buf->name << "\n";
+  std_warning << "Warning: editor no longer exists, "
+              << "may indicate synchronization error\n";
+  //failed_error << "Name of buffer: " << ed->buf->buf->name << "\n";
   //FAILED ("invalid situation");
+}
+
+bool
+focus_on_buffer (url name) {
+  // Focus on the most recent view on a buffer, preferably active in a window
+  // Return false if no view exists for the buffer
+  if (the_view != NULL && the_view->buf->buf->name == name) return true;
+  url r= get_recent_view (name, true, false, true, false);
+  if (is_none (r)) r= get_recent_view (name, true, false, false, false);
+  if (is_none (r)) {
+    array<url> vws= buffer_to_views (name);
+    if (N(vws) > 0) r= vws[0];
+  }
+  if (is_none (r)) return false;
+  set_current_view (r);
+  return true;
 }

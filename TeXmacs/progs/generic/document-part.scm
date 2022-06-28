@@ -12,7 +12,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (generic document-part)
-  (:use (generic document-edit) (text tm-structure)))
+  (:use (generic document-edit) (text text-structure)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Flatten old-style projects into one file
@@ -76,6 +76,12 @@
     (when (match? t '(document (show-preamble :%1) (ignore (document :*))))
       (tree-assign! t `(document (hide-preamble ,(tree-ref t 0 0))
 				 ,@(tree-children (tree-ref t 1 0)))))))
+
+(tm-define (kbd-remove t forwards?)
+  (:require (and (tree-is? t 'show-preamble) (tree-empty? (tree-ref t 0))))
+  (buffer-set-part-mode :all)
+  (when (buffer-has-preamble?)
+    (tree-remove (buffer-tree) 0 1)))
 
 (define (buffer-flatten-subpart t)
   (if (tree-in? t '(show-part hide-part))

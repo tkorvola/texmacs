@@ -26,9 +26,8 @@ from_nsstring (NSString *s) {
 static NSString *
 to_nsstring_utf8 (string s) {
   s= cork_to_utf8 (s);
-  char *p = as_charp(s);
+  c_string p = c_string (s);
   NSString *nss = [NSString stringWithCString:p encoding:NSUTF8StringEncoding];
-  tm_delete_array (p);	
   return nss;
 }
 
@@ -46,7 +45,7 @@ static bool mac_spelling_language(string lang)
   if (available_dicts->contains (lang)) {
     current_lang = lang;
     [[NSSpellChecker sharedSpellChecker]  setLanguage: to_nsstring_utf8(available_dicts(lang))];
-    if (DEBUG_EVENTS) cout << "setting lang:"  << lang << LF;
+    if (DEBUG_EVENTS) debug_spell << "setting lang:"  << lang << LF;
     return true;
     }
   return false;
@@ -102,7 +101,7 @@ mac_spell_start (string lan) {
 
 tree
 mac_spell_check (string lan, string s) {
-  if (DEBUG_EVENTS) cout << "spell_check " << lan << " :: " << s << LF;
+  if (DEBUG_EVENTS) debug_spell << "check " << lan << " :: " << s << LF;
   tree t;
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   if ((lan != current_lang) && (! mac_spelling_language (lan))) {
@@ -136,7 +135,7 @@ mac_spell_check (string lan, string s) {
   }
   [pool release];
 
-  if (DEBUG_EVENTS)   cout << t << LF;     
+  if (DEBUG_EVENTS) debug_spell << t << LF;     
   return t;
 }
 

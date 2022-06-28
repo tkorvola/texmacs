@@ -112,8 +112,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (remove-annotations t)
-  (if (tm-func? t 'doc-note-ref 3)
-      (remove-annotations (tm-ref t 2))
+  (if (tm-func? t 'doc-note-ref 4)
+      (remove-annotations (tm-ref t 3))
       t))
 
 (tm-define (title->running-title t)
@@ -143,21 +143,25 @@
 
 (tm-define (doc-data-sub t)
   `(surround
-     ,(doc-data-hidden t)
+     ,(doc-data-hidden t) (concat)
      (document
        (doc-make-title
          ,(doc-data-main t)))))
 
 (tm-define (doc-data t)
   (:secure #t)
-  ;;(display* "t1= " t "\n")
-  ;(set! t (single-author-list t))
-  ;;(display* "t2= " t "\n")
-  (set! t (add-notes t))
-  ;;(display* "t3= " t "\n")
-  (set! t (doc-data-sub t))
-  ;;(display* "t4= " t "\n")
-  t)
+  (with opts (map tree->stree (select t '(doc-title-options :%1)))
+    ;;(display* "t1= " t "\n")
+    (cond ((in? "cluster-all" opts)
+           (set! t (single-author-list t)))
+          ((in? "cluster-by-affiliation" opts)
+           (set! t (factor-affiliation t))))           
+    ;;(display* "t2= " t "\n")
+    (set! t (add-notes t))
+    ;;(display* "t3= " t "\n")
+    (set! t (doc-data-sub t))
+    ;;(display* "t4= " t "\n")
+    t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Author data
@@ -168,12 +172,13 @@
   `(document
      ,@(select t '(author-name))
      ,@(select t '(author-affiliation))
-     ;,@(select t '(author-affiliation-note))
+     ,@(select t '(author-affiliation-note))
      ,@(select t '(author-email))
-     ;,@(select t '(author-email-note))
+     ,@(select t '(author-email-note))
      ,@(select t '(author-homepage))
+     ,@(select t '(author-homepage-note))
      ,@(select t '(author-misc))
-     ;,@(select t '(author-homepage-note))
+     ,@(select t '(author-misc-note))
      ))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -183,6 +188,9 @@
 (tm-define (abstract-data t)
   (:secure #t)
   (let ((opts `(document ,@(select t '(abstract-keywords))
+                         ,@(select t '(abstract-acm))
+                         ,@(select t '(abstract-arxiv))
+                         ,@(select t '(abstract-pacs))
                          ,@(select t '(abstract-msc))))
         (abst (select t '(:* abstract 0))))
     (if (list>1? opts)

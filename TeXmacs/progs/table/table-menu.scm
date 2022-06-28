@@ -101,7 +101,7 @@
 
 (menu-bind table-special-menu
   ("Table breaking" (toggle-table-hyphen))
-  ("Deactivate" (table-disactivate))
+  ("Deactivate" (table-deactivate))
   ("Extract format" (table-extract-format)))
 
 (menu-bind cell-mode-menu
@@ -166,7 +166,7 @@
   ("None" (cell-set-background ""))
   ("Foreground" (cell-set-background "foreground"))
   ---
-  (pick-background (cell-set-background answer))
+  (pick-background "" (cell-set-background answer))
   ---
   ("Palette" (interactive-background
               (lambda (col) (cell-set-background col)) '()))

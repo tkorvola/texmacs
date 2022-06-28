@@ -11,7 +11,7 @@
 
 #include "boxes.hpp"
 #include "formatter.hpp"
-#include "Graphics/point.hpp"
+#include "point.hpp"
 #include "printer.hpp"
 #include "file.hpp"
 #include "merge_sort.hpp"
@@ -80,6 +80,24 @@ box_rep::in_rectangle (SI X1, SI Y1, SI X2, SI Y2) {
 bool
 box_rep::contains_rectangle (SI X1, SI Y1, SI X2, SI Y2) {
   return x1<=X1 && y1<=Y1 && x2>=X2 && y2>=Y2;
+}
+
+box
+box_rep::adjust_kerning (int mode, double factor) {
+  return this;
+}
+
+void
+box_rep::get_cell_extents (SI& l, SI& r) {
+  (void) l; (void) r;
+  FAILED ("cell box expected");
+}
+
+box
+box_rep::adjust_cell_geometry (SI dx, SI dl, SI dr) {
+  (void) dx; (void) dl; (void) dr;
+  FAILED ("cell box expected");
+  return this;
 }
 
 /******************************************************************************
@@ -306,7 +324,7 @@ box_rep::find_frame (path bp, bool last) {
 
 grid
 box_rep::find_grid (path bp) {
-  box   b= this;
+  box  b= this;
   grid g= get_grid ();
   while (!is_nil (bp)) {
     b  = b->subbox (bp->item);
@@ -395,56 +413,63 @@ box_rep::get_info (tree in) {
 
 int
 box_rep::get_leaf_left_pos () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
   return 0;
 }
 
 int
 box_rep::get_leaf_right_pos () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
   return 0;
 }
 
 string
 box_rep::get_leaf_string () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
   return "";
 }
 
 font
 box_rep::get_leaf_font () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
   return font ();
 }
 
-color
-box_rep::get_leaf_color () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+pencil
+box_rep::get_leaf_pencil () {
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
-  return 0;
+  return pencil (false);
 }
 
 language
 box_rep::get_leaf_language () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("this box is not textual");
   return language ();
 }
 
 tree
 box_rep::get_leaf_tree () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("no tree attached to this box");
   return "";
 }
 
+box
+box_rep::get_leaf_box () {
+  failed_error << "The box is " << box (this) << "\n";
+  FAILED ("no box attached to this box");
+  return box ();
+}
+
 lazy
 box_rep::get_leaf_lazy () {
-  cerr << "\nTeXmacs] the box is " << box (this) << "\n";
+  failed_error << "The box is " << box (this) << "\n";
   FAILED ("no lazy attached to this box");
   return lazy ();
 }
@@ -487,7 +512,7 @@ box_rep::reindex (int i, int item, int n) {
 
 void
 box_rep::redraw (renderer ren, path p, rectangles& l) {
-  if (((nr_painted&15) == 15) && ren->interrupted (true)) return;
+  if ((nr_painted&15) == 15 && ren->is_screen && gui_interrupted (true)) return;
   ren->move_origin (x0, y0);
   SI delta= ren->pixel; // adjust visibility to compensate truncation
   if (ren->is_visible (x3- delta, y3- delta, x4+ delta, y4+ delta)) {
@@ -513,7 +538,7 @@ box_rep::redraw (renderer ren, path p, rectangles& l) {
       }
     }
     
-    if (((nr_painted&15) == 15) && ren->interrupted ()) {
+    if ((nr_painted&15) == 15 && ren->is_screen && gui_interrupted ()) {
       l= translate (l, -ren->ox, -ren->oy);
       clear_incomplete (l, ren->pixel, item, i1, i2);
       l= translate (l, ren->ox, ren->oy);
@@ -833,8 +858,8 @@ make_eps (url name, box b, int dpi) {
   b->x0= -b->x3;
   b->y0= -b->y4;
   renderer ren= printer (name, dpi, 1, "user", false, w/cm, h/cm);
-  ren->set_color (black);
   ren->set_background (white);
+  ren->set_pencil (black);
   rectangles rs;
   b->redraw (ren, path (0), rs);
   tm_delete (ren);

@@ -38,15 +38,19 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind tools-menu
+  (-> "Macros"
+      (link source-macros-menu))
   (-> "Execute"
       ("Execute system command" (interactive system))
       ("Evaluate scheme expression" (interactive footer-eval)))
+  (-> "Consoles"
+      ("Debugging console" (open-debug-console))
+      ("Error messages" (open-error-messages)))
   (-> "Selections"
       (link tools-selections-menu))
   (-> "Update"
       ("Styles" (style-clear-cache))
-      ("Inclusions" (inclusions-gc))
-      ("Linked images" (image-gc)))
+      ("Inclusions" (inclusions-gc)))
   (-> "Web"
       ("Create web site" (tmweb-interactive-build))
       ("Update web site" (tmweb-interactive-update)))
@@ -64,6 +68,19 @@
       ("Count lines" (show-line-count)))
   (-> "Miscellaneous"
       ("Clear undo history" (clear-undo-history)))
+  (-> "Experimental"
+      ("Fast environments" (toggle-preference "fast environments"))
+      ("Alpha transparency" (toggle-preference "experimental alpha"))
+      ("New style fonts" (toggle-preference "new style fonts")))
+  ---
+  (-> "Server"
+      (link server-menu))
+  (-> "Client"
+      (link client-menu))
+  (-> "Remote plug-ins"
+      ("Add remote ssh connection" (interactive detect-remote-plugins))
+      ("Update remote ssh connection" (interactive update-remote-plugins))
+      ("Remove remote ssh connection" (interactive remove-remote-plugins)))
   ---
   ("Debugging tool" (toggle-preference "debugging tool"))
   ("Developer tool" (toggle-preference "developer tool"))

@@ -23,6 +23,7 @@
 #ifdef EXPERIMENTAL
 #include "../../Style/Evaluate/evaluate_main.hpp"
 #endif
+#include "gui.hpp" // for gui_interrupted
 
 extern void (*env_next_prog)(void);
 
@@ -32,8 +33,7 @@ MODE_LANGUAGE (string mode) {
   else if (mode == "math") return MATH_LANGUAGE;
   else if (mode == "prog") return PROG_LANGUAGE;
   else if (mode == "src") return LANGUAGE;
-  cerr << "Mode = " << mode << "\n";
-  FAILED ("invalid mode");
+  std_error << "Invalid mode " << mode << ", assuming text mode instead\n";
   return LANGUAGE;
 }
 
@@ -53,7 +53,7 @@ edit_interface_rep::edit_interface_rep ():
   magf (zoomf / std_shrinkf),
   pixel ((SI) tm_round ((std_shrinkf * PIXEL) / zoomf)), copy_always (),
   last_x (0), last_y (0), last_t (0),
-  made_selection (false), table_selection (false), mouse_adjusting(false),
+  table_selection (false), mouse_adjusting (false),
   oc (0, 0), temp_invalid_cursor (false),
   shadow (NULL), stored (NULL),
   cur_sb (2), cur_wb (2)
@@ -63,11 +63,10 @@ edit_interface_rep::edit_interface_rep ():
 }
 
 edit_interface_rep::~edit_interface_rep () {
-  if (is_attached (this)) {
-    renderer ren= get_renderer (this);
-    ren->delete_shadow (shadow);
-    ren->delete_shadow (stored);
-  }
+  if (shadow != NULL) tm_delete (shadow);
+  if (stored != NULL) tm_delete (stored);
+  shadow = NULL;
+  stored = NULL;
 }
 
 edit_interface_rep::operator tree () {
@@ -82,11 +81,10 @@ edit_interface_rep::suspend () {
   }
   got_focus= false;
   notify_change (THE_FOCUS);
-  if (is_attached (this)) {
-    renderer ren= get_renderer (this);
-    ren->delete_shadow (shadow);
-    ren->delete_shadow (stored);
-  }
+  if (shadow != NULL) tm_delete (shadow);
+  if (stored != NULL) tm_delete (stored);
+  shadow = NULL;
+  stored = NULL;
 }
 
 void
@@ -100,8 +98,12 @@ edit_interface_rep::resume () {
   if (use_side_tools)
     { SERVER (side_tools (0, "(vertical (link texmacs-side-tools))")); }
   cur_sb= 2;
-  tp= make_cursor_accessible (tp, true);
-  notify_change (THE_FOCUS + THE_EXTENTS + THE_CURSOR);
+  notify_change (THE_FOCUS + THE_EXTENTS);
+  path new_tp= make_cursor_accessible (tp, true);
+  if (new_tp != tp) {
+    notify_change (THE_CURSOR);
+    tp= new_tp;
+  }
 }
 
 /******************************************************************************
@@ -136,6 +138,11 @@ edit_interface_rep::invalidate (rectangles rs) {
 }
 
 void
+edit_interface_rep::invalidate_all () {
+  send_invalidate_all (this);
+}
+
+void
 edit_interface_rep::update_visible () {
   SERVER (get_visible (vx1, vy1, vx2, vy2));
   vx1= (SI) (vx1 / magf); vy1= (SI) (vy1 / magf);
@@ -154,21 +161,31 @@ edit_interface_rep::get_visible_height () {
   return vy2 - vy1;
 }
 
+#ifdef QTTEXMACS
+#include <QApplication>
+#include <QStyle>
+static SI
+scrollbar_width () {
+  return (qApp->style()->pixelMetric (QStyle::PM_ScrollBarExtent) + 2) * PIXEL;
+}
+#else
+static SI
+scrollbar_width () {
+  return 20 * PIXEL;
+}
+#endif
+
 SI
 edit_interface_rep::get_window_width () {
   SI w, h;
   widget me= ::get_canvas (widget (cvw));
   ::get_size (me, w, h);
   bool sb= (get_init_string (SCROLL_BARS) != "false");
-#ifdef QTTEXMACS
-#  ifdef OS_MACOS
-  if (sb) w -= 17 * PIXEL;
-#  else
-  if (sb) w -= 24 * PIXEL;
-#  endif
-#else
-  if (sb) w -= 20 * PIXEL;
-#endif
+  if (full_screen) {
+    string medium= get_init_string (PAGE_MEDIUM);
+    if (medium == "automatic" || medium == "beamer") sb= false;
+  }
+  if (sb) w -= scrollbar_width ();
   return w;
 }
 
@@ -211,7 +228,7 @@ edit_interface_rep::cursor_visible () {
 	(cu->oy+ cu->y1 <  vy1) ||
 	(cu->oy+ cu->y2 >= vy2))
       {
-	scroll_to (cu->ox- ((vx2-vx1)>>1), cu->oy+ ((vy2-vy1)>>1));
+	scroll_to (cu->ox, cu->oy);
 	send_invalidate_all (this);
       }
   }
@@ -407,9 +424,9 @@ edit_interface_rep::has_changed (int question) {
 int
 edit_interface_rep::idle_time (int event_type) {
   if (env_change == 0 &&
-      get_renderer (this) -> repainted () &&
-      (!check_event (event_type)) &&
-      got_focus)
+      got_focus &&
+      (!query_invalid (this)) &&
+      (!check_event (event_type)))
     return texmacs_time () - last_change;
   else return 0;
 }
@@ -437,13 +454,8 @@ edit_interface_rep::apply_changes () {
       if (use_side_tools)
         { SERVER (side_tools (0, "(vertical (link texmacs-side-tools))")); }
       set_footer ();
-      if (has_current_window ()) {
-        if (need_save())
-          concrete_window () -> set_window_name (buf->buf->title * " *");
-        else
-          concrete_window () -> set_window_name (buf->buf->title);
-      }
-      if (!get_renderer (this) -> interrupted ()) drd_update ();
+      if (has_current_window ()) concrete_window()->set_modified (need_save());
+      if (!gui_interrupted ()) drd_update ();
       cache_memorize ();
       last_update= last_change;
       save_user_preferences ();
@@ -476,11 +488,7 @@ edit_interface_rep::apply_changes () {
       else ::get_size (widget (cvw), wx, wy);
       if (get_init_string (SCROLL_BARS) == "false") sb= 0;
       if (get_server () -> in_full_screen_mode ()) sb= 0;
-#ifdef QTTEXMACS
-      if (sb) wx -= 24 * PIXEL;
-#else
-      if (sb) wx -= 20 * PIXEL;
-#endif
+      if (sb) wx -= scrollbar_width();
       if (wx != cur_wx || wy != cur_wy) {
 	cur_wx= wx; cur_wy= wy;
 	init_env (PAGE_SCREEN_WIDTH, as_string ((SI) (wx/magf)) * "tmpt");
@@ -488,6 +496,7 @@ edit_interface_rep::apply_changes () {
 	notify_change (THE_ENVIRONMENT);
       }
     }
+  if (get_init_string (PAGE_MEDIUM) == "beamer" && full_screen) sb= 0;
   if (sb != cur_sb) {
     cur_sb= sb;
     if (has_current_window ())
@@ -512,13 +521,20 @@ edit_interface_rep::apply_changes () {
   
   // cout << "Handling selection\n";
   if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_SELECTION)) {
-    if (made_selection) {
+    if (!is_nil (selection_rects)) {
       invalidate (selection_rects);
       if (!selection_active_any ()) {
-        made_selection= false;
         set_selection (tp, tp);
         selection_rects= rectangles ();
       }
+    }
+    if (N (alt_selection_rects) != 0) {
+      rectangles visible (rectangle (vx1, vy1, vx2, vy2));
+      for (int i=0; i<N(alt_selection_rects); i++)
+        invalidate (alt_selection_rects[i] & visible);
+      range_set alt_sel= get_alt_selection ("alternate");
+      if (is_empty (alt_sel))
+        alt_selection_rects= array<rectangles> ();
     }
   }
   
@@ -550,8 +566,50 @@ edit_interface_rep::apply_changes () {
 #endif
   
   // cout << "Handling extents\n";
-  if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS))
-    set_extents (eb->x1, eb->y1, eb->x2, eb->y2);
+  if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS)) {
+    string medium= get_init_string (PAGE_MEDIUM);
+    SI ex1= (SI) (((double) eb->x1) * magf);
+    SI ey1= (SI) (((double) eb->y1) * magf);
+    SI ex2= (SI) (((double) eb->x2) * magf);
+    SI ey2= (SI) (((double) eb->y2) * magf);
+    abs_round (ex1, ey1);
+    abs_round (ex2, ey2);
+    SI w, h;
+    widget me= ::get_canvas (widget (cvw));
+    ::get_size (me, w, h);
+#ifdef X11TEXMACS
+    w -= 2*PIXEL;
+    h -= 2*PIXEL;
+#endif
+    if (cur_sb && ey2 - ey1 > h) w -= scrollbar_width ();
+    if (cur_sb && ex2 - ex1 > w) h -= scrollbar_width ();
+    if (ex2 - ex1 <= w + 2*PIXEL) {
+      if (medium == "automatic" ||
+          (medium == "beamer" && full_screen))
+        ex2= ex1 + w;
+      else {
+#ifdef X11TEXMACS
+        ex1= (ex1 + ex2 - w) / 2;
+        abs_round (ex1);
+        ex2= ex1 + w;
+#endif
+      }
+    }
+    if (ey2 - ey1 <= h + 2*PIXEL) {
+      if (medium == "papyrus" || medium == "automatic" ||
+          (medium == "beamer" && full_screen))
+        ey1= ey2 - h;
+      else {
+#ifdef X11TEXMACS
+        ey1= (ey1 + ey2 - h) / 2;
+        abs_round (ey1);
+        ey2= ey1 + h;
+#endif
+      }
+    }
+    SERVER (set_extents (ex1, ey1, ex2, ey2));
+    //set_extents (eb->x1, eb->y1, eb->x2, eb->y2);
+  }
   
   // cout << "Cursor\n";
   temp_invalid_cursor= false;
@@ -639,8 +697,7 @@ edit_interface_rep::apply_changes () {
   
   // cout << "Handling selection\n";
   if (env_change & THE_SELECTION) {
-    made_selection= selection_active_any ();
-    if (made_selection) {
+    if (selection_active_any ()) {
       table_selection= selection_active_table ();
       selection sel; selection_get (sel);
       rectangles rs= thicken (sel->rs, pixel, 3*pixel);
@@ -650,11 +707,29 @@ edit_interface_rep::apply_changes () {
       selection_rects= rs;
       invalidate (selection_rects);
     }
+    range_set alt_sel= get_alt_selection ("alternate");
+    if (!is_empty (alt_sel)) {
+      alt_selection_rects= array<rectangles> ();
+      for (int i=0; i+1<N(alt_sel); i+=2) {
+        range_set sub_sel= simple_range (alt_sel[i], alt_sel[i+1]);
+        selection sel= compute_selection (sub_sel);
+        rectangles rs= thicken (sel->rs, pixel, 3*pixel);
+#ifndef QTTEXMACS
+        rs= simplify (::correct (rs - thicken (rs, -pixel, -pixel)));
+#endif
+        if (N(rs) != 0) alt_selection_rects << rs;
+      }
+      rectangles visible (rectangle (vx1, vy1, vx2, vy2));
+      for (int i=0; i<N(alt_selection_rects); i++)
+        invalidate (alt_selection_rects[i] & visible);
+    }
   }
   
   // cout << "Handling locus highlighting\n";
-  if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS))
-    update_active_loci ();
+  if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS)) {
+    update_mouse_loci ();
+    update_focus_loci ();
+  }
   if (env_change & THE_LOCUS) {
     if (locus_new_rects != locus_rects) {
       invalidate (locus_rects);
@@ -733,6 +808,13 @@ edit_interface_rep::after_menu_action () {
   windows_delayed_refresh (1);
 }
 
+void
+edit_interface_rep::cancel_menu_action () {
+  notify_change (THE_DECORATIONS);
+  cancel_editing ();
+  windows_delayed_refresh (1);
+}
+
 rectangle
 edit_interface_rep::get_window_extents () {
   SI ox, oy, w, h;
@@ -760,6 +842,11 @@ edit_interface_rep::search_selection (path start, path end) {
 /******************************************************************************
 * event handlers
 ******************************************************************************/
+
+bool
+edit_interface_rep::is_editor_widget () {
+  return true;
+}
 
 void
 edit_interface_rep::handle_get_size_hint (SI& w, SI& h) {

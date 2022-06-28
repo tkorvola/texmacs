@@ -17,6 +17,8 @@
 #include "timer.hpp"
 #include "Bridge/impl_typesetter.hpp"
 #include "new_style.hpp"
+#include "iterator.hpp"
+#include "merge_sort.hpp"
 #ifdef EXPERIMENTAL
 #include "../../Style/Environment/std_environment.hpp"
 #endif // EXPERIMENTAL
@@ -31,7 +33,7 @@ bool enable_fastenv= false;
 edit_typeset_rep::edit_typeset_rep ():
   the_style (TUPLE),
   cur (hashmap<string,tree> (UNINIT)),
-  pre (UNINIT), init (UNINIT), fin (UNINIT),
+  stydef (UNINIT), pre (UNINIT), init (UNINIT), fin (UNINIT),
   env (drd, buf->buf->master,
        buf->data->ref, (buf->prj==NULL? buf->data->ref: buf->prj->data->ref),
        buf->data->aux, (buf->prj==NULL? buf->data->aux: buf->prj->data->aux)),
@@ -43,6 +45,7 @@ edit_typeset_rep::set_data (new_data data) {
   set_style (data->style);
   set_init  (data->init);
   set_fin   (data->fin);
+  set_att   (data->att);
   notify_page_change ();
   add_init (data->init);
   notify_change (THE_DECORATIONS);
@@ -54,6 +57,7 @@ edit_typeset_rep::get_data (new_data& data) {
   data->style= get_style ();
   data->init = get_init ();
   data->fin  = get_fin ();
+  data->att  = get_att ();
 }
 
 typesetter edit_typeset_rep::get_typesetter () { return ttt; }
@@ -61,7 +65,9 @@ tree edit_typeset_rep::get_style () { return the_style; }
 void edit_typeset_rep::set_style (tree t) { the_style= copy (t); }
 hashmap<string,tree> edit_typeset_rep::get_init () { return init; }
 hashmap<string,tree> edit_typeset_rep::get_fin () { return fin; }
+hashmap<string,tree> edit_typeset_rep::get_att () { return buf->data->att; }
 void edit_typeset_rep::set_fin (hashmap<string,tree> H) { fin= H; }
+void edit_typeset_rep::set_att (hashmap<string,tree> H) { buf->data->att= H; }
 
 void
 edit_typeset_rep::set_init (hashmap<string,tree> H) {
@@ -77,14 +83,10 @@ edit_typeset_rep::add_init (hashmap<string,tree> H) {
 }
 
 void
-edit_typeset_rep::set_master (url name) {
-  env->base_file_name= name;
-}
-
-void
 edit_typeset_rep::clear_local_info () {
   buf->data->ref= hashmap<string,tree> ();
   buf->data->aux= hashmap<string,tree> ();
+  buf->data->att= hashmap<string,tree> ();
 }
 
 /******************************************************************************
@@ -154,6 +156,8 @@ void
 edit_typeset_rep::typeset_preamble () {
   env->write_default_env ();
   typeset_style_use_cache (the_style);
+  env->update ();
+  env->read_env (stydef);
   env->patch_env (init);
   env->update ();
   env->read_env (pre);
@@ -162,6 +166,7 @@ edit_typeset_rep::typeset_preamble () {
 
 void
 edit_typeset_rep::typeset_prepare () {
+  env->base_file_name= buf->buf->master;
   env->read_only= buf->buf->read_only;
   env->write_default_env ();
   env->patch_env (pre);
@@ -214,8 +219,7 @@ edit_typeset_rep::typeset_exec_until (path p) {
   //time_t t1= texmacs_time ();
   if (has_changed (THE_TREE + THE_ENVIRONMENT))
     if (p != correct_cursor (et, rp * 0)) {
-      if (DEBUG_STD)
-	cout << "TeXmacs] Warning: resynchronizing for path " << p << "\n";
+      if (DEBUG_STD) std_warning << "resynchronizing for path " << p << "\n";
       // apply_changes ();
     }
   if (p == tp && inside_graphics (true) && p != closest_inside (et, p)) {
@@ -230,7 +234,7 @@ edit_typeset_rep::typeset_exec_until (path p) {
   typeset_prepare ();
   if (enable_fastenv) {
     if (!(rp < p)) {
-      cerr << "TeXmacs] erroneous path " << p << "\n";
+      failed_error << "Erroneous path " << p << "\n";
       FAILED ("invalid typesetting path");
     }
     tree t= subtree (et, rp);
@@ -257,6 +261,12 @@ edit_typeset_rep::typeset_exec_until (path p) {
   env->read_env (cur (p));
   //time_t t2= texmacs_time ();
   //if (t2 - t1 >= 10) cout << "typeset_exec_until took " << t2-t1 << "ms\n";
+}
+
+tree
+edit_typeset_rep::get_full_env () {
+  typeset_exec_until (tp);
+  return (tree) cur[tp];
 }
 
 bool
@@ -522,6 +532,16 @@ edit_typeset_rep::texmacs_exec (tree t) {
 ******************************************************************************/
 
 void
+edit_typeset_rep::change_style (tree t) {
+  bool changed= (the_style != t);
+  the_style= copy (t);
+  if (changed) {
+    require_save ();
+    notify_change (THE_ENVIRONMENT);
+  }
+}
+
+void
 edit_typeset_rep::init_style () {
   notify_change (THE_ENVIRONMENT);
 }
@@ -535,29 +555,9 @@ edit_typeset_rep::init_style (string name) {
   notify_change (THE_ENVIRONMENT);
 }
 
-void
-edit_typeset_rep::init_add_package (string name) {
-  int i, n= N(the_style);
-  for (i=0; i<n; i++)
-    if (the_style[i] == name)
-      return;
-
-  the_style << tree (name);
-  require_save ();
-  notify_change (THE_ENVIRONMENT);
-}
-
-void
-edit_typeset_rep::init_remove_package (string name) {
-  int i, n= N(the_style);
-  tree new_style= tree (TUPLE);
-  for (i=0; i<n; i++)
-    if (the_style[i] == name) {
-      require_save ();
-      notify_change (THE_ENVIRONMENT);
-    }
-    else new_style << the_style[i];
-  the_style= new_style;
+tree
+edit_typeset_rep::get_init_all () {
+  return (tree) init;
 }
 
 void
@@ -575,6 +575,8 @@ void
 edit_typeset_rep::init_default (string var) {
   if (!init->contains (var)) return;
   init->reset (var);
+  if (stydef->contains (var)) pre(var)= stydef[var];
+  else pre->reset (var);
   notify_change (THE_ENVIRONMENT);
 }
 
@@ -583,16 +585,73 @@ edit_typeset_rep::init_default (string var) {
 ******************************************************************************/
 
 void
-edit_typeset_rep::typeset (SI& x1, SI& y1, SI& x2, SI& y2) {
+edit_typeset_rep::typeset_sub (SI& x1, SI& y1, SI& x2, SI& y2) {
   //time_t t1= texmacs_time ();
   typeset_prepare ();
   eb= empty_box (reverse (rp));
   // saves memory, also necessary for change_log update
   bench_start ("typeset");
-  eb= ::typeset (ttt, x1, y1, x2, y2);
+#ifdef USE_EXCEPTIONS
+  try {
+#endif
+    eb= ::typeset (ttt, x1, y1, x2, y2);
+#ifdef USE_EXCEPTIONS
+  }
+  catch (string msg) {
+    the_exception= msg;
+    std_error << "Typesetting failure, resetting to empty document\n";
+    assign (rp, tree (DOCUMENT, ""));
+    ::notify_assign (ttt, path(), subtree (et, rp));
+    eb= ::typeset (ttt, x1, y1, x2, y2);    
+  }
+  handle_exceptions ();
+#endif
   bench_end ("typeset");
   //time_t t2= texmacs_time ();
   //if (t2 - t1 >= 10) cout << "typeset took " << t2-t1 << "ms\n";
+  picture_cache_clean ();
+}
+
+static void
+report_missing (hashmap<string,tree> missing) {
+  array<string> a;
+  for (iterator<string> it= iterate (missing); it->busy(); a << it->next ());
+  merge_sort (a);
+  for (int i=0; i<N(a); i++)
+    typeset_warning << "Undefined reference " << a[i] << LF;
+}
+
+static void
+report_redefined (array<tree> redefined) {
+  for (int i=0; i<N(redefined); i++) {
+    tree t= redefined[i];
+    if (t[1]->label == "")
+      typeset_warning << "Redefined " << t[0]->label << LF;
+    else
+      typeset_warning << "Redefined " << t[0]->label
+                      << " as " << t[1]->label << LF;
+  }
+}
+
+void
+edit_typeset_rep::typeset (SI& x1, SI& y1, SI& x2, SI& y2) {
+  int missing_nr= 1000000;
+  int redefined_nr= 1000000;
+  while (true) {
+    typeset_sub (x1, y1, x2, y2);
+    if (!env->complete) break;
+    env->complete= false;
+    if (N(env->missing) == 0 && N(env->redefined) == 0) break;
+    if ((N(env->missing) == missing_nr && N(env->redefined) == redefined_nr) ||
+        (N(env->missing) > missing_nr || N(env->redefined) > redefined_nr)) {
+      report_missing (env->missing);
+      report_redefined (env->redefined);
+      break;
+    }
+    missing_nr= N(env->missing);
+    redefined_nr= N(env->redefined);
+    ::notify_assign (ttt, path(), ttt->br->st);
+  }
 }
 
 void

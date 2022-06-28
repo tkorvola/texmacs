@@ -14,30 +14,16 @@
 (texmacs-module (generic document-edit)
   (:use (utils base environment)
         (utils library length)
-        (generic generic-edit)))
+        (utils library cursor)
+        (generic generic-edit)
+        (generic document-style)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Document style and packages
+;; Projects
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-property (init-style style)
-  (:argument style "Document style")
-  (:default  style "generic"))
-
-(tm-property (init-add-package pack)
-  (:argument pack "Use package"))
-
-(tm-property (init-remove-package pack)
-  (:argument pack "Remove package"))
 
 (tm-property (project-attach master)
   (:argument master "Master file"))
-
-(tm-define (get-style-list)
-  (with t (tree->stree (get-style-tree))
-    (cond ((string? t) (list t))
-          ((and (pair? t) (== (car t) 'tuple)) (cdr t))
-          (else (texmacs-error "get-style-list ""invalid style ~S" t)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Preamble mode
@@ -67,7 +53,11 @@
   (for-each init-default-one args))
 
 (tm-define (get-init-env s)
-  (tree->string (get-init-tree s)))
+  (with t (get-init-tree s)
+    (cond ((tree-atomic? t) (tree->string t))
+          ((and (tree-func? t 'macro 1) (tree-atomic? (tree-ref t 0)))
+           (tree->string (tree-ref t 0)))
+          (else #f))))
 
 (tm-define (test-init? var val)
   (== (get-init-tree var) (string->tree val)))
@@ -75,41 +65,111 @@
 (tm-property (init-env var val)
   (:check-mark "*" test-init?))
 
+(tm-define (set-init-env s val)
+  (with old (get-init-tree s)
+    (if (and (tree-func? old 'macro 1) (not (tm-is? val 'macro)))
+        (init-env-tree s `(macro ,val))
+        (init-env-tree s val))))
+
 (tm-define (init-interactive-env var)
   (:interactive #t)
-  (interactive (lambda (s) (init-env var s))
-    (list (logic-ref env-var-description% var) "string" (get-init-env var))))
+  (interactive (lambda (s) (set-init-env var s))
+    (list (or (logic-ref env-var-description% var) var) "string"
+          (get-init-env var))))
+
+(tm-define (test-init-true? var)
+  (test-init? var "true"))
+
+(tm-define (toggle-init-env var)
+  (:check-mark "*" test-init-true?)
+  (with new (if (== (get-init-env var) "true") "false" "true")
+    (init-default var)
+    (delayed
+      (when (!= new (get-init-env var))
+        (set-init-env var new)))))
+
+(tm-define (init-multi l)
+  (when (and (nnull? l) (nnull? (cdr l)))
+    (init-env (car l) (cadr l))
+    (init-multi (cddr l))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Initial environment management in specific buffers
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (initial-set-tree u var val)
+  (when (tm? val)
+    (with-buffer u
+      (init-env-tree var val))))
+
+(tm-define (initial-set u var val)
+  (when (string? val)
+    (with-buffer u
+      (init-env var val))))
+
+(tm-define (initial-get-tree u var)
+  (or (with-buffer u
+	(get-init-tree var))
+      (tree "")))
+
+(tm-define (initial-get u var)
+  (or (with-buffer u
+	(get-init var))
+      ""))
+
+(tm-define (initial-defined? u var)
+  (with-buffer u
+    (style-has? var)))
+
+(tm-define (initial-has? u var)
+  (with-buffer u
+    (init-has? var)))
+
+(tm-define (initial-default u . vars)
+  (with-buffer u
+    (apply init-default vars)))
+
+
+(tm-define (buffer-get-metadata u kind)
+  (or (with-buffer u
+	(get-metadata kind))
+      ""))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Text and paragraph properties
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (init-language lan)
-  (let ((cyrillic-before (in? (tree->stree (get-init-tree "language"))
-			      '("bulgarian" "russian" "ukrainian")))
-	(cyrillic-after (in? lan '("bulgarian" "russian" "ukrainian")))
-	(chinese-before (in? (tree->stree (get-init-tree "language"))
-			     '("chinese" "taiwanese")))
-	(chinese-after (in? lan '("chinese" "taiwanese")))
-	(japanese-before (in? (tree->stree (get-init-tree "language"))
-			      '("japanese")))
-	(japanese-after (in? lan '("japanese")))
-	(korean-before (in? (tree->stree (get-init-tree "language"))
-			    '("korean")))
-	(korean-after (in? lan '("korean"))))
-    (if (and cyrillic-before (not cyrillic-after)) (init-default "font"))
-    (if (and chinese-before (not chinese-after)) (init-default "font"))
-    (if (and japanese-before (not japanese-after)) (init-default "font"))
-    (if (and korean-before (not korean-after)) (init-default "font"))
-    (init-env "language" lan)
-    (if (and cyrillic-after (not cyrillic-before))
-	(init-env "font" "cyrillic"))
-    (if (and chinese-after (not chinese-before))
-	(init-env "font" "sys-chinese"))
-    (if (and japanese-after (not japanese-before))
-	(init-env "font" "sys-japanese"))
-    (if (and korean-after (not korean-before))
-	(init-env "font" "sys-korean"))))
+(tm-define (test-default-document-language?)
+  (null? (list-intersection (get-style-list) supported-languages)))
+
+(tm-define (set-default-document-language)
+  (:check-mark "*" test-default-document-language?)
+  (let* ((old (get-style-list))
+         (new (list-difference old supported-languages)))
+    (when (!= new old)
+      (set-style-list new))))
+
+(tm-define (get-document-language)
+  (with l (list-intersection (get-style-list) supported-languages)
+    (if (null? l) (get-init "language") (car l))))
+
+(tm-define (test-document-language? s)
+  (== s (get-document-language)))
+
+(tm-define (set-document-language lan)
+  (:check-mark "*" test-document-language?)
+  (let* ((old (get-style-list))
+         (rem (list-difference old supported-languages))
+         (new (append rem (if (== lan "english") (list) (list lan)))))
+    (when (!= new old)
+      (set-style-list new))))
+
+(define (search-env-var t which)
+  (cond ((nlist? t) #f)
+	((null? t) #f)
+	((match? t '(associate "language" :%1)) (caddr t))
+	(else (let ((val (search-env-var (car t) which)))
+		(if val val (search-env-var (cdr t) which))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main page layout

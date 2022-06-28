@@ -305,6 +305,31 @@ drd_info_rep::is_with_like (tree t) {
 }
 
 /******************************************************************************
+* The var_type determines whether the tag is a regular macro,
+* or rather an environment variable (which could be a macro).
+******************************************************************************/
+
+void
+drd_info_rep::set_var_type (tree_label l, int vt) {
+  if (info[l]->pi.freeze_with) return;
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.var_type= vt;
+}
+
+int
+drd_info_rep::get_var_type (tree_label l) {
+  return info[l]->pi.var_type;
+}
+
+void
+drd_info_rep::freeze_var_type (tree_label l) {
+  if (!info->contains (l)) info(l)= copy (info[l]);
+  tag_info& ti= info(l);
+  ti->pi.freeze_with= true;
+}
+
+/******************************************************************************
 * Other attributes
 ******************************************************************************/
 
@@ -524,6 +549,15 @@ drd_info_rep::is_accessible_child (tree t, int i) {
     return true;
   }
   return true; // NOT REACHED
+}
+
+bool
+drd_info_rep::is_accessible_path (tree t, path p) {
+  if (is_nil (p)) return true;
+  return
+    is_accessible_child (t, p->item) &&
+    (p->item < N(t)) &&
+    is_accessible_path (t[p->item], p->next);
 }
 
 /******************************************************************************
@@ -818,6 +852,13 @@ rewrite_symbolic_arguments (tree macro, tree& env) {
     }
 }
 
+static bool
+is_length (string s) {
+  int i;
+  for (i=0; (i<N(s)) && ((s[i]<'a') || (s[i]>'z')); i++) {}
+  return is_double (s (0, i)) && is_locase_alpha (s (i, N(s)));
+}
+
 bool
 drd_info_rep::heuristic_with_like (tree t, tree arg) {
   if (arg == "") {
@@ -838,7 +879,17 @@ drd_info_rep::heuristic_init_macro (string var, tree macro) {
   tag_info old_ti= copy (info[l]);
   int i, n= N(macro)-1;
   set_arity (l, n, 0, ARITY_NORMAL, CHILD_DETAILED);
-  set_type (l, get_type (macro[n]));
+  if (n == 0 && is_compound (macro[0], "localize", 1) &&
+      is_atomic (macro[0][0])) {
+    set_type (l, TYPE_STRING);
+    set_var_type (l, VAR_MACRO_PARAMETER);
+  }
+  else if (n == 0 && is_atomic (macro[0]) &&
+           is_length (macro[0]->label)) {
+    set_type (l, TYPE_LENGTH);
+    set_var_type (l, VAR_MACRO_PARAMETER);
+  }
+  else set_type (l, get_type (macro[n]));
   set_with_like (l, heuristic_with_like (macro, ""));
   //if (heuristic_with_like (macro, ""))
   //cout << "With-like: " << var << LF;
@@ -907,6 +958,36 @@ drd_info_rep::heuristic_init_xmacro (string var, tree xmacro) {
   return (old_ti != info[l]);
 }
 
+bool
+drd_info_rep::heuristic_init_parameter (string var, string val) {
+  tree_label l = make_tree_label (var);
+  tag_info old_ti= copy (info[l]);
+  set_arity (l, 0, 0, ARITY_NORMAL, CHILD_UNIFORM);
+  set_var_type (l, VAR_PARAMETER);
+  if (ends (var, "-color")) set_type (l, TYPE_COLOR);
+  else if (ends (var, "-length")) set_type (l, TYPE_LENGTH);
+  else if (ends (var, "-width")) set_type (l, TYPE_LENGTH);
+  else if (val == "true" || val == "false") set_type (l, TYPE_BOOLEAN);
+  else if (is_int (val)) set_type (l, TYPE_INTEGER);
+  else if (is_double (val)) set_type (l, TYPE_NUMERIC);
+  else if (is_length (val)) set_type (l, TYPE_LENGTH);
+  else set_type (l, TYPE_STRING);
+  return (old_ti != info[l]);
+}
+
+bool
+drd_info_rep::heuristic_init_parameter (string var, tree val) {
+  tree_label l = make_tree_label (var);
+  tag_info old_ti= copy (info[l]);
+  set_arity (l, 0, 0, ARITY_NORMAL, CHILD_UNIFORM);
+  set_var_type (l, VAR_PARAMETER);
+  if (ends (var, "-color")) set_type (l, TYPE_COLOR);
+  else if (ends (var, "-length")) set_type (l, TYPE_LENGTH);
+  else if (ends (var, "-width")) set_type (l, TYPE_LENGTH);
+  set_type (l, get_type (val));
+  return (old_ti != info[l]);
+}
+
 void
 drd_info_rep::heuristic_init (hashmap<string,tree> env2) {
   // time_t tt= texmacs_time ();
@@ -920,10 +1001,14 @@ drd_info_rep::heuristic_init (hashmap<string,tree> env2) {
     while (it->busy()) {
       string var= it->next();
       tree   val= env[var];
-      if (is_func (val, MACRO))
+      if (is_atomic (val))
+        flag= heuristic_init_parameter (var, val->label) | flag;
+      else if (is_func (val, MACRO))
 	flag= heuristic_init_macro (var, val) | flag;
-      if (is_func (val, XMACRO))
+      else if (is_func (val, XMACRO))
 	flag= heuristic_init_xmacro (var, val) | flag;
+      else
+        flag= heuristic_init_parameter (var, val) | flag;
     }
     if ((round++) == 10) {
       cout << "TeXmacs] Warning: bad heuristic drd convergence\n";

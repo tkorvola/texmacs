@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.17>
+<TeXmacs|1.0.7.21>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english>>
 
 <\body>
   <tmdoc-title|Developers of <TeXmacs>>
@@ -13,15 +13,20 @@
     to several computer algebra systems, support for Cyrillic, tools for the
     manipulation of dictionaries, etc.
 
+    <item>François Poulain has made significant improvements in the <LaTeX>
+    import and export converters, and he has contributed various other
+    patches.
+
     <item>David Allouche replaced the gencc preprocessor by the more standard
     C++ template system. He also made many other patches, bug reports and he
     did a lot of the administration of TeXmacs.
 
-    <item>François Poulain works on the <LaTeX> converters and character
-    transcodings.
+    <item>Miguel de Benito Delgado works on the <name|Qt> port, the usage of
+    <TeXmacs> to develop and browse its <name|Scheme> code and general minor
+    improvements to the user experience.
 
-    <item>Miguel Benito Delgado works on the <name|Qt> port and automatic
-    documentation of the <name|Scheme> files.
+    <item>Denis Raux maintains the website, the mailing lists, and the
+    Windows version.
 
     <item>Henri Lesourd developed a native mode for drawing technical
     pictures inside <TeXmacs>. He also fixed a bug in the presentation mode.
@@ -55,6 +60,9 @@
 
     <item>Josef Weidendorfer made several patches for improving the
     performance of <TeXmacs>.
+
+    <item>Sam Liddicott for several patches, including hyperlink support for
+    Pdf files.
 
     <item>Zou Hu for his help on CJK support and the Windows port.
 
@@ -107,8 +115,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

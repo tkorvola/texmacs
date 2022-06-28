@@ -27,27 +27,26 @@ qt_system (string cmd, string& result) {
   QProcess proc;
 
   proc.setProcessChannelMode (QProcess::MergedChannels);
-  char* _cmd = as_charp (cmd);
+  c_string _cmd (cmd);
 #if defined (__MINGW__) || defined (__MINGW32__)
-  QString qcmd = QString::fromLocal8Bit (as_charp (_cmd));
+  QString qcmd = QString::fromLocal8Bit (_cmd);
 #else
   QString qcmd = "sh -c \"";
   qcmd += _cmd;
   qcmd += "\"";
 #endif
-  tm_delete_array (_cmd);
   proc.start (qcmd);
   if (! proc.waitForStarted ()) {
-    if (DEBUG_STD) cerr << "TeXmacs] System: failed to launch command\n";
+    if (DEBUG_STD) debug_shell << "System: failed to launch command\n";
     return 1;
   }
   proc.closeWriteChannel ();
   if (! proc.waitForFinished (-1)) {
-    if (DEBUG_STD) cerr << "TeXmacs] System: waiting for too long\n";
+    if (DEBUG_STD) debug_shell << "System: waiting for too long\n";
     return 1;
   }
   result = proc.readAll ().constData ();
-  if (DEBUG_STD) cerr << result;
+  if (DEBUG_STD) debug_shell << result;
   return proc.exitCode ();
 }
 

@@ -195,20 +195,20 @@
   (:synopsis "Unold at the current focus position")
   (alternate-unfold (focus-tree)))
 
-(tm-define (mouse-fold)
+(tm-define (mouse-fold t)
   (:type (-> void))
   (:synopsis "Fold using the mouse")
   (:secure #t)
-  (with-action t
+  (when (tree->path t)
     (tree-go-to t :start)
     (when (tree-up t)
       (alternate-fold (tree-up t)))))
 
-(tm-define (mouse-unfold)
+(tm-define (mouse-unfold t)
   (:type (-> void))
   (:synopsis "Unfold using the mouse")
   (:secure #t)
-  (with-action t
+  (when (tree->path t)
     (tree-go-to t :start)
     (when (tree-up t)
       (alternate-unfold (tree-up t)))))
@@ -285,11 +285,14 @@
 ;; Folding-unfolding variants of tags with hidden arguments
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(tm-define (hidden-context? t)
+  (tree-in? t (hidden-tag-list)))
+
 (tm-define (tree-show-hidden t)
   (noop))
 
 (tm-define (tree-show-hidden t)
-  (:require (tree-is? t 'hidden))
+  (:require (hidden-context? t))
   (tree-assign-node! t 'shown))
 
 (tm-define (cursor-show-hidden)
@@ -297,3 +300,29 @@
     (while (and t (!= t (cursor-tree)))
       (tree-show-hidden t)
       (set! t (tree-ref t :down)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Standard groups
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-group variant-tag
+  (argument-tag) (value-tag) (quote-tag)
+  (binary-operation-tag) (binary-compare-tag))
+
+(define-group hidden-tag
+  hidden hidden*)
+
+(define-group argument-tag
+  arg quote-arg)
+
+(define-group value-tag
+  value quote-value)
+
+(define-group quote-tag
+  quote quasi quasiquote)
+
+(define-group binary-operation-tag
+  plus minus times over minimum maximum or and)
+
+(define-group binary-compare-tag
+  equal unequal less lesseq greater greatereq)

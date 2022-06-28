@@ -573,7 +573,7 @@ fnsymbol_nr (int nr) {
   string sym, r;
   int i, m= (nr-1)%6, n= ((nr-1)/6)+1;
   switch (m) {
-    case 0: sym= "<ast>";        break;
+    case 0: sym= "<asterisk>";   break;
     case 1: sym= "<dag>";        break;
     case 2: sym= "<ddag>";       break;
     case 3: sym= "<paragraph>";  break;
@@ -787,6 +787,27 @@ tm_recompose (array<string> a) {
   return r;
 }
 
+int
+tm_search_forwards (string s, int pos, string in) {
+  int k= N(s), n= N(in);
+  if (k == 0) return pos;
+  char c= s[0];
+  while (pos+k <= n) {
+    if (in[pos] == c && test (in, pos, s)) return pos;
+    tm_char_forwards (in, pos);
+  }
+  return -1;
+}
+
+int
+tm_search_backwards (string s, int pos, string in) {
+  while (pos >= 0) {
+    if (test (in, pos, s)) return pos;
+    tm_char_backwards (in, pos);
+  }
+  return -1;
+}
+
 /******************************************************************************
 * Quoting
 ******************************************************************************/
@@ -816,7 +837,8 @@ scm_unquote (string s) {
     int i, n= N(s);
     string r;
     for (i=1; i<n-1; i++)
-      if (s[i] == '\\' && (s[i+1] == '\"' || s[i+1] == '\\')) r << s[++i];
+      if (s[i] == '\\' && (s[i+1] == '\\' || (s[i+1] == '\"' && i+2!=n)))
+        r << s[++i];
       else r << s[i];
     return r;
   }
@@ -850,6 +872,8 @@ escape_sh (string s) {
   string r;
   for (i=0; i<n; i++)
     switch (s[i]) {
+    case '(':
+    case ')':
     case '<':
     case '>':
     case '?':
@@ -1138,6 +1162,17 @@ parse (string s, int& pos, SI*& a, int len) {
 /******************************************************************************
 * Searching, replacing and pattern matching
 ******************************************************************************/
+
+int
+search_forwards (array<string> a, int pos, string in) {
+  int n= N(in), na= N(a);
+  while (pos <= n) {
+    for (int i=0; i<na; i++)
+      if (N(a[i])>0 && in[pos] == a[i][0] && test (in, pos, a[i])) return pos;
+    pos++;
+  }
+  return -1;
+}
 
 int
 search_forwards (string s, int pos, string in) {

@@ -26,7 +26,8 @@
 #endif
 
 #ifdef PDF_RENDERER
-#include "Pdf/pdf_renderer.hpp"
+//#include "Pdf/pdf_renderer.hpp"
+#include "Pdf/pdf_hummus_renderer.hpp"
 #endif
 
 #ifdef USE_GS
@@ -38,6 +39,9 @@
 #include "Qt/qt_utilities.hpp"
 #endif
 
+#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+#include "Qt/WINPrint.hpp"
+#endif
 /******************************************************************************
 * Constructors and destructor
 ******************************************************************************/
@@ -154,6 +158,25 @@ edit_main_rep::notify_page_change () {
   if (is_attached (this)) send_invalidate_all (this);
 }
 
+string
+edit_main_rep::get_metadata (string kind) {
+  string var= "global-" * kind;
+  string val= get_init_string (var);
+  if (val != "") return val;
+  val= search_metadata (subtree (et, rp), kind);
+  if (val != "") return val;
+  if (kind == "title") return as_string (tail (get_name ()));
+#ifndef __MINGW32__
+  if (kind == "author" &&
+      !is_none (resolve_in_path ("finger")) &&
+      !is_none (resolve_in_path ("sed"))) {
+    string val= var_eval_system ("finger `whoami` | sed -e '/Name/!d' -e 's/.*Name: //'");
+    if (N(val) > 1) return val;
+  }
+#endif
+  return "";
+}
+
 /******************************************************************************
 * Printing
 ******************************************************************************/
@@ -162,17 +185,35 @@ string printing_dpi ("600");
 string printing_cmd ("lpr");
 string printing_on ("a4");
 
-void
-edit_main_rep::print (url name, bool conform, int first, int last) {
-  bool pdf= (suffix (name) == "pdf");
-  url orig= resolve (name, "");
-
-#ifndef PDF_RENDERER
-#ifdef USE_GS
-  if (pdf) name= url_temp (".ps");
-#endif
+bool
+use_pdf () {
+#ifdef PDF_RENDERER
+  return get_preference ("native pdf", "on") == "on";
 #else
-  (void) pdf;  // avoid annoying warning
+  return false;
+#endif
+}
+
+bool
+use_ps () {
+#ifdef PDF_RENDERER
+  return get_preference ("native postscript", "on") == "on";
+#else
+  return true;
+#endif
+}
+
+void
+edit_main_rep::print_bis (url name, bool conform, int first, int last) {
+  bool ps  = (suffix (name) == "ps");
+  bool pdf = (suffix (name) == "pdf");
+  url  orig= resolve (name, "");
+
+#ifdef USE_GS
+  if (!use_pdf () && pdf)
+    name= url_temp (".ps");
+  if (!use_ps () && ps)
+    name= url_temp (".pdf");
 #endif
   
   string medium = env->get_string (PAGE_MEDIUM);
@@ -216,20 +257,23 @@ edit_main_rep::print (url name, bool conform, int first, int last) {
   }
 
   // Print pages
-
-  int i;
-  
+  renderer ren;
 #ifdef PDF_RENDERER
-  renderer ren = (pdf ? 
-    pdf_renderer (name, dpi, pages, page_type, landsc, w/cm, h/cm) :
-    printer (name, dpi, pages, page_type, landsc, w/cm, h/cm) );
+  if (use_pdf () && (pdf || !use_ps ()))
+    ren= pdf_hummus_renderer (name, dpi, pages, page_type, landsc, w/cm, h/cm);
+  else
+    ren= printer (name, dpi, pages, page_type, landsc, w/cm, h/cm);
 #else
-  renderer ren = printer (name, dpi, pages, page_type, landsc, w/cm, h/cm);
+  ren= printer (name, dpi, pages, page_type, landsc, w/cm, h/cm);
 #endif
   
+  int i;
+  ren->set_metadata ("title", get_metadata ("title"));
+  ren->set_metadata ("author", get_metadata ("author"));
+  ren->set_metadata ("subject", get_metadata ("subject"));
   for (i=start; i<end; i++) {
     tree bg= env->read (BG_COLOR);
-    ren->set_background_pattern (bg);
+    ren->set_background (bg);
     if (bg != "white")
       ren->clear_pattern (0, (SI) -h, (SI) w, 0);
 
@@ -241,14 +285,33 @@ edit_main_rep::print (url name, bool conform, int first, int last) {
   }
   tm_delete (ren);
 
-#ifndef PDF_RENDERER
 #ifdef USE_GS
-  if (pdf) {
-    gs_to_pdf (name, orig);
+  if (!use_pdf () && pdf) {
+    gs_to_pdf (name, orig, landsc, h/cm, w/cm);
+    ::remove (name);
+  }
+  if (!use_ps () && ps) {
+    gs_to_ps (name, orig, landsc, h/cm, w/cm);
     ::remove (name);
   }
 #endif
-#endif
+}
+
+void
+edit_main_rep::print (url name, bool conform, int first, int last) {
+  if (inside ("screens")) {
+    tree style= copy (get_style ());
+    tree init = copy (get_init ());
+    tree t    = copy (subtree (et, rp));
+    call ("dynamic-make-slides");
+    apply_changes ();
+    print_bis (name, conform, first, last);
+    set_style (style);
+    set_init (init);
+    assign (rp, t);
+    apply_changes ();
+  }
+  else print_bis (name, conform, first, last);
 }
 
 void
@@ -256,12 +319,20 @@ edit_main_rep::print_to_file (url name, string first, string last) {
   print (name, false, as_int (first), as_int (last));
 }
 
-
 void
 edit_main_rep::print_buffer (string first, string last) {
-  url target= url_temp (".ps"); 
+   url target;
+#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+   {
+     target= url_temp (".pdf"); 
+     WINPrint wprt(to_qstring(as_string(target)),env->page_landscape);
+     if(wprt.doit) print (target, false,wprt.first_page,wprt.last_page);
+   }
+#else
+  target= url_temp (".ps"); 
   print (target, false, as_int (first), as_int (last));
   system (printing_cmd, target);  // Send the document to the printer
+ #endif
   ::remove (target);
 }
 
@@ -406,7 +477,7 @@ edit_main_rep::show_cursor () {
 void
 edit_main_rep::show_selection () {
   selection sel; selection_get (sel);
-  cout << "physical  selection: " << start_p << " --- " << end_p << "\n";
+  cout << "physical  selection: " << cur_sel << "\n";
   cout << "logical   selection: " << sel->start << " --- " << sel->end << "\n";
 }
 

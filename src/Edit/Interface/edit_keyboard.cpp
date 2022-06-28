@@ -174,9 +174,11 @@ edit_interface_rep::key_press (string gkey) {
     archive_state ();
     insert_tree (key);
     interrupt_shortcut ();    
-  } else if (DEBUG_KEYBOARD)
-    cout << "Keyboard] unrecognized key " << key 
-         << ". Undefined shortcut or key missing in the encoding files.\n";
+  }
+  else if (DEBUG_KEYBOARD)
+    debug_keyboard
+      << "unrecognized key " << key << ". "
+      << "Undefined shortcut or key missing in the encoding files.\n";
 }
 
 void
@@ -216,18 +218,36 @@ edit_interface_rep::kbd_shortcut (string cmd) {
 
 void
 edit_interface_rep::handle_keypress (string key, time_t t) {
-  if (DEBUG_KEYBOARD)
-    cout << "Keyboard] Pressed " << key << " at " << t << "\n";
-  //time_t t1= texmacs_time ();
-  if (is_nil (eb)) apply_changes ();
-  start_editing ();
-  string zero= "a"; zero[0]= '\0';
-  string gkey= replace (key, zero, "<#0>");
-  call ("keyboard-press", object (gkey), object ((double) t));
-  notify_change (THE_DECORATIONS);
-  end_editing ();
-  //time_t t2= texmacs_time ();
-  //if (t2 - t1 >= 10) cout << "handle_keypress took " << t2-t1 << "ms\n";
+  bool started= false;
+#ifdef USE_EXCEPTIONS
+  try {
+#endif
+    if (DEBUG_KEYBOARD)
+      debug_keyboard << "Pressed " << key << " at " << t << "\n";
+    //time_t t1= texmacs_time ();
+    if (is_nil (eb)) apply_changes ();
+    start_editing ();
+    started= true;
+    string zero= "a"; zero[0]= '\0';
+    string gkey= replace (key, zero, "<#0>");
+    call ("keyboard-press", object (gkey), object ((double) t));
+    update_focus_loci ();
+    if (!is_nil (focus_ids))
+      call ("link-follow-ids", object (focus_ids), object ("focus"));
+    notify_change (THE_DECORATIONS);
+    end_editing ();
+    //time_t t2= texmacs_time ();
+    //if (t2 - t1 >= 10) cout << "handle_keypress took " << t2-t1 << "ms\n";
+#ifdef USE_EXCEPTIONS
+  }
+  catch (string msg) {
+    if (started) {
+      cancel_editing ();
+      interrupt_shortcut ();
+    }
+  }
+  handle_exceptions ();
+#endif
 }
 
 void drag_left_reset ();
@@ -236,8 +256,8 @@ void drag_right_reset ();
 void
 edit_interface_rep::handle_keyboard_focus (bool has_focus, time_t t) {
   if (DEBUG_KEYBOARD) {
-    if (has_focus) cout << "Keyboard] Got focus at " << t << "\n";
-    else cout << "Keyboard] Lost focus at " << t << "\n";
+    if (has_focus) debug_keyboard << "Got focus at " << t << "\n";
+    else debug_keyboard << "Lost focus at " << t << "\n";
   }
   if (got_focus != has_focus) {
     drag_left_reset ();

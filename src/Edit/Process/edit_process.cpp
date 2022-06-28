@@ -47,9 +47,10 @@ void
 edit_process_rep::generate_bibliography (
   string bib, string style, string fname)
 {
+  system_wait ("Generating bibliography, ", "please wait");
   if (DEBUG_AUTO)
-    cout << "TeXmacs] Generating bibliography"
-	 << " [" << bib << ", " << style << ", " << fname << "]\n";
+    debug_automatic << "Generating bibliography"
+                    << " [" << bib << ", " << style << ", " << fname << "]\n";
   tree bib_t= buf->data->aux[bib];
   if (buf->prj != NULL) bib_t= buf->prj->data->aux[bib];
   tree t;
@@ -96,7 +97,7 @@ edit_process_rep::generate_bibliography (
 void
 edit_process_rep::generate_table_of_contents (string toc) {
   if (DEBUG_AUTO)
-    cout << "TeXmacs] Generating table of contents [" << toc << "]\n";
+    debug_automatic << "Generating table of contents [" << toc << "]\n";
   tree toc_t= buf->data->aux[toc];
   if (buf->prj != NULL) toc_t= copy (buf->prj->data->aux[toc]);
   if (N(toc_t)>0) insert_tree (toc_t);
@@ -246,8 +247,9 @@ make_entry (tree& D, tree t) {
 
 void
 edit_process_rep::generate_index (string idx) {
+  system_wait ("Generating index, ", "please wait");
   if (DEBUG_AUTO)
-    cout << "TeXmacs] Generating index [" << idx << "]\n";
+    debug_automatic << "Generating index [" << idx << "]\n";
   tree I= copy (buf->data->aux[idx]);
   if (buf->prj != NULL) I= copy (buf->prj->data->aux[idx]);
   if (N(I)>0) {
@@ -287,8 +289,9 @@ edit_process_rep::generate_index (string idx) {
 
 void
 edit_process_rep::generate_glossary (string gly) {
+  system_wait ("Generating glossary, ", "please wait");
   if (DEBUG_AUTO)
-    cout << "TeXmacs] Generating glossary [" << gly << "]\n";
+    debug_automatic << "Generating glossary [" << gly << "]\n";
   tree G= copy (buf->data->aux[gly]);
   if (buf->prj != NULL) G= copy (buf->prj->data->aux[gly]);
   if (N(G)>0) {
@@ -297,11 +300,15 @@ edit_process_rep::generate_glossary (string gly) {
     for (i=0; i<n; i++)
       if (is_func (G[i], TUPLE, 1)) D << G[i][0];
       else if (is_func (G[i], TUPLE, 3) && (G[i][0] == "normal")) {
-	tree L= compound ("glossary-1", G[i][1], G[i][2]);
+        tree content= G[i][1];
+        if (is_document (content) && N(content) == 1) content= content[0];;
+	tree L= compound ("glossary-1", content, G[i][2]);
 	D << L;
       }
       else if (is_func (G[i], TUPLE, 4) && (G[i][0] == "normal")) {
-	tree L= compound ("glossary-2", G[i][1], G[i][2], G[i][3]);
+        tree content= G[i][1];
+        if (is_document (content) && N(content) == 1) content= content[0];;
+	tree L= compound ("glossary-2", content, G[i][2], G[i][3]);
 	D << L;
       }
       else if (is_func (G[i], TUPLE, 3) && (G[i][0] == "dup")) {

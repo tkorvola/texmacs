@@ -9,6 +9,7 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "QTMStyle.hpp"
 #include "qt_utilities.hpp"
 
 #include <QImage>
@@ -49,17 +50,19 @@ operator << (tm_ostream& out, QRect rect) {
 
 QFont
 to_qfont (int style, QFont font) {
-  if (style & WIDGET_STYLE_MINI)  // use smaller text font inside widget
-    font.setPointSize(10);
-  if (style & WIDGET_STYLE_MONOSPACED)  // use monospaced font inside widget
-    font.setFixedPitch(true);     //FIXME?
-//if (style & WIDGET_STYLE_GREY)  // use grey text font
+  if (style & WIDGET_STYLE_MINI) {  // Use smaller text font
+    int fs = as_int (get_preference ("gui:mini-fontsize", QTM_MINI_FONTSIZE));
+    font.setPointSize (fs > 0 ? fs : QTM_MINI_FONTSIZE);
+  }
+  if (style & WIDGET_STYLE_MONOSPACED)  // Use monospaced font
+    font.setFixedPitch (true);     //FIXME?
+//if (style & WIDGET_STYLE_GREY)      // use grey text font
 //    font.set += "color: #414141";
-  if (style & WIDGET_STYLE_PRESSED)   // indicate that a button is currently pressed
+  if (style & WIDGET_STYLE_PRESSED)   // Button is currently pressed
     {}
-  if (style & WIDGET_STYLE_INERT)  // only render but don't associate any action to widget
+  if (style & WIDGET_STYLE_INERT)     // Only render, don't associate any action
     {}
-  if (style & WIDGET_STYLE_BUTTON)  // indicate that a button should explicitly rendered as a button
+  if (style & WIDGET_STYLE_BUTTON)    // Render button as standard button
     {}
   if (style & WIDGET_STYLE_BOLD)
     font.setBold(true);
@@ -70,47 +73,47 @@ to_qfont (int style, QFont font) {
 QString
 parse_tm_style (int style) {
   QString sheet;
-  if (style & WIDGET_STYLE_MINI)  // use smaller text font inside widget
-    sheet += "font-size: 10pt;";
-  if (style & WIDGET_STYLE_MONOSPACED)  // use monospaced font inside widget
+  if (style & WIDGET_STYLE_MINI) {  // Use smaller text font
+    int fs = as_int (get_preference ("gui:mini-fontsize", QTM_MINI_FONTSIZE));
+    sheet += QString("font-size: %1pt;").arg (fs > 0 ? fs : QTM_MINI_FONTSIZE);
+  }
+  if (style & WIDGET_STYLE_MONOSPACED)  // Use monospaced font
     sheet += "font-family: \"monospace\";";
-  if (style & WIDGET_STYLE_GREY)  // use grey text font
+  if (style & WIDGET_STYLE_GREY)      // Use grey text font
     sheet += "color: #414141;";
-  if (style & WIDGET_STYLE_PRESSED)   // indicate that a button is currently pressed
+  if (style & WIDGET_STYLE_PRESSED)   // Button is currently pressed
     sheet += "";
-  if (style & WIDGET_STYLE_INERT)  // only render but don't associate any action to widget
+  if (style & WIDGET_STYLE_INERT)     // Only render, don't associate any action
+    sheet += "color: #414141;";
+  if (style & WIDGET_STYLE_BUTTON)    // Render button as standard button
     sheet += "";
-  if (style & WIDGET_STYLE_BUTTON)  // indicate that a button should explicitly rendered as a button
-    sheet += "";
-  if (style & WIDGET_STYLE_CENTERED)  // use centered text
+  if (style & WIDGET_STYLE_CENTERED)  // Use centered text
     sheet += "text-align: center;";
   if (style & WIDGET_STYLE_BOLD)
     sheet += "font-weight: bold;";
-  if (DEBUG_QT)
+  if (DEBUG_QT_WIDGETS)
     sheet += "border:1px solid rgb(255, 0, 0);";
   return sheet;
 }
 
-/*! */
-QString
-to_qstylesheet (int style) {
-  if (DEBUG_QT) {
-    return "* {" + parse_tm_style(style) + "}" + 
-           "*:hover { background-color: rgb(255,220,220); }";
-  }
-  return "* {" + parse_tm_style(style) + "}";
+void
+qt_apply_tm_style (QWidget* qwid, int style) {
+  QString sheet = "* {" + parse_tm_style (style) + "}";
+  qwid->setStyleSheet (sheet);
+  qwid->setEnabled (! (style & WIDGET_STYLE_INERT));
 }
 
-QString
-to_qstylesheet (int style, color c) {
+void
+qt_apply_tm_style (QWidget* qwid, int style, color c) {
   int r,g,b,a;
-  get_rgb_color(c, r, g, b, a);
+  get_rgb_color (c, r, g, b, a);
   a = a*100/255;
-  return "* {" + parse_tm_style(style)
+  QString sheet = "* {" + parse_tm_style (style)
     + QString("color: rgba(%1, %2, %3, %4%);").arg(r).arg(g).arg(b).arg(a)
     + "}";
+  qwid->setEnabled (! (style & WIDGET_STYLE_INERT));
+  qwid->setStyleSheet (sheet);
 }
-
 
 /*! Try to convert a TeXmacs lenght (em, px, w, h) into a QSize.
  
@@ -121,7 +124,8 @@ to_qstylesheet (int style, color c) {
  FIXME: does 1w mean 100% of the contents' size or 100% of the available size?
  */
 QSize
-qt_decode_length (string width, string height, const QSize& ref, const QFontMetrics& fm) {
+qt_decode_length (string width, string height,
+                  const QSize& ref, const QFontMetrics& fm) {
   QSize size = ref;
 
     // Width as a function of the default width
@@ -166,10 +170,9 @@ qt_decode_length (string width, string height, const QSize& ref, const QFontMetr
   return size;
 }
 
-
 // used only by to_qkeysequence
 static string
-conv_sub (string ks) {
+conv_sub (const string& ks) {
   string r(ks);
 #ifdef Q_WS_MAC
   r = replace (r, "S-", "Shift+");
@@ -177,36 +180,49 @@ conv_sub (string ks) {
   r = replace (r, "A-", "Alt+");
   r = replace (r, "M-", "Ctrl+");
   //r = replace (r, "K-", "");
-  r = replace (r, " ", ",");
 #else
   r = replace (r, "S-", "Shift+");
   r = replace (r, "C-", "Ctrl+");
   r = replace (r, "A-", "Alt+");
   r = replace (r, "M-", "Meta+");
   //r = replace (r, "K-", "");
-  r = replace (r, " ", ",");
 #endif
-  if (N(r) == 1 || (N(r) > 2 && r[N(r)-2] == '+')) {
-    if (is_locase (r[N(r)-1]))
-      r= r (0, N(r)-1) * upcase_all (r (N(r)-1, N(r)));
-    else if (is_upcase (r[N(r)-1]))
-      r= r (0, N(r)-1) * "Shift+" * upcase_all (r (N(r)-1, N(r)));
+  // FIXME: tokenizing is unnecessary if we ignore keysequences with spaces!
+  r = replace (r, " ", ",");
+  array<string> a = tokenize (r, ",");
+  for (int i = 0; i < N(a); ++i) {
+    int p = search_forwards ("+", a[i]);
+    if (p != -1 && N(a[i]) > p+1) {
+      if (is_locase (a[i][p+1]))
+        a[i] = a[i](0, p) * upcase_all (a[i] (p, N(a[i])));
+      else if (is_upcase (a[i][p+1]))
+        a[i] = a[i](0, p) * "+Shift" * upcase_all (a[i] (p, N(a[i])));
   }
-  return r;
+}
+  return recompose (a, ",");
 }
 
 QKeySequence
-to_qkeysequence (string s) {
-  int i=0, k;
-  string r;
-  for (k=0; k<=N(s); k++)
-    if (k == N(s) || s[k] == ' ') {
-      r << conv_sub (s (i, k));
-      i= k;
-    }
+to_qkeysequence (string ks) {
+    // If a key sequence defined in scheme with a kbd-map is made of several
+    // keys it contains spaces.
+    //  FIXME: Sometimes these shortcuts will conflict with normal text input
+    // (see bug #37399). Sometimes the qt_key_command won't do anything...
+    // Maybe we should bypass all this and simply add the shortcut names as text
+    // to the menu items' names...
+  if (search_forwards (" ", ks) != -1) {
+    if (DEBUG_QT) debug_qt << "Ignoring keysequence: " << ks << LF;
+    return QKeySequence();
+  }
+  string r (conv_sub (ks));
+  if (DEBUG_QT && N(r) > 0) {
+    QKeySequence qks (to_qstring (r));
+    debug_qt << "ks: " << ks << " --> " << r << " --> "
+             << qks.toString (QKeySequence::NativeText).toAscii().data() << LF;
+    return qks;
+  }
   return QKeySequence (to_qstring (r));
 }
-
 
 coord4
 from_qrect (const QRect & rect) {
@@ -218,13 +234,13 @@ from_qrect (const QRect & rect) {
   return coord4 (c1, c2, c3, c4);
 }
 
-
 /*! Transforms a rectangle given by its lower left and upper right corners
  into one given by its upper left and width/height */
 QRect
 to_qrect (const coord4 & p) {
   float c= 1.0/SCREEN_PIXEL;
-  return QRect (p.x1*c, -p.x4*c, (p.x3-p.x1+SCREEN_PIXEL-1)*c, (p.x4-p.x2+SCREEN_PIXEL-1)*c);
+  return QRect (p.x1*c, -p.x4*c,
+                (p.x3-p.x1+SCREEN_PIXEL-1)*c, (p.x4-p.x2+SCREEN_PIXEL-1)*c);
 }
 
 coord2
@@ -266,7 +282,7 @@ from_qstringlist(const QStringList& l) {
 }
 
 QStringList
-to_qstringlist(array<string> l) {
+to_qstringlist (array<string> l) {
   QStringList ql;
   for(int i=0; i<N(l); ++i)
     ql << to_qstring(l[i]);
@@ -284,27 +300,23 @@ to_qstringlist(array<string> l) {
  */
 QString
 to_qstring (const string& s) {
-  if (looks_ascii (s))
-    return utf8_to_qstring (cork_to_utf8 (s));
-  else if (looks_utf8 (s))
+  if (looks_utf8 (s) && !(looks_ascii (s) || looks_universal (s)))
     return utf8_to_qstring (s);
   else
-    return latin1_to_qstring (s);
+    return utf8_to_qstring (cork_to_utf8 (s));
 }
 
 QString
 latin1_to_qstring (const string& s) {
-  char* p= as_charp (s);
+  c_string p (s);
   QString nss= QString::fromLatin1 (p, N(s));
-  tm_delete_array (p);
   return nss;
 }
 
 QString
 utf8_to_qstring (const string& s) {
-  char* p= as_charp (s);
+  c_string p (s);
   QString nss= QString::fromUtf8 (p, N(s));
-  tm_delete_array (p);
   return nss;
 }
 
@@ -325,8 +337,8 @@ from_qstring (const QString &s) {
 static QHash<QString, QColor> _NamedColors;
 
 /*!
- * This needn't be called more than once. Takes RGBColors, defined in
- * rgb_colors.hpp and initializes our QHash
+  This needn't be called more than once. Takes RGBColors, defined in
+  rgb_colors.hpp and initializes our QHash
  */
 void initNamedColors(void) {
   for(int i = 0; i < RGBColorsSize; ++i)
@@ -335,8 +347,8 @@ void initNamedColors(void) {
 }
 
 /*!
- * Takes either an hexadecimal RGB color, as in #e3a1ff, or a named color
- * as those defined in src/Graphics/Renderer/rgb_colors.hpp and returns a QColor
+  Takes either an hexadecimal RGB color, as in #e3a1ff, or a named color
+  as those defined in src/Graphics/Renderer/rgb_colors.hpp and returns a QColor
  */
 QColor
 to_qcolor (const string& col) {
@@ -347,12 +359,15 @@ to_qcolor (const string& col) {
     initNamedColors();
   if(_NamedColors.contains(_col))
     return _NamedColors[_col];
-  if(DEBUG_QT)
-    cout << "to_qcolor(" << col << "): name is not defined in RGBColors.\n";
+  if(DEBUG_QT_WIDGETS)
+    debug_widgets << "to_qcolor(" << col << "): "
+                  << "name is not defined in RGBColors.\n";
   return QColor(100,100,100);  // FIXME? 
 }
 
-/*! Returns a color encoded as a string with hexadecimal RGB values, as in #e3a1ff */
+/*! Returns a color encoded as a string with hexadecimal RGB values, 
+ as in #e3a1ff 
+ */
 string
 from_qcolor (const QColor& col) {
   return from_qstring(col.name());
@@ -363,9 +378,17 @@ QColor
 to_qcolor(color c) {
   int r, g, b, a;
   get_rgb_color (c, r, g, b, a);
+  if (reverse_colors) reverse (r, g, b);
   return QColor (r, g, b, a);
 }
 
+color
+to_color (const QColor& c) {
+  int r, g, b, a;
+  c.getRgb (&r, &g, &b, &a);
+  if (reverse_colors) reverse (r, g, b);
+  return rgb_color (r, g, b, a);
+}
 
 QString
 qt_translate (const string& s) {
@@ -394,8 +417,8 @@ qt_image_size (url image, int& w, int& h) {
       remove (temp);
     }
     else {
-      cerr << "TeXmacs] cannot read image file '" << image << "'" 
-           << " in qt_image_size" << LF;
+      convert_error << "Cannot read image file '" << image << "'" 
+                    << " in qt_image_size" << LF;
       w= 35; h= 35;
     }
   }
@@ -409,8 +432,8 @@ void
 qt_convert_image (url image, url dest, int w, int h) {
   QImage im (utf8_to_qstring (concretize (image)));
   if (im.isNull ())
-    cerr << "TeXmacs] cannot read image file '" << image << "'" 
-         << " in qt_convert_image" << LF;
+    convert_error << "Cannot read image file '" << image << "'" 
+                  << " in qt_convert_image" << LF;
   else {
     if (w > 0 && h > 0) 
       im= im.scaled (w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
@@ -430,8 +453,8 @@ qt_image_to_eps (url image, int w_pt, int h_pt, int dpi) {
   QImage im (utf8_to_qstring (concretize (image)));
   string r;
   if (im.isNull ())
-    cerr << "TeXmacs Cannot read image file '" << image << "'"
-	 << " in qt_image_to_eps" << LF;
+    convert_error << "Cannot read image file '" << image << "'"
+                  << " in qt_image_to_eps" << LF;
   else {
     bool alpha= im.hasAlphaChannel ();
     if (dpi > 0 && w_pt > 0 && h_pt > 0) {
@@ -523,9 +546,72 @@ qt_image_to_eps (url image, int w_pt, int h_pt, int dpi) {
   return r;
 }
 
+
+void
+qt_image_data (url image, int& w, int&h, string& data, string& palette, string& mask) {
+  (void) palette;
+  QImage im (utf8_to_qstring (concretize (image)));
+
+  
+  
+  if (im.isNull ())
+    convert_error << "Cannot read image file '" << image << "'"
+                  << " in qt_image_data" << LF;
+  else {
+    bool alpha= im.hasAlphaChannel ();
+    w=  im.width ();
+    h=  im.height ();
+
+    data = string ((w*h)*3);
+
+    int v, i= 0, j= 0, k= 0, l= 0;
+    
+    for (j= 0; j < im.height (); j++) {
+      for (i=0; i < im.width (); i++) {
+        QRgb p= im.pixel (i, j);
+        data[l++] = qRed (p);
+        data[l++] = qGreen (p);
+        data[l++] = qBlue (p);
+      }
+    }
+    
+    if (alpha) {
+      mask = string ((w*h+7)/8);
+
+      
+      v= 0;
+      for (i=0; i < im.width (); i++) {
+        v+= (qAlpha (im.pixel (i, j)) == 0) << (3 - i % 4);
+        if (i % 8 == 7 || i + 1 == im.width ()) {
+          mask[k++] = v;
+          v= 0;
+          // Padding of the image data mask
+          if (i + 1 == im.width () && k % 2 == 1) {
+            mask[k++] = 0;
+          }
+        }
+      }
+    }
+    
+  }
+}
+
+
+
+QPixmap
+as_pixmap (const QImage& im) {
+  QPixmap pm (im.size ());
+#if (QT_VERSION >= 0x040700)
+  pm.convertFromImage (im);
+#else
+  pm.fromImage (im);
+#endif
+  return pm;
+}
+
 string 
 qt_application_directory () {
-  return  string (QCoreApplication::applicationDirPath () .toAscii() .constData());
+  return  string (QCoreApplication::applicationDirPath().toAscii().constData());
   // return from_qstring (QCoreApplication::applicationDirPath ());
 }
 
@@ -564,7 +650,7 @@ qt_get_date (string lan, string fm) {
 
 #define PAPER(fmt)  case QPrinter::fmt : return "fmt"
 static string 
-qt_papersize_to_string( QPrinter::PaperSize sz ) {
+qt_papersize_to_string (QPrinter::PaperSize sz) {
   switch (sz) {
       PAPER (A0) ;
       PAPER (A1) ;
@@ -588,13 +674,11 @@ qt_papersize_to_string( QPrinter::PaperSize sz ) {
       PAPER (B9) ;
       PAPER (B10) ;      
       PAPER (Letter) ;
-      
     default:
       return "A4";
   }
 }
 #undef PAPER
-
 
 bool 
 qt_print (bool& to_file, bool& landscape, string& pname, url& filename, 

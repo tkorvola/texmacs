@@ -120,9 +120,13 @@
   (:synopsis "Make possibly inert (whence greyed) widgets")
   `(cons* 'when (lambda () ,pred?) ($list ,@l)))
 
-(tm-define-macro ($refresh s)
+(tm-define-macro ($refresh s kind)
   (:synopsis "Make a refresh widget")
-  `(list 'refresh ',s))
+  `(list 'refresh ',s ,kind))
+
+(tm-define-macro ($refreshable kind . l)
+  (:synopsis "Make a refreshable widget")
+  `(cons* 'refreshable (lambda () ,kind) ($list ,@l)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; General layout widgets
@@ -326,10 +330,10 @@
   (:synopsis "Make TeXmacs output field")
   `(list 'texmacs-output (lambda () ,doc) (lambda () ,tmstyle)))
 
-(tm-define-macro ($texmacs-input doc tmstyle cmd continuous?)
+(tm-define-macro ($texmacs-input doc tmstyle name)
   (:synopsis "Make TeXmacs input field")
-  `(list 'texmacs-input (lambda () ,doc) (lambda () ,tmstyle) 
-                        (lambda (answer) ,cmd) ,continuous?))
+  `(list 'texmacs-input (lambda () ,doc) (lambda () ,tmstyle)
+                        (lambda () ,name)))
 
 (tm-define-macro ($ink cmd)
   (:synopsis "Make an ink widget")
@@ -523,9 +527,8 @@
     ($quote
       `(document
          (TeXmacs ,(texmacs-version))
-         (style (tuple "tmdoc"))
-         (body ($unquote ($block ,@l)))
-         (initial (collection (associate "language" ,lan)))))))
+         (style (tuple "tmdoc" ,lan))
+         (body ($unquote ($block ,@l)))))))
 
 (tm-define-macro ($localize . l)
   `(tree-translate ($inline ,@l)))
@@ -535,6 +538,14 @@
 
 (tm-define-macro ($tmfs-title . l)
   ($quote `(document (tmfs-title ($unquote ($inline ,@l))))))
+
+(tm-define-macro ($folded key . l)
+  ($quote `(document (folded ($unquote ($inline ,key))
+                             ($unquote ($block ,@l))))))
+
+(tm-define-macro ($unfolded key . l)
+  ($quote `(document (unfolded ($unquote ($inline ,key))
+                               ($unquote ($block ,@l))))))
 
 (tm-define-macro ($folded-documentation key . l)
   ($quote `(document (folded-documentation ($unquote ($inline ,key))
