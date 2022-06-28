@@ -4,9 +4,9 @@
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: No description.
 
---- texmacs-1.0.6.orig/src/Plugins/Metafont/tex_files.cpp
-+++ texmacs-1.0.6/src/Plugins/Metafont/tex_files.cpp
-@@ -138,8 +138,7 @@
+--- a/src/Plugins/Metafont/tex_files.cpp
++++ b/src/Plugins/Metafont/tex_files.cpp
+@@ -144,8 +144,7 @@
    if (get_setting ("MAKETFM") == "maketfm"){
      if (name(N(name) - 4, N(name)) == ".tfm")
        name = name (0, N(name) - 4);
@@ -16,7 +16,7 @@
      if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
      r= system (s);
    }
-@@ -158,12 +157,10 @@
+@@ -164,12 +163,10 @@
      r= system (s);
    }
    if (get_setting ("MAKEPK") == "mktexpk") {
@@ -27,9 +27,9 @@
        string ("--mag ") * as_string (dpi) *"/"* as_string (design_dpi) * " " *
 -      string ("--destdir ") * as_string (pk_dir) * " " *
        name;
-     if (DEBUG_VERBOSE) cout << "TeXmacs] Executing " << s << "\n";
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
      r= system (s);
-@@ -175,8 +172,7 @@
+@@ -181,8 +178,7 @@
        * name * " " * as_string(dpi) * " " * as_string(design_dpi)
        * " " * as_string(dpi) * "%//" * as_string(design_dpi);
  #else

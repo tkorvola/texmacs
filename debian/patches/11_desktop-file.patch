@@ -4,26 +4,23 @@
 ## All lines beginning with `## DP:' are a description of the patch.
 ## DP: No description.
 
---- texmacs-1.0.6.orig/TeXmacs/misc/mime/texmacs.desktop
-+++ texmacs-1.0.6/TeXmacs/misc/mime/texmacs.desktop
-@@ -1,14 +1,13 @@
+--- a/TeXmacs/misc/mime/texmacs.desktop
++++ b/TeXmacs/misc/mime/texmacs.desktop
+@@ -1,13 +1,14 @@
  [Desktop Entry]
--Name=GNU TeXmacs
-+Version=1.0
+ Version=1.0
 +Encoding=UTF-8
+ Type=Application
+-Name=GNU TeXmacs
+-GenericName=Text Editor
 +Name=GNU TeXmacs Editor
 +GenericName=TeXmacs Editor
  Comment=A structured wysiwyg scientific text editor
--BinaryPattern=texmacs
--Protocols=
- MimeType=text/x-texmacs;text/plain;text/x-tex;
+ MimeType=text/x-texmacs.doc;text/x-texmacs.sty;text/plain;text/x-tex;
  Exec=texmacs %f
  Icon=TeXmacs
--TerminalOptions=
- Path=
- Type=Application
--Terminal=0
--MapNotify=false
--Categories=Education;Science;Math;
-+Terminal=false
 +Categories=Application;Science;Utility;
+ Terminal=false
+-Categories=Education;Science;Math;
+ X-KDE-Priority=TopLevel
+ InitialPreference=99
