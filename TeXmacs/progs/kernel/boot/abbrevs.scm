@@ -54,6 +54,7 @@
 (define-public (false? . l) #f)
 
 (provide-public (identity x) x)
+(provide-public (ignore . l) (noop))
 
 (define-public (keyword->number x)
   (string->number (string-tail (symbol->string (keyword->symbol x)) 1)))
@@ -95,6 +96,11 @@
 (define-public-macro (and-with var val . body)
   `(with ,var ,val
      (and ,var (begin ,@body))))
+
+(define-public-macro (with-result result . body)
+  `(let* ((return ,result)
+	  (dummy (begin ,@body)))
+     return))
 
 (define-public (.. start end)
   (if (< start end)

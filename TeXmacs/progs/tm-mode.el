@@ -28,7 +28,8 @@
        '(texmacs-module provide-public define-macro define-public-macro
          tm-define tm-define-macro tm-property request-handler
 	 define-table define-preferences define-secure-symbols
-         texmacs-modes and-let\\* case-lambda with with-global
+         texmacs-modes and-let\\* case-lambda
+	 with with-global with-result
          ahash-with and-with for repeat
 	 with-innermost with-action with-mutator
 	 with-module with-cursor with-server
@@ -42,7 +43,14 @@
 	 lazy-define lazy-format lazy-input-converter
 	 define-format converter with-aux define-group
 	 dialogue delayed on-entry on-exit
-	 define-widget action button toggle field table bar) "\\|")
+	 tm-build tm-build-macro tm-build-widget widget-delayed widget-with
+	 aspect bar block-input button concat
+	 dense-bar dense-raster document
+	 form form-cancel form-done form-next form-previous
+	 header-bar hidden-input input internal
+	 pagelet radio radio-button raster
+	 sequence short-bar short-input short-raster suggestions
+	 toggle toggle-button) "\\|")
       "\\)\\>")
      'font-lock-keyword-face)
     (cons
@@ -51,6 +59,7 @@
        '(texmacs-module provide-public
 	 define-macro define-public-macro define-table
 	 tm-define tm-define-macro tm-property request-handler define-group
+	 tm-build tm-build-macro
 	 menu-bind menu-extend plugin-configure
 	 plugin-input-converters define-format) "\\|")
       "\\)\\>[ 	]*\\((?\\)\\(\\sw+\\)\\>")
@@ -65,21 +74,27 @@
   (dolist (s '(ahash-with))
     (put s 'scheme-indent-function 3))
   (dolist (s '(with with-global and-with with-innermost receive
-	       with-environment with-environment* converter))
+	       with-environment with-environment* converter
+	       hidden-input pagelet radio-button toggle-button))
     (put s 'scheme-indent-function 2))
-  (dolist (s '(texmacs-module provide-public
+  (dolist (s '(texmacs-module provide-public with-result
 	       and-let* setup-append-if define-group
 	       define-macro define-public-macro while for repeat when
 	       tm-define tm-define-macro tm-property request-handler
+	       tm-build tm-build-macro
 	       drd-group drd-table drd-dispatcher menu-bind
 	       menu-extend plugin-configure plugin-input-converters
 	       with-cc format with-aux with-mutator
 	       with-action with-module with-cursor with-server
-	       interactive dialogue-user button))
+	       interactive dialogue-user widget-with
+	       aspect block-input button form
+	       input internal short-input))
     (put s 'scheme-indent-function 1))
   (dolist (s '(cond call/cc values define-preferences menu-dynamic
 	       case-lambda kbd-map kbd-wildcards kbd-commands kbd-symbols
 	       define-grammar drd-rule drd-rules assume texmacs-modes
-	       delayed dialogue on-entry on-exit table bar
+	       delayed dialogue on-entry on-exit widget-delayed
+	       bar concat dense-bar dense-raster document
+	       header-bar raster sequence short-bar short-raster
 	       :use :inherit))
     (put s 'scheme-indent-function 0)))
