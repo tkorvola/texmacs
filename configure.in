@@ -1,0 +1,397 @@
+
+#--------------------------------------------------------------------
+#
+# MODULE      : configure.in
+# DESCRIPTION : TeXmacs configuration file for autoconf
+# COPYRIGHT   : (C) 2000  Joris van der Hoeven
+#
+# This software falls under the GNU general public license and comes WITHOUT
+# ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
+# If you don't have this file, write to the Free Software Foundation, Inc.,
+# 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+#
+#--------------------------------------------------------------------
+
+AC_INIT(Makefile.in)
+
+PACKAGE="TeXmacs"
+VERSION="1.0.0.1"
+AC_SUBST(PACKAGE)
+AC_SUBST(VERSION)
+
+#--------------------------------------------------------------------
+# Checks for programs
+#--------------------------------------------------------------------
+
+AC_PROG_CC
+AC_PROG_CXX
+AC_LANG_CPLUSPLUS
+AC_MSG_CHECKING(whether GNU C++ compiler is default)
+case "$GXX" in
+  yes )
+    AC_MSG_RESULT(yes)
+  ;;
+  *)
+    AC_MSG_WARN(no)
+    CXX="g++"
+  ;;
+esac
+GUILE_FLAGS
+CPP_X_HEADERS
+
+#--------------------------------------------------------------------
+# Checks for libraries
+#--------------------------------------------------------------------
+
+AC_PATH_X
+AC_PATH_XTRA
+
+AC_CHECK_FUNC(dlopen)
+if test "$ac_cv_func_dl" = "yes"; then
+  CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
+else
+  AC_CHECK_LIB(dl,dlopen)
+  if test "$ac_cv_lib_dl_dlopen" = "yes"; then
+    AC_CHECK_FUNCS(dlopen)
+    CONFIG_LDL="-ldl"
+    CONFIG_BDL="-ldl"
+    CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
+  else
+    AC_CHECK_LIB(dld,dld_link)
+    if test "$ac_cv_lib_dld_dld_link" = "yes"; then
+      CONFIG_LDL="-ldl"
+      CONFIG_BDL="-ldl"
+      CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
+    else
+      AC_CHECK_FUNCS(shl_load)
+      if test "$ac_cv_func_shl_load" = "yes"; then
+        CONFIG_LDL="-ldl"
+        CONFIG_BDL="-ldl"
+        CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
+      else
+        AC_CHECK_FUNCS(dlopen)
+        if test "$ac_cv_func_dlopen" = "yes"; then
+          CONFIG_DYNAMIC_LINKING="#define DYNAMIC_LINKING 1"
+        fi
+      fi
+    fi
+  fi
+fi
+AC_SUBST(CONFIG_LDL)
+AC_SUBST(CONFIG_BDL)
+AC_SUBST(CONFIG_DYNAMIC_LINKING)
+
+#--------------------------------------------------------------------
+# Checks for library functions
+#--------------------------------------------------------------------
+
+AC_CHECK_FUNCS(gettimeofday,[
+  CONFIG_GET_TIME_OF_DAY="#define USE_GET_TIME_OF_DAY 1"
+])
+AC_SUBST(CONFIG_GET_TIME_OF_DAY)
+
+#--------------------------------------------------------------------
+# Fixes for erroneous behaviour of gcc/g++ and guile on some systems
+#--------------------------------------------------------------------
+
+AC_MSG_CHECKING(whether volatile behaves correctly)
+AC_TRY_COMPILE([
+  #include <iostream.h>
+  typedef void error_fn (char* message);
+  volatile error_fn fatal_error;
+  void fatal_error (char* message) {
+    cerr << message << "\n";
+    exit (1); }
+],[
+  fatal_error ("Yep");
+],[
+  CONFIG_VOLATILE="#define VOLATILE_OK 1"
+  AC_MSG_RESULT(yes)
+],[
+  AC_MSG_RESULT(no)
+])
+AC_SUBST(CONFIG_VOLATILE)
+
+AC_MSG_CHECKING(whether ... arguments behave correctly)
+AC_TRY_COMPILE([
+  void gh_enter (void (*call_back) (int, char**));
+  void install_guile (void (*call_back) (int, char**)) {
+    gh_enter ((void (*)(...)) ((void*) call_back)); }
+],[
+],[
+  CONFIG_DOTS="#define DOTS_OK 1"
+  AC_MSG_RESULT(yes)
+],[
+  AC_MSG_RESULT(no)
+])
+AC_SUBST(CONFIG_DOTS)
+
+AC_MSG_CHECKING(the size_t of guile strings)
+CXXFLAGS="`guile-config compile`"
+AC_TRY_COMPILE([
+  #include <guile/gh.h>
+  #include <libguile.h>
+  void print_string (SCM s) {
+    int len_r;
+    char* r= gh_scm2newstr (s, &len_r); }
+],[
+],[
+  CONFIG_GUILE_STR_SIZE_T="#define guile_str_size_t int"
+  AC_MSG_RESULT(int)
+],[
+  CONFIG_GUILE_STR_SIZE_T="#define guile_str_size_t size_t"
+  AC_MSG_RESULT(size_t)
+])
+CXXFLAGS=""
+AC_SUBST(CONFIG_GUILE_STR_SIZE_T)
+
+#--------------------------------------------------------------------
+# Handle different systems case by case
+#--------------------------------------------------------------------
+
+AC_CANONICAL_HOST
+case "${host}" in
+  i*86-*-linux-gnu* | i*86-*-freebsd*)
+    AC_MSG_RESULT(final setup for an Intel/GNU-linux host)
+    CONFIG_OS="gnu-linux"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC="-Wl,-Bstatic"
+    CONFIG_BSHARED="-Wl,-Bdynamic"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="4"
+    CONFIG_WORD_LENGTH_INC="3"
+    CONFIG_WORD_MASK="0xfffffffc"
+    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+  ;;
+  powerpc-*-linux-gnu*)
+    AC_MSG_RESULT(final setup for a PowerPC/GNU-linux host)
+    CONFIG_OS="powerpc-gnu-linux"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC="-Wl,-Bstatic"
+    CONFIG_BSHARED="-Wl,-Bdynamic"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="4"
+    CONFIG_WORD_LENGTH_INC="3"
+    CONFIG_WORD_MASK="0xfffffffc"
+    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+  ;;
+  *sun*)
+    AC_MSG_RESULT(final setup for a SUN/solaris host)
+    CONFIG_OS="sun"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC=""
+    CONFIG_LSHARED="-G"
+    CONFIG_LPATH="-Wl,-R,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC=""
+    CONFIG_BSHARED=""
+    CONFIG_BPATH="-Wl,-R,"
+    CONFIG_BX="$X_LIBS -lXext -lX11 -lsocket"
+    CONFIG_WORD_LENGTH="8"
+    CONFIG_WORD_LENGTH_INC="7"
+    CONFIG_WORD_MASK="0xfffffff8"
+    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
+  ;;
+  *dec*)
+    AC_MSG_RESULT(final setup for a DEC/alpha host)
+    CONFIG_OS="dec"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC=""
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC=""
+    CONFIG_BSHARED="-shared"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="8"
+    CONFIG_WORD_LENGTH_INC="7"
+    CONFIG_WORD_MASK="0xfffffff8"
+    CONFIG_MAX_FAST="264 // WORD_LENGTH more than power of 2"
+  ;;
+  s390-*-linux-gnu*)
+    AC_MSG_RESULT(final setup for an IBM S/390 GNU-Linux host)
+    CONFIG_OS="s390"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC="-Wl,-Bstatic"
+    CONFIG_BSHARED="-Wl,-Bdynamic"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="4"
+    CONFIG_WORD_LENGTH_INC="3"
+    CONFIG_WORD_MASK="0xfffffffc"
+    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+  ;;
+  *-*-cygwin)
+    AC_MSG_RESULT(final setup for cygwin)
+    CONFIG_OS="cygwin"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS="-Wl,-stack,8388608"
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS="-Wl,-stack,8388608"
+    CONFIG_BSTATIC="-Wl,-Bstatic"
+    CONFIG_BSHARED="-Wl,-Bdynamic"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="4"
+    CONFIG_WORD_LENGTH_INC="3"
+    CONFIG_WORD_MASK="0xfffffffc"
+    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+#    CXX="export CYGWIN=check_case:strict; $CXX"
+#    AC_SUBST(CXX)
+  ;;
+  *)
+    AC_MSG_RESULT(final setup for an unsupported host)
+    CONFIG_OS="unknown"
+    CONFIG_CX="$X_CFLAGS"
+    CONFIG_LFLAGS=""
+    CONFIG_LSTATIC="-static"
+    CONFIG_LSHARED="-shared"
+    CONFIG_LPATH="-Wl,-rpath,"
+    CONFIG_LX="$X_LIBS -lXext -lX11"
+    CONFIG_BFLAGS=""
+    CONFIG_BSTATIC="-Wl,-Bstatic"
+    CONFIG_BSHARED="-Wl,-Bdynamic"
+    CONFIG_BPATH="-Wl,-rpath,"
+    CONFIG_BX="$X_LIBS -lXext -lX11"
+    CONFIG_WORD_LENGTH="4"
+    CONFIG_WORD_LENGTH_INC="3"
+    CONFIG_WORD_MASK="0xfffffffc"
+    CONFIG_MAX_FAST="260 // WORD_LENGTH more than power of 2"
+  ;;
+esac
+AC_SUBST(CONFIG_OS)
+AC_SUBST(CONFIG_CX)
+AC_SUBST(CONFIG_LFLAGS)
+AC_SUBST(CONFIG_LSTATIC)
+AC_SUBST(CONFIG_LSHARED)
+AC_SUBST(CONFIG_LPATH)
+AC_SUBST(CONFIG_LX)
+AC_SUBST(CONFIG_BFLAGS)
+AC_SUBST(CONFIG_BSTATIC)
+AC_SUBST(CONFIG_BSHARED)
+AC_SUBST(CONFIG_BPATH)
+AC_SUBST(CONFIG_BX)
+AC_SUBST(CONFIG_WORD_LENGTH)
+AC_SUBST(CONFIG_WORD_LENGTH_INC)
+AC_SUBST(CONFIG_WORD_MASK)
+AC_SUBST(CONFIG_MAX_FAST)
+
+#--------------------------------------------------------------------
+# Default paths for installation
+#--------------------------------------------------------------------
+
+if test "$prefix" = ""; then
+  prefix=/usr/local
+fi
+if test "$prefix" = "NONE"; then
+  prefix=/usr/local
+fi
+if test "$exec_prefix" = ""; then
+  exec_prefix=${prefix}
+fi
+if test "$exec_prefix" = "NONE"; then
+  exec_prefix=${prefix}
+fi
+if test "$exec_prefix" = '${prefix}'; then
+  exec_prefix=${prefix}
+fi
+if test "$includedir" = ""; then
+  includedir=${exec_prefix}/include
+fi
+if test "$includedir" = "NONE"; then
+  includedir=${exec_prefix}/include
+fi
+if test "$includedir" = '${exec_prefix}/include'; then
+  includedir=${exec_prefix}/include
+fi
+if test "$libdir" = ""; then
+  libdir=${exec_prefix}/lib
+fi
+if test "$libdir" = "NONE"; then
+  libdir=${exec_prefix}/lib
+fi
+if test "$libdir" = '${exec_prefix}/lib'; then
+  libdir=${exec_prefix}/lib
+fi
+if test "$bindir" = ""; then
+  bindir=${exec_prefix}/bin
+fi
+if test "$bindir" = "NONE"; then
+  bindir=${exec_prefix}/bin
+fi
+if test "$bindir" = '${exec_prefix}/bin'; then
+  bindir=${exec_prefix}/bin
+fi
+if test "$datadir" = ""; then
+  datadir=${prefix}/share
+fi
+if test "$datadir" = "NONE"; then
+  datadir=${prefix}/share
+fi
+if test "$datadir" = '${prefix}/share'; then
+  datadir=${prefix}/share
+fi
+if test "$mandir" = ""; then
+  mandir=${prefix}/man
+fi
+if test "$mandir" = "NONE"; then
+  mandir=${prefix}/man
+fi
+if test "$mandir" = '${prefix}/man'; then
+  mandir=${prefix}/man
+fi
+if test "$libexecdir" = ""; then
+  libexecdir=${exec_prefix}/libexec
+fi
+if test "$libexecdir" = "NONE"; then
+  libexecdir=${exec_prefix}/libexec
+fi
+if test "$libexecdir" = '${exec_prefix}/libexec'; then
+  libexecdir=${exec_prefix}/libexec
+fi
+
+curdir="`pwd`"
+genccpath=${curdir}/gencc/bin
+tmdir=${PACKAGE}-${VERSION}
+tmsrc=${curdir}/${tmdir}
+tmbin=${libexecdir}/${tmdir}
+tmdata=${datadir}/${tmdir}
+AC_SUBST(genccpath)
+AC_SUBST(tmdir)
+AC_SUBST(tmsrc)
+AC_SUBST(tmbin)
+AC_SUBST(tmdata)
+
+#--------------------------------------------------------------------
+# Done
+#--------------------------------------------------------------------
+
+AC_OUTPUT(Makefile:Makefile.in gencc/src/Makefile:gencc/src/Makefile.in gencc/src/gg_system.cc:gencc/src/gg_system.in src/makefile:src/makefile.in src/Basic/System/tm_configure.gen.h:src/Basic/System/tm_configure.gen.in misc/Makefile:misc/Makefile.in ${tmdir}/bin/fig2ps:misc/scripts/fig2ps.in ${tmdir}/bin/texmacs:misc/scripts/texmacs.in)

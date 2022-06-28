@@ -1,0 +1,90 @@
+
+###############################################################################
+# MODULE     : main make file for TeXmacs source
+# BY         : Joris van der Hoeven
+# COPYRIGHT  : This software falls under the GNU general public license;
+#              see the file 'LICENSE', which is provided with this package.
+###############################################################################
+
+tmsrc = @tmsrc@
+
+MAKE = make
+RM = rm -f
+GENDEP = @genccpath@/gendep
+GLUE = cd Guile/Glue; ./build-glue
+
+###############################################################################
+# Main makes
+###############################################################################
+
+SHARED:
+	$(MAKE) 'LIBTYPE=-shared' ALL
+
+MIXED:
+	$(MAKE) 'LIBTYPE=-mixed' ALL
+
+STATIC:
+	$(MAKE) ALL
+
+###############################################################################
+# Make editor
+###############################################################################
+
+ALL: basic.d resource.d window.d typeset.d convert.d guile.d edit.d texmacs.d
+	$(MAKE) -f basic.d
+	$(MAKE) -f resource.d
+	$(MAKE) -f window.d
+	$(MAKE) -f typeset.d
+	$(MAKE) -f convert.d
+	$(MAKE) -f guile.d
+	$(MAKE) -f edit.d
+	$(MAKE) -f texmacs.d
+
+basic.d: basic.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types -O Objects -L $(tmsrc)/lib basic.gen.make
+
+resource.d: resource.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin resource.gen.make
+
+window.d: window.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin window.gen.make
+
+typeset.d: typeset.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window:Typeset:Edit -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin typeset.gen.make
+
+convert.d: convert.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Typeset:Convert -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin convert.gen.make
+
+guile.d: guile.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window:Typeset:Convert:Edit:Texmacs:Guile -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin guile.gen.make
+
+edit.d: edit.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window:Typeset:Convert:Edit:Texmacs -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin edit.gen.make
+
+texmacs.d: texmacs.gen.make
+	$(GENDEP) $(LIBTYPE) -I Basic/Data:Basic/Misc:Basic/System:Basic/Types:Resource:Window:Typeset:Convert:Edit:Texmacs -O Objects -L $(tmsrc)/lib -B $(tmsrc)/bin texmacs.gen.make
+
+###############################################################################
+# Interface for Guile
+###############################################################################
+
+GLUE: Guile/Glue/glue_basic.gen.cc Guile/Glue/glue_editor.gen.cc Guile/Glue/glue_server.gen.cc
+
+Guile/Glue/glue_basic.gen.cc: Guile/Glue/build-glue.scm Guile/Glue/build-glue-basic.scm
+	$(GLUE) build-glue-basic.scm glue_basic.gen.cc
+
+Guile/Glue/glue_editor.gen.cc: Guile/Glue/build-glue.scm Guile/Glue/build-glue-editor.scm
+	$(GLUE) build-glue-editor.scm glue_editor.gen.cc
+
+Guile/Glue/glue_server.gen.cc: Guile/Glue/build-glue.scm Guile/Glue/build-glue-server.scm
+	$(GLUE) build-glue-server.scm glue_server.gen.cc
+
+###############################################################################
+# Cleaning and backup
+###############################################################################
+
+DISTR:
+
+CLEAN: DISTR
+	$(RM) *.d
+	$(RM) Objects/*

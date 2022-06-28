@@ -1,0 +1,18 @@
+Installation of TeXmacs-REDUCE interface
+----------------------------------------
+
+1. Ensure that the script
+
+   reduce
+
+   is in the path.
+
+2. As root, go to $TEXMACS_BIN_PATH/bin and run
+
+   ./reduce_setup
+
+   If you do not have a TEXMACS_BIN_PATH, then you can get it using
+   texmacs --binpath
+
+3. As a normal user, copy reducerc to your ~/.reducerc
+   (or merge it with your ~/.reducerc , if it already exists)

@@ -1,0 +1,4 @@
+#!/bin/sh
+TEXMACS_MUPAD_PATH="$TEXMACS_PATH/misc/mupad"
+export TEXMACS_MUPAD_PATH
+exec mupad "$TEXMACS_MUPAD_PATH/texmacs.mu" | mupad_filter

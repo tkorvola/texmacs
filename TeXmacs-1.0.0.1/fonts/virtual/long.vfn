@@ -1,0 +1,28 @@
+
+(virtual-font
+  (mapsto (join varshortmid rightarrow))
+  (hookleftarrow (glue leftarrow righthook))
+  (hookrightarrow (glue lefthook rightarrow))
+  (longmapsto (glue (join varshortmid -) rightarrow))
+  (longhookleftarrow (glue (glue leftarrow -) righthook))
+  (longhookrightarrow (glue lefthook (glue - rightarrow)))
+
+  (longleftarrow (glue leftarrow -))
+  (longrightarrow (glue - rightarrow))
+  (longleftrightarrow (glue leftarrow rightarrow))
+  (Longleftarrow (glue Leftarrow =))
+  (Longrightarrow (glue = Rightarrow))
+  (Longleftrightarrow (glue Leftarrow Rightarrow))
+  (mapstotriangle (join varshortmid rightarrowtriangle))
+  (longmapstotriangle (glue (join varshortmid -) rightarrowtriangle))
+  (longleftarrowtriangle (glue leftarrowtriangle -))
+  (longrightarrowtriangle (glue - rightarrowtriangle))
+  (longleftrightarrowtriangle (glue leftarrowtriangle rightarrowtriangle))
+  (longtwoheadleftarrow (glue twoheadleftarrow -))
+  (longtwoheadrightarrow (glue - twoheadrightarrow))
+
+  (longvdash (join (0 0 vdash) (0.4 0.095 -)))
+  (longVdash (join (0 0 Vdash) (0.525 0.095 -)))
+  (longVvdash (join (0 0 Vvdash) (0.7 0.095 -)))
+  (longvDash (join (0 0 vDash) (0.4 0.095 =)))
+  (longdashv (join (0 0.095 -) (0.4 0 dashv))))

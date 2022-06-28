@@ -1,0 +1,280 @@
+
+###############################################################################
+# MODULE     : main TeXmacs make file
+# BY         : Joris van der Hoeven
+# COPYRIGHT  : This software falls under the GNU general public license;
+#              see the file 'LICENSE', which is provided with this package.
+###############################################################################
+
+prefix = @prefix@
+exec_prefix = @exec_prefix@
+includedir = @includedir@
+libdir = @libdir@
+bindir = @bindir@
+datadir = @datadir@
+mandir = @mandir@
+tmdir = @tmdir@
+tmsrc = @tmsrc@
+tmbin = @tmbin@
+tmdata = @tmdata@
+
+DESTDIR =
+
+MAKE = make
+MKDIR = mkdir -p
+RM = rm -f
+CP = cp -r -f
+MV = mv -f
+CHMOD = chmod -f
+GZIP = gzip -f
+STRIP = strip
+TOUCH = touch
+
+###############################################################################
+# Main makes
+###############################################################################
+
+TEXMACS: GEN_CC_DEP
+	cd src; $(MAKE) -f makefile
+	cd misc; $(MAKE) -f Makefile
+	$(CHMOD) 755 $(tmdir)/bin/*
+	@echo ----------------------------------------------------
+	@echo dynamic TeXmacs has been successfully compiled
+
+MIXED_TEXMACS: GEN_CC_DEP
+	cd src; $(MAKE) -f makefile MIXED
+	cd misc; $(MAKE) -f Makefile
+	$(CHMOD) 755 $(tmdir)/bin/*
+	@echo ----------------------------------------------------
+	@echo mixed TeXmacs has been successfully compiled
+
+STATIC_TEXMACS: GEN_CC_DEP
+	cd src; $(MAKE) -f makefile STATIC
+	cd misc; $(MAKE) -f Makefile
+	$(CHMOD) 755 $(tmdir)/bin/*
+	@echo ----------------------------------------------------
+	@echo static TeXmacs has been successfully compiled
+
+GEN_CC_DEP:
+	cd gencc/src; $(MAKE) -f Makefile
+
+GLUE:
+	cd src; $(MAKE) -f makefile GLUE
+
+EXPERIMENTAL:
+	cd misc; $(MAKE) -f Makefile EXPERIMENTAL
+
+###############################################################################
+# make OTHER when switching between static <-> dynamic libraries
+###############################################################################
+
+OTHER:
+	$(RM) src/*.d
+	$(RM) $(tmdir)/lib/*
+	$(RM) $(tmdir)/bin/texmacs.bin
+
+###############################################################################
+# Standard makes for compatibility with GNU
+###############################################################################
+
+install: INSTALL
+uninstall: UNINSTALL
+clean: CLEAN
+distclean: DISTCLEAN
+
+###############################################################################
+# Installing and removing TeXmacs (for system administrators)
+###############################################################################
+
+INSTALL:
+	$(MKDIR) $(DESTDIR)$(tmbin)
+	$(MKDIR) $(DESTDIR)$(tmbin)/bin
+	$(MKDIR) $(DESTDIR)$(tmbin)/lib
+	$(CP) $(tmdir)/bin/texmacs.bin $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/bin/tm_* $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/bin/*_filter* $(DESTDIR)$(tmbin)/bin
+	$(CP) $(tmdir)/bin/*_setup* $(DESTDIR)$(tmbin)/bin
+	$(STRIP) $(DESTDIR)$(tmbin)/bin/texmacs.bin
+	$(CP) $(tmdir)/lib/*.so $(DESTDIR)$(tmbin)/lib 2>/dev/null || :
+	$(STRIP) $(DESTDIR)$(tmbin)/lib/*.so 2>/dev/null || :
+	$(CHMOD) 755 $(DESTDIR)$(tmbin)/bin/*
+	$(CHMOD) 755 $(DESTDIR)$(tmbin)/lib/*.so 2>/dev/null || :
+	$(RM) $(DESTDIR)$(tmbin)/lib/*.a
+	@echo installed TeXmacs executables in $(DESTDIR)$(tmbin)
+	$(MKDIR) $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/LICENSE $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/doc $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/fonts $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/langs $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/misc $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/progs $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/styles $(DESTDIR)$(tmdata)
+	$(CP) $(tmdir)/texts $(DESTDIR)$(tmdata)
+	$(CHMOD) -R go=rX $(DESTDIR)$(tmdata)
+	@echo installed TeXmacs data in $(DESTDIR)$(tmdata)
+	$(MKDIR) $(DESTDIR)$(bindir)
+	$(CHMOD) 755 $(tmdir)/bin/*
+	$(CP) $(tmdir)/bin/fig2ps $(DESTDIR)$(bindir)
+	$(CP) $(tmdir)/bin/texmacs $(DESTDIR)$(bindir)
+	@echo installed TeXmacs startup scripts in $(DESTDIR)$(bindir)
+	$(MKDIR) $(DESTDIR)$(includedir)
+	$(CP) $(tmdir)/include/TeXmacs.h $(DESTDIR)$(includedir)
+	$(CHMOD) go=rX $(DESTDIR)$(includedir)/TeXmacs.h
+	@echo installed TeXmacs include files in $(DESTDIR)$(includedir)
+	$(MKDIR) $(DESTDIR)$(mandir)
+	$(MKDIR) $(DESTDIR)$(mandir)/man1
+	$(CP) misc/man/fig2ps.1 $(DESTDIR)$(mandir)/man1
+	$(CP) misc/man/texmacs.1 $(DESTDIR)$(mandir)/man1
+	$(GZIP) $(DESTDIR)$(mandir)/man1/fig2ps.1
+	$(GZIP) $(DESTDIR)$(mandir)/man1/texmacs.1
+	$(CHMOD) go=rX $(DESTDIR)$(mandir)/man1/fig2ps.1.gz
+	$(CHMOD) go=rX $(DESTDIR)$(mandir)/man1/texmacs.1.gz
+	@echo installed TeXmacs manual pages in $(DESTDIR)$(mandir)
+	@echo ----------------------------------------------------
+	@echo TeXmacs has been successfully installed
+
+UNINSTALL:
+	$(RM) -r $(tmbin)
+	@echo removed TeXmacs executables from $(tmbin)
+	$(RM) -r $(tmdata)
+	@echo removed TeXmacs data from $(tmdata)
+	$(RM) $(includedir)/TeXmacs.h
+	@echo removed TeXmacs include files from $(includedir)
+	$(RM) $(bindir)/fig2ps
+	$(RM) $(bindir)/texmacs
+	@echo removed TeXmacs startup scripts from $(bindir)
+	$(RM) $(mandir)/man1/fig2ps.1.gz
+	$(RM) $(mandir)/man1/texmacs.1.gz
+	@echo removed TeXmacs manual pages from $(mandir)
+	@echo ----------------------------------------------------
+	@echo TeXmacs has been successfully removed
+
+###############################################################################
+# Cleaning and backups
+###############################################################################
+
+RDISTR:
+	$(RM) $(tmdir)/TEX_PATHS
+	$(RM) *~
+	$(RM) */*~
+	$(RM) */*/*~
+	$(RM) */*/*/*~
+	$(RM) */*/*/*/*~
+	$(RM) */*/*/*/*/*~
+	$(RM) core
+	$(RM) */core
+	$(RM) */*/core
+	$(RM) */*/*/core
+	$(RM) */*/*/*/core
+	$(RM) */*/*/*/*/core
+	$(RM) $(tmdir)/lib/*.a
+	$(RM) $(tmdir)/fonts/error/*
+	$(RM) $(tmdir)/doc/*/*.toc
+	$(RM) $(tmdir)/doc/*/*.log
+	$(RM) $(tmdir)/doc/*/*.aux
+
+DISTR: RDISTR
+	cd gencc/src; $(MAKE) -f Makefile DISTR
+	cd src; $(MAKE) -f makefile DISTR
+
+RCLEAN: RDISTR
+	$(RM) misc/scripts/*_filter*
+	$(RM) $(tmdir)/lib/*
+	$(RM) $(tmdir)/bin/*
+	$(RM) -r $(tmdir)/progs/ice-9
+	rm -rf X11
+
+SCLEAN:
+	cd gencc/src; $(MAKE) -f Makefile CLEAN
+	cd src; $(MAKE) -f makefile CLEAN
+
+CLEAN: SCLEAN RCLEAN
+
+DISTCLEAN: CLEAN
+	$(RM) misc/Makefile
+	$(RM) src/Basic/tm_config.h
+	$(RM) src/makefile
+	$(RM) gencc/src/gg_system.cc
+	$(RM) gencc/src/Makefile
+	$(RM) config.cache
+	$(RM) config.log
+	$(RM) config.status
+	$(RM) Makefile
+
+###############################################################################
+# Making distributions: for personal use only
+###############################################################################
+
+TOUCH:
+	$(TOUCH) */*.make
+	$(TOUCH) */*/*.h
+	$(TOUCH) */*/*/*.h
+	$(TOUCH) */*/*.cc
+	$(TOUCH) */*/*/*.cc
+	$(TOUCH) */*/*/*/*.cc
+
+STRIP:
+	$(STRIP) $(tmdir)/bin/texmacs.bin
+	$(STRIP) $(tmdir)/lib/*.so 2>/dev/null || >/dev/null
+
+EXTERN: STRIP
+	rm -f $(tmdir)/bin/wget
+	rm -r -f $(tmdir)/progs/ice-9
+	cp -f `which wget` $(tmdir)/bin
+	GUILE_DATA_PATH=`guile-config info pkgdatadir`; \
+	export GUILE_DATA_PATH; \
+	GUILE_LOAD_PATH=`find $$GUILE_DATA_PATH -type d | grep ice-9`; \
+	export GUILE_LOAD_PATH; \
+	cp -r -f $$GUILE_LOAD_PATH $(tmdir)/progs/
+	chmod 644 $(tmdir)/progs/ice-9/*
+	chmod 755 $(tmdir)/progs/ice-9
+	$(RM) $(tmdir)/lib/libguile*
+	$(RM) $(tmdir)/bin/texmacs
+	ln -s texmacs.bin $(tmdir)/bin/texmacs
+
+COPY_GUILE:
+	GUILE_LIB_PATH=`guile-config info libdir`; \
+	export GUILE_LIB_PATH; \
+	$(CP) $$GUILE_LIB_PATH/libguile.so.4.0.0 $(tmdir)/lib;
+	ln -s libguile.so.4.0.0 $(tmdir)/lib/libguile.so.4
+	ln -s libguile.so.4.0.0 $(tmdir)/lib/libguile.so
+
+ACCESS_FLAGS:
+	$(CHMOD) -R go+rX *
+	$(CHMOD) -R go+x $(tmdir)/bin
+	$(CHMOD) -R go+x $(tmdir)/lib
+
+SHARED_DISTR: DISTR EXTERN ACCESS_FLAGS
+	tar -cf $(tmdir)-shared-@CONFIG_OS@.tar $(tmdir)
+	$(GZIP) $(tmdir)-shared-@CONFIG_OS@.tar
+	$(MV) $(tmdir)-shared-@CONFIG_OS@.tar.gz $$HOME/distr
+
+MIXED_DISTR: SHARED_DISTR
+
+STATIC_DISTR: DISTR EXTERN ACCESS_FLAGS
+	tar -cf $(tmdir)-static-@CONFIG_OS@.tar $(tmdir)
+	$(GZIP) $(tmdir)-static-@CONFIG_OS@.tar
+	$(MV) $(tmdir)-static-@CONFIG_OS@.tar.gz $$HOME/distr
+
+SUN_DISTR: DISTR EXTERN COPY_GUILE ACCESS_FLAGS
+	tar -cf $(tmdir)-static-@CONFIG_OS@.tar $(tmdir)
+	$(GZIP) $(tmdir)-static-@CONFIG_OS@.tar
+	$(MV) $(tmdir)-static-@CONFIG_OS@.tar.gz $$HOME/distr
+
+SRC_DISTR: DISTCLEAN ACCESS_FLAGS
+	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-src.tar $(tmdir)-src --exclude $(tmdir)-src/Makefile
+	$(GZIP) $$HOME/distr/$(tmdir)-src.tar
+
+WEB_DISTR:
+	$(RM) $$HOME/texmacs/web/*~
+	$(RM) $$HOME/texmacs/web/*/*~
+	$(RM) $$HOME/texmacs/web/*/*/*~
+	$(RM) $$HOME/texmacs/web/*/*/*/*~
+	$(RM) $$HOME/texmacs/web/*/*/*/*/*~
+	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-web.tar $(tmdir)-web
+	$(GZIP) $$HOME/distr/$(tmdir)-web.tar
+
+MISC_DISTR:
+	cd $$HOME/texmacs/misc; $(MAKE) CLEAN
+	tar -C $$HOME/distr -cf $$HOME/distr/$(tmdir)-misc.tar $(tmdir)-misc
+	$(GZIP) $$HOME/distr/$(tmdir)-misc.tar

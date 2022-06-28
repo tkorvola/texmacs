@@ -1,0 +1,27 @@
+
+\chapter{Bugs}
+
+\section{Known bugs}
+
+\begin{itemize}
+  \item Shrinked postscript fonts should be anti-aliased.
+  \item Subscripts accented mathematical characters on wrong place.
+  \item Enter math-mode; type minus; select font size ``very large'';
+	type minus.
+  \item The inter-paragraph space between paragraph 1 and paragraph 2
+        should be determined otherwise (see programming session
+        in letter style) as the current environment inter-paragraph
+        space at the end of paragraph 1.
+  \item Make an environment in preamble mode, of the form
+\begin{verbatim}
+    environment { blah } { reset {blah x blah} reset {blah} ... }
+\end{verbatim}
+        If the line is broken after ¤x¤, then it is impossible to
+        get the cursor before the first reset.
+  \item When compiling ¤<data.o>¤ with optimization,
+        strange errors occur during runtime.
+  \item When deleting a theorem, the numbers of the following theorems
+        are not updated.
+  \item ¤<left-.>¤ and ¤<right-.>¤ do not work.
+  \item Big delimiters are not properly taken into account inside macros.
+\end{itemize}
