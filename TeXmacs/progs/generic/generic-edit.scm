@@ -118,10 +118,22 @@
 (tm-define (structured-remove forwards?) (remove-argument forwards?))
 (tm-define (structured-insert-up) (noop))
 (tm-define (structured-insert-down) (noop))
-(tm-define (structured-insert-start) (noop))
-(tm-define (structured-insert-end) (noop))
-(tm-define (structured-insert-top) (noop))
-(tm-define (structured-insert-bottom) (noop))
+
+(tm-define (structured-insert-start)
+  (structured-first)
+  (structured-insert #f))
+
+(tm-define (structured-insert-end)
+  (structured-first)
+  (structured-insert #t))
+
+(tm-define (structured-insert-top)
+  (structured-top)
+  (structured-insert-up))
+
+(tm-define (structured-insert-bottom)
+  (structured-bottom)
+  (structured-insert-down))
 
 (tm-define (structured-left)
   (with-innermost t complex-context?
@@ -335,6 +347,51 @@
   (apply make-postscript (cons* (url->string (car l)) #t (cdr l))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Thumbnails facility
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (thumbnail-suffixes)
+  (url-or (url-wildcard "*.gif")
+	  (url-or (url-wildcard "*.jpg")
+		  (url-wildcard "*.jpeg"))))
+
+(define (url->list u)
+  (cond ((url-none? u) '())
+	((url-or? u) (append (url->list (url-ref u 1))
+			     (url->list (url-ref u 2))))
+	(else (list u))))
+
+(define (fill-row l nr)
+  (cond ((= nr 0) '())
+	((nnull? l) (cons (car l) (fill-row (cdr l) (- nr 1))))
+	(else (cons "" (fill-row l (- nr 1))))))
+
+(define (make-rows l nr)
+  (if (> (length l) nr)
+      (cons (list-head l nr) (make-rows (list-tail l nr) nr))
+      (list (fill-row l nr))))
+
+(define (make-thumbnails-sub l)
+  (define (mapper x)
+    `(postscript ,(url->string x) "0.22par" "" "" "" "" ""))
+  (let* ((l1 (map mapper l))
+	 (l2 (make-rows l1 4))
+	 (l3 (map (lambda (r) `(row ,@(map (lambda (c) `(cell ,c)) r))) l2)))
+    (insert `(tabular* (tformat (twith "table-width" "1par")
+				(twith "table-hyphen" "yes")
+				(table ,@l3))))))
+
+(tm-define (make-thumbnails)
+  (:interactive #t)
+  (dialogue
+    (let* ((dir (dialogue-url "Picture directory" "directory"))
+	   (find (url-append dir (thumbnail-suffixes)))
+	   (files (url->list (url-expand (url-complete find "r"))))
+	   (base (get-name-buffer))
+	   (rel-files (map (lambda (x) (url-delta base x)) files)))
+      (if (nnull? rel-files) (make-thumbnails-sub rel-files)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Routines for floats
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -366,3 +423,64 @@
 (tm-define (toggle-insertion-positioning-not s)
   (:check-mark "v" not-test-insertion-positioning?)
   (toggle-insertion-positioning s))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Animations
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (make-anim-constant duration)
+  (:argument duration "Duration")
+  (insert-go-to `(anim-constant "" ,duration) '(0 0)))
+
+(define (make-anim-translate duration start)
+  (insert-go-to `(anim-translate "" ,duration ,start "") '(0 0)))
+
+(tm-define (make-anim-translate-right duration)
+  (:argument duration "Duration")
+  (make-anim-translate duration '(tuple "-1.0" "0.0")))
+
+(tm-define (make-anim-translate-left duration)
+  (:argument duration "Duration")
+  (make-anim-translate duration '(tuple "1.0" "0.0")))
+
+(tm-define (make-anim-translate-up duration)
+  (:argument duration "Duration")
+  (make-anim-translate duration '(tuple "0.0" "-1.0")))
+
+(tm-define (make-anim-translate-down duration)
+  (:argument duration "Duration")
+  (make-anim-translate duration '(tuple "0.0" "1.0")))
+
+(define (make-anim-progressive duration start)
+  (insert-go-to `(anim-progressive "" ,duration ,start "") '(0 0)))
+
+(tm-define (make-anim-progressive-right duration)
+  (:argument duration "Duration")
+  (make-anim-progressive duration '(tuple "0.0" "0.0" "0.0" "1.0")))
+
+(tm-define (make-anim-progressive-left duration)
+  (:argument duration "Duration")
+  (make-anim-progressive duration '(tuple "1.0" "0.0" "1.0" "1.0")))
+
+(tm-define (make-anim-progressive-up duration)
+  (:argument duration "Duration")
+  (make-anim-progressive duration '(tuple "0.0" "0.0" "1.0" "0.0")))
+
+(tm-define (make-anim-progressive-down duration)
+  (:argument duration "Duration")
+  (make-anim-progressive duration '(tuple "0.0" "1.0" "1.0" "1.0")))
+
+(tm-define (make-anim-progressive-center duration)
+  (:argument duration "Duration")
+  (make-anim-progressive duration '(tuple "0.5" "0.5" "0.5" "0.5")))
+
+(tm-define (make-sound u)
+  (if (not (url-none? u))
+      (insert `(sound ,(url->string u)))))
+
+(tm-define (make-animation u)
+  (interactive
+      (lambda (w h len rep)
+	(if (== rep "no") (set! rep "false"))
+	(insert `(video ,(url->string u) ,w ,h ,len ,rep)))
+    "Width" "Height" "Length" "Repeat?"))

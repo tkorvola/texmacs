@@ -55,7 +55,32 @@
 	    ---))
   ;("Draw image" (make-graphics))
   ("Link image" (choose-file make-link-image "Load image" "image"))
-  ("Insert image" (choose-file make-inline-image "Load image" "image")))
+  ("Insert image" (choose-file make-inline-image "Load image" "image"))
+  ("Thumbnails" (make-thumbnails))
+  (if (or (lazy-plugin-force)
+	  (and (style-has? "scripts-dtd") (supports-scripts? "gnuplot")))
+      ---
+      (-> "Plot" (link scripts-plot-menu))))
+
+(menu-bind insert-animation-menu
+  ("Fixed" (interactive make-anim-constant))
+  ("Compose" (make 'anim-compose))
+  ("Repeat" (make 'anim-repeat))
+  ---
+  (-> "Translate"
+      ("Rightwards" (interactive make-anim-translate-right))
+      ("Leftwards" (interactive make-anim-translate-left))
+      ("Upwards" (interactive make-anim-translate-up))
+      ("Downwards" (interactive make-anim-translate-down)))
+  (-> "Progressive"
+      ("Rightwards" (interactive make-anim-progressive-right))
+      ("Leftwards" (interactive make-anim-progressive-left))
+      ("Upwards" (interactive make-anim-progressive-up))
+      ("Downwards" (interactive make-anim-progressive-down))
+      ("From center" (interactive make-anim-progressive-center)))
+  ---
+  ("Animation" (choose-file make-animation "Load file" "animation"))
+  ("Sound" (choose-file make-sound "Load file" "sound")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Insert floating content
@@ -79,10 +104,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind insert-menu
-  (-> "Link" (link insert-link-menu))
-  (-> "Image" (link insert-image-menu))
   (-> "Table" (link insert-table-menu))
-  (-> "Fold" (link insert-fold-menu))
+  (-> "Image" (link insert-image-menu))
+  (-> "Link" (link insert-link-menu))
+  (if (style-has? "std-fold-dtd")
+      (-> "Fold" (link insert-fold-menu)))
+  (-> "Animation" (link insert-animation-menu))
   (-> "Mathematics" (link insert-math-menu))
   (if (style-has? "program-dtd")
       (-> "Session" (link insert-session-menu)))
@@ -162,6 +189,7 @@
       (-> "Executable" (link source-executable-menu)))
   (-> "Special"
       ("Group" (make-group))
+      ("Superpose" (make 'superpose))
       ("Move object" (interactive make-move))
       ("Resize object" (interactive make-resize))
       ("Repeat object" (make 'repeat))

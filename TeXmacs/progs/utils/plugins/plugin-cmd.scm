@@ -13,7 +13,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (utils plugins plugin-cmd)
-  (:use (utils library tree)))
+  (:use (utils library tree)
+	(utils library cursor)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; asynchronous evaluation of expressions and memorizing results
@@ -164,18 +165,69 @@
   (ahash-set! plugin-commander lan val))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; evaluation + simplification of documents with one paragraph
+;; Some subroutines for mathematical content
+;; FIXME: these should be moved into table-edit.scm and math-edit.scm
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (plugin-output-simplify t)
-  (cond ((func? t 'document 1) (plugin-output-simplify (cadr t)))
-	((func? t 'with) (rcons (cDr t) (plugin-output-simplify (cAr t))))
+(define (cell-context-inside-sub? t which)
+  (or (and (list? which) (tree-in? t which))
+      (and (nlist? which) (tree-is? t which))
+      (and (tree-in? t '(table tformat document))
+	   (cell-context-inside-sub? (tree-up t) which))))
+
+(define (cell-context-inside? t which)
+  (and (tree-is? t 'cell)
+       (tree-is? t :up 'row)
+       (cell-context-inside-sub? (tree-ref t :up :up)  which)))
+
+(tm-define (formula-context? t)
+  (with u (tree-up t)
+    (and u (or (tree-in? u '(math equation equation*))
+	       (match? u '(with "mode" "math" :1))
+	       (cell-context-inside? u '(eqnarray eqnarray*))))))
+
+(tm-define (in-var-math?)
+  (let* ((t1 (tree-innermost formula-context? #t))
+	 (t2 (tree-innermost 'text)))
+    (and (nnot t1) (or (not t2) (tree-inside? t1 t2)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; evaluation + simplification of document fragments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (plugin-output-std-simplify name t)
+  (cond ((or (func? t 'document 0) (func? 'concat 0)) "")
+	((or (func? t 'document 1) (func? t 'concat 1))
+	 (plugin-output-simplify name (cadr t)))
+	((and (or (func? t 'document) (func? t 'concat))
+	      (in? (cadr t) '("" " " "  ")))
+	 (plugin-output-simplify name (cons (car t) (cddr t))))
+	((and (or (func? t 'document) (func? t 'concat))
+	      (in? (cAr t) '("" " " "  ")))
+	 (plugin-output-simplify name (cDr t)))
+	((match? t '(with "mode" "math" :1))
+	 `(math ,(plugin-output-simplify name (cAr t))))
+	((func? t 'with)
+	 (rcons (cDr t) (plugin-output-simplify name (cAr t))))
 	(else t)))
 
-(tm-define (plugin-eval name session t)
-  (let* ((u (connection-eval name session (stree->tree t)))
-	 (v (plugin-output-simplify (tree->stree u))))
-    v))
+(tm-define (plugin-output-simplify name t)
+  (plugin-output-std-simplify name t))
+
+(tm-define (plugin-eval name session t . opts)
+  (cond ((null? opts)
+	 (let* ((u (connection-eval name session t))
+		(v (plugin-output-simplify name (tree->stree u))))
+	   v))
+	((== (car opts) :math-input)
+	 (if (plugin-supports-math-input-ref name)
+	     (set! t (plugin-math-input (list 'tuple name t))))
+	 (apply plugin-eval (cons* name session t (cdr opts))))
+	((== (car opts) :math-correct)
+	 (with r (apply plugin-eval (cons* name session t (cdr opts)))
+	   (if (and (in-var-math?) (tm-func? r 'math 1)) (cadr r) r)))
+	(else
+	 (texmacs-error "plugin-eval" "unrecognized option ~S" (car opts)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; tab completion

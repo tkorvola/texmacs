@@ -181,6 +181,9 @@ concater_rep::typeset (tree t, path ip) {
   case GROUP:
     typeset_group (t, ip);
     break;
+  case HIDDEN:
+    (void) env->exec (t);
+    break;
   case HSPACE:
     t= env->exec (t);
     typeset_hspace (t, ip);
@@ -556,6 +559,28 @@ concater_rep::typeset (tree t, path ip) {
     break;
   case FLAG:
     typeset_flag (t, ip);
+    break;
+
+  case ANIM_COMPOSE:
+    typeset_anim_compose (t, ip);
+    break;
+  case ANIM_REPEAT:
+    typeset_anim_repeat (t, ip);
+    break;
+  case ANIM_CONSTANT:
+    typeset_anim_constant (t, ip);
+    break;
+  case ANIM_TRANSLATE:
+    typeset_anim_translate (t, ip);
+    break;
+  case ANIM_PROGRESSIVE:
+    typeset_anim_progressive (t, ip);
+    break;
+  case VIDEO:
+    typeset_video (t, ip);
+    break;
+  case SOUND:
+    typeset_sound (t, ip);
     break;
 
   case GRAPHICS:

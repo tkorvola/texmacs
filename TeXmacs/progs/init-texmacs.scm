@@ -56,10 +56,10 @@
 ;(display "Booting generic mode\n")
 (lazy-keyboard (generic generic-kbd) always?)
 (lazy-menu (generic format-menu) format-menu font-size-menu color-menu)
-(lazy-menu (generic document-menu)
-	   document-menu project-menu document-style-menu global-language-menu)
-(lazy-menu (generic insert-menu)
-	   insert-menu insert-link-menu insert-image-menu
+(lazy-menu (generic document-menu) document-menu
+	   project-menu document-style-menu global-language-menu)
+(lazy-menu (generic insert-menu) insert-menu
+	   insert-link-menu insert-image-menu insert-animation-menu
 	   insert-page-insertion-menu position-float-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
@@ -98,10 +98,14 @@
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting dynamic features\n")
+(lazy-keyboard (dynamic fold-kbd) always?)
+(lazy-keyboard (dynamic scripts-kbd) always?)
 (lazy-menu (dynamic format-prog-menu) prog-format-menu prog-format-icons)
 (lazy-menu (dynamic fold-menu) insert-fold-menu)
 (lazy-menu (dynamic session-menu) insert-session-menu
 	   session-menu session-icons session-help-icons help-icons)
+(lazy-menu (dynamic scripts-menu)
+	   plugin-eval-menu plugin-eval-toggle-menu plugin-plot-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting documentation\n")

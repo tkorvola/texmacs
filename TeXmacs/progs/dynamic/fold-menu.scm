@@ -15,30 +15,79 @@
 (texmacs-module (dynamic fold-menu)
   (:use (dynamic fold-edit)))
 
+(menu-bind fold-menu
+  (when (with t (tree-innermost dynamic-context?)
+	  (and t (toggle-second-context? t)))
+    ("Fold" (dynamic-previous)))
+  (when (with t (tree-innermost dynamic-context?)
+	  (and t (toggle-first-context? t)))
+    ("Unfold" (dynamic-next))))
+
+(menu-bind switch-menu
+  (when (with t (tree-innermost dynamic-context?)
+	  (and t (switch-context? t)))
+    ("Add branch before" (switch-insert-at :current))
+    ("Add branch after" (switch-insert-at :var-next))
+    ("Remove this branch" (switch-remove-at :current))
+    ---
+    (when (< 0 (switch-index))
+      ("Switch to first" (dynamic-first)))
+    (when (< 0 (switch-index))
+      ("Switch to previous" (dynamic-previous)))
+    (when (< (switch-index) (switch-index :last))
+      ("Switch to next" (dynamic-next)))
+    (when (< (switch-index) (switch-index :last))
+      ("Switch to last" (dynamic-last)))))
 
 (menu-bind insert-fold-menu
-  ("Superpose" (make 'superpose))
-  (if (style-has? "std-dtd")
+  ("First" (dynamic-operate-on-buffer :first))
+  ("Previous" (dynamic-traverse-buffer :previous))
+  ("Next" (dynamic-traverse-buffer :next))
+  ("Last" (dynamic-operate-on-buffer :last))
+  ---
+  (-> "Folded"
+      ("Default" (make-toggle 'folded))
       ---
-      ("Folded" (make-fold))
-      (if (or (inside? 'unfold)
-	      (and (not (inside? 'unfold)) (not (inside? 'fold))))
-	  (when (inside? 'unfold)
-		("Fold" (fold))))
-      (if (inside? 'fold)
-	  ("Unfold" (unfold)))
+      ("Plain" (make-toggle 'folded-plain))
+      ("Standard" (make-toggle 'folded-std))
+      ("Environment" (make-toggle 'folded-env))
+      ("Grouped" (make-toggle 'folded-bracket))
       ---
-      ("Switch" (make-switch))
-      (when (inside? 'switch)
-	    ("Add switch before" (switch-insert "before"))
-	    ("Add switch after" (switch-insert "after"))
-	    ("Remove this switch" (switch-remove "here"))
-	    ---
-	    (when (< 0 (switch-get-position))
-		  ("Switch to previous" (switch-to "previous")))
-	    (when (< (switch-get-position) (switch-get-last))
-		  ("Switch to next" (switch-to "next")))
-	    (when (< 0 (switch-get-position))
-		  ("Switch to first" (switch-to "first")))
-	    (when (< (switch-get-position) (switch-get-last))
-		  ("Switch to last" (switch-to "last"))))))
+      (link fold-menu))
+  (-> "Summarized"
+      ("Default" (make-toggle 'folded))
+      ---
+      ("Plain" (make-toggle 'folded-plain))
+      ("Standard" (make-toggle 'folded-std))
+      ("Environment" (make-toggle 'folded-env))
+      ("Grouped" (make-toggle 'folded-bracket))
+      ---
+      (link fold-menu))
+  (-> "Switch"
+      ("Standard" (make-switch 'switch))
+      ("Screens" (make-switch 'screens))
+      ("Tiny" (make-switch 'tiny-switch))
+      ---
+      (link switch-menu))
+  (-> "Unroll"
+      ("Standard" (make-switch 'unroll))
+      ---
+      (link switch-menu))
+  (-> "Expanded"
+      ("Standard" (make-switch 'expanded))
+      ("Slides" (make-switch 'slides))
+      ---
+      (link switch-menu))
+  (-> "Traversal"
+      ("Fold back" (make 'fold-back))
+      ("Keep unfolded" (make 'keep-unfolded))
+      (when #f
+	("Animate folding" (noop))
+	("Animate unfolding" (noop))))
+  ---
+  (-> "Compress"
+      ("Fold" (dynamic-operate-on-buffer :fold))
+      ("Compress" (dynamic-operate-on-buffer :compress)))
+  (-> "Expand"
+      ("Unfold" (dynamic-operate-on-buffer :unfold))
+      ("Expand" (dynamic-operate-on-buffer :expand))))

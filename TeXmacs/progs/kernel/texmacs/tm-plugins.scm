@@ -78,6 +78,7 @@
 (define supported-sessions-table (make-ahash-table))
 
 (define (supported-sessions-add name menu-name)
+  (if (symbol? name) (set! name (symbol->string name)))
   (set! supported-sessions-list (cons name supported-sessions-list))
   (ahash-set! supported-sessions-table name menu-name))
 
@@ -91,8 +92,45 @@
 	`(-> ,menu-name ,@(map menu-item l)))))
 
 (define-public (supported-sessions-menu)
+  (lazy-plugin-force)
   (with l (list-sort supported-sessions-list string<=?)
     (menu-dynamic ,@(map supported-sessions-menu-entry l))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Supported scripting languages
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define supported-scripts-list '())
+(define supported-scripts-table (make-ahash-table))
+
+(define (supported-scripts-add name menu-name)
+  (if (symbol? name) (set! name (symbol->string name)))
+  (set! supported-scripts-list (cons name supported-scripts-list))
+  (ahash-set! supported-scripts-table name menu-name))
+
+(tm-define (supported-scripts-menu-entry name)
+  (let* ((fun `(lambda () (init-env "prog-scripts" ,name)))
+	 (menu-name (ahash-ref supported-scripts-table name)))
+    (list menu-name (eval fun))))
+
+(define-public (supported-scripts-menu)
+  (lazy-plugin-force)
+  (with l (list-sort supported-scripts-list string<=?)
+    (menu-dynamic ,@(map supported-scripts-menu-entry l))))
+
+(tm-define (local-supported-scripts-menu-entry name)
+  (let* ((fun `(lambda () (make-with "prog-scripts" ,name)))
+	 (menu-name (ahash-ref supported-scripts-table name)))
+    (list menu-name (eval fun))))
+
+(define-public (local-supported-scripts-menu)
+  (lazy-plugin-force)
+  (with l (list-sort supported-scripts-list string<=?)
+    (menu-dynamic ,@(map local-supported-scripts-menu-entry l))))
+
+(tm-define (supports-scripts? name)
+  (if (symbol? name) (set! name (symbol->string name)))
+  (not (not (ahash-ref supported-scripts-table name))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Configuration of plugins
@@ -133,6 +171,8 @@
 	  name (second cmd) (symbol->string (third cmd))))
 	((func? cmd :session 1)
 	 (supported-sessions-add name (second cmd)))
+	((func? cmd :scripts 1)
+	 (supported-scripts-add name (second cmd)))
 	((func? cmd :filter-in 1)
 	 (noop))
 	((func? cmd :serializer 1)
@@ -161,9 +201,11 @@
 (define-public-macro (plugin-configure name2 . options)
   "Declare and configure plug-in with name @name2 according to @options"
   (let* ((name (if (string? name2) name2 (symbol->string name2)))
-	 (in-name (string->symbol (string-append "in-" name "?"))))
+	 (in-name (string->symbol (string-append "in-" name "%")))
+	 (name-scripts (string->symbol (string-append name "-scripts%"))))
     `(begin
        (texmacs-modes (,in-name (== (get-env "prog-language") ,name)))
+       (texmacs-modes (,name-scripts (== (get-env "prog-scripts") ,name)))
        (ahash-set! plugin-data-table ,name #t)
        (plugin-configure-cmds ,name
 	 ,(list 'quasiquote (map plugin-configure-sub options))))))
