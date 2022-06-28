@@ -181,7 +181,7 @@ public:
   virtual bool   inside_active_graphics (bool b=true) = 0;
   virtual bool   over_graphics (SI x, SI y) = 0;
   virtual tree   get_graphics () = 0;
-  virtual frame  find_frame () = 0;
+  virtual frame  find_frame (bool last= false) = 0;
   virtual grid   find_grid () = 0;
   virtual void   find_limits (point& lim1, point& lim2) = 0;
   virtual bool   find_graphical_region (SI& x1, SI& y1, SI& x2, SI& y2) = 0;
@@ -217,7 +217,8 @@ public:
   virtual double   get_env_double (string var_name) = 0;
   virtual double   get_init_double (string var_name) = 0;
   virtual language get_env_language () = 0;
-  virtual tree     exec_texmacs (tree t, path p= 0) = 0;
+  virtual tree     exec_texmacs (tree t, path p) = 0;
+  virtual tree     exec_texmacs (tree t) = 0;
   virtual tree     exec_html (tree t, path p) = 0;
   virtual tree     exec_html (tree t) = 0;
   virtual tree     exec_latex (tree t, path p) = 0;
@@ -424,6 +425,7 @@ public:
   virtual void selection_get (path& start, path& end) = 0;
   virtual path selection_get_start () = 0;
   virtual path selection_get_end () = 0;
+  virtual path selection_get_path () = 0;
   virtual void selection_set (string key, tree t, bool persistant= false) = 0;
   virtual void selection_set (tree t) = 0;
   virtual void selection_set_start (path p= path()) = 0;

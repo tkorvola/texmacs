@@ -78,12 +78,25 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (init-language lan)
-  (let ((before (in? (tree->stree (get-init-tree "language"))
-		     '("bulgarian" "russian" "ukrainian")))
-	(after (in? lan '("bulgarian" "russian" "ukrainian"))))
-    (if (and before (not after)) (init-default "font"))
+  (let ((cyrillic-before (in? (tree->stree (get-init-tree "language"))
+			      '("bulgarian" "russian" "ukrainian")))
+	(cyrillic-after (in? lan '("bulgarian" "russian" "ukrainian")))
+	(chinese-before (in? (tree->stree (get-init-tree "language"))
+			     '("chinese" "taiwanese")))
+	(chinese-after (in? lan '("chinese" "taiwanese")))
+	(oriental-before (in? (tree->stree (get-init-tree "language"))
+			      '("japanese" "korean")))
+	(oriental-after (in? lan '("japanese" "korean"))))
+    (if (and cyrillic-before (not cyrillic-after)) (init-default "font"))
+    (if (and chinese-before (not chinese-after)) (init-default "font"))
+    (if (and oriental-before (not oriental-after)) (init-default "font"))
     (init-env "language" lan)
-    (if (and after (not before)) (init-env "font" "cyrillic"))))
+    (if (and cyrillic-after (not cyrillic-before))
+	(init-env "font" "cyrillic"))
+    (if (and chinese-after (not chinese-before))
+	(init-env "font" "fireflysung"))
+    (if (and oriental-after (not oriental-before))
+	(init-env "font" "modern"))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main page layout

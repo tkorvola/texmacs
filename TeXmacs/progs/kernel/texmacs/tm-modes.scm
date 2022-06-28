@@ -81,6 +81,19 @@
 	  result))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Checking whether certain features are supported
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-public (supports-chinese?)
+  (font-exists-in-tt? "fireflysung"))
+
+(define-public (supports-japanese?)
+  (font-exists-in-tt? "ipam"))
+
+(define-public (supports-korean?)
+  (font-exists-in-tt? "UnBatang"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Mode related
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -112,7 +125,10 @@
 (texmacs-modes
   (in-cyrillic% (in? (get-env "language")
 		     '("bulgarian" "russian" "ukrainian")) in-text%)
-  (in-bulgarian% (== (get-env "language") "bulgarian") in-text%)
+  (in-oriental% (in? (get-env "language")
+		     '("chinese" "japanese" "korean" "taiwanese")) in-text%)
+  (in-bulgarian% (== (get-env "language") "bulgarian") in-cyrillic%)
+  (in-chinese% (== (get-env "language") "chinese") in-oriental%)
   (in-czech% (== (get-env "language") "czech") in-text%)
   (in-danish% (== (get-env "language") "danish") in-text%)
   (in-dutch% (== (get-env "language") "dutch") in-text%)
@@ -122,6 +138,8 @@
   (in-german% (== (get-env "language") "german") in-text%)
   (in-hungarian% (== (get-env "language") "hungarian") in-text%)
   (in-italian% (== (get-env "language") "italian") in-text%)
+  (in-japanese% (== (get-env "language") "japanese") in-oriental%)
+  (in-korean% (== (get-env "language") "korean") in-oriental%)
   (in-polish% (== (get-env "language") "polish") in-text%)
   (in-portugese% (== (get-env "language") "portugese") in-text%)
   (in-romanian% (== (get-env "language") "romanian") in-text%)
@@ -129,6 +147,7 @@
   (in-slovene% (== (get-env "language") "slovene") in-text%)
   (in-spanish% (== (get-env "language") "spanish") in-text%)
   (in-swedish% (== (get-env "language") "swedish") in-text%)
+  (in-taiwanese% (== (get-env "language") "taiwanese") in-oriental%)
   (in-ukrainian% (== (get-env "language") "ukrainian") in-cyrillic%))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -141,6 +160,8 @@
 (texmacs-modes
   (like-emacs% (== (get-preference "look and feel") "emacs"))
   (like-windows% (== (get-preference "look and feel") "windows"))
+  (simple-menus% (== (get-preference "detailed menus") "simple"))
+  (detailed-menus% (== (get-preference "detailed menus") "detailed"))
   (in-cyrillic-cp1251% (cyrillic-input-method? "cp1251") in-cyrillic%)
   (in-cyrillic-jcuken% (cyrillic-input-method? "jcuken") in-cyrillic%)
   (in-cyrillic-koi8% (cyrillic-input-method? "koi8") in-cyrillic%)

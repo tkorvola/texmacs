@@ -14,6 +14,7 @@
 #include "language.hpp"
 #include "font.hpp"
 #include "analyze.hpp"
+#include <locale.h>
 
 #ifndef XK_ISO_Left_Tab
 #define	XK_ISO_Left_Tab 0xFE20
@@ -187,6 +188,26 @@ x_display_rep::initialize_colors () {
   light_grey = rgb (208, 208, 208);
   grey       = rgb (184, 184, 184);
   dark_grey  = rgb (112, 112, 112);
+}
+
+/******************************************************************************
+* Set up input method
+******************************************************************************/
+
+void
+x_display_rep::initialize_input_method () {
+  im_ok= false;
+  if (setlocale (LC_CTYPE, "") == NULL)
+    cerr << "TeXmacs] Warning: locale could not be set\n";
+  else {
+    if (!XSetLocaleModifiers (""))
+      cerr << "TeXmacs] Warning: could not set locale modifiers\n";
+    if (XSupportsLocale () == False)
+      cerr << "TeXmacs] Warning: locale is not supported\n";
+    else if ((im = XOpenIM (dpy, NULL, NULL, NULL)) == NULL)
+      cout << "TeXmacs] Warning: could not open input method\n";
+    else im_ok= true;
+  }
 }
 
 /******************************************************************************
@@ -758,12 +779,14 @@ x_display_rep::x_display_rep (int argc2, char** argv2):
 
   //get_xmodmap ();
   initialize_colors ();
+  initialize_input_method ();
   initialize_keyboard_pointer ();
   out_lan= get_locale_language ();
   (void) default_font ();
 }
 
 x_display_rep::~x_display_rep () {
+  if (im_ok) XCloseIM (im);
   clear_selection ("primary");
   XFreeGC (dpy, gc);
   delete[] cmap;

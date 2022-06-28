@@ -176,7 +176,7 @@ static bool
 has_suffix (string name, array<string> suffix) {
   int i;
   for (i=0; i<N(suffix); i++)
-    if (ends (name, suffix[i])) return true;
+    if (ends (locase_all (name), suffix[i])) return true;
   return false;
 }
 
@@ -475,7 +475,11 @@ file_chooser_widget_rep::file_chooser_widget_rep (
   cw3[5]= button_widget ("Ok", BUTTON_OK);
   cw3[6]= glue_widget (false, false, sep);
   cw3[7]= button_widget ("Cancel", BUTTON_CANCEL);
+#ifdef OS_DARWIN
+  cw3[8]= glue_widget (false, false, sep + 14*PIXEL);
+#else
   cw3[8]= glue_widget (false, false, sep);
+#endif
 #endif
 
   int cwn= 11;

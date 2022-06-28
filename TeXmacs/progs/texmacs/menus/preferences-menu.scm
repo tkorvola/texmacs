@@ -56,6 +56,18 @@
     (enum ("Interactive questions" "interactive questions")
 	  ("On the footer" "footer")
 	  ("In popup windows" "popup"))
+    (enum ("Details in menus" "detailed menus")
+	  ("Simplified menus" "simple")
+	  ("Detailed menus" "detailed"))
+    (-> "View"
+	(toggle ("Header" "header"))
+	(toggle ("Main icon bar" "main icon bar"))
+	(toggle ("Context dependent icons" "context dependent icons"))
+	(toggle ("User provided icons" "user provided icons"))
+	(toggle ("Status bar" "status bar"))
+	(enum ("Shrinking factor" "shrinking factor")
+	      "1" "2" "3" "4" "5" "7" "10" *))
+    ---
     (enum ("Language" "language")
 	  ("British" "british")
 	  ("Bulgarian" "bulgarian")
@@ -68,6 +80,7 @@
 	  ("German" "german")
 	  ("Hungarian" "hungarian")
 	  ("Italian" "italian")
+	  ("Japanese" "japanese")
 	  ("Polish" "polish")
 	  ("Portuguese" "portuguese")
 	  ("Romanian" "romanian")
@@ -76,6 +89,10 @@
 	  ("Spanish" "spanish")
 	  ("Swedish" "swedish")
 	  ("Ukrainian" "ukrainian"))
+    (-> "Scripts"
+	("None" (set-preference "scripting language" "none"))
+	---
+	(link scripts-preferences-menu))
     (-> "Keyboard"
 	(enum ("A modifier" "A")
 	      ("Default" "default")
@@ -138,14 +155,10 @@
 	(toggle ("Automatically close brackets"
 		 "automatically close brackets")))
     (-> "Printer" . ,page-setup-tree)
-    (-> "View"
-	(toggle ("Header" "header"))
-	(toggle ("Main icon bar" "main icon bar"))
-	(toggle ("Context dependent icons" "context dependent icons"))
-	(toggle ("User provided icons" "user provided icons"))
-	(toggle ("Status bar" "status bar"))
-	(enum ("Shrinking factor" "shrinking factor")
-	      "1" "2" "3" "4" "5" "7" "10" *))
+    (enum ("Security" "security")
+	  ("Accept no scripts" "accept no scripts")
+	  ("Prompt on scripts" "prompt on scripts")
+	  ("Accept all scripts" "accept all scripts"))
     (-> "Converters"
 	(-> "TeXmacs -> Html"
 ;	    (toggle ("Use CSS" "texmacs->html:css"))
@@ -163,11 +176,20 @@
 	    (toggle ("Use catcode definitions in preamble"
 		     "texmacs->latex:use-catcodes"))
 	    (toggle ("Allow for macro definitions in preamble"
-		     "texmacs->latex:use-macros"))))
-    (enum ("Security" "security")
-	  ("Accept no scripts" "accept no scripts")
-	  ("Prompt on scripts" "prompt on scripts")
-	  ("Accept all scripts" "accept all scripts"))
+		     "texmacs->latex:use-macros")))
+	(-> "TeXmacs -> Verbatim"
+	    (toggle ("Wrap lines"
+		     "texmacs->verbatim:wrap"))
+	    (enum ("Encoding" "texmacs->verbatim:encoding")
+		  ("Iso-8859-1" "iso-8859-1")
+		  ("Utf-8" "utf-8")))
+	(-> "Verbatim -> TeXmacs"
+	    (toggle ("Wrap lines"
+		     "verbatim->texmacs:wrap"))
+	    (enum ("Encoding" "verbatim->texmacs:encoding")
+		  ("Iso-8859-1" "iso-8859-1")
+		  ("Utf-8" "utf-8"))))
+    ---
     (enum ("Autosave" "autosave")
 	  ("5 s" "5")
 	  ("30 s" "30")

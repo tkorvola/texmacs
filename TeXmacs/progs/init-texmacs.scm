@@ -109,7 +109,7 @@
 (lazy-menu (dynamic fold-menu) insert-fold-menu)
 (lazy-menu (dynamic session-menu) insert-session-menu
 	   session-menu session-icons session-help-icons help-icons)
-(lazy-menu (dynamic scripts-menu)
+(lazy-menu (dynamic scripts-menu) scripts-eval-menu
 	   plugin-eval-menu plugin-eval-toggle-menu plugin-plot-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
@@ -129,6 +129,7 @@
 (lazy-format (convert html init-html) html)
 (lazy-format (convert images init-images)
 	     postscript pdf xfig xmgrace svg xpm jpeg ppm gif png pnm)
+(lazy-define (convert rewrite init-rewrite) texmacs->verbatim)
 (lazy-define (convert html tmhtml-expand) tmhtml-env-patch)
 (lazy-define (convert latex latex-drd) latex-arity latex-type)
 (lazy-define (convert latex textm) textm-finalize)
@@ -141,7 +142,8 @@
 
 ;(display "Booting fonts\n")
 (use-modules (fonts fonts-ec) (fonts fonts-adobe) (fonts fonts-x)
-	     (fonts fonts-math) (fonts fonts-foreign) (fonts fonts-misc))
+	     (fonts fonts-math) (fonts fonts-foreign) (fonts fonts-misc)
+	     (fonts fonts-composite))
 (if (> (get-font-type) 0) (use-modules (fonts fonts-truetype)))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 

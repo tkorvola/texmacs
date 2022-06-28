@@ -21,6 +21,7 @@
 
 (menu-bind text-font-menu
   (-> "Name"
+      ;;("Modern" (make-with "font" "modern"))
       ("Roman" (make-with "font" "roman"))
       (if (url-exists-in-tex? "pnr10.mf")
 	  ("Pandora" (make-with "font" "pandora")))
@@ -122,6 +123,12 @@
 	  ("Cyrillic" (make-with "font" "cyrillic"))
 	  (if (url-exists-in-tex? "dvng10.mf")
 	      ("Devangari" (make-with "font" "devangari")))
+	  (if (font-exists-in-tt? "fireflysung")
+	      ("Fireflysung" (make-with "font" "fireflysung")))
+	  (if (font-exists-in-tt? "ipam")
+	      ("Ipa" (make-with "font" "ipa")))
+	  (if (font-exists-in-tt? "kochi-mincho")
+	      ("Kochi" (make-with "font" "kochi")))
 	  (if (url-exists-in-tex? "mxed.mf")
 	      (-> "Georgian"
 		  ("Mxedruli" (make-with "font" "mxedruli"))
@@ -240,6 +247,11 @@
    (begin
      (make-with "language" "bulgarian")
      (make-with "font" "cyrillic")))
+  (when (supports-chinese?)
+    ("Chinese"
+     (begin
+       (make-with "language" "chinese")
+       (make-with "font" "fireflysung"))))
   ("Czech" (make-with "language" "czech"))
   ("Danish" (make-with "language" "danish"))
   ("Dutch" (make-with "language" "dutch"))
@@ -249,6 +261,10 @@
   ("German" (make-with "language" "german"))
   ("Hungarian" (make-with "language" "hungarian"))
   ("Italian" (make-with "language" "italian"))
+  (when (supports-japanese?)
+    ("Japanese" (make-with "language" "japanese")))
+  (when (supports-korean?)
+    ("Korean" (make-with "language" "korean")))
   ("Polish" (make-with "language" "polish"))
   ("Portuguese" (make-with "language" "portuguese"))
   ("Romanian" (make-with "language" "romanian"))
@@ -259,6 +275,11 @@
   ("Slovene" (make-with "language" "slovene"))
   ("Spanish" (make-with "language" "spanish"))
   ("Swedish" (make-with "language" "swedish"))
+  (when (supports-chinese?)
+    ("Taiwanese"
+     (begin
+       (make-with "language" "taiwanese")
+       (make-with "font" "fireflysung"))))
   ("Ukrainian"
    (begin
      (make-with "language" "ukrainian")
@@ -298,11 +319,13 @@
 (menu-bind text-format-menu
   (group "Font")
   (link text-font-menu)
-  ---
-  (group "Content")
+  (if (detailed-menus?)
+      ---
+      (group "Content"))
   (-> "Color" (link color-menu))
-  (-> "Language" (link text-language-menu))
-  (-> "Scripts" (link local-supported-scripts-menu))
+  (if (detailed-menus?)
+      (-> "Language" (link text-language-menu))
+      (-> "Scripts" (link local-supported-scripts-menu)))
   ---
   (group "Paragraph")
   (link paragraph-menu))
