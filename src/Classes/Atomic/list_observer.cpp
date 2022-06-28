@@ -50,6 +50,8 @@ public:
   bool get_position (tree& t, int& index);
   bool set_position (tree t, int index);
   observer& get_child (int which);
+  list<observer> get_tree_pointers ();
+  bool get_tree (tree& t);
 };
 
 /******************************************************************************
@@ -154,6 +156,20 @@ observer&
 list_observer_rep::get_child (int which) {
   if (which == 0) return o1;
   else return o2;
+}
+
+list<observer>
+list_observer_rep::get_tree_pointers () {
+  list<observer> l;
+  if (!nil (o1)) l= l * o1->get_tree_pointers ();
+  if (!nil (o2)) l= l * o2->get_tree_pointers ();
+  return l;
+}
+
+bool
+list_observer_rep::get_tree (tree& t) {
+  return (!nil (o1) && o1->get_tree (t)) |
+         (!nil (o2) && o2->get_tree (t));
 }
 
 /******************************************************************************

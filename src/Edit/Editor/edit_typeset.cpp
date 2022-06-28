@@ -100,6 +100,16 @@ edit_typeset_rep::divide_lengths (string l1, string l2) {
 * Processing preamble
 ******************************************************************************/
 
+static void
+use_modules (tree t) {
+  if (is_tuple (t))
+    for (int i=0; i<N(t); i++) {
+	string s= as_string (t[i]);
+	if (starts (s, "(")) eval ("(use-modules " * s * ")");
+	else if (s != "") eval ("(plugin-initialize '" * s * ")");
+    }
+}
+
 void
 edit_typeset_rep::typeset_style_use_cache (tree style) {
   bool ok;
@@ -108,7 +118,8 @@ edit_typeset_rep::typeset_style_use_cache (tree style) {
   SERVER (style_get_cache (style, H, t, ok));
   if (ok) {
     env->patch_env (H);
-    ok = drd->set_locals (t);
+    ok= drd->set_locals (t);
+    use_modules (env->read (THE_MODULES));
   }
   if (!ok) {
     if (!is_tuple (style))
@@ -364,10 +375,6 @@ edit_typeset_rep::texmacs_exec (tree t) {
 
 void
 edit_typeset_rep::init_style () {
-  bool old_need_save    = buf->need_save;
-  bool old_need_autosave= buf->need_autosave;
-  buf->need_save    = old_need_save;
-  buf->need_autosave= old_need_autosave;
   notify_change (THE_ENVIRONMENT);
 }
 
@@ -431,6 +438,14 @@ edit_typeset_rep::typeset (SI& x1, SI& y1, SI& x2, SI& y2) {
   bench_start ("typeset");
   eb= ::typeset (ttt, x1, y1, x2, y2);
   bench_end ("typeset");
+}
+
+void
+edit_typeset_rep::typeset_invalidate (path p) {
+  if (rp <= p) {
+    notify_change (THE_TREE);
+    ::notify_assign (ttt, p-rp, subtree (et, p));
+  }
 }
 
 void

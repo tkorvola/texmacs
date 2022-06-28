@@ -240,8 +240,7 @@ edit_interface_rep::compute_env_rects (path p, rectangles& rs, bool recurse) {
     if (is_func (st, CELL)) { q1= p1; q2= p2; }
     else selection_correct (et, p1, p2, q1, q2);
     selection sel= eb->find_check_selection (q1, q2);
-    rs << simplify (::correct (thicken (sel->rs, pixel, 3*pixel) -
-			       thicken (sel->rs, 0, 2*pixel)));
+    rs << outline (sel->rs, pixel);
     if (recurse) compute_env_rects (p, rs, recurse);
   }
 }
@@ -395,6 +394,17 @@ edit_interface_rep::apply_changes () {
     }
   }
 
+  // cout << "Handling locus highlighting\n";
+  if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_EXTENTS))
+    update_active_loci ();
+  if (env_change & THE_LOCUS) {
+    if (locus_new_rects != locus_rects) {
+      invalidate (locus_rects);
+      invalidate (locus_new_rects);
+      locus_rects= locus_new_rects;
+    }
+  }
+
   // cout << "Handling backing store\n";
   if (!nil (stored_rects)) {
     if (env_change & (THE_TREE+THE_ENVIRONMENT+THE_SELECTION+THE_EXTENTS))
@@ -449,7 +459,7 @@ edit_interface_rep::full_screen_mode (bool flag) {
 
 void
 edit_interface_rep::before_menu_action () {
-  buf->mark_undo_block ();
+  mark_undo_blocks ();
   set_input_normal ();
 }
 

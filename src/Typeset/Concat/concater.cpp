@@ -414,6 +414,9 @@ concater_rep::typeset (tree t, path ip) {
   case MARK:
     typeset_mark (t, ip);
     break;
+  case EXPAND_AS:
+    typeset_expand_as (t, ip);
+    break;
   case EVAL:
     typeset_eval (t, ip);
     break;
@@ -449,6 +452,7 @@ concater_rep::typeset (tree t, path ip) {
     typeset_include (t, ip);
     break;
   case USE_PACKAGE:
+  case USE_MODULE:
     typeset_executable (t, ip);
     break;
 
@@ -533,6 +537,42 @@ concater_rep::typeset (tree t, path ip) {
   case SYMBOL:
   case LATEX:
   case HYBRID:
+    typeset_inactive (t, ip);
+    break;
+
+  case LOCUS:
+    typeset_locus (t, ip);
+    break;
+  case ID:
+    typeset_inactive (t, ip);
+    break;
+  case HARD_ID:
+    typeset_executable (t, ip);
+    break;
+  case LINK:
+  case URL:
+  case SCRIPT:
+    typeset_inactive (t, ip);
+    break;
+  case HLINK:
+  case ACTION:
+    typeset_compound (t, ip);
+    break;
+  case SET_BINDING:
+    typeset_set_binding (t, ip);
+    break;
+  case GET_BINDING:
+    typeset_executable (t, ip);
+    break;
+  case LABEL:
+  case REFERENCE:
+  case PAGEREF:
+    typeset_compound (t, ip);
+    break;
+  case WRITE:
+    typeset_write (t, ip);
+    break;
+
   case TUPLE:
   case ATTR:
   case TMLEN:
@@ -541,32 +581,8 @@ concater_rep::typeset (tree t, path ip) {
   case BACKUP:
     typeset_inactive (t, ip);
     break;
-  case LABEL:
-    typeset_label (t, ip);
-    break;
-  case REFERENCE:
-    typeset_reference (t, ip, 0);
-    break;
-  case PAGEREF:
-    typeset_reference (t, ip, 1);
-    break;
-  case WRITE:
-    typeset_write (t, ip);
-    break;
   case SPECIFIC:
     typeset_specific (t, ip);
-    break;
-  case HLINK:
-    typeset_hyperlink (t, ip);
-    break;
-  case ACTION:
-    typeset_action (t, ip);
-    break;
-  case TAG:
-    typeset_tag (t, ip);
-    break;
-  case MEANING:
-    typeset_meaning (t, ip);
     break;
   case FLAG:
     typeset_flag (t, ip);

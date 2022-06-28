@@ -315,3 +315,14 @@ observer_rep::get_child (int which) {
   (void) which;
   return nil_observer;
 }
+
+list<observer>
+observer_rep::get_tree_pointers () {
+  return list<observer> ();
+}
+
+bool
+observer_rep::get_tree (tree& t) {
+  (void) t;
+  return false;
+}

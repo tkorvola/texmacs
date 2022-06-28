@@ -68,6 +68,7 @@ public:
   friend inline bool operator != (tree t, string s);
   friend inline bool operator == (tree t, char* s);
   friend inline bool operator != (tree t, char* s);
+  friend inline bool strong_equal (tree t, tree u);
   friend inline bool is_func (tree t, tree_label l);
   friend inline bool is_func (tree t, tree_label l, int i);
 
@@ -79,7 +80,11 @@ public:
   friend ostream& operator << (ostream& out, tree t);
   friend tree operator * (tree t1, tree t2);
   friend void print_tree (tree t, int tab=0);
+  friend list<tree> as_trees (list<pointer> l);
+  friend class tree_pointer_rep;
   friend class tree_position_rep;
+  friend class tree_links_rep;
+  friend class link_repository_rep;
 };
 
 class tree_rep: concrete_struct {
@@ -192,6 +197,8 @@ inline bool operator == (tree t, char* s) {
   return (t.rep->op == STRING) && (t->label == s); }
 inline bool operator != (tree t, char* s) {
   return (t.rep->op != STRING) || (t->label != s); }
+inline bool strong_equal (tree t, tree u) {
+  return t.rep == u. rep; }
 
 inline bool is_func (tree t, tree_label l) {
   return (t.rep->op==l) && (N(t)!=0); }

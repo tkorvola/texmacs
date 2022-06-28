@@ -15,8 +15,11 @@
 #include "string.hpp"
 enum  tree_label;
 class tree;
+class hard_link_rep;
 class observer;
 template<class T> class list;
+template<class T> class array;
+typedef hard_link_rep* weak_link;
 typedef list<int> path;
 
 /******************************************************************************
@@ -49,6 +52,8 @@ public:
   virtual bool get_position (tree& t, int& index);
   virtual bool set_position (tree t, int index);
   virtual observer& get_child (int which);
+  virtual list<observer> get_tree_pointers ();
+  virtual bool get_tree (tree& t);
 };
 
 class observer {
@@ -58,6 +63,8 @@ public:
     return o1.rep == o2.rep; }
   inline friend bool operator != (observer o1, observer o2) {
     return o1.rep != o2.rep; }
+  inline friend int hash (observer o1) {
+    return hash ((pointer) o1.rep); }
 };
 ABSTRACT_NULL_CODE(observer);
 
@@ -66,6 +73,7 @@ ostream& operator << (ostream& out, observer o);
 extern observer nil_observer;
 observer ip_observer (path ip);
 observer list_observer (observer o1, observer o2);
+observer tree_pointer (tree t);
 observer tree_position (tree t, int index);
 
 /******************************************************************************
@@ -87,6 +95,12 @@ void remove_observer (observer& o, observer what);
 path obtain_ip (tree& ref);
 void attach_ip (tree& ref, path ip);
 void detach_ip (tree& ref);
+
+tree obtain_tree (observer o);
+void attach_pointer (tree& ref, observer o);
+void detach_pointer (tree& ref, observer o);
+observer tree_pointer_new (tree t);
+void tree_pointer_delete (observer o);
 
 path obtain_position (observer o);
 void attach_position (tree& ref, observer o);

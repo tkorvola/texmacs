@@ -12,16 +12,17 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (dynamic chat-edit)
+(texmacs-module (remote chat-edit)
   (:use (utils library tree)
 	(utils library cursor)
-	(utils remote client)))
+	(remote client)))
+
+(define chat-connected (make-ahash-table))
+(define chat-last-modification (make-ahash-table))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Basic subroutines for chatting
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define chat-connected (make-ahash-table))
 
 (tm-define (chat-session)
   (:synopsis "Get the current chat session tree.")
@@ -94,14 +95,13 @@
 	     (not-busy (not (ahash-ref chat-connected (cons user room)))))
     (with-server (chat-server room)
       (and-let* ((new (remote-request `(chat-connect ,room ,user)))
-		 (cmd (string-append
-		       "(mutate-chat \"" room "\" \"" user "\")"))
 		 (out (map chat-convert new))
 		 (in `(chat-input ,user (document ""))))
 	(init-add-package "chat")
 	(ahash-set! chat-connected (cons room user) #t)
-	(insert-go-to `(mutator (chat-session ,room (document ,@out ,in)) ,cmd)
-		      (list 0 1 (length new) 1 0 0))
+	(insert-go-to `(chat-session ,room (document ,@out ,in))
+		      (list 1 (length new) 1 0 0))
+	(chat-refresh-handler room user (tree-innermost 'chat-session))
 	#t))))
 
 (tm-define (chat-catch-up)
@@ -111,11 +111,13 @@
 	     (session (chat-session))
 	     (ok (not (chat-connected?))))
     (with-server (chat-server room)
-      (remote-request `(chat-connect ,room ,user))
-      (ahash-set! chat-connected (cons room user) #t)
-      (tree-set (tree-ref session 1)
-		`(document (chat-input ,user (document ""))))
-      (tree-go-to session 1 :last 1 :end))))
+      (and-let* ((new (remote-request `(chat-connect ,room ,user)))
+		 (out (map chat-convert new))
+		 (in `(chat-input ,user (document ""))))
+	(ahash-set! chat-connected (cons room user) #t)
+	(tree-set (tree-ref session 1) `(document ,@out ,in))
+	(tree-go-to session 1 :last 1 :end)
+	(chat-refresh-handler room user (tree-innermost 'chat-session))))))
 
 (tm-define (chat-hang-up)
   (:synopsis "Quit the chat room.")
@@ -124,7 +126,8 @@
 	     (ok (chat-connected?)))
     (with-server (chat-server room)
       (remote-request `(chat-hang-up ,room ,user))
-      (ahash-remove! chat-connected (cons room user)))))
+      (ahash-remove! chat-connected (cons room user))
+      (ahash-remove! chat-last-modification (cons room user)))))
 
 (tm-define (kbd-return)
   (:inside chat-input)
@@ -134,6 +137,7 @@
 	     (emit (tree->stree (tree-ref input 1)))
 	     (ok (chat-connected?)))
     (with-server (chat-server room)
+      (chat-wake-up room user #f)
       (tree-assign (tree-ref input 1) '(document ""))
       (remote-request `(chat-emit ,room ,user ,emit)))))
 
@@ -146,6 +150,7 @@
 	     (emit (tree->stree (tree-ref field 1)))
 	     (ok (and (chat-connected?) (== user (chat-user)))))
     (with-server (chat-server room)
+      (chat-wake-up room user #f)
       (remote-request `(chat-update ,room ,user ,nr ,emit)))))
 
 (define (chat-update t field)
@@ -155,11 +160,33 @@
       (tree-insert! t (- (tree-arity t) 1) '(document "")))
     (tree-assign (tree-ref t nr) (chat-convert field))))
 
-(tm-define (mutate-chat room user)
-  (:secure #t)
-  (when (ahash-ref chat-connected (cons room user))
-    (with-server (chat-server room)
-      (with new (remote-request `(chat-synchronize ,room ,user))
-	(if (and new (nnull? new))
-	    (with-mutator t
-	      (for-each (lambda (x) (chat-update (tree-ref t 1) x)) new)))))))
+(define (chat-wake-up room user ring?)
+  (with last (ahash-ref chat-last-modification (cons room user))
+    (when (and ring? last (> (texmacs-time) (+ last 300000)))
+      (delayed
+	(:pause 500)
+	(system-1 "play" "$TEXMACS_PATH/misc/sounds/phone.wav")
+	(delayed
+	  (:pause 2500)
+	  (system-1 "play" "$TEXMACS_PATH/misc/sounds/phone.wav")
+	  (delayed
+	    (:pause 2500)
+	    (system-1 "play" "$TEXMACS_PATH/misc/sounds/phone.wav")))))
+    (ahash-set! chat-last-modification (cons room user) (texmacs-time))))
+
+(tm-define (chat-refresh-handler room user t)
+  (chat-wake-up room user #f)
+  (with ptr (tree->tree-pointer t)
+    (delayed
+      (:pause 1000)
+      (:every 1000)
+      (:clean (tree-pointer-detach ptr))
+      (:while (ahash-ref chat-connected (cons room user)))
+      (with-server (chat-server room)
+	(with new (remote-request `(chat-synchronize ,room ,user))
+	  (if (and new (nnull? new))
+	      (with u (tree-pointer->tree ptr)
+		(when (tm-func? u 'chat-session)
+		  (chat-wake-up room user #t)
+		  (for-each (lambda (x) (chat-update (tree-ref u 1) x))
+			    new)))))))))

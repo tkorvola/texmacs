@@ -228,6 +228,10 @@
 	  ((pred? (car l)) (cons (car l) (rec (cdr l))))
 	  (else (rec (cdr l))))))
 
+(define-public (filter-map fun . args)
+  "Composition of @map and @list-filter."
+  (list-filter (apply map (cons fun args)) identity))
+
 (define-public (list-partition l pred?)
   "Partition a @l into two parts according to @pred?."
   (let rec ((l l))
@@ -348,6 +352,17 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Set operations on lists
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (list-remove-duplicates-sub t l)
+  (cond ((null? l) l)
+	((ahash-ref t (car l)) (list-remove-duplicates-sub t (cdr l)))
+	(else
+	 (ahash-set! t (car l) #t)
+	 (cons (car l) (list-remove-duplicates-sub t (cdr l))))))
+
+(define-public (list-remove-duplicates l)
+  (with t (make-ahash-table)
+    (list-remove-duplicates-sub t l)))
 
 (define-public (ahash-set->list s)
   (map car (ahash-table->list s)))
