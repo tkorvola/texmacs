@@ -3,15 +3,53 @@ Section: editors
 Priority: optional
 Maintainer: Atsuhito KOHDA <kohda@debian.org>
 Homepage: http://www.texmacs.org
-Build-Depends: debhelper (>= 7.0), cdbs (>= 0.4), quilt, guile-1.8-dev, libxt-dev, libx11-dev, x11proto-core-dev, libltdl-dev | libltdl7-dev, libfreetype6-dev, autotools-dev, r-base-core (>= 2.0), libimlib2-dev, netpbm, libjpeg-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick, ghostscript, libqt4-dev
+Build-Depends: autotools-dev,
+               cdbs (>= 0.4),
+               debhelper (>= 7.0),
+               ghostscript,
+               guile-1.8-dev,
+               imagemagick,
+               ispell,
+               libfreetype6-dev,
+               libimlib2-dev,
+               libjpeg-progs,
+               libltdl-dev | libltdl7-dev,
+               libqt4-dev,
+               librsvg2-bin,
+               libtiff-tools,
+               libx11-dev,
+               libxt-dev,
+               netpbm,
+               quilt,
+               r-base-core (>= 2.0),
+               x11proto-core-dev,
+               xfig
 Standards-Version: 3.9.1
 
 Package: texmacs
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, texmacs-common (= ${source:Version}), texlive-base, texlive-extra-utils, texlive-font-utils, texlive-math-extra, x11-apps, x11-session-utils, x11-utils, ghostscript-x, groff, mlocate | slocate | locate | findutils (<< 4.2.31-2)
-Recommends: netpbm, libjpeg-progs | libjpeg-mmx-progs, libtiff-tools, ispell, librsvg2-bin, xfig, imagemagick
-Suggests: wget, python
-Enhances: axiom, maxima, octave, pari-gp, yacas, r-base
+Depends: ghostscript-x,
+         groff,
+         mlocate | slocate | locate | findutils (<< 4.2.31-2),
+         texlive-base,
+         texlive-extra-utils,
+         texlive-font-utils,
+         texlive-math-extra,
+         texmacs-common (= ${source:Version}),
+         x11-apps,
+         x11-session-utils,
+         x11-utils,
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: imagemagick,
+            ispell,
+            libjpeg-progs | libjpeg-mmx-progs,
+            librsvg2-bin,
+            libtiff-tools,
+            netpbm,
+            xfig
+Suggests: python, wget
+Enhances: axiom, maxima, octave, pari-gp, r-base, yacas
 Description: WYSIWYG mathematical text editor using TeX fonts
  GNU TeXmacs is a free scientific text editor, which was both inspired
  by TeX and GNU Emacs.
@@ -32,7 +70,12 @@ Description: WYSIWYG mathematical text editor using TeX fonts
 
 Package: texmacs-common
 Architecture: all
-Depends: ${misc:Depends}, gnome-icon-theme, texlive-base, texlive-fonts-recommended, texlive-math-extra, texlive-fonts-extra
+Depends: gnome-icon-theme,
+         texlive-base,
+         texlive-fonts-extra,
+         texlive-fonts-recommended,
+         texlive-math-extra,
+         ${misc:Depends}
 Recommends: texmacs (= ${source:Version})
 Replaces: texmacs (<= 1.0.3-4), texmacs-extra-fonts
 Conflicts: texmacs-extra-fonts
