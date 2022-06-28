@@ -5,10 +5,9 @@
 *              Used in graphical programs.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "rectangles.hpp"
@@ -21,7 +20,7 @@ rectangle_rep::rectangle_rep (SI x1b, SI y1b, SI x2b, SI y2b):
   x1 (x1b), y1 (y1b), x2 (x2b), y2 (y2b) { }
 
 rectangle::rectangle (SI x1b, SI y1b, SI x2b, SI y2b):
-  rep (new rectangle_rep (x1b, y1b, x2b, y2b)) { }
+  rep (tm_new<rectangle_rep> (x1b, y1b, x2b, y2b)) { }
 
 rectangle::operator tree () {
   return tree (TUPLE,
@@ -227,7 +226,7 @@ simplify (rectangles l) {
 
 rectangle
 least_upper_bound (rectangles l) {
-  if (is_nil (l)) fatal_error ("no rectangles in list", "least_upper_bound");
+  ASSERT (!is_nil (l), "no rectangles in list");
   rectangle r1= copy (l->item);
   while (!is_nil (l->next)) {
     l= l->next;

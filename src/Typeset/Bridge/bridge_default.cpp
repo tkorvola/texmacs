@@ -4,10 +4,9 @@
 * DESCRIPTION: Bridge between logical and physically typesetted fragments
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bridge.hpp"
@@ -26,7 +25,7 @@ bridge_default_rep::bridge_default_rep (typesetter ttt, tree st, path ip):
 
 bridge
 bridge_default (typesetter ttt, tree st, path ip) {
-  return new bridge_default_rep (ttt, st, ip);
+  return tm_new<bridge_default_rep> (ttt, st, ip);
 }
 
 /******************************************************************************
@@ -49,7 +48,7 @@ tree
 insert_at (tree t, path p, tree u) {
   if (is_atom (p)) {
     if (is_atomic (t)) {
-      if (is_compound (u)) fatal_error ("two atoms expected", "insert");
+      ASSERT (is_atomic (u), "two atoms expected");
       return t->label (0, p->item) *u->label* t->label (p->item, N(t->label));
     }
     else return (t (0, p->item) * u) * t (p->item, N(t));

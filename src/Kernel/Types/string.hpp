@@ -5,10 +5,9 @@
 *              pointer copying. Zero-characters are allowed in strings.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef STRING_H
@@ -23,7 +22,7 @@ class string_rep: concrete_struct {
 public:
   inline string_rep (): n(0), a(NULL) {}
          string_rep (int n);
-  inline ~string_rep () { if (n!=0) delete[] a; }
+  inline ~string_rep () { if (n!=0) tm_delete_array (a); }
   void resize (int n);
 
   friend class string;
@@ -32,8 +31,8 @@ public:
 
 class string {
   CONCRETE(string);
-  inline string (): rep (new string_rep()) {}
-  inline string (int n): rep (new string_rep (n)) {}
+  inline string (): rep (tm_new<string_rep> ()) {}
+  inline string (int n): rep (tm_new<string_rep> (n)) {}
   string (char c);
   string (const char *s);
   string (const char *s, int n);
@@ -72,9 +71,6 @@ bool   is_charp  (string s);
 
 bool   is_quoted (string s);
 bool   is_id     (string s);
-
-void  fatal_error (string message= "unknown", string routine= "unknown",
-		   string file= "");
 
 void  set_info_handler (void (*) (string, string, int));
 void  set_wait_handler (void (*) (string, string, int));

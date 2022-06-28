@@ -4,10 +4,9 @@
 * DESCRIPTION: Control routines for typesetting paragraphs
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Format/page_item.hpp"
@@ -48,8 +47,7 @@ pager_rep::pages_format (array<page_item> l, SI ht, SI tcor, SI bcor) {
       spc << item->spc;
     }
   }
-  if (N(bs) == 0)
-    fatal_error ("zero lines in insertion", "pager_rep::pages_format");
+  ASSERT (N(bs) != 0, "zero lines in insertion");
   box b= format_stack (ip, bs, spc, ht, true);
   return vcorrect_box (b->ip, b, tcor, bcor);
 }
@@ -184,7 +182,7 @@ pager_rep::papyrus_make () {
     break_pages (l, ht, quality, fn_sep, fnote_sep, float_sep, env->fn);
   if (N(sk) != 1) {
     cerr << "Number of pages: " << N(sk) << "\n";
-    fatal_error ("unexpected situation", "pager_rep::papyrus_make");
+    FAILED ("unexpected situation");
   }
 
   box sb= pages_format (sk[0]);

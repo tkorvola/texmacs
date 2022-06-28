@@ -4,10 +4,9 @@
 * DESCRIPTION: TeX rubber fonts
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "font.hpp"
@@ -96,7 +95,7 @@ tex_rubber_font (string trl_name,
 		 string family, int size, int dpi, int dsize) {
   string name= "tex-rubber:"*family * as_string (size) * "@" * as_string(dpi);
   return make (font, name,
-    new tex_rubber_font_rep (name, trl_name, family, size, dpi, dsize));
+    tm_new<tex_rubber_font_rep> (name, trl_name, family, size, dpi, dsize));
 }
 
 /******************************************************************************
@@ -135,8 +134,8 @@ tex_rubber_font_rep::get_partial_extents (int c, metric& ex) {
 
 void
 tex_rubber_font_rep::get_extents (string s, metric& ex) {
-  if ((N(s)<2) || (s[0]!='<') || (s[N(s)-1]!='>'))
-    fatal_error ("Invalid rubber character", "tex_rubber_font_rep::draw");
+  ASSERT ((N(s)>=2) && (s[0]=='<') && (s[N(s)-1]=='>'),
+	  "invalid rubber character");
 
   // determining base character and serial number
   int i;
@@ -305,5 +304,5 @@ tex_dummy_rubber_font_rep::draw (renderer ren, string s, SI x, SI y) {
 font
 tex_dummy_rubber_font (font base_fn) {
   string name= "tex-dummy(" * base_fn->res_name * ")";
-  return make (font, name, new tex_dummy_rubber_font_rep (name, base_fn));
+  return make (font, name, tm_new<tex_dummy_rubber_font_rep> (name, base_fn));
 }

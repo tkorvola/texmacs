@@ -4,10 +4,9 @@
 * DESCRIPTION: natural textual languages
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
@@ -278,36 +277,42 @@ get_date (string lan, string fm) {
 * Main interface
 ******************************************************************************/
 
+typedef const char* const_char_ptr;
+
+static language
+make_text_language (string s, string h) {
+  return tm_new<text_language_rep> (s, h);
+}
+
 language
 text_language (string s) {
   if (language::instances -> contains (s)) return language (s);
-  if (s == "american") return new text_language_rep (s, "us");
-  if (s == "british") return new text_language_rep (s, "ukenglish");
-  if (s == "bulgarian") return new text_language_rep (s, "bulgarian");
-  if (s == "chinese") return new oriental_language_rep (s);
-  if (s == "czech") return new text_language_rep (s, "czech");
-  if (s == "danish") return new text_language_rep (s, "danish");
-  if (s == "dutch") return new text_language_rep (s, "dutch");
-  if (s == "english") return new text_language_rep (s, "us");
-  if (s == "finnish") return new text_language_rep (s, "finnish");
-  if (s == "french") return new text_language_rep (s, "french");
-  if (s == "german") return new text_language_rep (s, "german");
-  if (s == "hungarian") return new text_language_rep (s, "hungarian");
-  if (s == "italian") return new text_language_rep (s, "italian");
-  if (s == "japanese") return new oriental_language_rep (s);
-  if (s == "korean") return new oriental_language_rep (s);
-  if (s == "polish") return new text_language_rep (s, "polish");
-  if (s == "portuguese") return new text_language_rep (s, "portuguese");
-  if (s == "romanian") return new text_language_rep (s, "romanian");
-  if (s == "russian") return new text_language_rep (s, "russian");
-  if (s == "slovene") return new text_language_rep (s, "slovene");
-  if (s == "spanish") return new text_language_rep (s, "spanish");
-  if (s == "swedish") return new text_language_rep (s, "swedish");
-  if (s == "taiwanese") return new oriental_language_rep (s);
-  if (s == "ukrainian") return new text_language_rep (s, "ukrainian");
-  if (s == "verbatim") return new verb_language_rep ("verbatim");
+  if (s == "american") return make_text_language (s, "us");
+  if (s == "british") return make_text_language (s, "ukenglish");
+  if (s == "bulgarian") return make_text_language (s, "bulgarian");
+  if (s == "chinese") return tm_new<oriental_language_rep> (s);
+  if (s == "czech") return make_text_language (s, "czech");
+  if (s == "danish") return make_text_language (s, "danish");
+  if (s == "dutch") return make_text_language (s, "dutch");
+  if (s == "english") return make_text_language (s, "us");
+  if (s == "finnish") return make_text_language (s, "finnish");
+  if (s == "french") return make_text_language (s, "french");
+  if (s == "german") return make_text_language (s, "german");
+  if (s == "hungarian") return make_text_language (s, "hungarian");
+  if (s == "italian") return make_text_language (s, "italian");
+  if (s == "japanese") return tm_new<oriental_language_rep> (s);
+  if (s == "korean") return tm_new<oriental_language_rep> (s);
+  if (s == "polish") return make_text_language (s, "polish");
+  if (s == "portuguese") return make_text_language (s, "portuguese");
+  if (s == "romanian") return make_text_language (s, "romanian");
+  if (s == "russian") return make_text_language (s, "russian");
+  if (s == "slovene") return make_text_language (s, "slovene");
+  if (s == "spanish") return make_text_language (s, "spanish");
+  if (s == "swedish") return make_text_language (s, "swedish");
+  if (s == "taiwanese") return tm_new<oriental_language_rep> (s);
+  if (s == "ukrainian") return make_text_language (s, "ukrainian");
+  if (s == "verbatim") return tm_new<verb_language_rep> ("verbatim");
   cerr << "\nThe language was " << s << "\n";
-  fatal_error ("unknown language", "text_language");
-  return new verb_language_rep ("verbatim");
-  // avoids error message when C++ compiler behaves badly
+  FAILED ("unknown language");
+  return tm_new<verb_language_rep> ("verbatim");
 }

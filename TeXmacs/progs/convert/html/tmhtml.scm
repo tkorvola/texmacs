@@ -5,10 +5,9 @@
 ;; DESCRIPTION : conversion of TeXmacs trees into Html trees
 ;; COPYRIGHT   : (C) 2002  Joris van der Hoeven, David Allouche
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -31,7 +30,7 @@
 (define tmhtml-css? #t)
 (define tmhtml-mathml? #f)
 (define tmhtml-images? #f)
-(define tmhtml-serial 0)
+(define tmhtml-image-serial 0)
 (define tmhtml-image-cache (make-ahash-table))
 (define tmhtml-image-root-url (string->url "image"))
 (define tmhtml-image-root-string "image")
@@ -49,10 +48,12 @@
 	 (n (+ (string-length suffix) 1)))
     (if (in? suffix '("html" "xhtml"))
 	(begin
+	  (set! tmhtml-image-serial 0)
 	  (set! tmhtml-image-root-url (url-unglue current-save-target n))
 	  (set! tmhtml-image-root-string
 		(url->string (url-tail tmhtml-image-root-url))))
 	(begin
+	  (set! tmhtml-image-serial 0)
 	  (set! tmhtml-image-root-url (string->url "image"))
 	  (set! tmhtml-image-root-string "image")))))
 
@@ -117,10 +118,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (tmhtml-find-title doc)
-  (cond ((func? doc 'tmdoc-title 1) (cadr doc))
+  (cond ((npair? doc) #f)
+	((func? doc 'doc-title 1) (cadr doc))
+	((func? doc 'tmdoc-title 1) (cadr doc))
 	((func? doc 'tmdoc-title* 2) (cadr doc))
 	((func? doc 'tmdoc-title** 3) (caddr doc))
-	((npair? doc) #f)
+	((func? doc 'hidden-title 1) (cadr doc))
 	(else (with title (tmhtml-find-title (car doc))
 		(if title title
 		    (tmhtml-find-title (cdr doc)))))))
@@ -156,13 +159,14 @@
 	 (styles (cdadr l))
 	 (lang (caddr l))
 	 (tmpath (cadddr l))
-	 (title (tmhtml-force-string (tmhtml-find-title doc)))
+	 (title (tmhtml-find-title doc))
 	 (css `(h:style (@ (type "text/css")) ,(tmhtml-css-header)))
 	 (body (tmhtml doc)))
     (set! title (cond ((not title) "No title")
 		      ((or (in? "tmdoc" styles) (in? "tmweb" styles))
-		       `(concat ,title " (FSF GNU project)"))
-		      (else title)))
+		       `(concat ,(tmhtml-force-string title)
+				" (FSF GNU project)"))
+		      (else (tmhtml-force-string title))))
     (if (or (in? "tmdoc" styles) (in? "tmweb" styles) (in? "mmxdoc" styles))
 	(with ss (if (in? "mmxdoc" styles)
 		     "http://www.texmacs.org/css/mmxdoc.css"
@@ -702,12 +706,13 @@
   `((h:font (@ (color ,(tmcolor->htmlcolor val))) ,@(tmhtml arg))))
 
 (define (tmhtml-with-font-size val arg)
-  (let* ((x (* (string->number val) 100))
-	 (s (cond ((< x 1) "-4") ((< x 55) "-4") ((< x 65) "-3")
-		  ((< x 75) "-2") ((< x 95) "-1") ((< x 115) "0")
-		  ((< x 135) "+1") ((< x 155) "+2") ((< x 185) "+3")
-		  ((< x 225) "+4") ((< x 500) "+5") (else "+5"))))
-    (if s `((h:font (@ (size ,s)) ,@(tmhtml arg))) (tmhtml arg))))
+  (ahash-with tmhtml-env :mag val
+    (let* ((x (* (string->number val) 100))
+	   (s (cond ((< x 1) "-4") ((< x 55) "-4") ((< x 65) "-3")
+		    ((< x 75) "-2") ((< x 95) "-1") ((< x 115) "0")
+		    ((< x 135) "+1") ((< x 155) "+2") ((< x 185) "+3")
+		    ((< x 225) "+4") ((< x 500) "+5") (else "+5"))))
+      (if s `((h:font (@ (size ,s)) ,@(tmhtml arg))) (tmhtml arg)))))
 
 (define (tmhtml-with-block style arg)
   (with r (tmhtml (blockify arg))
@@ -842,6 +847,8 @@
 	  ((string-ends? s ".tm")
 	   (string-append (string-drop-right s 3)
 			  (if tmhtml-mathml? ".xhtml" ".html")))
+	  ((string-ends? s ".texmacs")
+	   (string-append (string-drop-right s 8) ".tm"))
 	  (else s))))
 
 (define (tmhtml-hyperlink l)
@@ -993,25 +1000,39 @@
 ;;; Pictures
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (tmhtml-collect-labels x)
+  (cond ((nlist? x) '())
+	((and (func? x 'label 1) (string? (cadr x))) `((id ,(cadr x))))
+	(else (append-map tmhtml-collect-labels (cdr x)))))
+
 (define (tmhtml-png-names)
-  (set! tmhtml-serial (+ tmhtml-serial 1))
-  (let* ((postfix (string-append "-" (number->string tmhtml-serial) ".png"))
+  (set! tmhtml-image-serial (+ tmhtml-image-serial 1))
+  (let* ((postfix (string-append
+		   "-" (number->string tmhtml-image-serial) ".png"))
 	 (name-url (url-glue tmhtml-image-root-url postfix))
 	 (name-string (string-append tmhtml-image-root-string postfix)))
     (values name-url name-string)))
 
-(define (tmhtml-png x)
-  (with cached (ahash-ref tmhtml-image-cache x)
-    (if (not cached)
-	(receive (name-url name-string) (tmhtml-png-names)
-	  (let* ((extents (print-snippet name-url x))
-		 (pixels (inexact->exact (/ (second extents) 2100)))
-		 (valign (number->htmlstring pixels))
-		 (style (string-append "vertical-align: " valign "px")))
-	    ;;(display* x " -> " extents "\n")
-	    (set! cached `((h:img (@ (src ,name-string) (style ,style)))))
-	    (ahash-set! tmhtml-image-cache x cached)))
-	cached)))
+(define (tmhtml-png y)
+  (let* ((mag (ahash-ref tmhtml-env :mag))
+	 (x (if (or (nstring? mag) (== mag "1")) y
+		`(with "font-size" ,mag ,y)))
+	 (l1 (tmhtml-collect-labels y))
+	 (l2 (if (null? l1) l1 (list (car l1)))))
+    (with cached (ahash-ref tmhtml-image-cache x)
+      (if (not cached)
+	  (receive (name-url name-string) (tmhtml-png-names)
+	    ;;(display* x " -> " name-url ", " name-string "\n")
+	    (let* ((extents (print-snippet name-url x))
+		   ;;(pixels (inexact->exact (/ (second extents) 2100)))
+		   (pixels (inexact->exact (/ (second extents) 2000)))
+		   (valign (number->htmlstring pixels))
+		   (style (string-append "vertical-align: " valign "px")))
+	      ;;(display* x " -> " extents "\n")
+	      (set! cached
+		    `((h:img (@ (src ,name-string) (style ,style) ,@l2))))
+	      (ahash-set! tmhtml-image-cache x cached)))
+	  cached))))
 
 (define (tmhtml-graphics l)
   (tmhtml-png (cons 'graphics l)))
@@ -1231,11 +1252,12 @@
       '()))
 
 (tm-define (tmhtml-root x)
-  (ahash-with tmhtml-env :math #f
-    (ahash-with tmhtml-env :preformatted #f
-      (ahash-with tmhtml-env :left-margin 0
-        (ahash-with tmhtml-env :right-margin 0
-          (tmhtml x))))))
+  (ahash-with tmhtml-env :mag "1"
+    (ahash-with tmhtml-env :math #f
+      (ahash-with tmhtml-env :preformatted #f
+	(ahash-with tmhtml-env :left-margin 0
+	  (ahash-with tmhtml-env :right-margin 0
+	    (tmhtml x)))))))
 
 (define (tmhtml x)
   ;; Main conversion function.
@@ -1403,6 +1425,7 @@
   (TeX ,(lambda x '("TeX")))
   (LaTeX ,(lambda x '("LaTeX")))
   ;; additional tags
+  (hidden-title ,tmhtml-noop)
   (doc-title-block ,tmhtml-doc-title-block)
   (equation* ,tmhtml-equation*)
   (equation-lab ,tmhtml-equation-lab)

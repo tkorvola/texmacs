@@ -5,10 +5,9 @@
 *              modules for creating the corresponding events.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef EVENT_CODES_H
@@ -69,12 +68,12 @@ public:
   event_ptr_base (const event_ptr_base &ev) :
     rep (ev.rep) { rep->ref_count++; }
   event_ptr_base (const event& ev) : rep (ev.rep) { rep->ref_count++; }
-  ~event_ptr_base () { if ((--rep->ref_count)==0) delete rep; }
+  ~event_ptr_base () { if ((--rep->ref_count)==0) tm_delete (rep); }
   operator event () { return event (rep); }
   event_rep* operator -> () { return rep; }
   event_ptr_base& operator = (const event_ptr_base& ev) {
     ev.rep->ref_count++;
-    if ((--rep->ref_count)==0) delete rep;
+    if ((--rep->ref_count)==0) tm_delete (rep);
     rep=ev.rep;
     return *this;
   }

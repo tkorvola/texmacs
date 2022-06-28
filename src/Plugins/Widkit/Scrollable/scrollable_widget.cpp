@@ -4,10 +4,9 @@
 * DESCRIPTION: Scrollable widgets
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "window.hpp"
@@ -44,13 +43,14 @@ scrollable_widget_rep::scroll_event_hor (SI& x, SI& bef, SI& af) {
   if ((x + x2() - ox) > ex2) x = ex2 - x2() + ox;
 
   if (attached ()) {
-    win->set_origin (ox, oy);
+    renderer ren= win->get_renderer ();
+    ren->set_origin (ox, oy);
     int dx= max (-w, min (w, x- scx));
     if ((dx>-w) && (dx<w) && (dx!=0)) {
       win->begin_draw ();
-      win->clip (0, -h, w, 0);
+      ren->clip (0, -h, w, 0);
       win->translate (0, -h, w, 0, -dx, 0);
-      win->unclip ();
+      ren->unclip ();
       win->end_draw ();
     }
     if (dx>0) this << emit_invalidate (w- dx, -h, w, 0);
@@ -70,15 +70,16 @@ scrollable_widget_rep::scroll_event_ver (SI& y, SI& bef, SI& af) {
   if ((y + y2() - oy) > ey2) y = ey2 - y2() + oy;
 
   if (attached ()) {
-    win->set_origin (ox, oy);
+    renderer ren= win->get_renderer ();
+    ren->set_origin (ox, oy);
     int dy= max (-h, min (h, y- scy));
     if ((dy>-h) && (dy<h) && (dy!=0)) {
       win->begin_draw ();
-      win->clip (0, -h, w, 0);
+      ren->clip (0, -h, w, 0);
       win->translate (0, -h, w, 0, 0, -dy);
       if (dy>0) a[0] << emit_clear (0, -dy, w, 0);
       else a[0] << emit_clear (0, -h, w, -h-dy);
-      win->unclip ();
+      ren->unclip ();
       win->end_draw ();
     }
     if (dy>0) this << emit_invalidate (0, -dy, w, 0);
@@ -204,5 +205,5 @@ scrollable_widget_rep::handle_scroll (scroll_event ev) {
     scroll_event_ver (ev->c1, ev->c2, ev->c3);
     return;
   }
-  fatal_error ("Invalid scroll", "scrollable_widget_rep::handle_scroll");
+  WK_FAILED ("invalid scroll");
 }

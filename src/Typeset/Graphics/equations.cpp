@@ -4,10 +4,9 @@
 * DESCRIPTION: Some tools for solving systems of equations
 * COPYRIGHT  : (C) 2004  Henri Lesourd
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "point.hpp"
@@ -22,12 +21,12 @@ tridiag_solve (array<double> a, array<double> b, array<double> c,
   int i;
   double li;
   li= b[0];
-  if (b[0] == 0) fatal_error ("tridiag_solve(1)");
+  ASSERT (b[0] != 0, "failed tridiag_solve (1)");
   x[0]= y[0]/li;
   for (i=0; i<n-1; i++) {
      u[i]= c[i]/li;
      li= b[i+1] - a[i+1]*u[i];
-     if (li == 0) fatal_error ("tridiag_solve(2)");
+     ASSERT (li != 0, "failed tridiag_solve (2)");
      x[i+1]= (y[i+1] - a[i+1]*x[i]) / li;
   }
   for (i=n-2; i>=0; i--) {

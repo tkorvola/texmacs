@@ -4,13 +4,13 @@
 * DESCRIPTION: A list of textual inputs with ok and cancel buttons
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
+#include "window.hpp"
 #include "Widkit/basic_widget.hpp"
 #include "Widkit/attribute_widget.hpp"
 #include "Widkit/layout.hpp"
@@ -68,7 +68,7 @@ inputs_list_command_rep::apply () {
 
 command
 inputs_list_command (wk_widget ilw, int i, int n) {
-  return new inputs_list_command_rep (ilw, i, n);
+  return tm_new<inputs_list_command_rep> (ilw, i, n);
 }
 
 /******************************************************************************
@@ -103,7 +103,7 @@ inputs_list_widget_rep::inputs_list_widget_rep (
   buttons_w[2]= glue_wk_widget (false, false, 5*PIXEL);
   buttons_w[3]= command_button (text_wk_widget ("Ok", false, "english"),
 				inputs_list_command (this, n-1, n), true);
-#ifdef OS_DARWIN
+#ifdef OS_MACOS
   buttons_w[4]= glue_wk_widget (false, false, 19*PIXEL);
 #else
   buttons_w[4]= glue_wk_widget (false, false, 5*PIXEL);
@@ -170,5 +170,5 @@ inputs_list_widget_rep::handle_destroy (destroy_event ev) {
 
 wk_widget
 inputs_list_wk_widget (command cmd, array<string> fields) {
-  return new inputs_list_widget_rep (cmd, fields);
+  return tm_new<inputs_list_widget_rep> (cmd, fields);
 }

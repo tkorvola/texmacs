@@ -4,10 +4,9 @@
 * DESCRIPTION: fonts which are agglomerated from several other fonts.
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef CHARMAP_H
@@ -30,7 +29,7 @@ public:
 
   inline virtual int arity () { return 1; }
   inline virtual charmap child (int i) {
-    if (i != 0) fatal_error ("bad child", "charmap_rep::child");
+    ASSERT (i == 0, "bad child");
     return this; }
   inline virtual void lookup (string s, int& ch, string& r) { ch= 0; r= s; }
   inline void cached_lookup (string s, int& ch, string& r) {

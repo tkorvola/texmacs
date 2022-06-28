@@ -1,13 +1,12 @@
 
 /******************************************************************************
-* MODULE     : edit_aux.cpp
+* MODULE     : edit_process.cpp
 * DESCRIPTION: incorporate automatically generated data into text
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Process/edit_process.hpp"
@@ -15,6 +14,13 @@
 #include "tm_buffer.hpp"
 #include "merge_sort.hpp"
 #include "Bibtex/bibtex.hpp"
+
+/******************************************************************************
+* Constructors and destructors
+******************************************************************************/
+
+edit_process_rep::edit_process_rep () {}
+edit_process_rep::~edit_process_rep () {}
 
 /******************************************************************************
 * Automatically generate a bibliography
@@ -31,7 +37,7 @@ edit_process_rep::generate_bibliography (
   tree bib_t= buf->aux[bib];
   if (buf->prj != NULL) bib_t= buf->prj->aux[bib];
   string dir= concretize (head (buf->name));
-  tree t= bibtex_run (style, dir, fname, bib_t);
+  tree t= bibtex_run (bib, style, dir, fname, bib_t);
   if (is_atomic (t)) {
     if (starts (t->label, "Error:"))
       set_message (t->label, "compile bibliography");

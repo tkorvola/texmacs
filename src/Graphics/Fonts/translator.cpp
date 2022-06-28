@@ -4,10 +4,9 @@
 * DESCRIPTION: used for the translation of tokens, mainly to name symbols
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "translator.hpp"
@@ -65,7 +64,7 @@ translator
 load_virtual (string name) {
   if (translator::instances -> contains (name))
     return translator (name);
-  translator trl= new translator_rep (name);
+  translator trl= tm_new<translator_rep> (name);
 
   string s, r;
   name= name * ".vfn";
@@ -73,8 +72,7 @@ load_virtual (string name) {
   url u ("$TEXMACS_HOME_PATH/fonts/virtual:$TEXMACS_PATH/fonts/virtual", name);
   load_string (u, s, true);
   tree t= string_to_scheme_tree (s);
-  if (!is_tuple (t, "virtual-font"))
-    fatal_error ("Bad virtual font format", "load_virtual");
+  ASSERT (is_tuple (t, "virtual-font"), "bad virtual font format");
 
   int i, n= N(t);
   trl->virt_def= array<tree> (n);
@@ -104,7 +102,7 @@ load_translator (string name) {
   url u ("$TEXMACS_HOME_PATH/fonts/enc:$TEXMACS_PATH/fonts/enc", file_name);
   if (load_string (u, s, false)) return load_virtual (name);
 
-  translator trl= new translator_rep (name);
+  translator trl= tm_new<translator_rep> (name);
   int i, j, num=0;
   for (i=0; i<N(s); i++)
     switch (s[i]) {

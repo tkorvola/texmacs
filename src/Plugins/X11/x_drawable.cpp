@@ -4,10 +4,9 @@
 * DESCRIPTION: Drawables under X11
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "X11/x_window.hpp"
@@ -27,20 +26,28 @@ extern hashmap<tree,string> ps_bbox;
 * Constructors and destructors
 ******************************************************************************/
 
-x_drawable_rep::x_drawable_rep (x_gui gui2, int w2, int h2):
-  gui (gui2), w (w2), h (h2)
+x_drawable_rep::x_drawable_rep (x_gui gui2, x_window_rep* x_win2):
+  gui (gui2), x_win (x_win2), w (0), h (0)
 {
   dpy         = gui->dpy;
   gc          = gui->gc;
   cur_fg      = black;
   cur_bg      = white;
+}
 
-  if ((w>0) && (h>0))
-    win= (Drawable) XCreatePixmap (gui->dpy, gui->root, w, h, gui->depth);
+x_drawable_rep::x_drawable_rep (x_gui gui2, int w2, int h2):
+  gui (gui2), x_win (NULL), w (w2), h (h2)
+{
+  dpy         = gui->dpy;
+  gc          = gui->gc;
+  cur_fg      = black;
+  cur_bg      = white;
+  win= (Drawable) XCreatePixmap (gui->dpy, gui->root, w, h, gui->depth);
 }
 
 x_drawable_rep::~x_drawable_rep () {
-  if ((w>0) && (h>0)) XFreePixmap (gui->dpy, (Pixmap) win);
+  if (x_win == NULL)
+    XFreePixmap (gui->dpy, (Pixmap) win);
 }
 
 bool
@@ -55,8 +62,11 @@ x_drawable_rep::as_x_drawable () {
 
 void
 x_drawable_rep::get_extents (int& w2, int& h2) {
-  w2= w;
-  h2= h;
+  if (x_win != NULL) return x_win->get_extents (w2, h2);
+  else {
+    w2= w;
+    h2= h;
+  }
 }
 
 bool
@@ -248,9 +258,10 @@ x_drawable_rep::xpm_initialize (url file_name) {
   ok= read_int (s, i, c) && ok;
   skip_spaces (s, i);
   ok= read_int (s, i, b) && ok;
-  if ((!ok) || (N(t)<(c+1)) || (c<=0))
-    fatal_error ("Invalid xpm (" * as_string (file_name) * ")",
-		 "x_drawable_rep::xpm_initialize");
+  if ((!ok) || (N(t)<(c+1)) || (c<=0)) {
+    cerr << "file_name= " << file_name << "\n";
+    FAILED ("invalid xpm");
+  }
 
   // setup colors
   string first_name;
@@ -298,13 +309,13 @@ x_drawable_rep::xpm_initialize (url file_name) {
       int myc= rgb_color (exact.red/256, exact.green/256, exact.blue/256);
       pmcs(name)= CONVERT (myc);
     }
-    delete[] _def;
+    tm_delete_array (_def);
   }
 
   // setup bitmap and pixmap
   Pixmap pm= XCreatePixmap (gui->dpy, gui->root, w, h, gui->depth);
   int byte_width= ((w-1)>>3)+1;
-  char* data= new char [byte_width * h];
+  char* data= tm_new_array<char> (byte_width * h);
   for (i=0; i<(byte_width * h); i++) data[i]=0;
   for (y=0; y<h; y++) {
     if (N(t)< (y+c+1)) s= "";
@@ -327,7 +338,7 @@ x_drawable_rep::xpm_initialize (url file_name) {
   Pixmap bm= XCreateBitmapFromData (gui->dpy, gui->root, data, w, h);
   gui->xpm_pixmap (as_string (file_name))= (int) pm;
   gui->xpm_bitmap (as_string (file_name))= (int) bm;
-  delete[] data;
+  tm_delete_array (data);
 }
 
 extern bool char_clip;
@@ -337,8 +348,7 @@ x_drawable_rep::xpm (url file_name, SI x, SI y) {
   y -= pixel; // counter balance shift in draw_clipped
   if (!gui->xpm_pixmap->contains (as_string (file_name)))
     xpm_initialize (file_name);
-  if (sfactor != 1)
-    fatal_error ("Shrinking factor should be 1", "x_drawable_rep::xpm");
+  ASSERT (sfactor == 1, "shrinking factor should be 1");
   int w, h;
   xpm_size (file_name, w, h);
   Pixmap bm= (Pixmap) gui->xpm_bitmap [as_string (file_name)];
@@ -386,8 +396,8 @@ x_drawable_rep::image (
     widget dummy = glue_widget (false, false, max_w, max_h);
     widget win   = plain_window_widget (dummy, "Ghostscript");
     gui->gswindow= get_x_window (win);
-    //gui->gswindow= new x_window_rep (dummy, gui, "ghostscript", 0, 0);
-    //gui->gswindow= new x_window_rep (dummy, gui, "ghostscript",
+    //gui->gswindow= tm_new<x_window_rep> (dummy, gui, "ghostscript", 0, 0);
+    //gui->gswindow= tm_new<x_window_rep> (dummy, gui, "ghostscript",
     //max_w, max_h, max_w, max_h, max_w, max_h);
     nr_windows--; // the dummy window should not be counted
   }

@@ -7,10 +7,9 @@
 *              for a font which is capable of printing it.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "font.hpp"
@@ -78,8 +77,7 @@ math_font_rep::init_font (int fn_nr, font& fn) {
     fn= virtual_font (this, as_string(t[1]), as_int(t[2]), as_int(t[3]));
   else {
     fn= find_font (t);
-    if (is_nil (fn))
-      fatal_error ("Font not found", "math_font_rep::search_font");
+    ASSERT (!is_nil (fn), "font not found");
   }
   fn->copy_math_pars (base_fn);
   font_table [fn_nr]= fn;
@@ -98,8 +96,7 @@ math_font_rep::search_font (string& s, font& fn) {
 	int fn_nr= c/256;
 	if (is_nil (rubber_table [fn_nr])) {
 	  fn= find_font (rubber_name [fn_nr]);
-	  if (is_nil (fn))
-	    fatal_error ("Font not found", "math_font_rep::search_font");
+	  ASSERT (!is_nil (fn), "font not found");
 	  fn->yfrac= base_fn->yfrac;
 	  // fn->copy_math_pars (base_fn);
 	  rubber_table [fn_nr]= fn;
@@ -226,5 +223,5 @@ font
 math_font (scheme_tree t, font base_fn, font error_fn) {
   string full_name= "compound-" * scheme_tree_to_string (t);
   return make (font, full_name,
-    new math_font_rep (full_name, t, base_fn, error_fn));
+    tm_new<math_font_rep> (full_name, t, base_fn, error_fn));
 }

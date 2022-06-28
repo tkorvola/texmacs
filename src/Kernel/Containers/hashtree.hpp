@@ -6,10 +6,9 @@
 *              strings to strings efficiently.
 * COPYRIGHT  : (C) 2002  Felix Breuer
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef HASHTREE_H
@@ -104,10 +103,10 @@ public:
   inline hashtree<K,V>& operator= (hashtree<K,V> x);
     
   // default constructor returns a non-NULL node, which does not have a value
-  inline hashtree (): rep (new hashtree_rep<K,V>()) {}
+  inline hashtree (): rep (tm_new<hashtree_rep<K,V> > ()) {}
   
   // returns a non-NULL node, that has value
-  inline hashtree (V val): rep (new hashtree_rep<K,V>(val)) {}
+  inline hashtree (V val): rep (tm_new<hashtree_rep<K,V> > (val)) {}
   
   // returns this node's value
   inline hashtree_rep<K,V>* operator-> (void);

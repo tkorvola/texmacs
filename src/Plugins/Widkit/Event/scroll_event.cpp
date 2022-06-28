@@ -4,10 +4,9 @@
 * DESCRIPTION: Events for scrollbars and scrollable widgets
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "renderer.hpp"
@@ -38,11 +37,11 @@ event emit_bar_set_extents (SI min, SI max) {
 event emit_bar_scroll_to (SI pos) {
   return set_coord1 ("scroll position", pos); }
 event emit_scroll (SI& c1, SI& c2, SI& c3) {
-  return new scroll_event_rep ("this", c1, c2, c3); }
+  return tm_new<scroll_event_rep> ("this", c1, c2, c3); }
 event emit_hor_scroll (SI& c1, SI& c2, SI& c3) {
-  return new scroll_event_rep ("hor-bar", c1, c2, c3); }
+  return tm_new<scroll_event_rep> ("hor-bar", c1, c2, c3); }
 event emit_ver_scroll (SI& c1, SI& c2, SI& c3) {
-  return new scroll_event_rep ("ver-bar", c1, c2, c3); }
+  return tm_new<scroll_event_rep> ("ver-bar", c1, c2, c3); }
 
 /******************************************************************************
 * Exported events

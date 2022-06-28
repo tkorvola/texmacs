@@ -4,10 +4,9 @@
 * DESCRIPTION: rewrite inactive markup
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "env.hpp"
@@ -356,7 +355,7 @@ edit_env_rep::rewrite_inactive_var_active (
   tree r= tree (WITH, MODE, copy (env [MODE]), subvar (var, 0));
   if (flush &&
       (src_compact != COMPACT_ALL) &&
-      (is_multi_paragraph (t[0])) || (src_compact == COMPACT_NONE))
+      (is_multi_paragraph (t[0]) || (src_compact == COMPACT_NONE)))
     r= tree (SURROUND, "", compound ("right-flush"), r);
   return tree (MARK, var, r);
 }
@@ -396,7 +395,7 @@ edit_env_rep::rewrite_inactive_default (
   if ((N(t) == d) ||
       (src_compact == COMPACT_ALL) ||
       ((!block) && (src_compact != COMPACT_NONE)) ||
-      (!is_long (t)) && (src_compact != COMPACT_NONE))
+      ((!is_long (t)) && (src_compact != COMPACT_NONE)))
     {
       tree r (INLINE_TAG, n+1-d);
       r[0]= op;

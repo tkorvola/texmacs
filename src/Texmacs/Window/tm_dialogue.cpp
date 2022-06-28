@@ -4,10 +4,9 @@
 * DESCRIPTION: Dialogues
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tm_frame.hpp"
@@ -60,7 +59,7 @@ dialogue_command_rep::apply () {
 
 command
 dialogue_command (server_rep* sv, object fun, int nr_args) {
-  return new dialogue_command_rep (sv, fun, nr_args);
+  return tm_new<dialogue_command_rep> (sv, fun, nr_args);
 }
 
 void
@@ -227,8 +226,7 @@ interactive_command_rep::apply () {
 
 void
 tm_frame_rep::interactive (object fun, scheme_tree p) {
-  if (!is_tuple (p))
-    fatal_error ("tuple expected", "edit_interface_rep::interactive");
+  ASSERT (is_tuple (p), "tuple expected");
   if (get_preference ("interactive questions") == "popup") {
     int i, n= N(p);
     array<string> prompts (n);
@@ -253,7 +251,7 @@ tm_frame_rep::interactive (object fun, scheme_tree p) {
     if (get_window () -> get_interactive_mode ()) beep ();
     else {
       command interactive_cmd=
-	new interactive_command_rep (this, get_window (), fun, p);
+	tm_new<interactive_command_rep> (this, get_window (), fun, p);
       interactive_cmd ();
     }
   }

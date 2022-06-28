@@ -4,17 +4,34 @@
 * DESCRIPTION: QT Texmacs widget class
 * COPYRIGHT  : (C) 2008 Massimiliano Gubinelli and Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include <QtGui>
+
 #include "QTMWidget.hpp"
-#include "QTMWidget.moc"
 #include "qt_renderer.hpp"
+#include "qt_gui.hpp"
 #include "converter.hpp"
+
+#ifdef USE_CAIRO
+#include "Cairo/cairo_renderer.hpp"
+#if defined(Q_WS_X11)
+#include <cairo-xlib.h>
+#include <QX11Info>
+extern Drawable qt_x11Handle(const QPaintDevice *pd);
+extern const QX11Info *qt_x11Info(const QPaintDevice *pd);
+#undef KeyPress  // conflict between QEvent::KeyPree and X11 defintion
+#elif defined(Q_WS_MAC)
+#define ID OTHER_ID
+#include <cairo-quartz.h>
+#undef ID
+#endif
+#endif
+
+#include <QEvent>
 
 #define PIXEL 256
 
@@ -147,19 +164,44 @@ QTMWidget::paintEvent (QPaintEvent* event) {
     delayed_rects= list<QRect> (rect, delayed_rects);
   else {
     //int start= texmacs_time ();
-    the_qt_renderer()->begin (this);  
+    basic_renderer_rep *r;
 
-    the_qt_renderer() -> set_clipping
-      (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
-       (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
+#ifdef USE_CAIRO
+    r = the_cairo_renderer ();
+    cairo_surface_t *surf;
+#ifdef Q_WS_X11
+    //const QX11Info & info = x11Info();//qt_x11Info(this);
+    Display *dpy = x11Info().display();
+    Drawable drawable = qt_x11Handle(this);
+    Visual *visual = (Visual*)x11Info().visual();
+    surf = cairo_xlib_surface_create(dpy, drawable, visual, width(), height());
+#elif defined(Q_WS_MAC)
+    surf = cairo_quartz_surface_create_for_cg_context ((CGContextRef)(this->macCGHandle()), width(), height());
+#endif
+    cairo_t *ct = cairo_create(surf);
+    r->begin (ct);
+    cairo_surface_destroy(surf);
+    cairo_destroy(ct);
+#else
+    r = the_qt_renderer();
+    r->begin (static_cast<QPaintDevice*>(this));
+#endif
+
+    tm_widget()->set_current_renderer(r);    
+
+    r -> set_clipping
+    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
+     (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
     tm_widget()->handle_repaint
-      (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
-       (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
-
-    if (the_qt_renderer()->interrupted())
+    (rect.x()*PIXEL, -(rect.y()+rect.height())*PIXEL, 
+     (rect.x()+rect.width())*PIXEL, -rect.y()*PIXEL);
+    
+    if (r->interrupted())
       qt_update_flag= true;
-
-    the_qt_renderer()->end();
+    
+    r->end();
+    
+    tm_widget()->set_current_renderer(NULL);    
     //int end= texmacs_time ();
     //if (end > start) cout << "Repaint " << end - start << "\n";
   }
@@ -353,6 +395,7 @@ QTMWidget::mouseMoveEvent (QMouseEvent* event) {
 	 << point.x () << ", " << point.y () << LF;
 }
 
+
 bool
 QTMWidget::event (QEvent* event) {
   if (event->type() == QEvent::KeyPress) {
@@ -361,4 +404,27 @@ QTMWidget::event (QEvent* event) {
     return true;
   }  
   return QWidget::event (event);
+}
+
+
+void 
+QTMWidget::focusInEvent ( QFocusEvent * event )
+{
+  if (DEBUG_EVENTS) cout << "FOCUSIN" << LF;
+  simple_widget_rep *wid = tm_widget ();
+  if (wid) {
+    wid -> handle_keyboard_focus (true, texmacs_time ());
+  }
+  QWidget::focusInEvent (event);
+}
+
+void 
+QTMWidget::focusOutEvent ( QFocusEvent * event )
+{
+  if (DEBUG_EVENTS)   cout << "FOCUSOUT" << LF;
+  simple_widget_rep *wid = tm_widget ();
+  if (wid) {
+    wid -> handle_keyboard_focus (false, texmacs_time ());
+  }
+  QWidget::focusOutEvent (event);
 }

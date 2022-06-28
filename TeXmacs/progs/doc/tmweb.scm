@@ -5,14 +5,14 @@
 ;; DESCRIPTION : automatic generation of web sites
 ;; COPYRIGHT   : (C) 2003  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (doc tmweb))
+(texmacs-module (doc tmweb)
+  (:use (texmacs texmacs tm-files)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Building a web site
@@ -20,6 +20,7 @@
 
 (define (tmweb-convert-file tm-file html-file)
   (with-aux tm-file
+    (if (url? html-file) (set! current-save-target html-file))
     (system-mkdir (url-append html-file (url-parent)))
     (texmacs-save-buffer html-file "html")))
 
@@ -38,7 +39,9 @@
 	 (name (url->string (url-tail u2)))
 	 (dir (url-expand (url-append u2 (url-parent))))
 	 (dir-name (url->string (url-tail dir))))
-    (when (and (!= dir-name "CVS") (not (string-ends? name "~")))
+    (when (and (!= dir-name "CVS") (!= dir-name ".svn")
+	       (!= dir-name "prop-base") (!= dir-name "text-base")
+	       (not (string-ends? name "~")))
       (system-wait "Copying" (url->string u1))
       (display* "TeXmacs] Copying " (url->string u1) "\n")
       (system-mkdir dir)
@@ -50,8 +53,10 @@
 	 (u3 (url-append u2 (url-wildcard "*.tm")))
 	 (u4 (url-expand (url-complete u3 "fr")))
 	 (u5 (url-expand (url-complete u1 "fr"))))
-    (for-each (lambda (x) (tmweb-copy-file-dir x tm-dir html-dir))
-	      (list-difference (url->list u5) (url->list u4)))
+    (when (!= html-dir tm-dir)
+      (system-mkdir html-dir)
+      (for-each (lambda (x) (tmweb-copy-file-dir x tm-dir html-dir))
+		(list-difference (url->list u5) (url->list u4))))
     (for-each (lambda (x) (tmweb-convert-file-dir x tm-dir html-dir))
 	      (url->list u4))))
 

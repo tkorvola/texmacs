@@ -4,10 +4,9 @@
 * DESCRIPTION: Generic TeXmacs input
 * COPYRIGHT  : (C) 2000  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "path.hpp"
@@ -47,7 +46,7 @@ texmacs_input_rep::texmacs_input_rep (string type2):
   docs (tree (DOCUMENT, "")) { bof (); }
 
 texmacs_input::texmacs_input (string type):
-  rep (new texmacs_input_rep (type)) {}
+  rep (tm_new<texmacs_input_rep> (type)) {}
 
 /******************************************************************************
 * Mode and channel handling
@@ -216,7 +215,7 @@ texmacs_input_rep::flush (bool force) {
     xformat_flush (force);
     break;
   default:
-    fatal_error ("invalid mode", "texmacs_input_rep::flush", "input.cpp");
+    FAILED ("invalid mode");
     break;
   }
 }

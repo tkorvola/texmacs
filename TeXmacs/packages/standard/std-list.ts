@@ -1,4 +1,4 @@
-<TeXmacs|1.0.5.10>
+<TeXmacs|1.0.7>
 
 <style|source>
 
@@ -13,11 +13,11 @@
     <src-copyright|1998--2004|Joris van der Hoeven>
 
     <\src-license>
-      This <TeXmacs> style package falls under the <hlink|GNU general public
-      license|$TEXMACS_PATH/LICENSE> and comes WITHOUT ANY WARRANTY
-      WHATSOEVER. If you don't have this file, then write to the Free
-      Software Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-      02111-1307, USA.
+      This software falls under the <hlink|GNU general public
+      license, version 3 or later|$TEXMACS_PATH/LICENSE>.
+      It comes WITHOUT ANY WARRANTY WHATSOEVER.
+      You should have received a copy of the license which the software.
+      If not, see <hlink|http://www.gnu.org/licenses/gpl-3.0.html|http://www.gnu.org/licenses/gpl-3.0.html>.
     </src-license>
   </src-title>>
 
@@ -79,9 +79,11 @@
 
   <assign|the-item|<macro|<transform-item|<value|<counter-item>>>>>
 
-  <assign|item*|<macro|x|<assign|last-item|<arg|x>><current-item|<arg|x>>>>
+  <assign|render-item|<macro|x|<assign|last-item|<arg|x>><current-item|<arg|x>>>>
 
-  <assign|item|<macro|<next-item><item*|<the-item>>>>
+  <assign|item*|<macro|x|<set-binding|<arg|x>><render-item|<arg|x>>>>
+
+  <assign|item|<macro|<next-item><render-item|<the-item>>>>
 
   <\active*>
     <\src-comment>

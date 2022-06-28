@@ -4,10 +4,9 @@
 * DESCRIPTION: grid boxes for the graphics
 * COPYRIGHT  : (C) 2003  Henri Lesourd
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "env.hpp"
@@ -74,9 +73,9 @@ grid_box_rep::display (renderer ren) {
     L2t= norm (e3t - e2t);
     L3t= norm (e4t - e3t);
     L4t= norm (e1t - e4t);
-    if (fnull (L1t, 1e-6) || fnull (L2t, 1e-6) 
-     || fnull (L3t, 1e-6) || fnull (L4t, 1e-6))
-      fatal_error ("One side of the grid has length zero");
+    ASSERT (!fnull (L1t, 1e-6) && !fnull (L2t, 1e-6) &&
+	    !fnull (L3t, 1e-6) && !fnull (L4t, 1e-6),
+	    "one side of the grid has length zero");
     double u, u1, u2, u3, u4;
     u1= u= L1 / L1t;
     u2= min (u, L2 / L2t);
@@ -120,5 +119,5 @@ grid_box_rep::reindex (int i, int item, int n) {
 
 box
 grid_box (path ip, grid g, frame f, SI un, point lim1, point lim2) {
-  return new grid_box_rep (ip, g, f, un, lim1, lim2);
+  return tm_new<grid_box_rep> (ip, g, f, un, lim1, lim2);
 }

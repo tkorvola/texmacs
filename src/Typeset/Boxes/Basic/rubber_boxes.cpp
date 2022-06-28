@@ -7,10 +7,9 @@
 *                - overline and underline like boxes
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "boxes.hpp"
@@ -182,10 +181,10 @@ bracket_box_rep::display (renderer ren) {
 
 box
 empty_box (path ip, int x1, int y1, int x2, int y2) {
-  return new empty_box_rep (ip, x1, y1, x2, y2);
+  return tm_new<empty_box_rep> (ip, x1, y1, x2, y2);
 }
 
 box
 bracket_box (path ip, int br_type, SI penw, color col, SI y1, SI y2) {
-  return new bracket_box_rep (ip, br_type, penw, col, y1, y2);
+  return tm_new<bracket_box_rep> (ip, br_type, penw, col, y1, y2);
 }

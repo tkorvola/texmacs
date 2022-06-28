@@ -4,10 +4,9 @@
 * DESCRIPTION: Make lines of a vstream from a typesetted concatenation
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef LAZY_VSTREAM_H
@@ -34,7 +33,7 @@ public:
 struct lazy_vstream {
   EXTEND_NULL(lazy,lazy_vstream);
   inline lazy_vstream (path ip, tree ch, array<page_item> l, stack_border sb):
-    rep (new lazy_vstream_rep (ip, ch, l, sb)) { rep->ref_count= 1; }
+    rep (tm_new<lazy_vstream_rep> (ip, ch, l, sb)) { rep->ref_count= 1; }
 };
 EXTEND_NULL_CODE(lazy,lazy_vstream);
 

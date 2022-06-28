@@ -4,10 +4,9 @@
 * DESCRIPTION: linked lists with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef LIST_CC
@@ -34,8 +33,7 @@ operator << (ostream& out, list<T> l) {
 
 template<class T> T&
 list<T>::operator [] (int i) {
-  if (rep==NULL)
-    fatal_error ("list too short", "list<T>::operator []", "list.cpp");
+  ASSERT (rep != NULL, "list too short");
   if (i==0) return rep->item;
   return rep->next[i-1];
 }
@@ -81,21 +79,21 @@ operator << (T& item, list<T>& l) {
 
 template<class T> T
 last_item (list<T> l) {
-  if (is_nil (l)) fatal_error ("empty path", "last_item", "list.cpp");
+  ASSERT (!is_nil (l), "empty path");
   if (is_nil (l->next)) return l->item;
   return last_item (l->next);
 }
 
 template<class T> T&
 access_last (list<T>& l) {
-  if (is_nil (l)) fatal_error ("empty path", "access_last", "list.cpp");
+  ASSERT (!is_nil (l), "empty path");
   if (is_nil (l->next)) return l->item;
   return access_last (l->next);
 }
 
 template<class T> list<T>&
 suppress_last (list<T>& l) {
-  if (is_nil (l)) fatal_error ("empty path", "suppress_last", "list.cpp");
+  ASSERT (!is_nil (l), "empty path");
   if (is_nil (l->next)) l= list<T> ();
   else suppress_last (l->next);
   return l;
@@ -165,14 +163,14 @@ operator * (list<T> l1, list<T> l2) {
 template<class T> list<T>
 head (list<T> l, int n) {
   if (n==0) return list<T> ();
-  if (is_nil (l)) fatal_error ("list too short", "head", "list.cpp");
+  ASSERT (!is_nil (l), "list too short");
   return list<T> (l->item, head (l->next, n-1));
 }
 
 template<class T> list<T>
 tail (list<T> l, int n) {
   for (; n>0; n--) {
-    if (is_nil (l)) fatal_error ("list too short", "tail", "list.cpp");
+    ASSERT (!is_nil (l), "list too short");
     l=l->next;
   }
   return l;
@@ -193,6 +191,11 @@ remove (list<T> l, T what) {
   if (is_nil (l)) return l;
   else if (l->item == what) return remove (l->next, what);
   else return list<T> (l->item, remove (l->next, what));
+}
+
+template<class T> bool
+contains (list<T> l, T what) {
+  return (!is_nil(l) && (l->item == what || contains(l->next, what)));
 }
 
 #endif // defined LIST_CC

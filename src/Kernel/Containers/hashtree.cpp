@@ -6,10 +6,9 @@
 *              strings to strings efficiently.
 * COPYRIGHT  : (C) 2002  Felix Breuer
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef HASHTREE_C
@@ -77,7 +76,7 @@ hashtree_rep<K,V>::get_label () {
 template<class K, class V> inline void
 hashtree<K,V>::realize() {
   if (rep == NULL) {
-    rep = new hashtree_rep<K,V> ();
+    rep = tm_new<hashtree_rep<K,V> > ();
     INC_COUNT(rep);
   }
 }
@@ -96,7 +95,7 @@ hashtree<K,V>::operator-> (void) {
 template<class K, class V> inline hashtree<K,V> 
 hashtree<K,V>::operator[] (K key) {
   if (*this->contains (key)) return *this->children (key);
-  else fatal_error("Hashtree: read-access to non-existent node requested");
+  else FAILED ("read-access to non-existent node requested");
 }
   
 template<class K, class V> inline hashtree<K,V> 

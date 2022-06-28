@@ -1,4 +1,4 @@
-<TeXmacs|1.0.6.7>
+<TeXmacs|1.0.7>
 
 <style|source>
 
@@ -15,11 +15,11 @@
     <src-copyright|1998--2004|Joris van der Hoeven>
 
     <\src-license>
-      This <TeXmacs> style package falls under the <hlink|GNU general public
-      license|$TEXMACS_PATH/LICENSE> and comes WITHOUT ANY WARRANTY
-      WHATSOEVER. If you do not have a copy of the license, then write to the
-      Free Software Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-      02111-1307, USA.
+      This software falls under the <hlink|GNU general public
+      license, version 3 or later|$TEXMACS_PATH/LICENSE>.
+      It comes WITHOUT ANY WARRANTY WHATSOEVER.
+      You should have received a copy of the license which the software.
+      If not, see <hlink|http://www.gnu.org/licenses/gpl-3.0.html|http://www.gnu.org/licenses/gpl-3.0.html>.
     </src-license>
   </src-title>>
 
@@ -49,9 +49,11 @@
 
   <assign|render-cite-detail|<macro|x|y|<render-cite|<arg|x>, <arg|y>>>>
 
+  <assign|cite-bib|bib>
+
   <assign|cite-sep|<macro|, >>
 
-  <assign|cite-arg|<macro|x|<write|bib|<arg|x>><reference|<merge|bib-|<arg|x>>>>>
+  <assign|cite-arg|<macro|x|<write|<value|cite-bib>|<arg|x>><reference|<merge|<value|cite-bib>|-|<arg|x>>>>>
 
   <assign|cite-arg-extra|<macro|x|<cite-sep><cite-arg|<arg|x>>>>
 
@@ -61,7 +63,7 @@
 
   <assign|cite-raw|<xmacro|x|<cite-arg|<arg|x|0>><map-args|cite-arg-extra|concat|x|1>>>
 
-  <assign|nocite-arg|<macro|x|<write|bib|<arg|x>>>>
+  <assign|nocite-arg|<macro|x|<write|<value|cite-bib>|<arg|x>>>>
 
   <assign|nocite|<xmacro|x|<style-with|src-compact|none|<flag|<localize|bibliography>|dark
   green|x><map-args|nocite-arg|concat|x>>>>
@@ -72,7 +74,7 @@
 
   <assign|render-bibitem|<macro|text|<compact-item|<transform-bibitem|<arg|text>>>>>
 
-  <assign|bibitem|<macro|text|<style-with|src-compact|none|<bibitem*|<arg|text>><label|<merge|bib-|<arg|text>>>>>>
+  <assign|bibitem|<macro|text|<style-with|src-compact|none|<bibitem*|<arg|text>><label|<merge|<value|cite-bib>|-|<arg|text>>>>>>
 
   <assign|bibitem*|<macro|text|<style-with|src-compact|none|<render-bibitem|<arg|text>><set-binding|<arg|text>>>>>
 

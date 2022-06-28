@@ -5,10 +5,9 @@
 *              pointer copying
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef ARRAY_H
@@ -28,7 +27,7 @@ template<class T> class array_rep: concrete_struct {
 public:
   inline array_rep (): n(0), a(NULL) {}
          array_rep (int n);
-  inline ~array_rep () { if (n!=0) delete[] a; }
+  inline ~array_rep () { if (n!=0) tm_delete_array (a); }
   void resize (int n);
   friend class array<T>;
   friend int N LESSGTR (array<T> a);
@@ -38,7 +37,7 @@ public:
 
 template<class T> class array {
   CONCRETE_TEMPLATE(array,T);
-  inline array (int n=0): rep (new array_rep<T>(n)) {}
+  inline array (int n=0): rep (tm_new<array_rep<T> > (n)) {}
   array (T *a, int n);
   array (T x1, T x2);
   inline T& operator [] (int i) { return rep->a[i]; }

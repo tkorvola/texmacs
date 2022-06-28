@@ -4,10 +4,9 @@
 * DESCRIPTION: shrinking glyphs for anti-aliasing
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "bitmap_font.hpp"
@@ -19,8 +18,8 @@ log2i (int i) {
   if (i==1) return 0;
   for (l=1; l<30; l++)
     if (i <= (1 << l)) return l;
-  fatal_error ("too large shrinking factor", "shrink", "shrink.cpp");
-  return 0; // Because of bug in certain versions of g++
+  FAILED ("too large shrinking factor");
+  return 0;
 }
 
 static int
@@ -216,7 +215,7 @@ shrink (glyph gl, int xfactor, int yfactor,
 glyph
 shrink (glyph gl, int xfactor, int yfactor, SI& xo, SI& yo) {
   if ((gl->width==0) || (gl->height==0))
-    fatal_error ("zero size character", "shrink", "glyph.cpp");
+    FAILED ("zero size character");
 
   int tx= xfactor/3;
   int ty= yfactor/3;

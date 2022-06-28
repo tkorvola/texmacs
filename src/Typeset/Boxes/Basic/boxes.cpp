@@ -4,10 +4,9 @@
 * DESCRIPTION: Important routines for all boxes
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "boxes.hpp"
@@ -296,11 +295,12 @@ box_rep::find_frame (path bp, bool last) {
     b  = b->subbox (bp->item);
     bp = bp->next;
     frame g= b->get_frame ();
-    if (!is_nil (g))
+    if (!is_nil (g)) {
       if (last)
 	f= g;
       else
 	f= scaling (1.0, point (x, y)) * g;
+    }
   }
   return f;
 }
@@ -395,57 +395,57 @@ box_rep::get_info (tree in) {
 int
 box_rep::get_leaf_left_pos () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_left_pos");
-  return 0; // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return 0;
 }
 
 int
 box_rep::get_leaf_right_pos () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_right_pos");
-  return 0; // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return 0;
 }
 
 string
 box_rep::get_leaf_string () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_string");
-  return ""; // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return "";
 }
 
 font
 box_rep::get_leaf_font () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_font");
-  return font (); // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return font ();
 }
 
 color
 box_rep::get_leaf_color () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_color");
-  return 0; // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return 0;
 }
 
 language
 box_rep::get_leaf_language () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("this box is not textual", "get_leaf_language");
-  return language (); // Because of bug in certain versions of g++
+  FAILED ("this box is not textual");
+  return language ();
 }
 
 tree
 box_rep::get_leaf_tree () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("no tree attached to this box", "get_leaf_tree");
-  return ""; // Because of bug in certain versions of g++
+  FAILED ("no tree attached to this box");
+  return "";
 }
 
 lazy
 box_rep::get_leaf_lazy () {
   cerr << "\nTeXmacs] the box is " << box (this) << "\n";
-  fatal_error ("no lazy attached to this box", "get_leaf_lazy");
-  return lazy (); // Because of bug in certain versions of g++
+  FAILED ("no lazy attached to this box");
+  return lazy ();
 }
 
 SI
@@ -556,7 +556,7 @@ box_rep::post_display (renderer &ren) {
 ******************************************************************************/
 
 cursor::cursor (SI x, SI y, SI delta, SI y1, SI y2, double slope, bool valid):
-  rep (new cursor_rep)
+  rep (tm_new<cursor_rep> ())
 {
   rep->ox= x ; rep->oy= y ; rep->delta= delta;
   rep->y1= y1; rep->y2= y2; rep->slope= slope;
@@ -597,7 +597,7 @@ operator << (ostream& out, cursor cu) {
 ******************************************************************************/
 
 selection::selection (rectangles rs, path start, path end, bool valid):
-  rep (new selection_rep)
+  rep (tm_new<selection_rep> ())
 {
   rep->rs   = rs;
   rep->start= start;
@@ -627,7 +627,7 @@ operator << (ostream& out, selection sel) {
 ******************************************************************************/
 
 gr_selection::gr_selection (array<path> cp, SI dist):
-  rep (new gr_selection_rep)
+  rep (tm_new<gr_selection_rep> ())
 {
   rep->cp  = cp;
   rep->dist= dist;
@@ -699,7 +699,7 @@ box_rep::anim_finish_now () {
 
 time_t
 box_rep::anim_next_update () {
-  fatal_error ("Invalid situation", "box_rep::anim_next_update");
+  FAILED ("invalid situation");
   return texmacs_time ();
 }
 
@@ -828,5 +828,5 @@ make_eps (url name, box b, int dpi) {
   ren->set_background (white);
   rectangles rs;
   b->redraw (ren, path (0), rs);
-  delete ren;
+  tm_delete (ren);
 }

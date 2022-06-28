@@ -4,10 +4,9 @@
 * DESCRIPTION: Line breaking facility for paragraphs
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef SKELETON_H
@@ -76,17 +75,17 @@ CONCRETE_CODE(insertion);
 
 inline
 insertion::insertion () {
-  rep= new insertion_rep ();
+  rep= tm_new<insertion_rep> ();
 }
 
 inline
 insertion::insertion (tree type, path begin, path end) {
-  rep= new insertion_rep (type, begin, end);
+  rep= tm_new<insertion_rep> (type, begin, end);
 }
 
 inline
 insertion::insertion (tree type, skeleton sk) {
-  rep= new insertion_rep (type, sk);
+  rep= tm_new<insertion_rep> (type, sk);
 }
 
 /******************************************************************************
@@ -99,7 +98,7 @@ inline pagelet_rep::pagelet_rep (space ht2): ht (ht2) {}
 
 inline
 pagelet::pagelet (space ht) {
-  rep= new pagelet_rep (ht);
+  rep= tm_new<pagelet_rep> (ht);
 }
 
 inline void

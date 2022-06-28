@@ -4,10 +4,9 @@
 * DESCRIPTION: For hiding the implementation of a type
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef BLACKBOX_H
@@ -60,13 +59,12 @@ type_box (blackbox bb) {
 
 template<class T> blackbox
 close_box (const T& data) {
-  return new whitebox_rep<T> (data);
+  return tm_new<whitebox_rep<T> > (data);
 }
 
 template<class T> T
 open_box (blackbox bb) {
-  if (type_box (bb) != type_helper<T>::id)
-    fatal_error ("type mismatch", "open_box");
+  ASSERT (type_box (bb) == type_helper<T>::id, "type mismatch");
   return ((whitebox_rep<T>*) bb.rep) -> data;
 }
 

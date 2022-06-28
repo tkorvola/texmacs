@@ -4,10 +4,9 @@
 * DESCRIPTION: Abstract widgets
 * COPYRIGHT  : (C) 2007  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "message.hpp"
@@ -36,7 +35,7 @@ public:
 CONCRETE(widget_connection);
   inline widget_connection (widget_rep* w1, slot s1,
 			    widget_rep* w2, slot s2):
-    rep (new widget_connection_rep (w1, s1, w2, s2)) {}
+    rep (tm_new<widget_connection_rep> (w1, s1, w2, s2)) {}
   inline bool operator == (widget_connection con) {
     return rep->w1 == con->w1 && rep->s1 == con->s1 &&
            rep->w2 == con->w2 && rep->s2 == con->s2; }
@@ -57,8 +56,8 @@ insert (list<widget_connection>& l, widget_connection con) {
 
 void
 remove (list<widget_connection>& l, widget_connection con) {
-  if (is_nil (l)) fatal_error ("removal not succeeded", "remove", "widget.cpp");
-  else if (l->item == con) l= l->next;
+  ASSERT (!is_nil (l), "removal not succeeded");
+  if (l->item == con) l= l->next;
   else remove (l->next, con);
 }
 
@@ -100,27 +99,27 @@ widget_rep::deconnect (slot s, widget w2, slot s2) {
 void
 widget_rep::send (slot s, blackbox val) {
   (void) s; (void) val;
-  fatal_error ("No default implementation", "widget_rep::send");
+  FAILED ("no default implementation");
 }
 
 blackbox
 widget_rep::query (slot s, int type_id) {
   (void) s; (void) type_id;
-  fatal_error ("No default implementation", "widget_rep::query");
+  FAILED ("no default implementation");
   return blackbox ();
 }
 
 widget
 widget_rep::read (slot s, blackbox index) {
   (void) s; (void) index;
-  fatal_error ("No default implementation", "widget_rep::read");
+  FAILED ("no default implementation");
   return widget ();
 }
 
 void
 widget_rep::write (slot s, blackbox index, widget w) {
   (void) s; (void) index; (void) w;
-  fatal_error ("No default implementation", "widget_rep::write");
+  FAILED ("no default implementation");
 }
 
 void

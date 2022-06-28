@@ -5,10 +5,9 @@
 ;; DESCRIPTION : routines for on-the-fly evaluation of scripts
 ;; COPYRIGHT   : (C) 2005  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -41,6 +40,13 @@
 ;; Script context functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(tm-define (script-defined?)
+  (with lan (get-env "prog-scripts")
+    (or (connection-defined? lan)
+	(begin
+	  (set-message (string-append "plugin '" lan "' not defined") "")
+	  #f))))
+
 (tm-define (script-evaluable?)
   (or (selection-active-any?)
       (nnot (tree-innermost formula-context? #t))))
@@ -52,25 +58,29 @@
 ;; In place asynchroneous plug-in evaluations
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (script-eval-at where lan session in . opts)
+(tm-define (script-feed lan ses in out opts)
   (when (not (supports-scripts? lan))
     (with s (string-append "Error:#" lan "#is not a scripting language")
       (set-message s "Evaluate")))
   (when (supports-scripts? lan)
-    (tree-set! where '(script-busy))
-    (with ptr (tree->tree-pointer where)
-      (dialogue
-	(with r (apply plugin-async-eval (cons* lan session in opts))
-	  (with check (tree-pointer->tree ptr)
-	    (tree-pointer-detach ptr)
-	    (when (== check where)
-	      (with-cursor (tree->path check :end)
-		(tree-select where)
-		(clipboard-cut "dummy")
-		(if (and (in-var-math?) (tm-func? r 'math 1)) (set! r (cadr r)))
-		(if (in? :declaration opts)
-		    (insert in)
-		    (insert r))))))))))
+    (tree-set! out '(script-busy))
+    (with ptr (tree->tree-pointer out)
+      (with ret (lambda (r)
+		  (with check (tree-pointer->tree ptr)
+		    (tree-pointer-detach ptr)
+		    (when (== check out)
+		      (with-cursor (tree->path check :end)
+			(tree-select out)
+			(clipboard-cut "dummy")
+			(if (and (in-var-math?) (tm-func? r 'math 1))
+			    (set! r (cadr r)))
+			(if (in? :declaration opts)
+			    (insert in)
+			    (insert r))))))
+	(silent-feed* lan ses in ret opts)))))
+
+(tm-define (script-eval-at where lan session in . opts)
+  (script-feed lan session in where opts))
 
 (tm-define (kbd-return)
   (:inside script-eval)
@@ -124,35 +134,38 @@
 	  (else #f))))
 
 (define (script-modified-eval fun . opts)
-  (let* ((lan (get-env "prog-scripts"))
-	 (session (get-env "prog-session"))
-	 (input (script-get-input)))
-    (when input
-      ;;(display* "Evaluating " input "\n")
-      (insert-go-to `(script-status "") '(0 0))
-      (fun)
-      (insert input)
-      (let* ((t (tree-innermost 'script-status))
-	     (cmd (tree->stree (tree-ref t 0)))
-	     (declaration? #f))
-	;;(display* "t= " t "\n")
-	;;(display* "cmd= " cmd "\n")
-	(cond ((and (func? input 'concat) (in? '(script-assign) input))
-	       (set! declaration? #t))
-	      ((and (script-keep-input?) (== opts '(:approx)))
-	       (tree-set! t `(script-approx ,input (script-busy)))
-	       (set! t (tree-ref t 1))
-	       (tree-go-to t :end))
-	      ((script-keep-input?)
-	       (tree-set! t `(script-result ,cmd (script-busy)))
-	       (set! t (tree-ref t 1))
-	       (tree-go-to t :end)))
-	(if declaration?
-	    (script-eval-at t lan session cmd :math-input :declaration)
-	    (script-eval-at t lan session cmd :math-input :simplify-output))))
-    (when (not input)
-      (if (not-in-session?) (make 'script-eval))
-      (fun))))
+  (when (script-defined?)
+    (let* ((lan (get-env "prog-scripts"))
+	   (session (get-env "prog-session"))
+	   (input (script-get-input)))
+      (when input
+	;;(display* "Evaluating " input "\n")
+	(insert-go-to `(script-status "") '(0 0))
+	(fun)
+	(insert input)
+	(let* ((t (tree-innermost 'script-status))
+	       (cmd (tree->stree (tree-ref t 0)))
+	       (declaration? #f))
+	  ;;(display* "t= " t "\n")
+	  ;;(display* "cmd= " cmd "\n")
+	  (cond ((and (func? input 'concat) (in? '(script-assign) input))
+		 (set! declaration? #t))
+		((and (script-keep-input?) (== opts '(:approx)))
+		 (tree-set! t `(script-approx ,input (script-busy)))
+		 (set! t (tree-ref t 1))
+		 (tree-go-to t :end))
+		((script-keep-input?)
+		 (tree-set! t `(script-result ,cmd (script-busy)))
+		 (set! t (tree-ref t 1))
+		 (tree-go-to t :end)))
+	  (if declaration?
+	      (script-eval-at t lan session cmd
+			      :math-input :declaration)
+	      (script-eval-at t lan session cmd
+			      :math-input :simplify-output))))
+      (when (not input)
+	(if (not-in-session?) (make 'script-eval))
+	(fun)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; High-level evaluation and function application via plug-in
@@ -195,11 +208,9 @@
 
 (define (script-background-eval in . opts)
   (let* ((lan (get-env "prog-scripts"))
-	 (session (get-env "prog-session")))
+	 (ses (get-env "prog-session")))
     (when (supports-scripts? lan)
-      (dialogue
-	(with r (apply plugin-async-eval (cons* lan session in opts))
-	  (noop))))))
+      (silent-feed* lan ses in noop opts))))
 
 (tm-define (widget->script cas-var id)
   (with cmd `(concat ,cas-var ":" ,(tree->stree (widget-ref id)))
@@ -208,13 +219,13 @@
 
 (define (script-widget-eval id in . opts)
   (let* ((lan (get-env "prog-scripts"))
-	 (session (get-env "prog-session"))
+	 (ses (get-env "prog-session"))
 	 (prefix widget-prefix))
     (when (supports-scripts? lan)
-      (dialogue
-	(with r (apply plugin-async-eval (cons* lan session in opts))
-	  (widget-with prefix
-	    (widget-set! id r)))))))
+      (with return (lambda (r)
+		     (widget-with prefix
+		       (widget-set! id r)))
+	(silent-feed* lan ses in return opts)))))
 
 (tm-define (script->widget id cas-expr)
   (script-widget-eval id cas-expr :math-input :simplify-output))

@@ -7,10 +7,9 @@
 *              by default this is the last item of the array.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Widkit/composite_widget.hpp"
@@ -123,10 +122,10 @@ horizontal_array_rep::handle_find_child (find_child_event ev) {
 
 wk_widget
 horizontal_array (array<wk_widget> a, int stretch_me) {
-  return new horizontal_array_rep (a, stretch_me);
+  return tm_new<horizontal_array_rep> (a, stretch_me);
 }
 
 wk_widget
 horizontal_array (array<wk_widget> a, array<string> name, int sm) {
-  return new horizontal_array_rep (a, name, sm);
+  return tm_new<horizontal_array_rep> (a, name, sm);
 }

@@ -4,10 +4,9 @@
 * DESCRIPTION: Boxes with a list of child boxes
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Boxes/composite.hpp"
@@ -68,7 +67,7 @@ composite_box_rep::position () {
   if (n == 0) {
     x1= y1= x3= y3= 0;
     x2= y2= x4= y4= 0;
-    fatal_error ("empty composite box", "composite_box::position");
+    FAILED ("empty composite box");
   }
   else {
     x1= y1= x3= y3= MAX_SI;
@@ -387,10 +386,10 @@ concrete_composite_box_rep::find_child (SI x, SI y, SI delta, bool force) {
 
 box
 composite_box (path ip, array<box> bs, bool bfl) {
-  return new concrete_composite_box_rep (ip, bs, bfl);
+  return tm_new<concrete_composite_box_rep> (ip, bs, bfl);
 }
 
 box
 composite_box (path ip, array<box> bs, array<SI> x, array<SI> y, bool bfl) {
-  return new concrete_composite_box_rep (ip, bs, x, y, bfl);
+  return tm_new<concrete_composite_box_rep> (ip, bs, x, y, bfl);
 }

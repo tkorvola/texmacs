@@ -5,10 +5,9 @@
 *              which are for instance useful to select subtrees in trees
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "path.hpp"
@@ -82,7 +81,7 @@ path_add (path p, int plus, int pos) {
 
 path
 path_up (path p) {
-  if (is_nil (p)) fatal_error ("path too short", "path_up", "path.cpp");
+  ASSERT (!is_nil (p), "path is too short");
   if (is_nil (p->next)) return path ();
   return path (p->item, path_up (p->next));
 }
@@ -130,8 +129,8 @@ path_less_eq (path p1, path p2) {
 path
 operator - (path p, path q) {
   if (is_nil (q)) return p;
-  else if (is_nil (p) || (p->item != q->item))
-    fatal_error ("Path did not start with required path", "path::operator -");
+  else if (is_nil (p) || (p->item != q->item)) {
+    FAILED ("path did not start with required path"); }
   else return p->next - q-> next;
   return path (); // NOT REACHED
 }
@@ -155,7 +154,7 @@ subtree (tree& t, path p) {
 
 tree&
 parent_subtree (tree& t, path p) {
-  if (is_nil (p)) fatal_error ("path too short", "parent_subtree");
+  ASSERT (!is_nil (p), "path too short");
   if (is_nil (p->next)) return t;
   else return parent_subtree (t[p->item], p->next);
 }

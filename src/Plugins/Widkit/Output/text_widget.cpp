@@ -4,10 +4,9 @@
 * DESCRIPTION: Text widgets for output only
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "analyze.hpp"
@@ -64,12 +63,13 @@ text_widget_rep::handle_get_size (get_size_event ev) {
 
 void
 text_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
-  if (!transparent) layout_default (win, 0, 0, w, h);
-  win->set_color (col);
+  renderer ren= win->get_renderer ();
+  if (!transparent) layout_default (ren, 0, 0, w, h);
+  ren->set_color (col);
   font fn= get_default_font (tt);
-  win->set_shrinking_factor (3);
-  fn ->var_draw (win, s, 3*dw- ex->x1, 3*dh- fn->y1);
-  win->set_shrinking_factor (1);
+  ren->set_shrinking_factor (3);
+  fn ->var_draw (ren, s, 3*dw- ex->x1, 3*dh- fn->y1);
+  ren->set_shrinking_factor (1);
 }
 
 /******************************************************************************
@@ -78,10 +78,10 @@ text_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
 
 wk_widget
 text_wk_widget (string s, bool tsp, string lan) {
-  return new text_widget_rep (s, black, tsp, lan, false, 3*PIXEL, 0);
+  return tm_new<text_widget_rep> (s, black, tsp, lan, false, 3*PIXEL, 0);
 }
 
 wk_widget
 menu_text_wk_widget (string s, color col, bool tsp, string lan, bool tt) {
-  return new text_widget_rep (s, col, tsp, lan, tt, 3*PIXEL, 0);
+  return tm_new<text_widget_rep> (s, col, tsp, lan, tt, 3*PIXEL, 0);
 }

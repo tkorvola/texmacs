@@ -5,10 +5,9 @@
 ;; DESCRIPTION : the default main menu of TeXmacs
 ;; COPYRIGHT   : (C) 1999  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -40,7 +39,7 @@
   (if (in-source?) (=> "Source" (link source-menu)))
   (if (in-text?) (=> "Text" (link text-menu)))
   (if (in-math?) (=> "Mathematics" (link math-menu)))
-  (if (in-io?) (=> "Session" (link session-menu)))
+  (if (in-session?) (=> "Session" (link session-menu)))
   (if (in-graphics?) (=> "Graphics" (link graphics-menu)))
   (if (in-table?) (link vertical-table-cell-menu))
   (link texmacs-extra-menu)
@@ -71,7 +70,7 @@
   (if (in-text?) (-> "Text" (link text-menu)))
   (if (in-math?) (-> "Mathematics" (link math-menu)))
   (if (in-graphics?) (-> "Graphics" (link graphics-menu)))
-  (if (in-io?) (-> "Session" (link session-menu)))
+  (if (in-session?) (-> "Session" (link session-menu)))
   (if (in-table?) (link horizontal-table-cell-menu))
   (if (not (in-graphics?)) (-> "Format" (link format-menu)))
   (-> "Document" (link document-menu))
@@ -157,7 +156,7 @@
 (menu-bind texmacs-context-icons
   (if (in-source?) (link source-icons))
   (if (in-text?) (link text-icons))
-  (if (in-io?) (link session-icons))
+  (if (in-session?) (link session-icons))
   (if (in-math?) (link math-icons))
   (if (in-graphics?) (link graphics-icons))
   (if (not (in-graphics?)) |)

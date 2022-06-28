@@ -4,10 +4,9 @@
 * DESCRIPTION: Widgets for filling up space between a group of widgets.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "gui.hpp"
@@ -58,15 +57,16 @@ separator_widget_rep::handle_get_size (get_size_event ev) {
 
 void
 separator_widget_rep::handle_repaint (repaint_event ev) {
-  layout_default (win, ev->x1, ev->y1, ev->x2, ev->y2);
-  win->set_color (layout_dark (win));
-  win->set_line_style (PIXEL);
-  if (vert) win->line (pre+PIXEL, ev->y1, pre+PIXEL, ev->y2);
-  else win->line (ev->x1, -pre-PIXEL, ev->x2, -pre-PIXEL);
-  win->set_color (white);
-  win->set_line_style (PIXEL);
-  if (vert) win->line (pre+2*PIXEL, ev->y1, pre+2*PIXEL, ev->y2);
-  else win->line (ev->x1, -pre-2*PIXEL, ev->x2, -pre-2*PIXEL);
+  renderer ren= win->get_renderer ();
+  layout_default (ren, ev->x1, ev->y1, ev->x2, ev->y2);
+  ren->set_color (layout_dark (ren));
+  ren->set_line_style (PIXEL);
+  if (vert) ren->line (pre+PIXEL, ev->y1, pre+PIXEL, ev->y2);
+  else ren->line (ev->x1, -pre-PIXEL, ev->x2, -pre-PIXEL);
+  ren->set_color (white);
+  ren->set_line_style (PIXEL);
+  if (vert) ren->line (pre+2*PIXEL, ev->y1, pre+2*PIXEL, ev->y2);
+  else ren->line (ev->x1, -pre-2*PIXEL, ev->x2, -pre-2*PIXEL);
 }
 
 void
@@ -86,5 +86,5 @@ separator_widget_rep::handle_set_coord2 (set_coord2_event ev) {
 
 wk_widget
 separator_wk_widget (SI pre, SI post, bool vert) {
-  return new separator_widget_rep (pre, post, vert);
+  return tm_new<separator_widget_rep> (pre, post, vert);
 }

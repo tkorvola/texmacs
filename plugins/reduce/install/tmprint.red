@@ -1,5 +1,5 @@
 % ----------------------------------------------------------------------
-% $Id: tmprint.red,v 1.1 2005/11/08 10:35:21 vdhoeven Exp $
+% $Id: tmprint.red 1527 2005-11-08 10:35:21Z vdhoeven $
 % ----------------------------------------------------------------------
 % Copyright (c) 1993-1994, 1999, 2003-2005 A. Dolzmann, T. Hearn, A.
 % Grozin, H. Melenk, W. Neun, A. Norman, A. Seidl, and T. Sturm
@@ -24,8 +24,8 @@
 % CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 % SOFTWARE.
 % ----------------------------------------------------------------------
-% $Log: tmprint.red,v $
-% Revision 1.1  2005/11/08 10:35:21  vdhoeven
+% $Log$
+% Revision 1.1  2005-11-08 10:35:21  vdhoeven
 % New reduce interface
 %
 % Revision 1.13  2005/10/15 11:21:32  seidl

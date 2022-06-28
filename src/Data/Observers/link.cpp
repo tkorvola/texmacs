@@ -4,12 +4,12 @@
 * DESCRIPTION: Persistent hard_links between trees
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "modification.hpp"
 #include "link.hpp"
 #include "iterator.hpp"
 #include "vars.hpp"
@@ -24,6 +24,8 @@ static string current_locus_color= "#404080";
 static string current_visited_color= "#702070";
 
 static hashset<string> visited_table;
+
+extern tree the_et;
 
 /******************************************************************************
 * Soft links
@@ -97,7 +99,7 @@ link_repository_rep::~link_repository_rep () {
   while (!is_nil (loci)) {
     tree t= obtain_tree (loci->item);
     unregister_pointer (ids->item, loci->item);
-    detach_pointer (t, loci->item);
+    detach_observer (t, loci->item);
     ids= ids->next;
     loci= loci->next;
   }
@@ -109,9 +111,9 @@ link_repository_rep::~link_repository_rep () {
 
 void
 link_repository_rep::insert_locus (string id, tree t) {
-  observer obs= tree_pointer (t);
+  observer obs= tree_pointer (t, true);
   register_pointer (id, obs);
-  attach_pointer (t, obs);
+  attach_observer (t, obs);
   ids= list<string> (id, ids);
   loci= list<observer> (obs, loci);
 }
@@ -199,4 +201,54 @@ declare_visited (string id) {
 bool
 has_been_visited (string id) {
   return visited_table->contains (id);
+}
+
+/******************************************************************************
+* Link event handlers for tree changes
+******************************************************************************/
+
+tree&
+get_reference (tree& t) {
+  path ip= obtain_ip (t);
+  if (ip_attached (ip)) return subtree (the_et, reverse (ip));
+  else return t;
+}
+
+list<tree>
+not_done (list<tree> l) {
+  if (is_nil (l)) return l;
+  else if (versioning_busy || busy_tree (get_reference (l->item)))
+    return not_done (l->next);
+  return list<tree> (l->item, not_done (l->next));
+}
+
+list<tree>
+get_mirrors (tree ln, string id) {
+  if (!is_compound (ln, "link", 4) ||
+      ln[0] != "mirror" ||
+      !is_compound (ln[2], "id", 1) ||
+      !is_atomic (ln[2][0]) ||
+      !is_compound (ln[3], "id", 1) ||
+      !is_atomic (ln[3][0]))
+    return list<tree> ();
+  if (ln[2][0] == id) return not_done (get_trees (ln[3][0]->label));
+  if (ln[3][0] == id) return not_done (get_trees (ln[2][0]->label));
+}
+
+void
+link_announce (tree ln, string id, modification mod) {
+  //cout << "Link event " << ln << ", " << id << ", " << mod << "\n";
+  for (list<tree> l= get_mirrors (ln, id); !is_nil (l); l= l->next)
+    if (is_applicable (l->item, mod))
+      apply (get_reference (l->item), copy (mod));
+}
+
+void
+link_announce (observer obs, modification mod) {
+  //cout << "Link event " << mod << "\n";
+  for (list<string> ids= pointer_resolve [obs];
+       !is_nil (ids); ids= ids->next)
+    for (list<tree> lns= get_links (compound ("id", ids->item));
+	 !is_nil (lns); lns= lns->next)
+      link_announce (lns->item, ids->item, mod);
 }

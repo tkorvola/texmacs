@@ -5,10 +5,9 @@
 ;; DESCRIPTION : server-related keyboard shortcuts for all modes
 ;; COPYRIGHT   : (C) 1999  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -29,9 +28,9 @@
   ("M-C-F2" (clone-window))
   ("F3" (save-buffer))
   ("S-F3" (choose-file save-buffer "Save TeXmacs file" "texmacs"))
-  ("F4" (print))
-  ("S-F4" (interactive print-to-file))
-  ("C-F4" (preview-with-ghostview))
+  ("F4" (preview-with-ghostview))
+  ("S-F4" (print))
+  ("C-F4" (interactive print-to-file))
   ("M-F4" (interactive print-pages))
   ("M-S-F4" (interactive print-pages-to-file))
   ("C-F9" (toggle-full-screen-mode))

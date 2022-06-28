@@ -4,10 +4,9 @@
 * DESCRIPTION: Basic widgets can handle the most common events
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Widkit/basic_widget.hpp"
@@ -103,7 +102,7 @@ basic_widget_rep::handle_get_widget (get_widget_event ev) {
       ev->w= a[i];
       return;
     }
-  fatal_error ("Could not get widget attribute " * ev->which);
+  WK_FAILED ("could not get widget attribute " * ev->which);
 }
 
 void
@@ -111,7 +110,7 @@ basic_widget_rep::handle_set_widget (set_widget_event ev) {
   int i;
   for (i=0; i<N(a); i++)
     if (name[i] == ev->which) { a[i]= ev->w; return; }
-  fatal_error ("Could not set widget attribute " * ev->which);
+  WK_FAILED ("could not set widget attribute " * ev->which);
 }
 
 /******************************************************************************
@@ -121,11 +120,9 @@ basic_widget_rep::handle_set_widget (set_widget_event ev) {
 void
 basic_widget_rep::handle_attach_window (attach_window_event ev) {
   if ((win!=NULL) && (ev->win!=NULL) && (win!=ev->win))
-    fatal_error ("Widget already attached to another window",
-		 "basic_widget_rep::handle_attach_window");
-  else win= ev->win;
-  int i;
-  for (i=0; i<N(a); i++) a[i] << emit_attach_window (win);
+    WK_FAILED ("widget already attached to another window");
+  win= ev->win;
+  for (int i=0; i<N(a); i++) a[i] << emit_attach_window (win);
 }
 
 void
@@ -184,8 +181,9 @@ basic_widget_rep::handle_alarm (alarm_event ev) {
 
 void
 basic_widget_rep::handle_clear (clear_event ev) {
-  win->set_background (white);
-  win->clear (ev->x1, ev->y1, ev->x2, ev->y2);
+  renderer ren= win->get_renderer ();
+  ren->set_background (white);
+  ren->clear (ev->x1, ev->y1, ev->x2, ev->y2);
 }
 
 void
@@ -234,9 +232,10 @@ basic_widget_rep::handle_find_child (find_child_event ev) {
 
 void
 test_round (wk_widget w, string var, SI num) {
-  if (num != ((num>>8)<<8))
-    w->fatal_error ("Bad rounding of " * var * "=" * as_string (num),
-		    "test_round", "basic_widget.cpp");
+  if (num != ((num>>8)<<8)) {
+    w->wk_error ("Bad rounding of " * var * "=" * as_string (num));
+    FAILED ("bad rounding");
+  }
 }
 
 static void
@@ -245,8 +244,7 @@ test_window_attached (event ev, wk_widget w) {
     cerr << "\n" << HRULE << "\n";
     cerr << ev << " was sent to\n" << w;
     cerr << HRULE << "\n";
-    fatal_error ("widget was not yet attached to window",
-		 "basic_widget::handle", "basic_widget.cpp");
+    FAILED ("widget was not yet attached to window");
   }
 }
 
@@ -254,7 +252,7 @@ bool
 basic_widget_rep::handle (event ev) {
   if (DEBUG_EVENTS) cout << "TeXmacs] " << ev << "\n";
   // " ---> " << wk_widget (this) << "\n";
-  if (attached ()) win->set_origin (ox, oy);
+  if (attached ()) win->get_renderer ()->set_origin (ox, oy);
   switch (ev->type) {
   case GET_SIZE_EVENT:
     handle_get_size (ev);
@@ -320,9 +318,9 @@ basic_widget_rep::handle (event ev) {
     SI ry2= min (e->y2, y2())- oy;
     if ((rx2 > rx1) && (ry2 > ry1)) {
       event ev= ::emit_clear (rx1, ry1, rx2, ry2);
-      win->clip (rx1, ry1, rx2, ry2);
+      win->get_renderer ()->clip (rx1, ry1, rx2, ry2);
       handle_clear (ev);
-      win->unclip ();
+      win->get_renderer ()->unclip ();
     }
     return true;
   }
@@ -336,9 +334,9 @@ basic_widget_rep::handle (event ev) {
 
     if ((rx2 > rx1) && (ry2 > ry1)) {
       event ev= ::emit_repaint (rx1, ry1, rx2, ry2, e->stop);
-      win->clip (rx1, ry1, rx2, ry2);
+      win->get_renderer ()->clip (rx1, ry1, rx2, ry2);
       handle_repaint (ev);
-      win->unclip ();
+      win->get_renderer ()->unclip ();
     }
 
     int i;

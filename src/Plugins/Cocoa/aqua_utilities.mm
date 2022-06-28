@@ -4,13 +4,14 @@
 * DESCRIPTION: Utilities for Aqua
 * COPYRIGHT  : (C) 2007  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "aqua_utilities.h"
+#include "dictionary.hpp"
+#include "converter.hpp"
 
 NSRect to_nsrect(coord4 p)
 {
@@ -61,12 +62,28 @@ NSString *to_nsstring(string s)
 {
 	char *p = as_charp(s);
 	NSString *nss = [NSString stringWithCString:p encoding:NSUTF8StringEncoding];
-	delete [] p;	
+	tm_delete_array (p);	
 	return nss;
 }
 
 string from_nsstring(NSString *s)
 {
 	const char *cstr = [s cStringUsingEncoding:NSUTF8StringEncoding];
-	return string((char*)cstr);
+	return utf8_to_cork(string((char*)cstr));
+}
+
+
+NSString *to_nsstring_utf8(string s)
+{
+  s= cork_to_utf8 (s);
+	char *p = as_charp(s);
+	NSString *nss = [NSString stringWithCString:p encoding:NSUTF8StringEncoding];
+	tm_delete_array (p);	
+	return nss;
+}
+
+string
+aqua_translate (string s) {
+  string out_lan= get_output_language ();
+  return tm_var_encode (translate (s, "english", out_lan));
 }

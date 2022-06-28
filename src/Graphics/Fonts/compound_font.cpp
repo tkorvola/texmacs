@@ -4,10 +4,9 @@
 * DESCRIPTION: fonts which are agglomerated from several other fonts.
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "font.hpp"
@@ -58,8 +57,7 @@ compound_font_rep::advance (string s, int& pos, string& r, int& ch) {
     if (is_tuple (t, "virtual", 3))
       fn[ch]= virtual_font (this, as_string(t[1]), as_int(t[2]), as_int(t[3]));
     else fn[ch]= find_font (t);
-    if (is_nil (fn[ch]))
-      fatal_error ("Font not found", "compound_font_rep::advance");
+    ASSERT (!is_nil (fn[ch]), "font not found");
     //fn[ch]->copy_math_pars (fn[0]);
   }
 }
@@ -176,5 +174,5 @@ compound_font (scheme_tree def) {
   array<font> fn (N(def));
   fn[0]= find_font (def[0][1]);
   if (is_nil (fn[0])) return font ();
-  return make (font, name, new compound_font_rep (name, def, fn));
+  return make (font, name, tm_new<compound_font_rep> (name, def, fn));
 }

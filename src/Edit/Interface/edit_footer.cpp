@@ -4,10 +4,9 @@
 * DESCRIPTION: display interesting information for the user in the footer
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "edit_interface.hpp"
@@ -71,8 +70,10 @@ edit_interface_rep::set_left_footer () {
   r= get_env_string (COLOR);
   if (r != "black") s= s * "#" * r;
   if ((N(s)>0) && (s[0] == '#')) s= s (1, N(s));
-  if (inside ("session") && (lan != "scheme"))
-    switch (status_connection ()) {
+  if (inside ("session") && (lan != "scheme")) {
+    string lan    = get_env_string (PROG_LANGUAGE);
+    string session= get_env_string (PROG_SESSION);
+    switch (connection_status (lan, session)) {
     case CONNECTION_DEAD:
       s= s * "#[dead]";
       break;
@@ -84,6 +85,8 @@ edit_interface_rep::set_left_footer () {
       s= s * "#[idle]";
       break;
     }
+  }
+  s= as_string (call ("footer-hook", object (s)));
   set_left_footer (s);
 }
 

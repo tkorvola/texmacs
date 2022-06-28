@@ -7,14 +7,12 @@
 * An inverse path observer maintains the inverse path of the position
 * of the corresponding tree with respect to the global meta-tree.
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "tree.hpp"
-#include "path.hpp"
+#include "modification.hpp"
 
 #define DETACHED (-5)
 
@@ -28,10 +26,14 @@ class list_observer_rep: public observer_rep {
 
 public:
   list_observer_rep (observer o1b, observer o2b): o1 (o1b), o2 (o2b) {}
+  int get_type () { return OBSERVER_LIST; }
   ostream& print (ostream& out) {
     if (!is_nil (o1)) o1->print (out);
     if (!is_nil (o2)) o2->print (out);
     return out; }
+
+  void announce (tree& ref, modification mod);
+  void done     (tree& ref, modification mod);
 
   void notify_assign      (tree& ref, tree t);
   void notify_insert      (tree& ref, int pos, int nr);
@@ -53,6 +55,22 @@ public:
   list<observer> get_tree_pointers ();
   bool get_tree (tree& t);
 };
+
+/******************************************************************************
+* Call back routines for announcements
+******************************************************************************/
+
+void
+list_observer_rep::announce (tree& ref, modification mod) {
+  if (!is_nil (o1)) o1->announce (ref, mod);
+  if (!is_nil (o2)) o2->announce (ref, mod);
+}
+
+void
+list_observer_rep::done (tree& ref, modification mod) {
+  if (!is_nil (o1)) o1->done (ref, mod);
+  if (!is_nil (o2)) o2->done (ref, mod);
+}
 
 /******************************************************************************
 * Call back routines for modifications
@@ -180,7 +198,7 @@ observer
 list_observer (observer o1, observer o2) {
   if (is_nil (o1)) return o2;
   if (is_nil (o2)) return o1;
-  return new list_observer_rep (o1, o2);
+  return tm_new<list_observer_rep> (o1, o2);
 }
 
 void
@@ -196,4 +214,32 @@ remove_observer (observer& o, observer what) {
     remove_observer (o->get_child (0), what);
     remove_observer (o->get_child (1), what);
   }
+}
+
+void
+clean_observers (observer& o) {
+  if (is_nil (o)) return;
+  if (o->get_type () == OBSERVER_IP) return;
+  if (o->get_type () == OBSERVER_LIST) {
+    clean_observers (o->get_child (0));
+    clean_observers (o->get_child (1));
+    if (is_nil (o->get_child (0))) o= o->get_child (1);
+    else if (is_nil (o->get_child (1))) o= o->get_child (0);
+  }
+  else o= nil_observer;
+}
+
+void
+attach_observer (tree& ref, observer o) {
+  insert_observer (ref->obs, o);
+}
+
+void
+detach_observer (tree& ref, observer o) {
+  remove_observer (ref->obs, o);
+}
+
+void
+clean_observers (tree& ref) {
+  clean_observers (ref->obs);
 }

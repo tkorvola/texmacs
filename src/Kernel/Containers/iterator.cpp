@@ -4,10 +4,9 @@
 * DESCRIPTION: dynamic iterators
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef ITERATOR_CC
@@ -78,8 +77,7 @@ hashset_iterator_rep<T>::busy () {
 
 template<class T> T
 hashset_iterator_rep<T>::next () {
-  if (!busy ())
-    fatal_error ("end of iterator", "hashset_iterator_rep<T>::next");
+  ASSERT (busy (), "end of iterator");
   T x (l->item);
   l= l->next;
   return x;
@@ -87,7 +85,7 @@ hashset_iterator_rep<T>::next () {
 
 template<class T> iterator<T>
 iterate (hashset<T> h) {
-  return new hashset_iterator_rep<T> (h);
+  return tm_new<hashset_iterator_rep<T> > (h);
 }
 // end hashset_iterator
 
@@ -126,8 +124,7 @@ hashmap_iterator_rep<T,U>::busy () {
 
 template<class T, class U> T
 hashmap_iterator_rep<T,U>::next () {
-  if (!busy ())
-    fatal_error ("end of iterator", "hashmap_iterator_rep<T,U>::next");
+  ASSERT (busy (), "end of iterator");
   T x (l->item.key);
   l= l->next;
   return x;
@@ -135,7 +132,7 @@ hashmap_iterator_rep<T,U>::next () {
 
 template<class T, class U> iterator<T>
 iterate (hashmap<T,U> h) {
-  return new hashmap_iterator_rep<T,U> (h);
+  return tm_new<hashmap_iterator_rep<T,U> > (h);
 }
 // hashmap_iterator
 

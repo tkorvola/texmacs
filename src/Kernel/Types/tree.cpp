@@ -4,14 +4,14 @@
 * DESCRIPTION: fixed size trees with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tree.hpp"
 #include "drd_std.hpp"
+#include "hashset.hpp"
 
 /******************************************************************************
 * Main routines for trees
@@ -21,30 +21,30 @@ tree type_helper<tree>::init (UNINIT);
 
 void
 destroy_tree_rep (tree_rep* rep) {
-  if (rep->op == STRING) delete (static_cast<atomic_rep*> (rep));
-  else delete (static_cast<compound_rep*>(rep));
+  if (rep->op == STRING) tm_delete (static_cast<atomic_rep*> (rep));
+  else tm_delete (static_cast<compound_rep*>(rep));
 }
 
 tree::tree (tree_label l, tree t1):
-  rep (new compound_rep (l, array<tree> (1))) {
+  rep (tm_new<compound_rep> (l, array<tree> (1))) {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
 }
 
 tree::tree (tree_label l, tree t1, tree t2):
-  rep (new compound_rep (l, array<tree> (2))) {
+  rep (tm_new<compound_rep> (l, array<tree> (2))) {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
   (static_cast<compound_rep*> (rep))->a[1]=t2;
 }
 
 tree::tree (tree_label l, tree t1, tree t2, tree t3):
-  rep (new compound_rep (l, array<tree> (3))) {
+  rep (tm_new<compound_rep> (l, array<tree> (3))) {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
   (static_cast<compound_rep*> (rep))->a[1]=t2;
   (static_cast<compound_rep*> (rep))->a[2]=t3;
 }
 
 tree::tree (tree_label l, tree t1, tree t2, tree t3, tree t4):
-  rep (new compound_rep (l, array<tree> (4))) {
+  rep (tm_new<compound_rep> (l, array<tree> (4))) {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
   (static_cast<compound_rep*> (rep))->a[1]=t2;
   (static_cast<compound_rep*> (rep))->a[2]=t3;
@@ -52,7 +52,7 @@ tree::tree (tree_label l, tree t1, tree t2, tree t3, tree t4):
 }
 
 tree::tree (tree_label l, tree t1, tree t2, tree t3, tree t4, tree t5):
-  rep (new compound_rep (l, array<tree> (5))) {
+  rep (tm_new<compound_rep> (l, array<tree> (5))) {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
   (static_cast<compound_rep*> (rep))->a[1]=t2;
   (static_cast<compound_rep*> (rep))->a[2]=t3;
@@ -62,7 +62,7 @@ tree::tree (tree_label l, tree t1, tree t2, tree t3, tree t4, tree t5):
 
 tree::tree (tree_label l,
 	    tree t1, tree t2, tree t3, tree t4, tree t5, tree t6):
-  rep (new compound_rep (l, array<tree> (6)))
+  rep (tm_new<compound_rep> (l, array<tree> (6)))
 {
   (static_cast<compound_rep*> (rep))->a[0]=t1;
   (static_cast<compound_rep*> (rep))->a[1]=t2;
@@ -130,14 +130,14 @@ operator * (tree t1, tree t2) {
 
 tree&
 operator << (tree& t, tree t2) {
-  CHECK_COMPOUND (t, "operator << (tree&, tree)");
+  CHECK_COMPOUND (t);
   (static_cast<compound_rep*> (t.rep))->a << t2;
   return t;
 }
 
 tree&
 operator << (tree& t, array<tree> a) {
-  CHECK_COMPOUND (t, "operator << (tree&, array<tree>)");
+  CHECK_COMPOUND (t);
   (static_cast<compound_rep*> (t.rep))->a << a;
   return t;
 }
@@ -187,7 +187,7 @@ hash (tree t) {
 string
 var_as_string (tree t) {
   if (is_atomic (t)) return t->label;
-  else if (is_concat (t)) {
+  else if (is_concat (t) || is_document (t)) {
     int i, n= N(t);
     string cumul;
     for (i=0; i<n; i++)
@@ -260,14 +260,22 @@ is_multi_paragraph (tree t) {
   case CANVAS:
     return is_multi_paragraph (t[N(t)-1]);
   default:
-    if (L(t) < START_EXTENSIONS) return false;
-    else {
-      int i, n= N(t);
-      if (as_string (L(t)) == "footnote") return false;
-      for (i=0; i<n; i++)
-	if (is_multi_paragraph (t[i]))
-	  return true;
-      return false;
+    {
+      static hashset<tree_label> inline_set; // FIXME: use drd
+      if (N(inline_set) == 0) {
+	inline_set->insert (make_tree_label ("footnote"));
+	inline_set->insert (make_tree_label ("script-input"));
+	inline_set->insert (make_tree_label ("converter-input"));
+      }
+      if (L(t) < START_EXTENSIONS) return false;
+      else if (inline_set->contains (L(t))) return false;
+      else {
+	int i, n= N(t);
+	for (i=0; i<n; i++)
+	  if (is_multi_paragraph (t[i]))
+	    return true;
+	return false;
+      }
     }
   }
 }

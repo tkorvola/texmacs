@@ -1,9 +1,38 @@
-<TeXmacs|1.0.6.15>
+<TeXmacs|1.0.7.2>
 
 <style|tmdoc>
 
 <\body>
   <tmdoc-title|<TeXmacs> changelog>
+
+  <section|Changes from version 1.0.7 to 1.0.7.2>
+
+  <\itemize>
+    <item>Reimplementation of computer algebra sessions in <name|Scheme>
+    (1.0.7.2).
+
+    <item>Cut and paste conform to Opendesktop standard (1.0.7.2).
+
+    <item>Fixes in <LaTeX> export, for latest g++ and mime type support
+    (1.0.7.2).
+
+    <item>Replaced <verbatim|fatal_error> exit method by <verbatim|assert>
+    statements in code (1.0.7.2).
+
+    <item>Progress on the <name|Windows> version of the <name|Qt> port
+    (1.0.7.1).
+
+    <item>Unified memory management for <name|X11> and <name|Qt> version of
+    <TeXmacs> (1.0.7.1).
+
+    <item>Added a plug-in for <TeX>graph (1.0.7.1).
+
+    <item>Upgraded license to GNU GPL version 3 or later (1.0.7.1).
+
+    <item>Several fixes and improvements for <name|Html> export (1.0.7.1).
+
+    <item>Development based on <name|Svn> instead of <name|Cvs> (1.0.7.1).
+  </itemize>
 
   <section|Changes from version 1.0.6 to 1.0.7>
 

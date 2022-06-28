@@ -4,10 +4,9 @@
 * DESCRIPTION: fonts
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "font.hpp"
@@ -112,7 +111,7 @@ font_rep::var_get_extents (string s, metric& ex) {
 void
 font_rep::var_get_xpositions (string s, SI* xpos) {
   (void) s; (void) xpos;
-  fatal_error ("Not yet implemented", "font_rep::var_get_xpositions");
+  FAILED ("not yet implemented");
 }
 
 void
@@ -134,8 +133,9 @@ font_rep::var_draw (renderer ren, string s, SI x, SI y) {
 
 glyph
 font_rep::get_glyph (string s) {
-  fatal_error ("No bitmap available for " * s, "font_rep::get_glyph");
-  return glyph(); // avoids error message when C++ compiler behaves badly
+  cerr << "glyph name: " << s << "\n";
+  FAILED ("no bitmap available");
+  return glyph ();
 }
 
 /******************************************************************************
@@ -172,7 +172,7 @@ error_font_rep::draw (renderer ren, string s, SI x, SI y) {
 font
 error_font (font fn) {
   string name= "error-" * fn->res_name;
-  return make (font, name, new error_font_rep (name, fn));
+  return make (font, name, tm_new<error_font_rep> (name, fn));
 }
 
 /******************************************************************************

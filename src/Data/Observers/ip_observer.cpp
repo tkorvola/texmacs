@@ -7,16 +7,15 @@
 * An inverse path observer maintains the inverse path of the position
 * of the corresponding tree with respect to the global meta-tree.
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "tree.hpp"
-#include "path.hpp"
+#include "modification.hpp"
 
 #define DETACHED (-5)
+extern tree the_et;
 
 /******************************************************************************
 * Definition of the ip_observer_rep class
@@ -26,7 +25,11 @@ class ip_observer_rep: public observer_rep {
   path ip;
 public:
   ip_observer_rep (path ip2): ip (ip2) {}
+  int get_type () { return OBSERVER_IP; }
   ostream& print (ostream& out) { return out << " " << ip; }
+
+  void announce (tree& ref, modification mod);
+  void done     (tree& ref, modification mod);
 
   void notify_assign      (tree& ref, tree t);
   void notify_insert      (tree& ref, int pos, int nr);
@@ -43,6 +46,31 @@ public:
   bool get_ip (path& ip);
   bool set_ip (path ip);
 };
+
+/******************************************************************************
+* Call back routines for announcements
+******************************************************************************/
+
+bool
+has_parent (path ip) {
+  return !is_nil (ip) && last_item (ip) != DETACHED;
+}
+
+void
+ip_observer_rep::announce (tree& ref, modification mod) {
+  //cout << "Announce " << ip << ", " << p << "\n";
+  if (!has_parent (ip)) return;
+  tree& parent (subtree (the_et, reverse (ip->next)));
+  parent->obs->announce (parent, ip->item * mod);
+}
+
+void
+ip_observer_rep::done (tree& ref, modification mod) {
+  //cout << "Done " << ip << ", " << p << "\n";
+  if (!has_parent (ip)) return;
+  tree& parent (subtree (the_et, reverse (ip->next)));
+  parent->obs->done (parent, ip->item * mod);
+}
 
 /******************************************************************************
 * Call back routines for modifications
@@ -154,7 +182,7 @@ ip_observer_rep::get_ip (path& ip2) {
 bool
 ip_observer_rep::set_ip (path ip2) {
   if (is_nil (ip) || is_nil (ip2))
-    fatal_error ("cannot alter global root", "ip_observer_rep::set_ip");
+    FAILED ("cannot alter global root");
   ip->item= ip2->item;
   ip->next= ip2->next;
   return true;
@@ -193,11 +221,16 @@ obtain_ip (tree& ref) {
   return ip;
 }
 
+bool
+ip_attached (path ip) {
+  return is_nil (ip) || last_item (ip) != DETACHED;
+}
+
 /******************************************************************************
 * Setting and getting inverse paths
 ******************************************************************************/
 
 observer
 ip_observer (path ip) {
-  return new ip_observer_rep (ip);
+  return tm_new<ip_observer_rep> (ip);
 }

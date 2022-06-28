@@ -1,18 +1,18 @@
 
 /******************************************************************************
 * MODULE     : tree_pointer.cpp
-* DESCRIPTION: Persistently links between trees
+* DESCRIPTION: Persistently point to trees (also used for linking)
 * COPYRIGHT  : (C) 2005  Joris van der Hoeven
 *******************************************************************************
 * An inverse path observer maintains the inverse path of the position
 * of the corresponding tree with respect to the global meta-tree.
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include "modification.hpp"
 #include "link.hpp"
 #include "list.hpp"
 
@@ -23,10 +23,14 @@
 class tree_pointer_rep: public observer_rep {
 private:
   tree_rep* ptr;
+  bool flag;
 
 public:
-  tree_pointer_rep (tree ref): ptr (ref.rep) {}
+  tree_pointer_rep (tree ref, bool flag2): ptr (ref.rep), flag (flag2) {}
+  int get_type () { return OBSERVER_POINTER; }
   ostream& print (ostream& out) { return out << " pointer"; }
+  void announce (tree& ref, modification mod) {
+    link_announce (observer (this), mod); }
 
   void notify_assign      (tree& ref, tree t);
   void notify_insert      (tree& ref, int pos, int nr);
@@ -46,7 +50,7 @@ public:
 };
 
 /******************************************************************************
-* Specific routines for tree link observers
+* Specific routines for tree_pointer observers
 ******************************************************************************/
 
 list<observer>
@@ -131,9 +135,14 @@ tree_pointer_rep::notify_assign_node (tree& ref, tree_label op) {
 
 void
 tree_pointer_rep::notify_insert_node (tree& ref, int pos) {
-  // cout << "Notify insert node " << ref << ", " << pos << "\n";
+  //cout << "Notify insert node " << ref << ", " << pos << "\n";
   (void) ref; (void) pos;
-  // cout << "position -> " << obtain_position (observer (this)) << "\n";
+  if (flag) {
+    remove_observer (ref[pos]->obs, observer (this));
+    ptr= ref.rep;
+    insert_observer (ref->obs, observer (this));    
+  }
+  //cout << "position -> " << obtain_position (observer (this)) << "\n";
 }
 
 void
@@ -156,8 +165,8 @@ tree_pointer_rep::notify_detach (tree& ref, tree closest, bool right) {
 ******************************************************************************/
 
 observer
-tree_pointer (tree ref) {
-  return new tree_pointer_rep (ref);
+tree_pointer (tree ref, bool flag) {
+  return tm_new<tree_pointer_rep> (ref, flag);
 }
 
 tree
@@ -167,25 +176,15 @@ obtain_tree (observer obs) {
   return t;
 }
 
-void
-attach_pointer (tree& ref, observer o) {
-  insert_observer (ref->obs, o);
-}
-
-void
-detach_pointer (tree& ref, observer o) {
-  remove_observer (ref->obs, o);
-}
-
 observer
 tree_pointer_new (tree ref) {
   observer obs= tree_pointer (ref);
-  attach_pointer (ref, obs);
+  attach_observer (ref, obs);
   return obs;
 }
 
 void
 tree_pointer_delete (observer obs) {
   tree ref= obtain_tree (obs);
-  detach_pointer (ref, obs);
+  detach_observer (ref, obs);
 }

@@ -4,15 +4,15 @@
 * DESCRIPTION: Aqua menu proxies
 * COPYRIGHT  : (C) 2007  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "mac_cocoa.h"
 #include "aqua_menu.h"
 #include "aqua_utilities.h"
+//#include "aqua_renderer.h"
 #include "aqua_renderer.h"
 #include "aqua_simple_widget.h"
 #include "aqua_basic_widgets.h"
@@ -54,29 +54,28 @@ widget aqua_menu_rep::popup_window_widget (string s)
 
 void aqua_menu_rep::send (slot s, blackbox val) {
   switch (s) {
-		case SLOT_POSITION:
-		{
-			if (type_box (val) != type_helper<coord2>::id)
-				fatal_error ("type mismatch", "SLOT_POSITION");
-		}
-			break;
-		case SLOT_VISIBILITY:
-		{	
-			check_type<bool> (val, "SLOT_VISIBILITY");
-			bool flag = open_box<bool> (val);
-		}	
-			break;
-		case SLOT_MOUSE_GRAB:
-		{	
-			check_type<bool> (val, "SLOT_MOUSE_GRAB");
-			bool flag = open_box<bool> (val);
-			[NSMenu popUpContextMenu:[item submenu] withEvent:[NSApp currentEvent] forView:( (aqua_view_widget_rep*)(the_keyboard_focus.rep))->view ];
-		}	
-			//			send_mouse_grab (THIS, val);
-			break;
-
-		default:
-			fatal_error ("cannot handle slot type", "aqua_menu_rep::send");
+  case SLOT_POSITION:
+    {
+      ASSERT (type_box (val) == type_helper<coord2>::id, "type mismatch");
+    }
+    break;
+  case SLOT_VISIBILITY:
+    {	
+      check_type<bool> (val, "SLOT_VISIBILITY");
+      bool flag = open_box<bool> (val);
+    }	
+    break;
+  case SLOT_MOUSE_GRAB:
+    {	
+      check_type<bool> (val, "SLOT_MOUSE_GRAB");
+      bool flag = open_box<bool> (val);
+      [NSMenu popUpContextMenu:[item submenu] withEvent:[NSApp currentEvent] forView:( (aqua_view_widget_rep*)(the_keyboard_focus.rep))->view ];
+    }	
+    //			send_mouse_grab (THIS, val);
+    break;
+    
+  default:
+    FAILED ("cannot handle slot type");
   }
 }
 
@@ -121,6 +120,7 @@ public:
 - (void)dealloc { [self setCommand:NULL];  [self setWidget:NULL];  [super dealloc]; }
 - (void)doit {	if (cmd) cmd->apply(); }
 
+
 - (NSImage*) image
 {
 	NSImage *img = [super image];
@@ -128,40 +128,28 @@ public:
 	{
 		SI width, height;
 		wid->handle_get_size_hint (width,height);
-		NSSize s = NSMakeSize(width,height);
-		s.width /= PIXEL; s.height /= PIXEL;
-		TMSimpleView *simple = [[[TMSimpleView alloc] initWithFrame:NSMakeRect(0,0,s.width,s.height)] autorelease];
-		[simple setWidget:wid];
-		{
-			NSRect offscreenRect = [simple bounds];
-			static NSWindow* offscreenWindow = nil;
-			static NSView* aView = nil;
-			if (!offscreenWindow) {
-				offscreenWindow = [[NSWindow alloc]
-													 initWithContentRect:offscreenRect
-													 styleMask:NSBorderlessWindowMask
-													 backing:NSBackingStoreRetained
-													 defer:NO];
-				aView = [[offscreenWindow contentView] retain];;
-			}
-			[offscreenWindow setContentView:simple];
-			[offscreenWindow setContentSize:offscreenRect.size];
-			[[offscreenWindow contentView] display]; // Draw to the backing  buffer
-			
-			// Create the NSBItmapImageRep
-			[[offscreenWindow contentView] lockFocus];
-			NSBitmapImageRep* offscreenRep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:
-																				 NSMakeRect(0, 0, offscreenRect.size.width, offscreenRect.size.height)] autorelease];
-			
-			// Clean up and delete the window, which is no longer needed.
-			[[offscreenWindow contentView] unlockFocus];
-			[offscreenWindow setContentView:aView];
-			img = [[[NSImage alloc] initWithSize:offscreenRect.size] autorelease];
-			[img addRepresentation:offscreenRep];
-			[img setFlipped:YES];
-			[super setImage:img];			
-			[self setWidget:NULL];
-		}
+		NSSize s = NSMakeSize(width/PIXEL,height/PIXEL);
+   
+    img = [[[NSImage alloc] initWithSize:s] autorelease];
+    [img lockFocus];
+    
+    basic_renderer r = the_aqua_renderer();
+    int x1 = 0;
+    int y1 = s.height;
+    int x2 = s.width;
+    int y2 = 0;
+
+    r -> begin([NSGraphicsContext currentContext]);
+
+    r -> encode (x1,y1);
+    r -> encode (x2,y2);
+    r -> set_clipping (x1,y1,x2,y2);
+    wid -> handle_repaint (x1,y1,x2,y2);
+    r->end();
+    [img unlockFocus];
+    //[img setFlipped:YES];
+    [super setImage:img];			
+    [self setWidget:NULL];
 	}
 	return img;
 }
@@ -228,7 +216,7 @@ widget horizontal_menu (array<widget> a)
       [menu addItem: concrete(a[i])->as_menuitem()];
 	};
 	[mi setSubmenu:menu];
-	return new aqua_menu_rep(mi);	
+	return tm_new <aqua_menu_rep> (mi);	
 }
 
 widget vertical_menu (array<widget> a) { return horizontal_menu(a); }
@@ -324,13 +312,13 @@ widget tile_menu (array<widget> a, int cols)
 
 	
 	[mi setView:tv];
-	return new aqua_menu_rep(mi);
+	return tm_new <aqua_menu_rep> (mi);
 	
 }
 
 
 
-widget menu_separator (bool vertical) { return new aqua_menu_rep([NSMenuItem separatorItem]); }
+widget menu_separator (bool vertical) { return tm_new <aqua_menu_rep> ([NSMenuItem separatorItem]); }
 // a horizontal or vertical menu separator
 widget menu_group (string name, string lan) 
 // a menu group; the name should be greyed and centered
@@ -344,7 +332,7 @@ widget menu_group (string name, string lan)
 	[mi setAttributedTitle:[[[NSAttributedString alloc] initWithString:[mi title]
 																													attributes:[NSDictionary dictionaryWithObjectsAndKeys:style, NSParagraphStyleAttributeName,
 																																				 nil]] autorelease]];
-	return new aqua_menu_rep(mi);
+	return tm_new <aqua_menu_rep> (mi);
 }
 
 widget pulldown_button (widget w, promise<widget> pw) 
@@ -358,7 +346,7 @@ widget pulldown_button (widget w, promise<widget> pw)
   TMLazyMenu *lm = [[[TMLazyMenu alloc] init] autorelease];
 	[lm setPromise:pw.rep];
 	[mi setSubmenu: lm];
-	return new aqua_menu_rep(mi);
+	return tm_new <aqua_menu_rep> (mi);
 }
 
 widget pullright_button (widget w, promise<widget> pw)
@@ -375,7 +363,13 @@ TMMenuItem * aqua_text_widget_rep::as_menuitem()
 
 TMMenuItem * aqua_image_widget_rep::as_menuitem()
 {
+#if 0
+  CGImageRef cgi = the_aqua_renderer()->xpm_image(image);
+  NSImage *img = [[[NSImage alloc] init] autorelease];
+  [img addRepresentation:[[NSBitmapImageRep alloc ] initWithCGImage: cgi]];
+#else
   NSImage *img = the_aqua_renderer()->xpm_image(image);
+#endif
   //	TMMenuItem *mi = [[[TMMenuItem alloc] initWithTitle:to_nsstring(as_string(file_name)) action:NULL keyEquivalent:@""] autorelease];
   TMMenuItem *mi = [[[TMMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] autorelease];
   [mi setRepresentedObject:img];
@@ -415,32 +409,32 @@ widget menu_button (widget w, command cmd, string pre, string ks, bool ok)
 //		[mi setOnStateImage:[NSImage imageNamed:@"TMStarMenuBullet"]];
 	} else if (pre == "o") {
 	}
-	return new aqua_menu_rep(mi);
+	return tm_new <aqua_menu_rep> (mi);
 }
 
 widget balloon_widget (widget w, widget help) 
 // given a button widget w, specify a help balloon which should be displayed
 // when the user leaves the mouse pointer on the button for a small while
 { 
-  return new aqua_balloon_widget_rep(w,help);
+  return tm_new <aqua_balloon_widget_rep> (w,help);
 }
 
 widget text_widget (string s, color col, bool tsp, string lan) 
 // a text widget with a given color, transparency and language
 {
-  return new aqua_text_widget_rep(s,col,tsp,lan);
+  return tm_new <aqua_text_widget_rep> (s,col,tsp,lan);
 }
 widget xpm_widget (url file_name)// { return widget(); }
 // a widget with an X pixmap icon
 {
-  return new aqua_image_widget_rep(file_name);
+  return tm_new <aqua_image_widget_rep> (file_name);
 #if 0  
 	NSImage *image = the_aqua_renderer()->xpm_image(file_name);
 //	TMMenuItem *mi = [[[TMMenuItem alloc] initWithTitle:to_nsstring(as_string(file_name)) action:NULL keyEquivalent:@""] autorelease];
 	TMMenuItem *mi = [[[TMMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""] autorelease];
 	[mi setRepresentedObject:image];
 	[mi setImage:image];
-  return new aqua_menu_rep(mi);
+  return tm_new <aqua_menu_rep> (mi);
 //	return new aqua_menu_text_rep(to_nsstring(as_string(file_name)));
 #endif
 }

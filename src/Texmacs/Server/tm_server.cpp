@@ -4,10 +4,9 @@
 * DESCRIPTION: The TeXmacs server
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "tm_server.hpp"
@@ -56,8 +55,7 @@ texmacs_wait_handler (string message, string arg, int level) {
 
 server
 get_server () {
-  if (the_server == NULL)
-    fatal_error ("TeXmacs server not yet started", "get_server");
+  ASSERT (the_server != NULL, "TeXmacs server not yet started");
   return *the_server;
 }
 
@@ -80,7 +78,7 @@ tm_server_rep::tm_server_rep ():
   style_cache (hashmap<string,tree> (UNINIT)),
   style_drd (tree (COLLECTION))
 {
-  the_server= new server (this);
+  the_server= tm_new<server> (this);
   initialize_guile ();
   gui_interpose (texmacs_interpose_handler);
   set_wait_handler (texmacs_wait_handler);
@@ -104,7 +102,7 @@ tm_server_rep::tm_server_rep ():
 }
 
 tm_server_rep::~tm_server_rep () {}
-server::server (): rep (new tm_server_rep ()) {}
+server::server (): rep (tm_new<tm_server_rep> ()) {}
 
 /******************************************************************************
 * Get and set objects associated to server
@@ -127,8 +125,7 @@ tm_server_rep::has_window () {
 
 tm_view
 tm_server_rep::get_view (bool must_be_valid) {
-  if (must_be_valid && (vw==NULL))
-    fatal_error ("No active view", "tm_server_rep::get_view");
+  ASSERT (!must_be_valid || vw != NULL, "no active view");
   return vw;
 }
 
@@ -155,8 +152,7 @@ tm_server_rep::get_editor () {
 tm_window
 tm_server_rep::get_window () {
   tm_view vw= get_view ();
-  if (vw->win==NULL)
-    fatal_error ("No window attached to view", "tm_server_rep::get_window");
+  ASSERT (vw->win != NULL, "no window attached to view");
   return vw->win;
 }
 
@@ -174,7 +170,7 @@ compute_style_menu (url u, int kind) {
   if (is_or (u)) {
     string sep= "\n";
     if (is_atomic (u[1]) &&
-	((is_concat (u[2]) && (u[2][1] != "CVS")) ||
+	((is_concat (u[2]) && (u[2][1] != "CVS") && (u[2][1] != ".svn")) ||
 	 (is_or (u[2]) && is_concat (u[2][1]))))
       sep= "\n---\n";
     return
@@ -184,7 +180,8 @@ compute_style_menu (url u, int kind) {
   if (is_concat (u)) {
     string dir= upcase_first (as_string (u[1]));
     string sub= compute_style_menu (u[2], kind);
-    if ((dir == "Test") || (dir == "Obsolete") || (dir == "CVS")) return "";
+    if ((dir == "Test") || (dir == "Obsolete") ||
+	(dir == "CVS") || (dir == ".svn")) return "";
     return "(-> \"" * dir * "\" " * sub * ")";
   }
   if (is_atomic (u)) {
@@ -305,10 +302,6 @@ tm_server_rep::interpose_handler () {
     tm_buffer buf= (tm_buffer) bufs[i];
     for (j=0; j<N(buf->vws); j++) {
       tm_view vw= (tm_view) buf->vws[j];
-      if (vw->win != NULL) vw->ed->process_mutators ();
-    }
-    for (j=0; j<N(buf->vws); j++) {
-      tm_view vw= (tm_view) buf->vws[j];
       if (vw->win != NULL) vw->ed->apply_changes ();
     }
     for (j=0; j<N(buf->vws); j++) {
@@ -341,7 +334,7 @@ tm_server_rep::focus_on_editor (editor ed) {
       }
     }
   }
-  fatal_error ("Invalid situation", "tm_server_rep::focus_on_editor");
+  FAILED ("invalid situation");
 }
 
 void
@@ -425,39 +418,6 @@ tm_server_rep::quit () {
   close_all_pipes ();
   call ("quit-TeXmacs-scheme");
   exit (0);
-}
-
-/******************************************************************************
-* Extern packages
-******************************************************************************/
-
-tree
-tm_server_rep::evaluate (string name, string session, tree expr) {
-  if (name == "scheme") {
-    string s= tree_to_verbatim (expr);
-    object x= ::eval (s);
-    if (is_tree (x) && as_bool (call ("session-scheme-trees?")))
-      return as_tree (x);
-    else if (as_bool (call ("session-scheme-math?"))) {
-      object y= call ("cas->stree", x);
-      if (as_bool (call ("tm?", y)))
-	return compound ("math", as_tree (call ("tm->tree", y)));
-    }
-    string r= object_to_string (x);
-    if (r == "#<unspecified>") r= "";
-    return verbatim_to_tree (r);
-  }
-  if (!connection_declared (name)) {
-    set_message ("Package#'" * name * "'#not declared",
-		 "Evaluate#'" * name * "'#expression");
-    return "";
-  }
-  if (connection_status (name, session) == CONNECTION_DEAD) {
-    string r= connection_start (name, session);
-    set_message (r, "Started#'" * name * "'");
-    if (connection_status (name, session) == CONNECTION_DEAD) return "";
-  }
-  return connection_eval (name, session, expr);
 }
 
 /******************************************************************************

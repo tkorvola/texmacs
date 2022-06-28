@@ -4,10 +4,9 @@
 * DESCRIPTION: Scheme objects
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef OBJECT_H
@@ -16,7 +15,48 @@
 #include "path.hpp"
 #include "command.hpp"
 #include "url.hpp"
+
+#ifdef __MINGW32__
+// we redefine some symbols to avoid name clashes with Windows headers (included by Guile)
+#define PATTERN WIN_PATTERN
+#define STRING WIN_STRING
+#define GROUP WIN_GROUP
+#ifdef IN
+#define MY_IN IN
+#undef IN
+#endif
+#ifdef OUT
+#define MY_OUT OUT
+#undef OUT
+#endif
+#ifdef MENU_EVENT
+#define MY_MENU_EVENT MENU_EVENT
+#undef MENU_EVENT
+#endif
 #include <libguile.h>
+#undef STRING
+#undef ERROR
+#undef PATTERN
+#undef GROUP
+#undef IN
+#undef OUT
+#undef MENU_EVENT
+#ifdef MY_MENU_EVENT
+#define MENU_EVENT MY_MENU_EVENT
+#undef MY_MENU_EVENT
+#endif
+#ifdef MY_IN
+#define IN MY_IN
+#undef MY_IN
+#endif
+#ifdef MY_OUT
+#define OUT MY_OUT
+#undef MY_OUT
+#endif
+#else
+#include <libguile.h>
+#endif
+
 
 class object_rep: concrete_struct {
   SCM handle;
@@ -29,7 +69,7 @@ public:
 
 struct object {
   CONCRETE(object);
-  inline object (SCM obj): rep (new object_rep (obj)) {}
+  inline object (SCM obj): rep (tm_new<object_rep> (obj)) {}
   object ();
   object (bool b);
   object (int i);
@@ -112,16 +152,19 @@ object call (const char* fun);
 object call (const char* fun, object a1);
 object call (const char* fun, object a1, object a2);
 object call (const char* fun, object a1, object a2, object a3);
+object call (const char* fun, object a1, object a2, object a3, object a4);
 object call (const char* fun, array<object> a);
 object call (string fun);
 object call (string fun, object a1);
 object call (string fun, object a1, object a2);
 object call (string fun, object a1, object a2, object a3);
+object call (string fun, object a1, object a2, object a3, object a4);
 object call (string fun, array<object> a);
 object call (object fun);
 object call (object fun, object a1);
 object call (object fun, object a1, object a2);
 object call (object fun, object a1, object a2, object a3);
+object call (object fun, object a1, object a2, object a3, object a4);
 object call (object fun, array<object> a);
 
 #endif // defined OBJECT_H

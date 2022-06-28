@@ -5,10 +5,9 @@
 *              Each page item contains spacing and page breaking information.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Format/page_item.hpp"
@@ -29,12 +28,12 @@ page_item_rep::page_item_rep (int tp2, box b2, space spc2, int pen2,
   fl (fl2), nr_cols (nr_cols2), t (t2) {}
 
 page_item::page_item (box b, array<lazy> lz, int nr_cols):
-  rep (new page_item_rep (b, lz, nr_cols)) {}
+  rep (tm_new<page_item_rep> (b, lz, nr_cols)) {}
 page_item::page_item (tree t, int nr_cols):
-  rep (new page_item_rep (t, nr_cols)) {}
+  rep (tm_new<page_item_rep> (t, nr_cols)) {}
 page_item::page_item (int type, box b, space spc, int penalty,
 		      array<lazy> fl, int nr_cols, tree t):
-  rep (new page_item_rep (type, b, spc, penalty, fl, nr_cols, t)) {}
+  rep (tm_new<page_item_rep> (type, b, spc, penalty, fl, nr_cols, t)) {}
 bool page_item::operator == (page_item item2) { return rep==item2.rep; }
 bool page_item::operator != (page_item item2) { return rep!=item2.rep; }
 page_item copy (page_item l) {

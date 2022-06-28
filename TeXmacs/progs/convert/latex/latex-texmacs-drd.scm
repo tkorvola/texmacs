@@ -7,10 +7,9 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -30,6 +29,9 @@
   (longrightarrowlim "\\mathop{\\longrightarrow}\\limits")
   (longleftrightarrowlim "\\mathop{\\longleftrightarrow}\\limits")
   (longmapstolim "\\mathop{\\longmapsto}\\limits")
+  (leftsquigarrowlim "\\mathop{\\leftsquigarrow}\\limits")
+  (rightsquigarrowlim "\\mathop{\\rightsquigarrow}\\limits")
+  (leftrightsquigarrowlim "\\mathop{\\leftrightsquigarrow}\\limits")
   (equallim "\\mathop{=}\\limits")
   (longequallim "\\mathop{\\longequal}\\limits")
   (Leftarrowlim "\\mathop{\\leftarrow}\\limits")
@@ -63,6 +65,7 @@
   (btimes "{\\mbox{\\rotatebox[origin=c]{90}{$\\ltimes$}}}")
   (Backepsilon "{\\mbox{\\rotatebox[origin=c]{180}{E}}}")
   (Mho "{\\mbox{\\rotatebox[origin=c]{180}{$\\Omega$}}}")
+  (mapmulti "{\\mbox{\\rotatebox[origin=c]{180}{$\\multimap$}}}")
   (mathcatalan "C")
   (mathd "\\mathrm{d}")
   (mathe "\\mathrm{e}")
@@ -84,6 +87,7 @@
   (Zeta "\\mathrm{Z}")
 
   ;; other extra symbols
+  (Exists "\\exists")
   (bigintwl "\\int")
   (bigointwl "\\oint")
   (bignone "")

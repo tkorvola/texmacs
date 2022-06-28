@@ -4,10 +4,9 @@
 * DESCRIPTION: Mathematical functions from F into T
 * COPYRIGHT  : (C) 2006  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef FUNCTION_HPP
@@ -82,7 +81,7 @@ public:
 };
 
 TMPL inline function<F,T>::function (T c):
-  rep (new constant_function_rep<F,T> (c)) { rep->ref_count++; }
+  rep (tm_new<constant_function_rep<F,T> > (c)) { rep->ref_count++; }
 
 TMPL
 class coordinate_function_rep: public function_rep<F,T> {
@@ -100,7 +99,7 @@ public:
 
 TMPL inline function<F,T>
 coordinate_function (V var, T c=1) {
-  return new coordinate_function_rep<F,T> (var, c); }
+  return tm_new<coordinate_function_rep<F,T> > (var, c); }
 
 /******************************************************************************
 * Operators on functions
@@ -119,7 +118,7 @@ public:
 
 template<typename F, typename T, typename Op> inline function<F,T>
 unary_function (function<F,T> f) {
-  return new unary_function_rep<F,T,Op> (f); }
+  return tm_new<unary_function_rep<F,T,Op> > (f); }
 
 template<typename F, typename T, typename Op>
 class binary_function_rep: public function_rep<F,T> {
@@ -135,7 +134,7 @@ public:
 
 template<typename F, typename T, typename Op> inline function<F,T>
 binary_function (function<F,T> f, function<F,T> g) {
-  return new binary_function_rep<F,T,Op> (f, g); }
+  return tm_new<binary_function_rep<F,T,Op> > (f, g); }
 
 /******************************************************************************
 * Standard functions

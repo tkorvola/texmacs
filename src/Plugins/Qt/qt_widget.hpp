@@ -4,16 +4,17 @@
 * DESCRIPTION: QT widget class
 * COPYRIGHT  : (C) 2008  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef QT_WIDGET_HPP
 #define QT_WIDGET_HPP
 
+
 #include "widget.hpp"
+#include "basic_renderer.hpp"
 #include <QWidget>
 #include <QAction>
 
@@ -21,25 +22,21 @@ void replaceActions(QWidget *dest, QWidget *src);
 
 class qt_widget_rep : public widget_rep {
 public:
-	qt_widget_rep() : widget_rep () { };
+  qt_widget_rep() : widget_rep () { };
 	
-	virtual widget plain_window_widget (string s); 
-	virtual widget make_popup_widget (); 
-	virtual widget popup_window_widget (string s); 
+  virtual widget plain_window_widget (string s); 
+  virtual widget make_popup_widget (); 
+  virtual widget popup_window_widget (string s); 
  
-	virtual QAction *as_qaction() { return NULL; };
-
-//  virtual TMMenuItem *as_menuitem() { return NULL; };
-
+  virtual QAction *as_qaction() { return NULL; };
+  // virtual TMMenuItem *as_menuitem() { return NULL; };
 };
-
-
-
 
 class qt_view_widget_rep: public qt_widget_rep {
 public:	
-	QWidget *view;
-
+  QWidget *view;
+  basic_renderer current_renderer;
+  
 public:
   qt_view_widget_rep (QWidget *v);
   ~qt_view_widget_rep ();
@@ -60,12 +57,13 @@ public:
     // deconnect a state slot s from another slot s2 of another widget w2
 
 	virtual widget plain_window_widget (string s); 
-
+  void set_current_renderer(basic_renderer _r) { current_renderer = _r;  }
+  basic_renderer get_current_renderer() {  return current_renderer; }
 };
 
 class qt_widget {
 public:
-	ABSTRACT_NULL(qt_widget);
+ABSTRACT_NULL(qt_widget);
   inline bool operator == (qt_widget w) { return rep == w.rep; }
   inline bool operator != (qt_widget w) { return rep != w.rep; }
 };

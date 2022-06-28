@@ -11,10 +11,9 @@
 * CONNECTION_DEAD (usually) or CONNECTION_DYING (if we are still
 * waiting for some residual output from the plugin).
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "connect.hpp"
@@ -38,6 +37,7 @@ struct connection_rep: rep<connection> {
   string  session;       // name of the session
   tm_link ln;            // the underlying link
   int     status;        // status of the connection
+  int     prev_status;   // last notified status
   texmacs_input tm_in;   // texmacs input handler for data from child
   texmacs_input tm_err;  // texmacs input handler for errors from child
 
@@ -57,7 +57,8 @@ RESOURCE_CODE(connection);
 
 connection_rep::connection_rep (string name2, string session2, tm_link ln2):
   rep<connection> (name2 * "-" * session2),
-  name (name2), session (session2), ln (ln2), status (CONNECTION_DEAD),
+  name (name2), session (session2), ln (ln2),
+  status (CONNECTION_DEAD), prev_status (CONNECTION_DEAD),
   tm_in ("output"), tm_err ("error") {}
 
 string
@@ -139,22 +140,51 @@ connection_rep::interrupt () {
 ******************************************************************************/
 
 void
+connection_notify (connection con, string ch, tree t) {
+  if (t == "") return;
+  call ("connection-notify",
+	object (con->name),
+	object (con->session),
+	object (ch),
+	object (t));
+}
+
+void
+connection_notify_status (connection con) {
+  int status=
+    (con->status == CONNECTION_DYING? WAITING_FOR_OUTPUT: con->status);
+  if (status == con->prev_status) return;
+  call ("connection-notify-status",
+	object (con->name),
+	object (con->session),
+	object (status));
+  con->prev_status= status;
+}
+
+void
 listen_to_connections () {
   iterator<string> it= iterate (connection::instances);
   while (it->busy()) {
     string name= it->next ();
     connection con (name);
-    if ((con->status == WAITING_FOR_INPUT) ||
-	(con->status == WAITING_FOR_OUTPUT))
-      {
-	tree t= connection_handlers (con->name);
-	int i, n= N(t);
-	if (n>0) con->read (LINK_ERR);
-	for (i=0; i<n; i++) {
-	  tree doc= con->tm_err->get (t[i][0]->label);
-	  if (doc != "") call (t[i][1]->label, doc);
-	}
+    connection_notify_status (con);
+    if (con->status != CONNECTION_DEAD) {
+      con->read (LINK_ERR);
+      connection_notify (con, "error", con->tm_err->get ("error"));
+      con->read (LINK_OUT);
+      connection_notify (con, "output", con->tm_in->get ("output"));
+      connection_notify (con, "prompt", con->tm_in->get ("prompt"));
+      connection_notify (con, "input", con->tm_in->get ("input"));
+      tree t= connection_handlers (con->name);
+      int i, n= N(t);
+      for (i=0; i<n; i++) {
+	tree doc= con->tm_in->get (t[i][0]->label);
+	if (doc != "") call (t[i][1]->label, doc);
+	doc= con->tm_err->get (t[i][0]->label);
+	if (doc != "") call (t[i][1]->label, doc);
       }
+    }
+    connection_notify_status (con);
   }
 }
 
@@ -186,7 +216,7 @@ connection_handlers (string name) {
 
 string
 connection_start (string name, string session, bool again) {
-  // cout << "Start " << name << ", " << session << ", " << again << "\n";
+  // cout << "Start " << name << ", " << session << "\n";
   if (!connection_declared (name))
     return "Error: connection " * name * " has not been declared";
 
@@ -197,16 +227,16 @@ connection_start (string name, string session, bool again) {
     tree t= connection_info (name, session);
     if (is_tuple (t, "pipe", 1)) {
       tm_link ln= make_pipe_link (t[1]->label);
-      con= new connection_rep (name, session, ln);
+      con= tm_new<connection_rep> (name, session, ln);
     }
     else if (is_tuple (t, "socket", 2)) {
       tm_link ln= make_socket_link (t[1]->label, as_int (t[2]->label));
-      con= new connection_rep (name, session, ln);
+      con= tm_new<connection_rep> (name, session, ln);
     }
     else if (is_tuple (t, "dynlink", 3)) {
       tm_link ln=
 	make_dynamic_link (t[1]->label, t[2]->label, t[3]->label, session);
-      con= new connection_rep (name, session, ln);
+      con= tm_new<connection_rep> (name, session, ln);
     }
   }
 

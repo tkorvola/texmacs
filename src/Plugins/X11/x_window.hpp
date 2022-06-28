@@ -4,10 +4,9 @@
 * DESCRIPTION: Windows under X11
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef X_WINDOW_H
@@ -21,12 +20,13 @@
 * The x_window class
 ******************************************************************************/
 
-class x_window_rep: public x_drawable_rep, public window_rep {
+class x_window_rep: public window_rep {
 public:
-  widget        w;
-  x_gui         gui;
-  char*         name;
-  string        the_name;
+  widget           w;
+  x_gui            gui;
+  char*            name;
+  string           the_name;
+  x_drawable_rep*  ren;
 
   Display*      dpy;
   Window        win;
@@ -57,6 +57,7 @@ public:
 		SI min_w, SI min_h, SI def_w, SI def_h, SI max_w, SI max_h);
   ~x_window_rep ();
   widget get_widget ();
+  renderer get_renderer ();
   void get_extents (int& w, int& h);
 
   void set_hints (SI min_w, SI min_h, SI max_w, SI max_h);
@@ -96,7 +97,7 @@ public:
 
   friend class x_gui_rep;
   friend class x_drawable_rep;
-  friend Bool my_predicate (Display* dpy, XEvent* ev, XPointer arg);
+  friend Bool my_selnotify_predicate (Display* dpy, XEvent* ev, XPointer arg);
   friend int get_identifier (window w);
 };
 

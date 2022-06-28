@@ -7,10 +7,9 @@
 *              according to their sizes.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Widkit/composite_widget.hpp"
@@ -229,25 +228,25 @@ vertical_list_rep::handle_find_child (find_child_event ev) {
 
 wk_widget
 horizontal_list (array<wk_widget> a) {
-  return new horizontal_list_rep (a);
+  return tm_new<horizontal_list_rep> (a);
 }
 
 wk_widget
 horizontal_list (array<wk_widget> a, array<string> name) {
-  return new horizontal_list_rep (a, name);
+  return tm_new<horizontal_list_rep> (a, name);
 }
 
 wk_widget
 vertical_list (array<wk_widget> a) {
-  return new vertical_list_rep (a);
+  return tm_new<vertical_list_rep> (a);
 }
 
 wk_widget
 vertical_list (array<wk_widget> a, array<string> name) {
-  return new vertical_list_rep (a, name);
+  return tm_new<vertical_list_rep> (a, name);
 }
 
 wk_widget
 vertical_menu (array<wk_widget> a) {
-  return new vertical_list_rep (a, true);
+  return tm_new<vertical_list_rep> (a, true);
 }

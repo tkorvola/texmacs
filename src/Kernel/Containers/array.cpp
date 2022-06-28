@@ -4,10 +4,9 @@
 * DESCRIPTION: fixed size arrays with reference counting
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #ifndef ARRAY_CC
@@ -29,7 +28,7 @@ round_length (int n, size_t s) {
 
 template<class T>
 array_rep<T>::array_rep (int n2):
-  n(n2), a((n==0)?((T*) NULL):(new T[round_length(n, sizeof (T))])) {}
+  n(n2), a((n==0)?((T*) NULL):(tm_new_array<T> (round_length(n, sizeof (T))))) {}
 
 template<class T> void
 array_rep<T>::resize (register int m) {
@@ -38,13 +37,13 @@ array_rep<T>::resize (register int m) {
   if (mm != nn) {
     if (mm != 0) {
       register int i, k= (m<n? m: n);
-      T* b= new T[mm];
+      T* b= tm_new_array<T> (mm);
       for (i=0; i<k; i++) b[i]= a[i];
-      if (nn != 0) delete[] a;
+      if (nn != 0) tm_delete_array (a);
       a= b;
     }
     else {
-      if (nn != 0) delete[] a;
+      if (nn != 0) tm_delete_array (a);
       a= NULL;
     }
   }
@@ -54,14 +53,14 @@ array_rep<T>::resize (register int m) {
 template<class T>
 array<T>::array (T* a, int n) {
   register int i;
-  rep= new array_rep<T>(n);
+  rep= tm_new<array_rep<T> > (n);
   for (i=0; i<n; i++)
     rep->a[i]=a[i];
 }
 
 template<class T>
 array<T>::array (T x1, T x2) {
-  rep= new array_rep<T>(2);
+  rep= tm_new<array_rep<T> > (2);
   rep->a[0]= x1;
   rep->a[1]= x2;
 }

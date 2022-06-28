@@ -4,10 +4,9 @@
 * DESCRIPTION: Concatenations of arrays of boxes
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "Boxes/composite.hpp"
@@ -74,8 +73,7 @@ concat_box_rep::operator tree () {
 void
 concat_box_rep::position (array<SI> spc) {
   int i;
-  if (N(bs)==0)
-    fatal_error ("concat of zero boxes", "concat_box_rep::position");
+  ASSERT (N(bs) != 0, "concat of zero boxes");
   x1 = bs[0]->x1;
   x2 = 0;
   for (i=0; i<N(bs); i++) {
@@ -556,10 +554,10 @@ phrase_box_rep::display (renderer ren) {
 
 box
 concat_box (path ip, array<box> bs, array<SI> spc) {
-  return new concat_box_rep (ip, bs, spc);
+  return tm_new<concat_box_rep> (ip, bs, spc);
 }
 
 box
 phrase_box (path ip, array<box> bs, array<SI> spc) {
-  return new phrase_box_rep (ip, bs, spc);
+  return tm_new<phrase_box_rep> (ip, bs, spc);
 }

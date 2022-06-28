@@ -4,10 +4,9 @@
 * DESCRIPTION: QT dialogues widgets classes
 * COPYRIGHT  : (C) 2008  Massimiliano Gubinelli
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
 #include "widget.hpp" 
@@ -23,7 +22,10 @@
 #include <QInputDialog>
 
 extern char  *slot_name(slot s); // in qt_widget.cpp
-#define NOT_IMPLEMENTED { if (DEBUG_EVENTS) cout << "STILL NOT IMPLEMENTED\n";  }
+
+#define TYPE_CHECK(b) ASSERT (b, "type mismatch")
+#define NOT_IMPLEMENTED \
+  { if (DEBUG_EVENTS) cout << "STILL NOT IMPLEMENTED\n";  }
 
 #pragma mark qt_chooser_widget_rep
 
@@ -81,18 +83,15 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
     }
     break;
   case SLOT_SIZE:
-    if (type_box (val) != type_helper<coord2>::id)
-      fatal_error ("type mismatch", "SLOT_SIZE");
+    TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
     size = open_box<coord2> (val);
     break;
   case SLOT_POSITION:
-    if (type_box (val) != type_helper<coord2>::id)
-      fatal_error ("type mismatch", "SLOT_POSITION");
+    TYPE_CHECK (type_box (val) == type_helper<coord2>::id); 
     position = open_box<coord2> (val);
     break;
   case SLOT_KEYBOARD_FOCUS:
-    if (type_box (val) != type_helper<bool>::id)
-      fatal_error ("type mismatch", "SLOT_KEYBOARD_FOCUS");
+    TYPE_CHECK (type_box (val) == type_helper<bool>::id);
     perform_dialog ();
     break;		
   case SLOT_STRING_INPUT:
@@ -100,8 +99,7 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
       NOT_IMPLEMENTED 
     break;
   case SLOT_INPUT_TYPE:
-    if (type_box (val) != type_helper<string>::id)
-      fatal_error ("type mismatch", "SLOT_DIRECTORY");
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
     type = open_box<string> (val);
     break;
 #if 0
@@ -115,8 +113,7 @@ qt_chooser_widget_rep::send (slot s, blackbox val) {
       NOT_IMPLEMENTED 
     break;
   case SLOT_DIRECTORY:
-    if (type_box (val) != type_helper<string>::id)
-      fatal_error ("type mismatch", "SLOT_DIRECTORY");
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
     directory = open_box<string> (val);
     directory = as_string (url_pwd () * url_system (directory));
     break;
@@ -134,24 +131,18 @@ qt_chooser_widget_rep::query (slot s, int type_id) {
   case SLOT_POSITION:  
     {
       typedef pair<SI,SI> coord2;
-      if (type_id != type_helper<coord2>::id)
-	fatal_error ("type mismatch (SLOT_POSITION)",
-		     "qt_chooser_widget_rep::query");
+      TYPE_CHECK (type_id == type_helper<coord2>::id);
       return close_box<coord2> (position);
     }
   case SLOT_SIZE:
     {
       typedef pair<SI,SI> coord2;
-      if (type_id != type_helper<coord2>::id)
-	fatal_error ("type mismatch (SLOT_SIZE)",
-		     "qt_chooser_widget_rep::query");
+      TYPE_CHECK (type_id == type_helper<coord2>::id);
       return close_box<coord2> (size);
     }
   case SLOT_STRING_INPUT:
     {
-      if (type_id != type_helper<string>::id)
-	fatal_error ("type mismatch (SLOT_STRING_INPUT)",
-		     "qt_chooser_widget_rep::query");
+      TYPE_CHECK (type_id == type_helper<string>::id);
       if (DEBUG_EVENTS) cout << "String: " << file << LF;
       return close_box<string> (file);
     }
@@ -214,7 +205,7 @@ file_chooser_widget (command cmd, string type, string mgn)  {
   // file chooser widget for files of a given type; for files of type "image",
   // the widget includes a previsualizer and a default magnification
   // for importation can be specified
-  return new qt_chooser_widget_rep (cmd, type, mgn);
+  return tm_new<qt_chooser_widget_rep> (cmd, type, mgn);
 }
 
 void
@@ -315,19 +306,16 @@ qt_field_widget_rep::send (slot s, blackbox val) {
     cout << "qt_field_widget_rep::send " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
-    if (type_box (val) != type_helper<string>::id)
-      fatal_error ("type mismatch", "SLOT_STRING_INPUT");
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
     input= open_box<string> (val);
     // send_string (THIS, "input", val);
     break;
   case SLOT_INPUT_TYPE:
-    if (type_box (val) != type_helper<string>::id)
-      fatal_error ("type mismatch", "SLOT_INPUT_TYPE");
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
     type= open_box<string> (val);
     break;
   case SLOT_INPUT_PROPOSAL:
-    if (type_box (val) != type_helper<string>::id)
-      fatal_error ("type mismatch", "SLOT_INPUT_PROPOSAL");
+    TYPE_CHECK (type_box (val) == type_helper<string>::id);
     proposals << open_box<string> (val);
     // send_string (THIS, "default", val);
     break;
@@ -345,9 +333,7 @@ qt_field_widget_rep::query (slot s, int type_id) {
     cout << "qt_field_widget_rep::query " << slot_name(s) << LF;
   switch (s) {
   case SLOT_STRING_INPUT:
-    if (type_id != type_helper<string>::id)
-      fatal_error ("type mismatch (SLOT_STRING_INPUT)",
-		   "qt_field_widget_rep::query");
+    TYPE_CHECK (type_id == type_helper<string>::id);
     return close_box<string> (input);
   default:
     return widget_rep::query (s, type_id);
@@ -369,7 +355,7 @@ qt_input_widget_rep::qt_input_widget_rep
     win_title ("")
 {
   for (int i=0; i < N(_prompts); i++) {
-    fields[i] = new qt_field_widget_rep (this);
+    fields[i] = tm_new<qt_field_widget_rep> (this);
     fields[i]->prompt = _prompts[i];
   }
 }
@@ -391,18 +377,15 @@ qt_input_widget_rep::send (slot s, blackbox val) {
     }	
     break;
   case SLOT_SIZE:
-    if (type_box (val) != type_helper<coord2>::id)
-      fatal_error ("type mismatch", "SLOT_SIZE");
+    TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
     size = open_box<coord2> (val);
     break;
   case SLOT_POSITION:
-    if (type_box (val) != type_helper<coord2>::id)
-      fatal_error ("type mismatch", "SLOT_POSITION");
+    TYPE_CHECK (type_box (val) == type_helper<coord2>::id);
     position = open_box<coord2> (val);
     break;
   case SLOT_KEYBOARD_FOCUS:
-    if (type_box (val) != type_helper<bool>::id)
-      fatal_error ("type mismatch", "SLOT_KEYBOARD_FOCUS");
+    TYPE_CHECK (type_box (val) == type_helper<bool>::id);
     perform_dialog ();
     break;
   default:
@@ -419,17 +402,13 @@ qt_input_widget_rep::query (slot s, int type_id) {
   case SLOT_POSITION:  
     {
       typedef pair<SI,SI> coord2;
-      if (type_id != type_helper<coord2>::id)
-	fatal_error ("type mismatch (SLOT_POSITION)",
-		     "qt_input_widget_rep::query");
+      TYPE_CHECK (type_id == type_helper<coord2>::id);
       return close_box<coord2> (position);
     }
   case SLOT_SIZE:
     {
       typedef pair<SI,SI> coord2;
-      if (type_id != type_helper<coord2>::id)
-	fatal_error ("type mismatch (SLOT_SIZE)",
-		     "qt_input_widget_rep::query");
+      TYPE_CHECK (type_id == type_helper<coord2>::id);
       return close_box<coord2> (size);
     }
   case SLOT_STRING_INPUT:
@@ -484,14 +463,14 @@ widget qt_input_widget_rep::plain_window_widget (string s)
 void
 qt_input_widget_rep::perform_dialog() {
   QDialog d (0, Qt::Sheet);
-  QVBoxLayout* vl = new QVBoxLayout;
+  QVBoxLayout* vl = new QVBoxLayout(&d);
   
   QVector<QComboBox*> cbs (N (fields));
   
   for(int i=0; i<N(fields); i++) {
-    QHBoxLayout *hl = new QHBoxLayout;
-    QLabel *lab = new QLabel (to_qstring (fields[i]->prompt));
-    cbs[i] = new QComboBox;
+    QHBoxLayout *hl = new QHBoxLayout(&d);
+    QLabel *lab = new QLabel (to_qstring (fields[i]->prompt),&d);
+    cbs[i] = new QComboBox(&d);
     cbs[i]->setSizeAdjustPolicy (QComboBox::AdjustToMinimumContentsLength);
     cbs[i]->setEditText (to_qstring (fields[i]->input));
     int minlen = 0;
@@ -548,14 +527,14 @@ inputs_list_widget (command call_back, array<string> prompts) {
   // a dialogue widget with Ok and Cancel buttons and a series of textual
   // input widgets with specified prompts
   if (DEBUG_EVENTS) cout << "inputs_list_widget\n";
-  return new qt_input_widget_rep (call_back, prompts);
+  return tm_new<qt_input_widget_rep> (call_back, prompts);
 }
 
 widget
 input_text_widget (command call_back, string type, array<string> def) {
   // a textual input widget for input of a given type and a list of suggested
   // default inputs (the first one should be displayed, if there is one)
-  return new qt_input_text_widget_rep (call_back, type, def);
+  return tm_new<qt_input_text_widget_rep> (call_back, type, def);
 }
 
 void

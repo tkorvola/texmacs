@@ -4,13 +4,12 @@
 * DESCRIPTION: A canvas widget with horizontal and vertical scrollbars.
 * COPYRIGHT  : (C) 1999  Joris van der Hoeven
 *******************************************************************************
-* This software falls under the GNU general public license and comes WITHOUT
-* ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for more details.
-* If you don't have this file, write to the Free Software Foundation, Inc.,
-* 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
-#include "renderer.hpp"
+#include "window.hpp"
 #include "Widkit/basic_widget.hpp"
 #include "Widkit/Event/attribute_event.hpp"
 #include "Widkit/scroll_widget.hpp"
@@ -53,9 +52,9 @@ public:
 canvas_widget_rep::canvas_widget_rep (wk_widget child, gravity grav):
   basic_widget_rep (1), show_scroll_bars (true)
 {
-  a[0] = new scrollable_widget_rep (child, grav);
-  hor  = new hor_scrollbar_widget_rep (a[0]);
-  ver  = new ver_scrollbar_widget_rep (a[0]);
+  a[0] = tm_new<scrollable_widget_rep> (child, grav);
+  hor  = tm_new<hor_scrollbar_widget_rep> (a[0]);
+  ver  = tm_new<ver_scrollbar_widget_rep> (a[0]);
   a[0] << set_hor_bar (NULL); hor_active= false;
   a[0] << set_ver_bar (NULL); ver_active= false;
   ex1= ey1= ex2= ey2= last_w= last_h= 0;
@@ -175,28 +174,29 @@ extern void indent ();
 
 void
 canvas_widget_rep::handle_repaint (repaint_event ev) { (void) ev;
+  renderer ren= win->get_renderer ();
   if (!show_scroll_bars);
   else if (hor_active && ver_active) {
-    layout_default (win, w- 16*PIXEL, -h, w, -h+ 16*PIXEL);
-    layout_default (win, 0, -h+ 16*PIXEL, w, -h+ 18*PIXEL);
-    layout_default (win, w- 18*PIXEL, -h, w- 16*PIXEL, 0);
-    layout_lower (win, 0, -h+ 18*PIXEL, w- 18*PIXEL, 0);
+    layout_default (ren, w- 16*PIXEL, -h, w, -h+ 16*PIXEL);
+    layout_default (ren, 0, -h+ 16*PIXEL, w, -h+ 18*PIXEL);
+    layout_default (ren, w- 18*PIXEL, -h, w- 16*PIXEL, 0);
+    layout_lower (ren, 0, -h+ 18*PIXEL, w- 18*PIXEL, 0);
   }
   else if (hor_active && (!ver_active)) {
-    layout_default (win, 0, -h+ 16*PIXEL, w, -h+ 18*PIXEL);
-    layout_dark_outline (win, 0, -h+ 15*PIXEL, w, 0);
-    win->set_line_style (PIXEL);
-    win->set_color (layout_light (win));
-    win->line (PIXEL, -h+ 18*PIXEL, w-2*PIXEL, -h+ 18*PIXEL);
+    layout_default (ren, 0, -h+ 16*PIXEL, w, -h+ 18*PIXEL);
+    layout_dark_outline (ren, 0, -h+ 15*PIXEL, w, 0);
+    ren->set_line_style (PIXEL);
+    ren->set_color (layout_light (ren));
+    ren->line (PIXEL, -h+ 18*PIXEL, w-2*PIXEL, -h+ 18*PIXEL);
   }
   else if ((!hor_active) && ver_active) {
-    layout_default (win, w- 18*PIXEL, -h, w- 16*PIXEL, 0);
-    layout_dark_outline (win, 0, -h, w- 15*PIXEL, 0);
-    win->set_line_style (PIXEL);
-    win->set_color (layout_light (win));
-    win->line (w- 19*PIXEL, -h+PIXEL, w- 19*PIXEL, -2*PIXEL);
+    layout_default (ren, w- 18*PIXEL, -h, w- 16*PIXEL, 0);
+    layout_dark_outline (ren, 0, -h, w- 15*PIXEL, 0);
+    ren->set_line_style (PIXEL);
+    ren->set_color (layout_light (ren));
+    ren->line (w- 19*PIXEL, -h+PIXEL, w- 19*PIXEL, -2*PIXEL);
   }
-  else layout_dark_outline (win, 0, -h, w, 0);
+  else layout_dark_outline (ren, 0, -h, w, 0);
 }
 
 void
@@ -274,5 +274,5 @@ set_scrollable (wk_widget w) {
 
 wk_widget
 canvas_widget (wk_widget w, gravity grav) {
-  return new canvas_widget_rep (w, grav);
+  return tm_new<canvas_widget_rep> (w, grav);
 }

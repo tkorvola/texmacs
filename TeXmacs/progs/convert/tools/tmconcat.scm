@@ -5,10 +5,9 @@
 ;; DESCRIPTION : manipulation of concatenations
 ;; COPYRIGHT   : (C) 2003  Joris van der Hoeven
 ;;
-;; This software falls under the GNU general public license and comes WITHOUT
-;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
-;; If you don't have this file, write to the Free Software Foundation, Inc.,
-;; 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+;; This software falls under the GNU general public license version 3 or later.
+;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+;; in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -88,6 +87,13 @@
 	`((,where ,@head ,@(cdr first)) ,@others)
 	`((,where ,@head) ,first ,@others))))
 
+(define (tmconcat-tabs-filter l first?)
+  (cond ((null? l) l)
+	(first? (cons (car l) (tmconcat-tabs-filter (cdr l) #f)))
+	((and (pair? (car l)) (pair? (caar l)) (== (cAr (caar l)) "first"))
+	 (tmconcat-tabs-filter (cdr l) #f))
+	(else (cons (car l) (tmconcat-tabs-filter (cdr l) #f)))))
+
 (define (tmconcat-tabs-sub head tail where)
   ;; FIXME: should better take into account the different types of tabs
   (cond ((null? tail) `((,where ,@head)))
@@ -97,7 +103,7 @@
 	 (tmconcat-tabs-make head tail where where))
 	((tab-right? (caar tail))
 	 (tmconcat-tabs-make head tail where '!right))
-	((and (== where '!left) (> (length tail) 1))
+	((and (== where '!left) (> (length (tmconcat-tabs-filter tail #t)) 1))
 	 (tmconcat-tabs-make head tail where '!middle))
 	(else (tmconcat-tabs-make head tail where '!right))))
 
