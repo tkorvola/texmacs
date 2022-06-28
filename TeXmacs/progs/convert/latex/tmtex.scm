@@ -838,7 +838,7 @@
 		      (else (append (car l) (list sep) r)))))))
 
 (define (tmtex-select-data expr tag)
-  (let* ((data (tm-select expr (list tag)))
+  (let* ((data (select expr (list tag)))
 	 (sep (if (== tag 'author-address) '(!nextline) "; "))
 	 (fun (lambda (x)
 		(cond ((func? x 'document)
@@ -868,7 +868,7 @@
 (define (tmtex-doc-data s l)
   (let* ((tag (cons s l))
 	 (title (tmtex-select-data tag 'doc-title))
-	 (authors (map tmtex-make-author (tm-select tag '(doc-author-data))))
+	 (authors (map tmtex-make-author (select tag '(doc-author-data))))
 	 (date (tmtex-select-data tag 'doc-date))
 	 (note (tmtex-select-data tag 'doc-note))
 	 (keywords (tmtex-select-data tag 'doc-keywords))
@@ -922,6 +922,30 @@
 		  ((== r "enumerateAlpha") "enumeratealphacap")
 		  (else r))))
     (list (list '!begin t) (tmtex (car l)))))
+
+(define (tmtex-tiny s l)
+  (tex-apply 'tiny (tmtex (car l))))
+
+(define (tmtex-scriptsize s l)
+  (tex-apply 'scriptsize (tmtex (car l))))
+
+(define (tmtex-footnotesize s l)
+  (tex-apply 'footnotesize (tmtex (car l))))
+
+(define (tmtex-normalsize s l)
+  (tex-apply 'normalsize (tmtex (car l))))
+
+(define (tmtex-large s l)
+  (tex-apply 'large (tmtex (car l))))
+
+(define (tmtex-Large s l)
+  (tex-apply 'Large (tmtex (car l))))
+
+(define (tmtex-LARGE s l)
+  (tex-apply 'LARGE (tmtex (car l))))
+
+(define (tmtex-Huge s l)
+  (list 'Huge (tmtex (car l))))
 
 (define (tmtex-equation s l)
   (tmtex-env-set "mode" "math")
@@ -1179,6 +1203,19 @@
 	enumerate enumerate-numeric enumerate-roman enumerate-Roman
 	enumerate-alpha enumerate-Alpha)
    (,tmtex-list-env 1))
+  (really-tiny (,tmtex-tiny 1))
+  (very-tiny (,tmtex-tiny 1))
+  (really-small (,tmtex-scriptsize 1))
+  (very-small (,tmtex-scriptsize 1))
+  (smaller (,tmtex-footnotesize 1))
+  (flat-size (,tmtex-footnotesize 1))
+  (normal-size (,tmtex-normalsize 1))
+  (sharp-size (,tmtex-large 1))
+  (larger (,tmtex-Large 1))
+  (very-large (,tmtex-LARGE 1))
+  (really-large (,tmtex-LARGE 1))
+  (really-huge (,tmtex-Huge 1))
+
   ((:or equation equation*) (,tmtex-equation 1))
   ((:or eqnarray eqnarray* leqnarray*) (,tmtex-eqnarray 1))
   ((:or the-index the-glossary) (,tmtex-dummy -1))

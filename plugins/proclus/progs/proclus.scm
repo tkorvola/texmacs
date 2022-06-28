@@ -88,7 +88,7 @@
 (define (make-link)
   ;; Initiate footer interaction, control ends up in add-link, below.
   (set! active-buffer (get-strg-name-buffer))
-  (set! active-pos-temp (the-path))
+  (set! active-pos-temp (cursor-path))
   (ask-types add-link))
 
 ;; Creation of bidirectional links
@@ -98,4 +98,4 @@
       #f (begin (add-link-end link-source link-but direct-types)
 		(add-link-end link-but link-source reverse-types)
 		(switch-to-active-buffer active-buffer)
-		(tm-go-to active-pos-temp))))
+		(go-to active-pos-temp))))

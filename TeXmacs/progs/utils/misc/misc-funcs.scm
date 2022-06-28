@@ -15,20 +15,6 @@
 (texmacs-module (utils misc misc-funcs))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Subtrees and path rounding
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(tm-define (tm-start p)
-  (:type (-> path path))
-  (:synopsis "Round cursor position @p to below.")
-  (cursor-start (the-root) p))
-
-(tm-define (tm-end p)
-  (:type (-> path path))
-  (:synopsis "Round cursor position @p to above.")
-  (cursor-end (the-root) p))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Environment related
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -67,7 +53,7 @@
 (tm-define (tm-debug)
   (:type (-> void))
   (:synopsis "For debugging purposes.")
-  (display* (tree->stree (the-root)) "\n"))
+  (display* (tree->stree (root-tree)) "\n"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Miscellaneous commands
@@ -94,10 +80,6 @@
 (tm-define-macro (with-active-buffer . l)
   (with-active-buffer-sub (car l) (cons 'begin (cdr l))))
 
-(tm-define (inside-which l)
-  (with r (tm-inside-which l)
-    (if (== r "") #f (string->symbol r))))
-
 (tm-property (replace-start-forward what by)
   (:argument what "Replace")
   (:argument by "Replace by"))
@@ -111,12 +93,3 @@
 	  (l2 ((cadr l2)))
 	  (else (set-message (string-append "No buffer#" name)
 			     "switch to buffer")))))
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; For actions which need to operate on specific markup
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-(define the-action-path '(-1))
-(tm-define (set-action-path p) (set! the-action-path p))
-(tm-define (has-action-path?) (!= the-action-path '(-1)))
-(tm-define (get-action-path) the-action-path)
