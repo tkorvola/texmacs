@@ -15,6 +15,7 @@ if test -z "$TEXMACS_HOME_PATH"; then
   export TEXMACS_HOME_PATH
 fi
 cp "$1" "$TEXMACS_HOME_PATH/system/pre.fig"
+OLDPWD="$PWD"   # for broken Solaris sh
 cd "$TEXMACS_HOME_PATH/system"
 cp "$TEXMACS_PATH/misc/latex/f2pspost.tex" .
 fig2dev -L pstex pre.fig > pre.ps

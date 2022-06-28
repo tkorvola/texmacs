@@ -67,6 +67,7 @@
 (define translate-name-char
   (lambda (c)
     (cond ((eq? c #\?) #\P)
+	  ((eq? c #\!) #\S)
 	  ((eq? c #\>) #\2)
 	  ((eq? c #\-) #\_)
 	  (else c))))
