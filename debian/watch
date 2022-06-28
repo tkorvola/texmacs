@@ -1,2 +1,3 @@
-version=3
-ftp://ftp.texmacs.org/pub/TeXmacs/targz/TeXmacs-(\d+\.\d+\.\d+\.\d+)-src\.tar\.gz
+version=4
+https://ftp.texmacs.org/TeXmacs/tmftp/source/ \
+.*/TeXmacs-@ANY_VERSION@-src@ARCHIVE_EXT@
