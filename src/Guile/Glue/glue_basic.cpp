@@ -26,6 +26,21 @@ tmg_texmacs_version_release (SCM arg1) {
 }
 
 SCM
+tmg_version_beforeP (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "version-before?");
+  SCM_ASSERT_STRING (arg2, SCM_ARG2, "version-before?");
+
+  string in1= scm_to_string (arg1);
+  string in2= scm_to_string (arg2);
+
+  // SCM_DEFER_INTS;
+  bool out= version_inf (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return bool_to_scm (out);
+}
+
+SCM
 tmg_os_win32P () {
   // SCM_DEFER_INTS;
   bool out= os_win32 ();
@@ -1904,6 +1919,38 @@ tmg_system_search_score (SCM arg1, SCM arg2) {
 }
 
 SCM
+tmg_system_1 (SCM arg1, SCM arg2) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "system-1");
+  SCM_ASSERT_URL (arg2, SCM_ARG2, "system-1");
+
+  string in1= scm_to_string (arg1);
+  url in2= scm_to_url (arg2);
+
+  // SCM_DEFER_INTS;
+  system (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_system_2 (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_STRING (arg1, SCM_ARG1, "system-2");
+  SCM_ASSERT_URL (arg2, SCM_ARG2, "system-2");
+  SCM_ASSERT_URL (arg3, SCM_ARG3, "system-2");
+
+  string in1= scm_to_string (arg1);
+  url in2= scm_to_url (arg2);
+  url in3= scm_to_url (arg3);
+
+  // SCM_DEFER_INTS;
+  system (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
 tmg_connection_declaredP (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "connection-declared?");
 
@@ -2482,6 +2529,7 @@ tmg_object_2make_widget (SCM arg1) {
 void
 initialize_glue_basic () {
   gh_new_procedure ("texmacs-version-release", (FN) tmg_texmacs_version_release, 1, 0, 0);
+  gh_new_procedure ("version-before?", (FN) tmg_version_beforeP, 2, 0, 0);
   gh_new_procedure ("os-win32?", (FN) tmg_os_win32P, 0, 0, 0);
   gh_new_procedure ("win32-display", (FN) tmg_win32_display, 1, 0, 0);
   gh_new_procedure ("scheme-dialect", (FN) tmg_scheme_dialect, 0, 0, 0);
@@ -2622,6 +2670,8 @@ initialize_glue_basic () {
   gh_new_procedure ("system-remove", (FN) tmg_system_remove, 1, 0, 0);
   gh_new_procedure ("system-mkdir", (FN) tmg_system_mkdir, 1, 0, 0);
   gh_new_procedure ("system-search-score", (FN) tmg_system_search_score, 2, 0, 0);
+  gh_new_procedure ("system-1", (FN) tmg_system_1, 2, 0, 0);
+  gh_new_procedure ("system-2", (FN) tmg_system_2, 3, 0, 0);
   gh_new_procedure ("connection-declared?", (FN) tmg_connection_declaredP, 1, 0, 0);
   gh_new_procedure ("connection-status", (FN) tmg_connection_status, 2, 0, 0);
   gh_new_procedure ("connection-start", (FN) tmg_connection_start, 3, 0, 0);

@@ -147,16 +147,23 @@
 	(enum ("Shrinking factor" "shrinking factor")
 	      "1" "2" "3" "4" "5" "7" "10" *))
     (-> "Converters"
-	(-> "Html"
-	    (group "TeXmacs -> Html")
+	(-> "TeXmacs -> Html"
 ;	    (toggle ("Use CSS" "texmacs->html:css"))
-	    (toggle ("Use MathML" "texmacs->html:mathml")))
-	(-> "LaTeX"
-	    (group "TeXmacs -> LaTeX")
-	    (toggle ("Keep unrecognized styles and packages"
-		     "texmacs->latex:faithful-style"))
+	    (toggle ("Use MathML" "texmacs->html:mathml"))
+	    (toggle ("Export formulas as images" "texmacs->html:images")))
+	(-> "TeXmacs -> LaTeX"
+	    (toggle ("Replace unrecognized styles"
+		     "texmacs->latex:replace-style"))
+	    (toggle ("Expand unrecognized macros"
+		     "texmacs->latex:expand-macros"))
+	    (toggle ("Expand user-defined macros"
+		     "texmacs->latex:expand-user-macros"))
 	    (toggle ("Export bibliographies as links"
-		     "texmacs->latex:indirect-bib"))))
+		     "texmacs->latex:indirect-bib"))
+	    (toggle ("Use catcode definitions in preamble"
+		     "texmacs->latex:use-catcodes"))
+	    (toggle ("Allow for macro definitions in preamble"
+		     "texmacs->latex:use-macros"))))
     (enum ("Security" "security")
 	  ("Accept no scripts" "accept no scripts")
 	  ("Prompt on scripts" "prompt on scripts")

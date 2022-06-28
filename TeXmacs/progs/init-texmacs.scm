@@ -14,6 +14,9 @@
 
 (define boot-start (texmacs-time))
 
+;; TODO: scheme file caching using (set! primitive-load ...) and
+;; (set! %search-load-path)
+
 ;(display "Booting TeXmacs kernel functionality\n")
 (load (url-concretize "$TEXMACS_PATH/progs/kernel/boot/boot.scm"))
 (inherit-modules (kernel boot compat) (kernel boot abbrevs)
@@ -129,6 +132,7 @@
 (lazy-define (convert html tmhtml-expand) tmhtml-env-patch)
 (lazy-define (convert latex latex-drd) latex-arity latex-type)
 (lazy-define (convert latex textm) textm-finalize)
+(lazy-define (convert latex tmtex) tmtex-env-patch)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting plugins\n")
