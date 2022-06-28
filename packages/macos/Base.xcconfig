@@ -2,36 +2,36 @@
 
 TM_CXXWARNING = -Wall -Wno-return-type
 TM_CXXTEMPLATE = 
-TM_CXXOPTIMIZE =  -fno-rtti -fno-exceptions
+TM_CXXOPTIMIZE = -O3 -fexpensive-optimizations -fno-rtti -fno-exceptions
 TM_CXXDEBUG =  
-TM_CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG) -INONE/include 
+TM_CXXFLAGS = $(CXXWARNING) $(CXXTEMPLATE) $(CXXOPTIMIZE) $(CXXDEBUG)  
 TM_CPPFLAGS =  
-TM_CXXX11 =  -I/opt/local/include
+TM_CXXX11 =  -I/usr/X11R6/include
 TM_CXXCOCOA = 
 TM_CXXQT = 
 TM_CXXGUI = $(CXXX11)
 TM_CXXAXEL = 
 TM_CXXCAIRO = 
 TM_CXXIMLIB2 = 
-TM_CXXFREETYPE =  -I/opt/local/include/freetype2 -I/opt/local/include
+TM_CXXFREETYPE =  -I/usr/include/freetype2
 TM_CXXICONV = 
-TM_CXXGUILE = -I/opt/local/include -I/opt/local/include -D_THREAD_SAFE 
+TM_CXXGUILE = -I/usr/local/guile-1.6.4/include
 TM_LD = g++
-TM_LDFLAGS = -framework Cocoa -framework IOKit 
-TM_LDSTATIC = -static
-TM_LDSHARED = -dynamic
-TM_LDPATH = 
+TM_LDFLAGS =  
+TM_LDSTATIC = -Wl,-Bstatic
+TM_LDSHARED = -Wl,-Bdynamic
+TM_LDPATH = -Wl,-rpath,
 TM_LDDL = -ldl
-TM_LDX11 =  -L/opt/local/lib -R/opt/local/lib -lXext -lX11
+TM_LDX11 =  -L/usr/X11R6/lib -lXext -lX11
 TM_LDCOCOA = 
 TM_LDQT = 
 TM_LDGUI = $(LDX11)
 TM_LDAXEL = 
 TM_LDCAIRO = 
 TM_LDIMLIB2 = 
-TM_LDFREETYPE =  -L/opt/local/lib -lfreetype -lz -lbz2
-TM_LDICONV =  -liconv
-TM_LDGUILE = -I/opt/local/include -D_THREAD_SAFE  -L/opt/local/lib -lguile -lltdl -L/opt/local/lib -lgmp -lm -lltdl
+TM_LDFREETYPE =  -lfreetype
+TM_LDICONV = 
+TM_LDGUILE = -L/usr/local/guile-1.6.4/lib -lguile -lguile-ltdl -lcrypt -lm -lltdl -ldl
 
 TM_MOC = 
 TM_MOCFLAGS = 
@@ -43,7 +43,7 @@ TM_HEADER_SEARCH_PATHS = $(TM_BASE)/src/System $(TM_BASE)/src/System/Boot $(TM_B
 
 // Disable universal binaries
 //ARCHS = $(NATIVE_ARCH)
-ARCHS = $(NATIVE_ARCH_ACTUAL)
+ARCHS = $(NATIVE_ARCH)
 ONLY_ACTIVE_ARCH = YES
 
 

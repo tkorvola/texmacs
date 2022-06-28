@@ -12,7 +12,7 @@
 #ifndef TM_BUFFER_H
 #define TM_BUFFER_H
 #include "new_data.hpp"
-#include "new_buffer.hpp"
+#include "Data/new_buffer.hpp"
 
 class tm_buffer_rep;
 class tm_view_rep;
@@ -23,8 +23,8 @@ extern tree the_et;
 path new_document ();
 void delete_document (path rp);
 void set_document (path rp, tree t);
-int  create_window_id ();
-void destroy_window_id (int);
+url  create_window_id ();
+void destroy_window_id (url);
 
 class tm_buffer_rep {
 public:
@@ -44,5 +44,8 @@ public:
   bool needs_to_be_saved ();
   bool needs_to_be_autosaved ();
 };
+
+inline tm_buffer nil_buffer () { return (tm_buffer) NULL; }
+inline bool is_nil (tm_buffer buf) { return buf == NULL; }
 
 #endif // defined TM_BUFFER_H

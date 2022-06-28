@@ -52,6 +52,125 @@ is_var_compound (tree t, string s, int n) {
 }
 
 /******************************************************************************
+* Clean extra spaces and linefeed (inspired from TeX tokenizing rules)
+******************************************************************************/
+bool
+is_vertical_space (tree t) {
+  return (is_func (t, TUPLE, 2) && t[0] == "\\vspace")     || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\vspace*")    || 
+         (is_func (t, TUPLE, 1) && t[0] == "\\bigskip")    || 
+         (is_func (t, TUPLE, 1) && t[0] == "\\medskip")    || 
+         (is_func (t, TUPLE, 1) && t[0] == "\\smallskip");
+}
+
+bool
+might_not_be_typesetted (tree t) {
+  return (is_func (t, TUPLE, 1) && t[0] == "\\maketitle")      || 
+         (is_func (t, TUPLE, 1) && t[0] == "\\\\")             || 
+         (is_func (t, TUPLE, 1) && t[0] == "\\begin-document") || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\author")         || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\date")           || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\label")          || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\hspace")         || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\setcounter")     ||
+         (is_func (t, TUPLE, 2) && t[0] == "\\setlength")      ||
+         (is_func (t, TUPLE, 3) && t[0] == "\\def")            || 
+         (is_func (t, TUPLE, 4) && t[0] == "\\def*")           ||
+         (is_func (t, TUPLE, 4) && t[0] == "\\noindent*")      ||
+         is_vertical_space (t);
+}
+
+bool
+is_sectionnal (tree t) {
+  return (is_func (t, TUPLE, 2) && t[0] == "\\section")        || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\section*")       || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\subsection")     || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\subsection*")    || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\subsubsection")  || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\subsubsection*") || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\part")           || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\part*")          || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\chapter")        || 
+         (is_func (t, TUPLE, 2) && t[0] == "\\chapter*");
+}
+
+tree
+kill_space_invaders (tree t, char &status) {
+  //cout << "kill_space_invaders (" << status << "): " << t << LF;
+  if (is_atomic (t)) return t;
+  if (is_tuple (t)) {
+    tree r= copy(t);
+    for (int i=1; i<N(t); i++)
+      r[i]= kill_space_invaders (t[i], status);
+    return r;
+  }
+  tree r = concat ();
+  for (int i=0; i<N(t); i++) {
+    tree u= t[i];
+    if (is_concat (u)) r << kill_space_invaders (u, status);
+    else if (is_tuple (u)) {
+      if (is_sectionnal (u)) {
+        if (status != 'N') {
+          status = 'N';
+          r << "\n";
+        }
+        r << kill_space_invaders (u, status);
+        i++;
+        while (might_not_be_typesetted (t[i]) || t[i] == " " || u == "\n")
+          r << t[i++];
+        i--;
+      }
+      else if (status == 'N' && is_vertical_space (u) && i > 0 &&
+          i+1 < N(t) && t[i-1] == "\n" && t[i+1] == "\n") {
+        r[N(r)-1] = u;
+        status = 'M';
+      }
+      else {
+        r << kill_space_invaders (u, status);
+        status = 'M';
+      }
+    }
+    else
+      switch (status) {
+        case 'N':
+          if (u == " " || u == "\n");
+          else if (might_not_be_typesetted (u))
+            r << u;
+          else {
+            r << u;
+            status = 'M';
+          }
+          break;
+        case 'M':
+          r << u;
+          if (u == " ") status = 'S';
+          if (u == "\n") status = 'N';
+          break;
+        case 'S':
+          if (u == " ");
+          else if (u == "\n") {
+            r << u;
+            status = 'N';
+          }
+          else if (might_not_be_typesetted (u))
+            r << u;
+          else {
+            r << u;
+            status = 'M';
+          }
+          break;
+    }
+  }
+  return r;
+}
+
+tree
+kill_space_invaders (tree t) {
+  char status = 'N';
+  return kill_space_invaders (t, status);
+}
+
+/******************************************************************************
 * Preprocess preamble
 ******************************************************************************/
 
@@ -62,40 +181,12 @@ filter_preamble (tree t) {
   tree r (CONCAT);
   tree doc (CONCAT);
   tree preamble (CONCAT);
-  tree title_info (CONCAT);
+  tree metadata (CONCAT);
+  tree latex_classe;
 
   for (i=0; i<n; i++) {
     tree u= t[i];
-    if (is_tuple (u, "\\title") ||
-        is_tuple (u, "\\author") ||
-        is_tuple (u, "\\address"))
-      title_info << u;
-    else if (is_tuple (u, "\\affiliation")) {
-      tree v= copy (u);
-      v[0]= "\\address";
-      title_info << v;
-    }
-    else if (is_tuple (u, "\\thanks")) {
-      tree v= copy (u);
-      v[0]= "\\title-thanks";
-      title_info << v;
-    }
-    else if (is_tuple (u, "\\email")) {
-      tree v= copy (u);
-      v[0]= "\\title-email";
-      title_info << v;
-    }
-    else if (is_tuple (u, "\\urladdr"))
-      title_info << u;
-    else if (is_tuple (u, "\\keywords"))
-      title_info << u;
-    else if (is_tuple (u, "\\classification"))
-      title_info << u;
-    else if (is_tuple (u, "\\subjclass"))
-      title_info << u;
-    else if (is_tuple (u, "\\subjclass*"))
-      title_info << u;
-    else if (in_preamble) {
+    if (in_preamble) {
       if (u == tuple ("\\begin-document")) {
 	r << u;
 	if (N(preamble) > 0)
@@ -107,10 +198,18 @@ filter_preamble (tree t) {
 	       is_tuple (u, "\\documentclass*") ||
 	       is_tuple (u, "\\documentstyle") ||
 	       is_tuple (u, "\\documentstyle*"))
-	doc << u;
+      {
+	      doc << u;
+        latex_classe = u;
+      }
       else if (is_tuple (u, "\\def") ||
 	       is_tuple (u, "\\def*"))
 	preamble << u << "\n" << "\n";
+      else if (is_tuple (u, "\\newdef", 2))
+	preamble << tuple("\\newtheorem", u[1], u[2]) << "\n" << "\n";
+      else if (is_tuple (u, "\\declaretheorem", 1) ||
+          is_tuple (u, "\\declaretheorem*", 2))
+	preamble << tuple("\\newtheorem", u[N(u)-1], u[N(u)-1]) << "\n" << "\n";
       else if (is_tuple (u, "\\newtheorem") ||
 	       is_tuple (u, "\\newtheorem*"))
 	preamble << u << "\n" << "\n";
@@ -118,10 +217,13 @@ filter_preamble (tree t) {
 	       is_tuple (u, "\\newenvironment*"))
 	preamble << u << "\n" << "\n";
     }
-    else doc << u;
+    else if (!is_metadata (u))
+      doc << u;
   }
-  r << A(title_info);
-  r << A(doc);
+  metadata = collect_metadata (t, latex_classe);
+  r << A(kill_space_invaders (metadata));
+  // cout << "Parsed metadatas: " << kill_space_invaders (metadata) << "\n";
+  r << A(kill_space_invaders (doc));
   if (in_preamble) return t;
   return r;
 }
@@ -142,104 +244,129 @@ tree
 latex_symbol_to_tree (string s) {
   if (s == "") return "";
   if (s[0] == '\\') {
-    if (latex_type (s) == "command") {
-      if (s == "\\ ") return " ";
-      if (s == "\\-") return "";
-      if (s == "\\/") return "";
-      if (s == "\\AA") return "\xC5";
-      if (s == "\\AE") return "\xC6";
-      if (s == "\\DH") return "\xD0";
-      if (s == "\\L") return "\x8A";
-      if (s == "\\NG") return "\x8D";
-      if (s == "\\O") return "\xD8";
-      if (s == "\\OE") return "\xD7";
-      if (s == "\\S") return "\x9F";
-      if (s == "\\SS") return "\xDF";
-      if (s == "\\TH") return "\xDE";
-      if (s == "\\aa") return "\xE5";
-      if (s == "\\ae") return "\xE6";
-      if (s == "\\dh") return "\xF0";
-      if (s == "\\dj") return "\x9E";
-      if (s == "\\i") return "\x19";
-      if (s == "\\j") return "\x1A";
-      if (s == "\\l") return "\xAA";
-      if (s == "\\ng") return "\xAD";
-      if (s == "\\o") return "\xF8";
-      if (s == "\\oe") return "\xF7";
-      if (s == "\\ss") return "\xFF";
-      if (s == "\\th") return "\xFE";
-      if (s == "\\pounds") return "\xBF";
-      if (s == "\\\\") return tree (FORMAT, "next line");
-      if (s == "\\cr") return tree (FORMAT, "next line");
-      if (s == "\\noindent")  return tree (FORMAT, "no first indentation");
-      if (s == "\\linebreak")  return tree (FORMAT, "line break");
-      if (s == "\\newline")  return tree (FORMAT, "new line");
-      if (s == "\\nobreak")  return tree (FORMAT, "no line break");
-      if (s == "\\nolinebreak")  return tree (FORMAT, "no line break");
-      if (s == "\\pagebreak")  return tree (FORMAT, "page break");
-      if (s == "\\nopagebreak")  return tree (FORMAT, "no page break after");
-      if (s == "\\newpage")  return tree (FORMAT, "new page");
-      if (s == "\\newdoublepage")  return tree (FORMAT, "new double page");
-      if (s == "\\clearpage")  return tree (FORMAT, "new page");
-      if (s == "\\cleardoublepage")  return tree (FORMAT, "new double page");
-      if (s == "\\!")  return tree (SPACE, "-0.25spc");
-      if (s == "\\,")  return tree (SPACE, "0.25spc");
-      if (s == "\\:")  return tree (SPACE, "0.5spc");
-      if (s == "\\;")  return tree (SPACE, "0.75spc");
-      if (s == "\\*")  return "*";
-      if (s == "\\|")  return "<||>";
-      if (s == "\\quad")  return tree (SPACE, "1em");
-      if (s == "\\qquad")  return tree (SPACE, "2em");
-      if (s == "\\par")  return tree (VSPACE, "1fn");
-      if (s == "\\smallskip")  return tree (VSPACE, "0.5fn");
-      if (s == "\\medskip")  return tree (VSPACE, "1fn");
-      if (s == "\\bigskip")  return tree (VSPACE, "2fn");
-      if (s == "\\hfill")  return tree (HTAB, "1fn");
-      if (s == "\\hline")  return tree (APPLY, "hline");
-      if (s == "\\appendix") { textm_appendices= true; return ""; }
-      if (s == "\\limits") return ""; // tree (FORMAT, "with limits");
-      if (s == "\\nolimits") return ""; // temporarily
-      if (s == "\\vert") return "|";
-      if (s == "\\Vert") return "<||>";
-      if (s == "\\notin") return "<nin>";
-      if (s == "\\addots") return "<udots>";
-      if (s == "\\dots") return "<ldots>";
-      if (s == "\\infin") return "<infty>";
-      if (s == "\\rang") return "<rangle>";
-      if (s == "\\today") return compound ("date", "");
-      if (s == "\\tableofcontents")
+    s= s(1,N(s));
+    if (latex_type ('\\' * s) == "command") {
+      if (s == " ")      return " ";
+      if (s == "-")      return "";
+      if (s == "/")      return "";
+      if (s == "AA")     return "\xC5";
+      if (s == "AE")     return "\xC6";
+      if (s == "DH")     return "\xD0";
+      if (s == "L")      return "\x8A";
+      if (s == "NG")     return "\x8D";
+      if (s == "O")      return "\xD8";
+      if (s == "OE")     return "\xD7";
+      if (s == "S")      return "\x9F";
+      if (s == "SS")     return "\xDF";
+      if (s == "TH")     return "\xDE";
+      if (s == "aa")     return "\xE5";
+      if (s == "ae")     return "\xE6";
+      if (s == "dh")     return "\xF0";
+      if (s == "dj")     return "\x9E";
+      if (s == "i")      return "\x19";
+      if (s == "j")      return "\x1A";
+      if (s == "l")      return "\xAA";
+      if (s == "ng")     return "\xAD";
+      if (s == "o")      return "\xF8";
+      if (s == "oe")     return "\xF7";
+      if (s == "ss")     return "\xFF";
+      if (s == "th")     return "\xFE";
+      if (s == "pounds") return "\xBF";
+      if (s == "\\")              return tree (FORMAT, "next line");
+      if (s == "cr")              return tree (FORMAT, "next line");
+      if (s == "noindent")        return tree (FORMAT, "no first indentation");
+      if (s == "linebreak")       return tree (FORMAT, "line break");
+      if (s == "newline")         return tree (FORMAT, "new line");
+      if (s == "nobreak")         return tree (FORMAT, "no line break");
+      if (s == "nolinebreak")     return tree (FORMAT, "no line break");
+      if (s == "pagebreak")       return tree (FORMAT, "page break");
+      if (s == "nopagebreak")     return tree (FORMAT, "no page break after");
+      if (s == "newpage")         return tree (FORMAT, "new page");
+      if (s == "newdoublepage")   return tree (FORMAT, "new double page");
+      if (s == "clearpage")       return tree (FORMAT, "new page");
+      if (s == "cleardoublepage") return tree (FORMAT, "new double page");
+      if (s == "strut") return tree (APPLY, "resize", "",
+          "0pt", "-0.3bls", "0pt", "0.7bls");
+      if (s == "!")         return tree (SPACE, "-0.25spc");
+      if (s == ",")         return tree (SPACE, "0.25spc");
+      if (s == "thinspace") return tree (SPACE, "0.25spc");
+      if (s == ":")         return tree (SPACE, "0.5spc");
+      if (s == "enspace")   return tree (SPACE, "0.5spc");
+      if (s == ";")         return tree (SPACE, "0.75spc");
+      if (s == "quad")      return tree (SPACE, "1em");
+      if (s == "qquad")     return tree (SPACE, "2em");
+      if (s == "par")       return tree (VSPACE, "1fn");
+      if (s == "smallskip") return tree (VSPACE, "0.5fn");
+      if (s == "medskip")   return tree (VSPACE, "1fn");
+      if (s == "bigskip")   return tree (VSPACE, "2fn");
+      if (s == "hfil")      return tree (HTAB, "0pt");
+      if (s == "hfill")     return tree (HTAB, "0pt");
+      if (s == "hfilll")    return tree (HTAB, "0pt");
+      if (s == "hline")     return tree (APPLY, "hline");
+      if (s == "appendix") { textm_appendices= true; return ""; }
+      if (s == "limits")   return ""; // tree (FORMAT, "with limits");
+      if (s == "nolimits") return ""; // temporarily
+      if (s == "*")        return "*";
+      if (s == "vert")     return "|";
+      if (s == "|")        return "<||>";
+      if (s == "Vert")     return "<||>";
+      if (s == "notin")    return "<nin>";
+      if (s == "addots")   return "<udots>";
+      if (s == "dots")     return "<ldots>";
+      if (s == "infin")    return "<infty>";
+      if (s == "rang")     return "<rangle>";
+      if (s == "today")    return compound ("date", "");
+      if (s == "tableofcontents")
 	return compound ("table-of-contents", "toc", tree (DOCUMENT, ""));
-      if (s == "\\bgroup") return "";
-      if (s == "\\egroup") return "";
-      if (s == "\\colon") return ":";
-      if (s == "\\dotsc") return "<ldots>";
-      if (s == "\\dotsb") return "<cdots>";
-      if (s == "\\dotsm") return "<cdots>";
-      if (s == "\\dotsi") return "<cdots>";
-      if (s == "\\dotso") return "<ldots>";
-      if (s == "\\lvert") return "|";
-      if (s == "\\rvert") return "|";
-      if (s == "\\lVert") return "<||>";
-      if (s == "\\rVert") return "<||>";
-      if (s == "\\qed") return compound ("math", "<Box>");
-      if (s == "\\implies") return "<Longrightarrow>";
-      if (s == "\\iff") return "<Longleftrightarrow>";
-      if (s == "\\gets") return "<leftarrow>";
+      if (s == "bgroup")     return "";
+      if (s == "egroup")     return "";
+      if (s == "colon")      return ":";
+      if (s == "dotsc")      return "<ldots>";
+      if (s == "dotsb")      return "<cdots>";
+      if (s == "dotsm")      return "<cdots>";
+      if (s == "dotsi")      return "<cdots>";
+      if (s == "dotso")      return "<ldots>";
+      if (s == "lvert")      return "|";
+      if (s == "rvert")      return "|";
+      if (s == "lVert")      return "<||>";
+      if (s == "rVert")      return "<||>";
+      if (s == "qed")        return compound ("math", "<Box>");
+      if (s == "implies")    return "<Longrightarrow>";
+      if (s == "iff")        return "<Longleftrightarrow>";
+      if (s == "gets")       return "<leftarrow>";
+      if (s == "printindex") return compound ("the-index", "idx", "");
+      if (s == "twocolumn")
+        return tree (SET, "par-columns", "2");
+      if (s == "onecolumn")
+        return tree (SET, "par-columns", "1");
     }
 
     if (latex_type (s) == "symbol") {
-      if (s == "\\lnot") return "<neg>";
-      if (s == "\\land") return "<wedge>";
-      if (s == "\\lor") return "<vee>";
-      return "<" * s(1,N(s)) * ">";
+      if (s == "lnot")          return "<neg>";
+      if (s == "land")          return "<wedge>";
+      if (s == "lor")           return "<vee>";
+      if (s == "textbackslash") return "\\";
+      if (s == "hdots")         return "<ldots>";
+      if (s == "arrowvert")     return "|";
+      if (s == "Arrowvert")     return "<||>";
+      if (s == "lbrace")        return "{";
+      if (s == "rbrace")        return "}";
+                                return "<" * s * ">";
     }
 
     if (latex_type (s) == "texmacs") {
-      if (s == "\\tmdummy")  return "";
+      if (s == "tmdummy") return "";
+      if (s == "tmbsl")   return "\\";
     }
 
     if ((latex_type (s) == "modifier") && (latex_arity (s) == 0)) {
-      s= s(1,N(s));
+      if (s == "centering")
+        return tree (SET, PAR_MODE, "center");
+      if (s == "raggedright" || s == "flushleft")
+        return tree (SET, PAR_MODE, "left");
+      if (s == "raggedleft" || s == "flushright")
+        return tree (SET, PAR_MODE, "right");
+
       if (s == "rmfamily") return tree (SET, FONT_FAMILY, "rm");
       if (s == "ttfamily") return tree (SET, FONT_FAMILY, "tt");
       if (s == "sffamily") return tree (SET, FONT_FAMILY, "sf");
@@ -250,15 +377,15 @@ latex_symbol_to_tree (string s) {
       if (s == "slshape")  return tree (SET, FONT_SHAPE , "slanted");
       if (s == "scshape")  return tree (SET, FONT_SHAPE , "small-caps");
 
-      if (s == "cal")      return tree (SET, MATH_FONT  , "cal");
-      if (s == "frak")     return tree (SET, MATH_FONT  , "Euler");
-      if (s == "Bbb")      return tree (SET, MATH_FONT  , "Bbb*");
-      if (s == "displaystyle") return tree (SET, MATH_DISPLAY, "true");
-      if (s == "textstyle") return tree (SET, MATH_DISPLAY, "false");
-      if (s == "scriptstyle") return tree (SET, MATH_LEVEL, "1");
-      if (s == "scriptscriptstyle") return tree (SET, MATH_LEVEL, "2");
-      if (s == "operatorname") return tree (SET, "dummy", "dummy");
-      if (s == "boldsymbol") return tree (SET, MATH_FONT_SERIES, "bold");
+      if (s == "cal")              return tree (SET, MATH_FONT  , "cal");
+      if (s == "frak")             return tree (SET, MATH_FONT  , "Euler");
+      if (s == "Bbb")              return tree (SET, MATH_FONT  , "Bbb*");
+      if (s == "displaystyle")     return tree (SET, MATH_DISPLAY, "true");
+      if (s == "textstyle")        return tree (SET, MATH_DISPLAY, "false");
+      if (s == "scriptstyle")      return tree (SET, MATH_LEVEL, "1");
+      if (s == "scriptscriptstyle")return tree (SET, MATH_LEVEL, "2");
+      if (s == "operatorname")     return tree (SET, "dummy", "dummy");
+      if (s == "boldsymbol")       return tree (SET, MATH_FONT_SERIES, "bold");
 
       if (s == "rm") return tree (SET, FONT_FAMILY, "rm");
       if (s == "tt") return tree (SET, FONT_FAMILY, "tt");
@@ -279,52 +406,111 @@ latex_symbol_to_tree (string s) {
 	}
       }
 
-      if (s == "tiny") return tree (SET, FONT_SIZE, "0.59");
-      if (s == "scriptsize") return tree (SET, FONT_SIZE, "0.71");
+      if (s == "tiny")         return tree (SET, FONT_SIZE, "0.59");
+      if (s == "scriptsize")   return tree (SET, FONT_SIZE, "0.71");
       if (s == "footnotesize") return tree (SET, FONT_SIZE, "0.71");
-      if (s == "small") return tree (SET, FONT_SIZE, "0.84");
-      if (s == "normalsize") return tree (SET, FONT_SIZE, "1");
-      if (s == "large") return tree (SET, FONT_SIZE, "1.19");
-      if (s == "Large") return tree (SET, FONT_SIZE, "1.41");
-      if (s == "LARGE") return tree (SET, FONT_SIZE, "1.41");
-      if (s == "huge") return tree (SET, FONT_SIZE, "1.68");
-      if (s == "Huge") return tree (SET, FONT_SIZE, "2");
+      if (s == "small")        return tree (SET, FONT_SIZE, "0.84");
+      if (s == "normalsize")   return tree (SET, FONT_SIZE, "1");
+      if (s == "large")        return tree (SET, FONT_SIZE, "1.19");
+      if (s == "Large")        return tree (SET, FONT_SIZE, "1.41");
+      if (s == "LARGE")        return tree (SET, FONT_SIZE, "1.41");
+      if (s == "huge")         return tree (SET, FONT_SIZE, "1.68");
+      if (s == "Huge")         return tree (SET, FONT_SIZE, "2");
       
-      if (s == "black") return tree (SET, COLOR, "black");
-      if (s == "white") return tree (SET, COLOR, "white");
-      if (s == "grey") return tree (SET, COLOR, "grey");
-      if (s == "red") return tree (SET, COLOR, "red");
-      if (s == "blue") return tree (SET, COLOR, "blue");
-      if (s == "yellow") return tree (SET, COLOR, "yellow");
-      if (s == "green") return tree (SET, COLOR, "green");
-      if (s == "orange") return tree (SET, COLOR, "orange");
-      if (s == "magenta") return tree (SET, COLOR, "magenta");
-      if (s == "brown") return tree (SET, COLOR, "brown");
-      if (s == "pink") return tree (SET, COLOR, "pink");
+      if (s == "black")        return tree (SET, COLOR, "black");
+      if (s == "white")        return tree (SET, COLOR, "white");
+      if (s == "grey")         return tree (SET, COLOR, "grey");
+      if (s == "red")          return tree (SET, COLOR, "red");
+      if (s == "blue")         return tree (SET, COLOR, "blue");
+      if (s == "yellow")       return tree (SET, COLOR, "yellow");
+      if (s == "green")        return tree (SET, COLOR, "green");
+      if (s == "orange")       return tree (SET, COLOR, "orange");
+      if (s == "magenta")      return tree (SET, COLOR, "magenta");
+      if (s == "brown")        return tree (SET, COLOR, "brown");
+      if (s == "pink")         return tree (SET, COLOR, "pink");
 
-      cerr << "The symbol was " << s << "\n";
+			if (s == "boldmath") return tree (SET, MATH_FONT_SERIES, "bold");
+
+      cerr << "The symbol was " << "\\"*s << "\n";
       FAILED ("unexpected situation");
     }
-    if (latex_type (s) == "operator")
-      return s(1,N(s));
-    if (latex_type (s) == "control") return s(1,N(s));
-    if ((s == "\\ldots") && (command_type ("!mode") != "math")) return "...";
-    if (s == "\\bignone") return tree (BIG, ".");
+    
+    if (latex_type (s) == "length") {
+      if (s == "@vpt")      return  "5"   ;
+      if (s == "@vipt")     return  "6"   ;
+      if (s == "@viipt")    return  "7"   ;
+      if (s == "@viiipt")   return  "8"   ;
+      if (s == "@ixpt")     return  "9"   ;
+      if (s == "@xpt")      return "10"   ;
+      if (s == "@xipt")     return "10.95";
+      if (s == "@xiipt")    return "12"   ;
+      if (s == "@xivpt")    return "14.4" ;
+      if (s == "@xviipt")   return "17.28";
+      if (s == "@xxpt")     return "20.74";
+      if (s == "@xxvpt")    return "24.88";
+
+      if (s == "@bls")      return "par-sep";
+      if (s == "p@")        return "pt";
+      if (s == "z@")        return "0pt";
+
+      if (s == "abovedisplayshortskip") return "tex-above-display-short-skip";
+      if (s == "abovedisplayskip")      return "tex-above-display-skip";
+      if (s == "belowdisplayshortskip") return "tex-below-display-short-skip";
+      if (s == "belowdisplayskip")      return "tex-below-display-skip";
+      if (s == "columnsep")             return "tex-column-sep";
+      if (s == "evensidemargin")        return "tex-even-side-margin";
+      if (s == "footnotesep")           return "tex-footnote-sep";
+      if (s == "footskip")              return "tex-foot-skip";
+      if (s == "headheight")            return "tex-head-height";
+      if (s == "headsep")               return "tex-head-sep";
+      if (s == "jot")                   return "tex-jot";
+      if (s == "marginparwidth")        return "tex-margin-par-width";
+      if (s == "mathindent")            return "tex-math-indent";
+      if (s == "oddsidemargin")         return "tex-odd-side-margin";
+      if (s == "parindent")             return "par-first";
+      if (s == "textheight")            return "tex-text-height";
+      if (s == "textwidth")             return "tex-text-width";
+      if (s == "topmargin")             return "tex-top-margin";
+      if (s == "topskip")               return "tex-top-skip";
+      if (s == "smallskipamount")       return "0.5fn";
+      if (s == "medskipamount")         return "1fn";
+      if (s == "bigskipamount")         return "2fn";
+    }   
+
+    // FIXME: avoid redefinition of command_type in parsetex.cpp
+    if (latex_type (s) == "name" || latex_type (s) == "user") {
+      if (s == "abstractname")	  return "abstract-text";
+      if (s == "appendixname")	  return "appendix-text";
+      if (s == "contentsname")	  return "table-of-contents-text";
+      if (s == "figurename")	  return "figure-text";
+      if (s == "indexname")	  return "index-text";
+      if (s == "listfigurename")  return "list-of-figures-text";
+      if (s == "listtablename")	  return "list-of-tables-text";
+      if (s == "partname")	  return "part-text";
+      if (s == "refname")	  return "bibliography-text";
+      if (s == "tablename")	  return "table-text";
+    }
+
+		if (latex_type (s) == "ignore") return "";
+
+    if (latex_type (s) == "operator" || latex_type (s) == "control") return s;
+    if ((s == "ldots") && (command_type ("!mode") != "math")) return "...";
+    if (s == "bignone") return tree (BIG, ".");
     if (latex_type (s) == "big-symbol") {
-      if (s(0,4)=="\\big") return tree (BIG, s(4,N(s)));
-      else return tree (BIG, s(1,N(s)));
+      if (s(0,3)=="big") return tree (BIG, s(3,N(s)));
+      else return tree (BIG, s);
     }
 
-    if ((N(s) > 7) && (s(0,7) == "\\begin-"))
-      return tree (BEGIN, s(7,N(s)));
-    if ((N(s) > 5) && (s(0,5) == "\\end-"))
-      return tree (END, s(5,N(s)));
+    if ((N(s) > 6) && (s(0,6) == "begin-"))
+      return tree (BEGIN, s(6,N(s)));
+    if ((N(s) > 4) && (s(0,4) == "end-"))
+      return tree (END, s(4,N(s)));
 
-    if (starts (s, "\\#") && s != "\\#") {
+    if (starts (s, "#") && s != "#") {
       textm_unicode= true;
-      return "<" * s (1, N(s)) * ">";
+      return "<" * s * ">";
     }
-    return tree (APPLY, s(1,N(s)));
+    return tree (APPLY, s);
   }
   if ((N(s) == 2) && (s[0] == '#') && (s[1] >= '0') && (s[1] <= '9'))
     return tree (APPLY, s(1,2));
@@ -496,6 +682,7 @@ is_left_type (tree t) {
   string s= t->label;
   return
     (s == "(") || (s == "[") || (s == "\\{") ||
+    (s == "\\lvert") || (s == "lVert") ||
     (s == "\\lfloor") || (s == "\\lceil") || (s == "\\langle");
 }
 
@@ -503,8 +690,24 @@ static bool
 is_right_type (tree t) {
   if (is_compound (t)) return false;
   string s= t->label;
-  return (s == ")") || (s == "]") || (s == "\\}") ||
+  return
+    (s == ")") || (s == "]") || (s == "\\}") ||
+    (s == "\\rvert") || (s == "\\rVert") ||
     (s == "\\rfloor") || (s == "\\rceil") || (s == "\\rangle");
+}
+
+static bool
+is_mid_type (tree t) {
+  if (is_compound (t)) return false;
+  string s= t->label;
+  return
+    (s == "|")             || (s == "||")            || (s == "\\|")         || 
+    (s == "\\vert")        || (s == "\\Vert")        || (s == "\\lvert")     || 
+    (s == "\\rvert")       || (s == "\\lVert")       || (s == "\\rVert")     || 
+    (s == "/")             || (s == "\\arrowvert")   || (s == "\\backslash") || 
+    (s == "\\Arrowvert")   || (s == "\\bracevert")   || (s == "\\Uparrow")   || 
+    (s == "\\downarrow")   || (s == "\\uparrow")     || (s == "\\Downarrow") || 
+    (s == "\\updownarrow") || (s == "\\Updownarrow");
 }
 
 static bool
@@ -524,7 +727,8 @@ is_large_delimiter (tree t, int& type) {
     type= 1;
     return true;
   }
-  if (s == "\\bigm") {
+  if ((s == "\\bigm") ||
+      ((s == "\\big") && is_mid_type (t[1]))) {
     type= 0;
     return true;
   }
@@ -569,6 +773,49 @@ latex_accent (tree t, string acc) {
 }
 
 tree
+abs_length(tree t) {
+  string s;
+  tree r;
+  if (is_atomic(t)) {
+    s = as_string(t);
+    if (s[0] == '-')
+      return tree(s(1,N(s)));
+    else
+      return s;
+  }
+  else {
+    r = tree(L(t));
+    for (int i=0 ; i < N(t) ; i++)
+      r << abs_length(t[i]);
+    return r;
+  }
+}
+
+tree
+find_next_length(tree t) {
+  if (is_atomic(t))
+    return t;
+  else
+    if(is_func(t, APPLY)) 
+      if (t[0] == "tex-len") 
+        return find_next_length (t[1]);
+  return tree();
+}
+
+bool
+is_negative_length(tree t) {
+  t = find_next_length(t);
+  string s= t->label;
+    for (int i=0 ; i < N(s) ; i++){
+      if (s[i] == '-') return true;
+      else if (is_space(s[i]));
+      else if (is_numeric(s[i]) || is_alpha(s[i]) || 
+          s[i] == '+' || s[i] == '.' || s[i] == ',') return false;
+    }
+  return false;
+}
+
+tree
 latex_eps_get (tree t, string var) {
   if (!is_atomic (t)) return "";
   string s= t->label;
@@ -595,10 +842,73 @@ latex_eps_get (tree t, string var) {
 
 tree
 latex_command_to_tree (tree t) {
+  if (is_tuple (t) && N(t)>1) {
+    string s= as_string (t[0]);
+    s= s(1,N(s));
+    if (latex_type (s) == "ignore")
+      return tree ();
+  }
   if (is_tuple (t, "\\def", 2)) {
     string var= string_arg (t[1]);
     if ((N(var)>0) && (var[0]=='\\')) var= var (1, N(var));
-    return tree (ASSIGN, var, tree (FUNC, l2e (t[2])));
+    if (is_func (t, TUPLE, 3) && is_func (t[2], TUPLE, 1) && 
+        latex_type (as_string (t[2][0])) != "undefined"   && 
+        latex_arity (as_string (t[2][0])) != 0) {
+      string s = as_string (t[2][0]);
+      tree f (FUNC), def = tuple (s), l2edef;
+      for (int a=1; a <= abs (latex_arity (s)) - (latex_arity (s) < 0); a++){
+        f << as_string (a);
+        def << tree (APPLY, as_string (a));
+      }
+      l2edef = l2e (def);
+      if (N(l2edef) != 0 && ! is_concat (l2edef))
+        f << l2edef;
+      else if (is_tuple (def)) {
+        tree adef (APPLY);
+        if (N(def) > 0 && N(def[0])>0) {
+          string cmd = def[0]->label;
+          if ((N(cmd)>0) && (cmd[0]=='\\')) cmd= cmd (1, N(cmd));  
+          adef << cmd;
+        }
+        for (int a=1; a < N(def); a++) adef << def[a];
+        f << adef;
+      }
+      else
+        f << def;
+      if (latex_arity (s) > 0)
+        return tree (ASSIGN, var, f);
+      else {
+        tree r = concat ();
+        r << tree (ASSIGN, var, f);
+        def = tuple (s * "*");
+        var = var * "*";
+        f = tree (FUNC);
+        for (int a=1; a <= abs (latex_arity (s)); a++){
+          f << as_string (a);
+          def << tree (APPLY, as_string (a));
+        }
+        l2edef = l2e (def);
+        if (N(l2edef) != 0 && ! is_concat (l2edef))
+          f << l2edef;
+        else if (is_tuple (def)) {
+          tree adef (APPLY);
+          if (N(def) > 0 && N(def[0])>0) {
+            string cmd = def[0]->label;
+            if ((N(cmd)>0) && (cmd[0]=='\\')) cmd= cmd (1, N(cmd));  
+            adef << cmd;
+          }
+          for (int a=1; a < N(def); a++) adef << def[a];
+          f << adef;
+        }
+        else
+          f << def;
+        r << tree (ASSIGN, var, f);
+        return r;
+      }
+    }
+    else {
+      return tree (ASSIGN, var, tree (FUNC, l2e (t[2])));
+    }
   }
   if (is_tuple (t, "\\def*", 3)) {
     string var= string_arg (t[1]);
@@ -610,7 +920,8 @@ latex_command_to_tree (tree t) {
     return tree (ASSIGN, var, f);
   }
 
-  if (is_tuple (t, "\\newtheorem", 2) || is_tuple (t, "\\newtheorem*", 2)) {
+  if (is_tuple (t, "\\newtheorem", 2) || is_tuple (t, "\\newdef", 2) ||
+      is_tuple (t, "\\newtheorem*", 2)) {
     string var= l2e(t[1])->label;
     string val= l2e(t[2])->label;
     return compound ("new-theorem", var, val);
@@ -630,11 +941,42 @@ latex_command_to_tree (tree t) {
     return tree (ASSIGN, var, e);
   }
 
+  if (is_tuple (t, "\\Roman", 1)) {
+    tree u= l2e (t[1]);
+    if (is_compound (u)) return "";
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "Roman");
+  }
+
+   if (is_tuple (t, "\\roman", 1)) {
+    tree u= l2e (t[1]);
+    if (is_compound (u)) return "";
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "roman");
+  }
+  
+  if (is_tuple (t, "\\Alph", 1)) {
+    tree u= l2e (t[1]);
+    if (is_compound (u)) return "";
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "Alpha");
+  }
+
+  if (is_tuple (t, "\\alph", 1)) {
+    tree u= l2e (t[1]);
+    if (is_compound (u)) return "";
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "alpha");
+  }
+  
+  if (is_tuple (t, "\\fnsymbol", 1)) {
+    tree u= l2e (t[1]);
+    if (is_compound (u)) return "";
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "fnsymbol");
+  }
+  
   if (is_tuple (t, "\\arabic", 1)) {
     tree u= l2e (t[1]);
     if (is_compound (u)) return "";
-    return tree (APPLY, u->label * "nr");
+    return tree (NUMBER, tree(APPLY, u->label*"-nr"), "arabic");
   }
+  
   if (is_tuple (t, "\\equal", 2))
     return tree (EQUAL, l2e (t[1]), l2e (t[2]));
   if (is_tuple (t, "\\ifthenelse", 3))
@@ -667,6 +1009,10 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\tmrsup", 1)) return tree (RSUP, l2e (t[1]));
   if (is_tuple (t, "\\textsubscript", 1)) return tree (RSUB, l2e (t[1]));
   if (is_tuple (t, "\\textsuperscript", 1)) return tree (RSUP, l2e (t[1]));
+  if (is_tuple (t, "\\lowercase", 1) || is_tuple (t, "\\MakeLowercase", 1))
+    return tree (CHANGE_CASE, l2e (t[1]), "locase");
+  if (is_tuple (t, "\\uppercase", 1) || is_tuple (t, "\\MakeUppercase", 1))
+    return tree (CHANGE_CASE, l2e (t[1]), "UPCASE");
   if (is_tuple (t, "\\tmtextrm", 1)) return m2e (t, FONT_FAMILY, "rm");
   if (is_tuple (t, "\\tmtexttt", 1)) return m2e (t, FONT_FAMILY, "tt");
   if (is_tuple (t, "\\tmtextsf", 1)) return m2e (t, FONT_FAMILY, "ss");
@@ -676,7 +1022,7 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\tmtextit", 1)) return m2e (t, FONT_SHAPE, "italic");
   if (is_tuple (t, "\\tmtextsl", 1)) return m2e (t, FONT_SHAPE, "slanted");
   if (is_tuple (t, "\\tmtextsc", 1)) return m2e (t, FONT_SHAPE, "small-caps");
-  if (is_tuple (t, "\\emph", 1))   return m2e (t, FONT_SHAPE, "italic");
+  if (is_tuple (t, "\\emph", 1))   return compound ("em", l2e (t[1]));
   if (is_tuple (t, "\\operatorname", 1))
     return var_m2e (t, MATH_FONT_FAMILY, "rm");
   if (is_tuple (t, "\\boldsymbol", 1))
@@ -692,11 +1038,18 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\mathcal", 1)) return m2e (t, MATH_FONT, "cal");
   if (is_tuple (t, "\\mathfrak", 1)) return m2e (t, MATH_FONT, "Euler");
   if (is_tuple (t, "\\mathbb", 1)) return m2e (t, MATH_FONT, "Bbb");
+  if (is_tuple (t, "\\bm", 1)) return m2e (t, MATH_FONT_SERIES, "bold");
   if (is_tuple (t, "\\mathbbm", 1)) return m2e (t, MATH_FONT, "Bbb*");
+  if (is_tuple (t, "\\mathbbmss", 1)) return m2e (t, MATH_FONT, "Bbb**");
+  if (is_tuple (t, "\\mathds", 1)) return m2e (t, MATH_FONT, "Bbb****");
   if (is_tuple (t, "\\mathscr", 1)) return m2e (t, MATH_FONT, "cal*");
+  if (is_tuple (t, "\\EuScript", 1)) return m2e (t, MATH_FONT, "cal**");
 
+  if (is_tuple (t, "\\mod", 1)) return tree (APPLY, "modulo", l2e (t[1]));
   if (is_tuple (t, "\\prime", 1)) return tree (RPRIME, string_arg (t[1]));
   if (is_tuple (t, "\\frac", 2)) return tree (FRAC, l2e (t[1]), l2e (t[2]));
+  if (is_tuple (t, "\\choose", 2))
+    return compound ("choose", l2e (t[1]), l2e (t[2]));
   if (is_tuple (t, "\\atop", 2))
     return compound ("atop", l2e (t[1]), l2e (t[2]));
   if (is_tuple (t, "\\sqrt", 1))  return tree (SQRT, l2e (t[1]));
@@ -724,12 +1077,21 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\abovering", 1) || is_tuple (t, "\\mathring", 1))
     return tree (WIDE, l2e (t[1]), "<abovering>");
   if (is_tuple (t, "\\hspace", 1) || is_tuple (t, "\\hspace*", 1)) {
-    tree r= t2e (t[1]);
-    if (is_var_compound (r, "fill", 0)) return tree (HTAB, "1fn");
-    return tree (SPACE, r);
+    if (is_tuple (t[1], "\\tex-len", 3))
+          return tree (SPACE, l2e (t[1]));
+    else {
+      tree r= t2e (t[1]);
+      if (is_var_compound (r, "fill", 0)) return tree (HTAB, "1fn");
+      return tree (SPACE, r);
+    }
   }
-  if (is_tuple (t, "\\vspace", 1) || is_tuple (t, "\\vspace*", 1))
+  if (is_tuple (t, "\\\\*", 1))
+    return concat(tree (FORMAT, "next line"), tree (VAR_VSPACE, t2e (t[1])));
+  if (is_tuple (t, "\\vspace", 1) || is_tuple (t, "\\vspace*", 1)) {
+    if (is_tuple (t[1], "\\tex-len", 3))
+      return tree (VSPACE, l2e (t[1]));
     return tree (VSPACE, t2e (t[1]));
+  }
   if (is_tuple (t, "\\label", 1)) return tree (LABEL, t2e (t[1]));
   if (is_tuple (t, "\\ref", 1)) return tree (REFERENCE, t2e (t[1]));
   if (is_tuple (t, "\\newcounter", 1))
@@ -740,38 +1102,75 @@ latex_command_to_tree (tree t) {
     return compound ("inc-counter", v2e (t[1]));
   if (is_tuple (t, "\\refstepcounter", 1))
     return compound ("next-counter", v2e (t[1]));
-  if (is_tuple (t, "\\setcounter", 2)) // FIXME: only reset works
-    return compound ("reset-counter", v2e (t[1]));
-  if (is_tuple (t, "\\addtocounter", 2)) // FIXME: only inc works
-    return compound ("inc-counter", v2e (t[1]));
+  if (is_tuple (t, "\\setcounter", 2)) {
+    if (v2e (t[2]) == "0")
+      return compound ("reset-counter", v2e (t[1]));
+    return tree (ASSIGN, v2e (t[1]) * "-nr", v2e (t[2]));
+  }
+  if (is_tuple (t, "\\addtocounter", 2)) {
+    cout << t << LF;
+    if (v2e (t[2]) == "1")
+      return compound ("inc-counter", v2e (t[1]));
+    return tree (ASSIGN, v2e (t[1]) * "-nr",
+        tree (PLUS, v2e (t[1]) * "-nr", v2e (t[2])));
+  }
   if (is_tuple (t, "\\setlength", 2)) {
     if (!textm_class_flag) return "";
     else {
-      string len= (is_atomic (t[1])? t[1]->label: v2e (t[1]));
+      tree len= l2e (t[1]);
       tree val= l2e (t[2]);
-      if (len == "\\oddsidemargin") len= "tex-odd-side-margin";
-      if (len == "\\evensidemargin") len= "tex-even-side-margin";
-      if (len == "\\textwidth") len= "tex-text-width";
-      if (len == "\\topmargin") len= "tex-top-margin";
-      if (len == "\\headheight") len= "tex-head-height";
-      if (len == "\\headsep") len= "tex-head-sep";
-      if (len == "\\topskip") len= "tex-top-skip";
-      if (len == "\\textheight") len= "tex-text-height";
-      if (len == "\\footskip") len= "tex-foot-skip";
-      if (len == "\\footnotesep") len= "tex-footnote-sep";
-      if (len == "\\columnsep") len= "tex-column-sep";
-      if (len == "\\marginparwidth") len= "tex-margin-par-width";
-      if (len == "\\par-indent") len= "par-first";
-      if (len == "\\jot") len= "tex-jot";
-      if (len == "\\mathindent") len= "tex-math-indent";
-      if (len == "\\abovedisplayskip") len= "tex-above-display-skip";
-      if (len == "\\belowdisplayskip") len= "tex-below-display-skip";
-      if (len == "\\abovedisplayshortskip")
-	len= "tex-above-display-short-skip";
-      if (len == "\\belowdisplayshortskip")
-	len= "tex-below-display-short-skip";
       return tree (ASSIGN, len, tree (MACRO, val));
     }
+  }
+
+  if (is_tuple (t, "\\@startsection")) {
+    tree name, indent, spa, spb, style, r, indentafter;
+    name = l2e(t[1]);
+    indent = l2e(t[3]);
+    spb = l2e(t[4]);
+    spa = l2e(t[5]);
+    style = concat();
+    r = concat();
+    bool inserted = false, center = false;
+
+    for (int i = 0 ; i < N(t[6]) ; i++){
+      if (is_tuple(t[6][i], "\\centering", 0)) center = true;
+      else if (is_tuple(t[6][i], "\\normalfont", 0)) ;
+      else style << t[6][i];
+    }
+    style = l2e(style);
+
+    if (is_negative_length(spb)) indentafter = tree();
+    else indentafter = tree(HSPACE, "par-first");
+    spb = compound("vspace*", abs_length(spb));
+
+    if (is_negative_length(spa))
+      spa = tree(HSPACE, abs_length(spa));
+    else
+      spa = tree(VSPACE, spa);
+
+    for (int i = 0 ; i < N(style) ; i++) {
+      if (is_func(style[i], RESET) && !inserted) {
+        if (center)
+          r << spb << compound("center", tree(ARG, "name")) 
+            << spa << indentafter;
+        else
+          r << spb << tree(HSPACE, indent) << tree(ARG, "name") 
+            << spa << indentafter;
+        inserted = true;
+      }
+      else
+        r << style[i];
+    }
+    if (is_func(spa, VSPACE)) r = compound("sectional-normal", r);
+    return tree (ASSIGN, concat(name->label, "-title"),
+        tree (MACRO, "name", r));
+  }
+  if (is_tuple (t, "\\@setfontsize", 3)) {
+    tree fontsize = l2e(t[2]);
+    tree baselineskip = l2e(t[3]);
+    return tree(WITH, "font-size-base", fontsize, "par-sep", 
+      (tree(MINUS, concat(baselineskip, "pt"), concat(fontsize, "pt"))));
   }
   if (is_tuple (t, "\\addtolength")) return "";
   if (is_tuple (t, "\\enlargethispage")) return "";
@@ -782,9 +1181,12 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\underbrace", 1))
     return tree (VAR_WIDE, l2e (t[1]), "<wide-underbrace>");
 
-  if (is_tuple (t, "\\text", 1) ||
+  if (is_tuple (t, "\\text", 1) || is_tuple (t, "\\textnormal", 1) ||
       is_tuple (t, "\\mbox", 1) || is_tuple (t, "\\hbox", 1))
     return var_m2e (t, MODE, "text");
+  if (is_tuple (t, "\\mathchoice", 4))
+    return compound ("math-choice", 
+        l2e (t[1]), l2e (t[2]), l2e (t[3]), l2e (t[4]));
   if (is_tuple (t, "\\ensuremath", 1))
     return var_m2e (t, MODE, "math");
   if (is_tuple (t, "\\Mvariable", 1))
@@ -814,8 +1216,10 @@ latex_command_to_tree (tree t) {
   if (is_large_delimiter (t, dtype)) {
     string s= t[1]->label;
     if ((N(s)>1) && (s[0]=='\\')) s=s(1,N(s));
-    if (s == "vert") s= "|";
-    if (s == "Vert") s= "||";
+    if (s == "vert" || s == "arrowvert") s= "|";
+    if (s == "Vert" || s == "Arrowvert") s= "||";
+    if (s == "lbrace") s= "{";
+    if (s == "rbrace") s= "}";
     if (dtype == -1) return tree (LEFT, s);
     else if (dtype == 1) return tree (RIGHT, s);
     else return tree (MID, s);
@@ -853,6 +1257,8 @@ latex_command_to_tree (tree t) {
     }
   if (is_tuple (t, "\\citetext", 1))
     return compound ("render-cite", l2e (t[1]));
+  if (is_tuple (t, "\\onlinecite", 1))
+    return compound ("cite-arg", l2e (t[1]));
   if (is_tuple (t, "\\citeauthor", 1)) {
     textm_natbib= true; return compound ("cite-author-link", t2e (t[1])); }
   if (is_tuple (t, "\\citeauthor*", 1)) {
@@ -984,6 +1390,7 @@ latex_command_to_tree (tree t) {
   if (is_tuple (t, "\\tmstrong", 1)) return tree (APPLY, "strong", l2e (t[1]));
   if (is_tuple (t, "\\tmem", 1)) return tree (APPLY, "em", l2e (t[1]));
   if (is_tuple (t, "\\tmtt", 1)) return tree (APPLY, "tt", l2e (t[1]));
+  if (is_tuple (t, "\\tmdate", 1)) return tree (APPLY, "date", l2e (t[1]));
   if (is_tuple (t, "\\tmname", 1)) return tree (APPLY, "name", l2e (t[1]));
   if (is_tuple (t, "\\tmsamp", 1)) return tree (APPLY, "samp", l2e (t[1]));
   if (is_tuple (t, "\\tmabbr", 1)) return tree (APPLY, "abbr", l2e (t[1]));
@@ -1025,6 +1432,8 @@ l2e (tree t) {
     bool new_flag= false;
     return latex_concat_to_tree (t, new_flag);
   }
+  if (is_func (t, APPLY, 1) && is_atomic (t[0]))
+    return tree (APPLY, latex_symbol_to_tree (t[0]->label));
   if (is_tuple (t) && (N(t)==1)) return latex_symbol_to_tree (t[0]->label);
   return latex_command_to_tree (t);
 }
@@ -1118,6 +1527,9 @@ parse_pmatrix (tree& r, tree t, int& i, string lb, string rb, string fm) {
       E= tree (CONCAT);
       continue;
     }
+    else if (v == tree (FORMAT, "new line")) {
+      continue;
+    }
     else if (v == tree (FORMAT, "next line")) {
       L << simplify_concat (E);
       V << L;
@@ -1182,6 +1594,14 @@ parse_pmatrix (tree& r, tree t, int& i, string lb, string rb, string fm) {
       string how  = "1ln";
       tformat << tree (CWITH, row_s, row_s, "1", "-1", vbor, how);
     }
+    else if (is_func (v, VAR_VSPACE)) {
+      int row = N(V)+ (N(L)==0? 0: 1);
+      string row_s= row==0? as_string (row+1): as_string (row);
+      tformat << tree (CWITH, row_s, row_s, "1", "-1", "cell-valign", "top");
+      tformat << tree (CWITH, row_s, row_s, "1", "-1", "cell-vmode", "exact");
+      tformat << tree (CWITH, row_s, row_s, "1", "-1", "cell-height", 
+          tree (PLUS, "1fn", v[0]));
+    }
     else E << v;
   }
   if ((N(L)>0) || (N(E)>0)) {
@@ -1204,7 +1624,8 @@ parse_pmatrix (tree& r, tree t, int& i, string lb, string rb, string fm) {
       else R << tree (CELL, "");
     M << R;
   }
-  r << compound (fm, tree (TFORMAT, M));
+  tformat << M;
+  r << compound (fm, tformat);
   if (rb != "") r << tree (RIGHT, rb);
 }
 
@@ -1343,23 +1764,48 @@ finalize_layout (tree t) {
 	continue;
       }
 
+      if (is_func (v, BEGIN) && ((v[0] == "tmparsep"))) {
+	r << tree (SET, "par-par-sep", v[1]);
+	continue;
+      }
+
+      if (is_func (v, END, 1) && (v[0] == "tmparsep")) {
+	r << tree (RESET, "par-par-sep");
+	continue;
+      }
+
+      if (is_func (v, BEGIN) && ((v[0] == "multicols"))) {
+	r << tree (SET, "par-columns", v[1]);
+	continue;
+      }
+
+      if (is_func (v, END, 1) && (v[0] == "multicols")) {
+	r << tree (RESET, "par-columns");
+	continue;
+      }
+
       if (is_func (v, BEGIN) && ((v[0] == "figure") || (v[0] == "figure*"))) {
-	r << tree (BEGIN, "bigfigure");
+	r << tree (NEW_LINE) << tree (BEGIN, "bigfigure");
 	continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "figure")) {
-	r << tree (END, "bigfigure");
+	r << tree (END, "bigfigure") << tree (NEW_LINE);
 	continue;
       }
 
       if (is_func (v, BEGIN) && ((v[0] == "table") || (v[0] == "table*"))) {
-	r << tree (BEGIN, "bigtable");
+	r << tree (NEW_LINE) << tree (BEGIN, "bigtable");
 	continue;
       }
 
       if (is_func (v, END, 1) && (v[0] == "table")) {
-	r << tree (END, "bigtable");
+	r << tree (END, "bigtable") << tree (NEW_LINE);
+	continue;
+      }
+
+      if (is_func (v, BEGIN) && (v[0] == "thebibliography")) {
+	r << tree (NEW_LINE) << v;
 	continue;
       }
 
@@ -1496,12 +1942,40 @@ finalize_sections (tree t) {
   return r;
 }
 
+tree
+env2macro (tree t, string from, string to) {
+  if (is_atomic (t)) return t;
+  tree r = concat ();
+  for (int i=0; i<N(t); i++) {
+    tree u= t[i];
+    if (is_concat (u)) r << env2macro (u, from, to);
+    else if (is_func (u, BEGIN, 1) && (u[0] == from)) {
+      tree sub = concat ();
+      i++;
+      while (i < N(t) && !(is_func (t[i], END, 1) && t[i][0] == from)) {
+        if (is_concat(t[i])) sub << env2macro (t[i], from, to);
+        else sub << t[i];
+        i++;
+      }
+      r << tree (APPLY, to, sub);
+    }
+    else r << u;
+  }
+  return r;
+}
+
+static tree
+finalize_tmindent (tree t) {
+  return env2macro (t, "tmindent", "indent");
+}
+
 static tree
 finalize_document (tree t) {
   if (is_atomic (t)) t= tree (CONCAT, t);
-  t= finalize_returns (t);
-  t= finalize_pmatrix (t);
-  t= finalize_layout (t);
+  t= finalize_tmindent (t); 
+  t= finalize_returns  (t); 
+  t= finalize_pmatrix  (t); 
+  t= finalize_layout   (t); 
   if (!is_func (t, CONCAT)) return tree (DOCUMENT, t);
 
   int i;
@@ -1841,18 +2315,22 @@ latex_to_tree (tree t1) {
   if (!exists (url ("$TEXMACS_STYLE_PATH", style * ".ts")))
     style= "generic";
   tree initial (COLLECTION), mods (WITH);
-  if (textm_unicode) {
-    string name= "modern";
-    if (lan == "chinese") name= "fireflysung";
-    //if (lan == "japanese") name= "ipa";
-    //if (lan == "korean") name= "unbatang";
-    if (lan == "taiwanese") name= "fireflysung";
-    initial << tree (ASSOCIATE, FONT, name);
-    mods << tree (FONT) << tree (name);
-  }
+
   if (lan != "") {
     initial << tree (ASSOCIATE, LANGUAGE, lan);
     mods << tree (LANGUAGE) << tree (lan);
+  }
+
+  string name= "";
+  if (lan == "chinese") name= "fireflysung";
+  // if (lan == "japanese") name= "ipa";
+  // if (lan == "korean") name= "unbatang";
+  if (lan == "taiwanese") name= "fireflysung";
+  if (lan == "russian") name= "cyrillic";
+  if (name != "") {
+    textm_unicode = true;
+    initial << tree (ASSOCIATE, FONT, name);
+    mods << tree (FONT) << tree (name);
   }
 
   tree t12= t11;

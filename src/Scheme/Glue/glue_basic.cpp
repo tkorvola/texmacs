@@ -169,6 +169,15 @@ tmg_cpp_error () {
 }
 
 tmscm
+tmg_rescue_modeP () {
+  // TMSCM_DEFER_INTS;
+  bool out= in_rescue_mode ();
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
 tmg_scheme_dialect () {
   // TMSCM_DEFER_INTS;
   string out= scheme_dialect ();
@@ -1276,6 +1285,47 @@ tmg_tree_search_sections (tmscm arg1) {
   // TMSCM_ALLOW_INTS;
 
   return array_tree_to_tmscm (out);
+}
+
+tmscm
+tmg_tag_minimal_arity (tmscm arg1) {
+  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "tag-minimal-arity");
+
+  tree_label in1= tmscm_to_tree_label (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= minimal_arity (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_tag_maximal_arity (tmscm arg1) {
+  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "tag-maximal-arity");
+
+  tree_label in1= tmscm_to_tree_label (arg1);
+
+  // TMSCM_DEFER_INTS;
+  int out= maximal_arity (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_tag_possible_arityP (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_TREE_LABEL (arg1, TMSCM_ARG1, "tag-possible-arity?");
+  TMSCM_ASSERT_INT (arg2, TMSCM_ARG2, "tag-possible-arity?");
+
+  tree_label in1= tmscm_to_tree_label (arg1);
+  int in2= tmscm_to_int (arg2);
+
+  // TMSCM_DEFER_INTS;
+  bool out= correct_arity (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
 }
 
 tmscm
@@ -2409,6 +2459,19 @@ tmg_escape_shell (tmscm arg1) {
 }
 
 tmscm
+tmg_escape_to_ascii (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "escape-to-ascii");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  string out= cork_to_ascii (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
 tmg_string_convert (tmscm arg1, tmscm arg2, tmscm arg3) {
   TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "string-convert");
   TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "string-convert");
@@ -3089,6 +3152,32 @@ tmg_upgrade_mathml (tmscm arg1) {
 }
 
 tmscm
+tmg_url_2url (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url->url");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= url (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_root_2url (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "root->url");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= url_root (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
 tmg_string_2url (tmscm arg1) {
   TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "string->url");
 
@@ -3102,28 +3191,80 @@ tmg_string_2url (tmscm arg1) {
 }
 
 tmscm
-tmg_url (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "url");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "url");
+tmg_url_2string (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url->string");
 
-  string in1= tmscm_to_string (arg1);
-  string in2= tmscm_to_string (arg2);
+  url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  url out= url (in1, in2);
+  string out= as_string (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_system_2url (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "system->url");
+
+  string in1= tmscm_to_string (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= url_system (in1);
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
 }
 
 tmscm
-tmg_url_system (tmscm arg1) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "url-system");
+tmg_url_2system (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url->system");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  string out= as_system_string (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_unix_2url (tmscm arg1) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "unix->url");
 
   string in1= tmscm_to_string (arg1);
 
   // TMSCM_DEFER_INTS;
-  url out= url_system (in1);
+  url out= url_unix (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_url_2unix (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url->unix");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  string out= as_unix_string (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_url_unix (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "url-unix");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "url-unix");
+
+  string in1= tmscm_to_string (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  url out= url (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
@@ -3155,6 +3296,15 @@ tmg_url_wildcard (tmscm arg1) {
 
   // TMSCM_DEFER_INTS;
   url out= url_wildcard (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_url_pwd () {
+  // TMSCM_DEFER_INTS;
+  url out= url_pwd ();
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
@@ -3209,19 +3359,6 @@ tmg_url_or (tmscm arg1, tmscm arg2) {
 }
 
 tmscm
-tmg_url_2string (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url->string");
-
-  url in1= tmscm_to_url (arg1);
-
-  // TMSCM_DEFER_INTS;
-  string out= as_string (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return string_to_tmscm (out);
-}
-
-tmscm
 tmg_url_noneP (tmscm arg1) {
   TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-none?");
 
@@ -3229,6 +3366,19 @@ tmg_url_noneP (tmscm arg1) {
 
   // TMSCM_DEFER_INTS;
   bool out= is_none (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_url_rootedP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-rooted?");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= is_rooted (in1);
   // TMSCM_ALLOW_INTS;
 
   return bool_to_tmscm (out);
@@ -3245,6 +3395,45 @@ tmg_url_rooted_webP (tmscm arg1) {
   // TMSCM_ALLOW_INTS;
 
   return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_url_rooted_tmfsP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-rooted-tmfs?");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= is_rooted_tmfs (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_url_root (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-root");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  string out= get_root (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_url_unroot (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-unroot");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= unroot (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
 }
 
 tmscm
@@ -3312,6 +3501,19 @@ tmg_url_tail (tmscm arg1) {
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
+}
+
+tmscm
+tmg_url_format (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-format");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  string out= file_format (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
 }
 
 tmscm
@@ -3673,6 +3875,19 @@ tmg_url_scratchP (tmscm arg1) {
 }
 
 tmscm
+tmg_url_cache_invalidate (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "url-cache-invalidate");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  web_cache_invalidate (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
 tmg_string_save (tmscm arg1, tmscm arg2) {
   TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "string-save");
   TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "string-save");
@@ -3801,6 +4016,83 @@ tmg_system_2 (tmscm arg1, tmscm arg2, tmscm arg3) {
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_persistent_set (tmscm arg1, tmscm arg2, tmscm arg3) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "persistent-set");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "persistent-set");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "persistent-set");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+  string in3= tmscm_to_string (arg3);
+
+  // TMSCM_DEFER_INTS;
+  persistent_set (in1, in2, in3);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_persistent_remove (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "persistent-remove");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "persistent-remove");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  persistent_reset (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_persistent_hasP (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "persistent-has?");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "persistent-has?");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  bool out= persistent_contains (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_persistent_get (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "persistent-get");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "persistent-get");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  string out= persistent_get (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return string_to_tmscm (out);
+}
+
+tmscm
+tmg_persistent_file_name (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "persistent-file-name");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "persistent-file-name");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  url out= persistent_file_name (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
 }
 
 tmscm
@@ -5195,110 +5487,183 @@ tmg_get_remove_package_menu () {
 }
 
 tmscm
-tmg_this_buffer () {
+tmg_buffer_list () {
   // TMSCM_DEFER_INTS;
-  url out= get_this_buffer ();
+  array_url out= get_all_buffers ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_url_to_tmscm (out);
+}
+
+tmscm
+tmg_current_buffer_url () {
+  // TMSCM_DEFER_INTS;
+  url out= get_current_buffer_safe ();
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
 }
 
 tmscm
-tmg_all_buffers () {
-  // TMSCM_DEFER_INTS;
-  url out= get_all_buffers ();
-  // TMSCM_ALLOW_INTS;
-
-  return url_to_tmscm (out);
-}
-
-tmscm
-tmg_path_2buffer (tmscm arg1) {
-  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "path->buffer");
+tmg_path_to_buffer (tmscm arg1) {
+  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "path-to-buffer");
 
   path in1= tmscm_to_path (arg1);
 
   // TMSCM_DEFER_INTS;
-  url out= get_name_buffer (in1);
+  url out= path_to_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
 }
 
 tmscm
-tmg_set_name_buffer (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "set-name-buffer");
+tmg_buffer_new () {
+  // TMSCM_DEFER_INTS;
+  url out= make_new_buffer ();
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_rename (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-rename");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "buffer-rename");
 
   url in1= tmscm_to_url (arg1);
+  url in2= tmscm_to_url (arg2);
 
   // TMSCM_DEFER_INTS;
-  set_name_buffer (in1);
+  rename_buffer (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
 }
 
 tmscm
-tmg_get_name_buffer () {
+tmg_buffer_set (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "buffer-set");
+
+  url in1= tmscm_to_url (arg1);
+  content in2= tmscm_to_content (arg2);
+
   // TMSCM_DEFER_INTS;
-  url out= get_name_buffer ();
+  set_buffer_tree (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_get (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_buffer_tree (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_set_body (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set-body");
+  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "buffer-set-body");
+
+  url in1= tmscm_to_url (arg1);
+  content in2= tmscm_to_content (arg2);
+
+  // TMSCM_DEFER_INTS;
+  set_buffer_body (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_get_body (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get-body");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  tree out= get_buffer_body (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return tree_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_set_master (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set-master");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "buffer-set-master");
+
+  url in1= tmscm_to_url (arg1);
+  url in2= tmscm_to_url (arg2);
+
+  // TMSCM_DEFER_INTS;
+  set_master_buffer (in1, in2);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_get_master (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get-master");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= get_master_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
 }
 
 tmscm
-tmg_buffer_set_short_name (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set-short-name");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "buffer-set-short-name");
+tmg_buffer_set_title (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set-title");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "buffer-set-title");
 
   url in1= tmscm_to_url (arg1);
   string in2= tmscm_to_string (arg2);
 
   // TMSCM_DEFER_INTS;
-  set_abbr_buffer (in1, in2);
+  set_title_buffer (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
 }
 
 tmscm
-tmg_buffer_get_short_name (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get-short-name");
+tmg_buffer_get_title (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get-title");
 
   url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  string out= get_abbr_buffer (in1);
+  string out= get_title_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
   return string_to_tmscm (out);
 }
 
 tmscm
-tmg_buffer_modifiedP (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-modified?");
+tmg_buffer_last_save (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-last-save");
 
   url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  bool out= buffer_modified (in1);
+  int out= get_last_save_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
-  return bool_to_tmscm (out);
-}
-
-tmscm
-tmg_buffer_in_menuP (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-in-menu?");
-
-  url in1= tmscm_to_url (arg1);
-
-  // TMSCM_DEFER_INTS;
-  bool out= buffer_in_menu (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return bool_to_tmscm (out);
+  return int_to_tmscm (out);
 }
 
 tmscm
@@ -5315,68 +5680,325 @@ tmg_buffer_last_visited (tmscm arg1) {
 }
 
 tmscm
-tmg_buffer_set_tree (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-set-tree");
-  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "buffer-set-tree");
+tmg_buffer_modifiedP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-modified?");
 
   url in1= tmscm_to_url (arg1);
-  content in2= tmscm_to_content (arg2);
 
   // TMSCM_DEFER_INTS;
-  set_buffer_tree (in1, in2);
+  bool out= buffer_modified (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_modified_since_autosaveP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-modified-since-autosave?");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_modified_since_autosave (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_pretend_modified (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-pretend-modified");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  pretend_buffer_modified (in1);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
 }
 
 tmscm
-tmg_buffer_get_tree (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-get-tree");
+tmg_buffer_pretend_saved (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-pretend-saved");
 
   url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  tree out= get_buffer_tree (in1);
+  pretend_buffer_saved (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_pretend_autosaved (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-pretend-autosaved");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  pretend_buffer_autosaved (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_has_nameP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-has-name?");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_has_name (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_auxP (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-aux?");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= is_aux_buffer (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_import (tmscm arg1, tmscm arg2, tmscm arg3) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-import");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "buffer-import");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "buffer-import");
+
+  url in1= tmscm_to_url (arg1);
+  url in2= tmscm_to_url (arg2);
+  string in3= tmscm_to_string (arg3);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_import (in1, in2, in3);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_load (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-load");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_load (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_export (tmscm arg1, tmscm arg2, tmscm arg3) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-export");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "buffer-export");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "buffer-export");
+
+  url in1= tmscm_to_url (arg1);
+  url in2= tmscm_to_url (arg2);
+  string in3= tmscm_to_string (arg3);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_export (in1, in2, in3);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_save (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-save");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  bool out= buffer_save (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return bool_to_tmscm (out);
+}
+
+tmscm
+tmg_tree_import (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "tree-import");
+  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "tree-import");
+
+  url in1= tmscm_to_url (arg1);
+  string in2= tmscm_to_string (arg2);
+
+  // TMSCM_DEFER_INTS;
+  tree out= import_tree (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return tree_to_tmscm (out);
 }
 
 tmscm
-tmg_buffer_revert_tree (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-revert-tree");
-  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "buffer-revert-tree");
+tmg_tree_export (tmscm arg1, tmscm arg2, tmscm arg3) {
+  TMSCM_ASSERT_TREE (arg1, TMSCM_ARG1, "tree-export");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "tree-export");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "tree-export");
 
-  url in1= tmscm_to_url (arg1);
-  content in2= tmscm_to_content (arg2);
+  tree in1= tmscm_to_tree (arg1);
+  url in2= tmscm_to_url (arg2);
+  string in3= tmscm_to_string (arg3);
 
   // TMSCM_DEFER_INTS;
-  revert_buffer (in1, in2);
+  bool out= export_tree (in1, in2, in3);
   // TMSCM_ALLOW_INTS;
 
-  return TMSCM_UNSPECIFIED;
+  return bool_to_tmscm (out);
 }
 
 tmscm
-tmg_new_buffer () {
+tmg_view_list () {
   // TMSCM_DEFER_INTS;
-  url out= create_buffer ();
+  array_url out= get_all_views ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_url_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_2views (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer->views");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  array_url out= buffer_to_views (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return array_url_to_tmscm (out);
+}
+
+tmscm
+tmg_current_view_url () {
+  // TMSCM_DEFER_INTS;
+  url out= get_current_view_safe ();
   // TMSCM_ALLOW_INTS;
 
   return url_to_tmscm (out);
 }
 
 tmscm
-tmg_switch_to_buffer_path (tmscm arg1) {
-  TMSCM_ASSERT_PATH (arg1, TMSCM_ARG1, "switch-to-buffer-path");
+tmg_window_2view (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window->view");
 
-  path in1= tmscm_to_path (arg1);
+  url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  bool out= switch_to_buffer (in1);
+  url out= window_to_view (in1);
   // TMSCM_ALLOW_INTS;
 
-  return bool_to_tmscm (out);
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_2buffer (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view->buffer");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= view_to_buffer (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_2window_url (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view->window-url");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= view_to_window (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_new (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view-new");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= get_new_view (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_passive (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view-passive");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= get_passive_view (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_recent (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view-recent");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  url out= get_recent_view (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_view_delete (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "view-delete");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  delete_view (in1);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_window_set_view (tmscm arg1, tmscm arg2, tmscm arg3) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window-set-view");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "window-set-view");
+  TMSCM_ASSERT_BOOL (arg3, TMSCM_ARG3, "window-set-view");
+
+  url in1= tmscm_to_url (arg1);
+  url in2= tmscm_to_url (arg2);
+  bool in3= tmscm_to_bool (arg3);
+
+  // TMSCM_DEFER_INTS;
+  window_set_view (in1, in2, in3);
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
 }
 
 tmscm
@@ -5393,112 +6015,93 @@ tmg_switch_to_buffer (tmscm arg1) {
 }
 
 tmscm
-tmg_switch_to_active_buffer (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "switch-to-active-buffer");
+tmg_window_list () {
+  // TMSCM_DEFER_INTS;
+  array_url out= windows_list ();
+  // TMSCM_ALLOW_INTS;
+
+  return array_url_to_tmscm (out);
+}
+
+tmscm
+tmg_windows_number () {
+  // TMSCM_DEFER_INTS;
+  int out= get_nr_windows ();
+  // TMSCM_ALLOW_INTS;
+
+  return int_to_tmscm (out);
+}
+
+tmscm
+tmg_current_window () {
+  // TMSCM_DEFER_INTS;
+  url out= get_current_window ();
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
+}
+
+tmscm
+tmg_buffer_2windows (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer->windows");
 
   url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  switch_to_active_buffer (in1);
+  array_url out= buffer_to_windows (in1);
   // TMSCM_ALLOW_INTS;
 
-  return TMSCM_UNSPECIFIED;
+  return array_url_to_tmscm (out);
 }
 
 tmscm
-tmg_revert_buffer () {
-  // TMSCM_DEFER_INTS;
-  revert_buffer ();
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_kill_buffer () {
-  // TMSCM_DEFER_INTS;
-  kill_buffer ();
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_no_nameP () {
-  // TMSCM_DEFER_INTS;
-  bool out= no_name ();
-  // TMSCM_ALLOW_INTS;
-
-  return bool_to_tmscm (out);
-}
-
-tmscm
-tmg_help_bufferP () {
-  // TMSCM_DEFER_INTS;
-  bool out= help_buffer ();
-  // TMSCM_ALLOW_INTS;
-
-  return bool_to_tmscm (out);
-}
-
-tmscm
-tmg_aux_bufferP (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "aux-buffer?");
+tmg_window_to_buffer (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window-to-buffer");
 
   url in1= tmscm_to_url (arg1);
 
   // TMSCM_DEFER_INTS;
-  bool out= is_aux_buffer (in1);
+  url out= window_to_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
-  return bool_to_tmscm (out);
+  return url_to_tmscm (out);
 }
 
 tmscm
-tmg_set_aux (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "set-aux");
-  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "set-aux");
+tmg_window_set_buffer (tmscm arg1, tmscm arg2) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window-set-buffer");
+  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "window-set-buffer");
 
-  string in1= tmscm_to_string (arg1);
+  url in1= tmscm_to_url (arg1);
   url in2= tmscm_to_url (arg2);
 
   // TMSCM_DEFER_INTS;
-  set_aux (in1, in2);
+  window_set_buffer (in1, in2);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
 }
 
 tmscm
-tmg_set_aux_buffer (tmscm arg1, tmscm arg2, tmscm arg3) {
-  TMSCM_ASSERT_STRING (arg1, TMSCM_ARG1, "set-aux-buffer");
-  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "set-aux-buffer");
-  TMSCM_ASSERT_CONTENT (arg3, TMSCM_ARG3, "set-aux-buffer");
-
-  string in1= tmscm_to_string (arg1);
-  url in2= tmscm_to_url (arg2);
-  content in3= tmscm_to_content (arg3);
-
-  // TMSCM_DEFER_INTS;
-  set_aux_buffer (in1, in2, in3);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_set_help_buffer (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "set-help-buffer");
-  TMSCM_ASSERT_CONTENT (arg2, TMSCM_ARG2, "set-help-buffer");
+tmg_window_focus (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "window-focus");
 
   url in1= tmscm_to_url (arg1);
-  content in2= tmscm_to_content (arg2);
 
   // TMSCM_DEFER_INTS;
-  set_help_buffer (in1, in2);
+  window_focus (in1);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_new_buffer () {
+  // TMSCM_DEFER_INTS;
+  url out= create_buffer ();
+  // TMSCM_ALLOW_INTS;
+
+  return url_to_tmscm (out);
 }
 
 tmscm
@@ -5544,6 +6147,19 @@ tmscm
 tmg_clone_window () {
   // TMSCM_DEFER_INTS;
   clone_window ();
+  // TMSCM_ALLOW_INTS;
+
+  return TMSCM_UNSPECIFIED;
+}
+
+tmscm
+tmg_buffer_close (tmscm arg1) {
+  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer-close");
+
+  url in1= tmscm_to_url (arg1);
+
+  // TMSCM_DEFER_INTS;
+  kill_buffer (in1);
   // TMSCM_ALLOW_INTS;
 
   return TMSCM_UNSPECIFIED;
@@ -5608,164 +6224,7 @@ tmg_project_get () {
 }
 
 tmscm
-tmg_window_current () {
-  // TMSCM_DEFER_INTS;
-  int out= window_current ();
-  // TMSCM_ALLOW_INTS;
-
-  return int_to_tmscm (out);
-}
-
-tmscm
-tmg_window_list () {
-  // TMSCM_DEFER_INTS;
-  path out= windows_list ();
-  // TMSCM_ALLOW_INTS;
-
-  return path_to_tmscm (out);
-}
-
-tmscm
-tmg_buffer_2windows (tmscm arg1) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "buffer->windows");
-
-  url in1= tmscm_to_url (arg1);
-
-  // TMSCM_DEFER_INTS;
-  path out= buffer_to_windows (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return path_to_tmscm (out);
-}
-
-tmscm
-tmg_window_2buffer (tmscm arg1) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window->buffer");
-
-  int in1= tmscm_to_int (arg1);
-
-  // TMSCM_DEFER_INTS;
-  url out= window_to_buffer (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return url_to_tmscm (out);
-}
-
-tmscm
-tmg_window_set_buffer (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-set-buffer");
-  TMSCM_ASSERT_URL (arg2, TMSCM_ARG2, "window-set-buffer");
-
-  int in1= tmscm_to_int (arg1);
-  url in2= tmscm_to_url (arg2);
-
-  // TMSCM_DEFER_INTS;
-  window_set_buffer (in1, in2);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_window_focus (tmscm arg1) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-focus");
-
-  int in1= tmscm_to_int (arg1);
-
-  // TMSCM_DEFER_INTS;
-  window_focus (in1);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_pretend_save_buffer () {
-  // TMSCM_DEFER_INTS;
-  pretend_save_buffer ();
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_buffer_unsavedP () {
-  // TMSCM_DEFER_INTS;
-  bool out= buffer_unsaved ();
-  // TMSCM_ALLOW_INTS;
-
-  return bool_to_tmscm (out);
-}
-
-tmscm
-tmg_exists_unsaved_bufferP () {
-  // TMSCM_DEFER_INTS;
-  bool out= exists_unsaved_buffer ();
-  // TMSCM_ALLOW_INTS;
-
-  return bool_to_tmscm (out);
-}
-
-tmscm
-tmg_texmacs_load_tree (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "texmacs-load-tree");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "texmacs-load-tree");
-
-  url in1= tmscm_to_url (arg1);
-  string in2= tmscm_to_string (arg2);
-
-  // TMSCM_DEFER_INTS;
-  tree out= load_tree (in1, in2);
-  // TMSCM_ALLOW_INTS;
-
-  return tree_to_tmscm (out);
-}
-
-tmscm
-tmg_texmacs_load_buffer (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "texmacs-load-buffer");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "texmacs-load-buffer");
-  TMSCM_ASSERT_INT (arg3, TMSCM_ARG3, "texmacs-load-buffer");
-  TMSCM_ASSERT_BOOL (arg4, TMSCM_ARG4, "texmacs-load-buffer");
-
-  url in1= tmscm_to_url (arg1);
-  string in2= tmscm_to_string (arg2);
-  int in3= tmscm_to_int (arg3);
-  bool in4= tmscm_to_bool (arg4);
-
-  // TMSCM_DEFER_INTS;
-  load_buffer (in1, in2, in3, in4);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_texmacs_save_buffer (tmscm arg1, tmscm arg2) {
-  TMSCM_ASSERT_URL (arg1, TMSCM_ARG1, "texmacs-save-buffer");
-  TMSCM_ASSERT_STRING (arg2, TMSCM_ARG2, "texmacs-save-buffer");
-
-  url in1= tmscm_to_url (arg1);
-  string in2= tmscm_to_string (arg2);
-
-  // TMSCM_DEFER_INTS;
-  save_buffer (in1, in2);
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_auto_save () {
-  // TMSCM_DEFER_INTS;
-  auto_save ();
-  // TMSCM_ALLOW_INTS;
-
-  return TMSCM_UNSPECIFIED;
-}
-
-tmscm
-tmg_window_handle () {
+tmg_alt_window_handle () {
   // TMSCM_DEFER_INTS;
   int out= window_handle ();
   // TMSCM_ALLOW_INTS;
@@ -5774,11 +6233,11 @@ tmg_window_handle () {
 }
 
 tmscm
-tmg_window_create (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-create");
-  TMSCM_ASSERT_WIDGET (arg2, TMSCM_ARG2, "window-create");
-  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "window-create");
-  TMSCM_ASSERT_BOOL (arg4, TMSCM_ARG4, "window-create");
+tmg_alt_window_create (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "alt-window-create");
+  TMSCM_ASSERT_WIDGET (arg2, TMSCM_ARG2, "alt-window-create");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "alt-window-create");
+  TMSCM_ASSERT_BOOL (arg4, TMSCM_ARG4, "alt-window-create");
 
   int in1= tmscm_to_int (arg1);
   widget in2= tmscm_to_widget (arg2);
@@ -5793,11 +6252,11 @@ tmg_window_create (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
 }
 
 tmscm
-tmg_window_create_quit (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-create-quit");
-  TMSCM_ASSERT_WIDGET (arg2, TMSCM_ARG2, "window-create-quit");
-  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "window-create-quit");
-  TMSCM_ASSERT_COMMAND (arg4, TMSCM_ARG4, "window-create-quit");
+tmg_alt_window_create_quit (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "alt-window-create-quit");
+  TMSCM_ASSERT_WIDGET (arg2, TMSCM_ARG2, "alt-window-create-quit");
+  TMSCM_ASSERT_STRING (arg3, TMSCM_ARG3, "alt-window-create-quit");
+  TMSCM_ASSERT_COMMAND (arg4, TMSCM_ARG4, "alt-window-create-quit");
 
   int in1= tmscm_to_int (arg1);
   widget in2= tmscm_to_widget (arg2);
@@ -5812,8 +6271,8 @@ tmg_window_create_quit (tmscm arg1, tmscm arg2, tmscm arg3, tmscm arg4) {
 }
 
 tmscm
-tmg_window_delete (tmscm arg1) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-delete");
+tmg_alt_window_delete (tmscm arg1) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "alt-window-delete");
 
   int in1= tmscm_to_int (arg1);
 
@@ -5825,8 +6284,8 @@ tmg_window_delete (tmscm arg1) {
 }
 
 tmscm
-tmg_window_show (tmscm arg1) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-show");
+tmg_alt_window_show (tmscm arg1) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "alt-window-show");
 
   int in1= tmscm_to_int (arg1);
 
@@ -5838,8 +6297,8 @@ tmg_window_show (tmscm arg1) {
 }
 
 tmscm
-tmg_window_hide (tmscm arg1) {
-  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "window-hide");
+tmg_alt_window_hide (tmscm arg1) {
+  TMSCM_ASSERT_INT (arg1, TMSCM_ARG1, "alt-window-hide");
 
   int in1= tmscm_to_int (arg1);
 
@@ -6020,6 +6479,7 @@ initialize_glue_basic () {
   tmscm_install_procedure ("tm-errput",  tmg_tm_errput, 1, 0, 0);
   tmscm_install_procedure ("win32-display",  tmg_win32_display, 1, 0, 0);
   tmscm_install_procedure ("cpp-error",  tmg_cpp_error, 0, 0, 0);
+  tmscm_install_procedure ("rescue-mode?",  tmg_rescue_modeP, 0, 0, 0);
   tmscm_install_procedure ("scheme-dialect",  tmg_scheme_dialect, 0, 0, 0);
   tmscm_install_procedure ("get-texmacs-path",  tmg_get_texmacs_path, 0, 0, 0);
   tmscm_install_procedure ("plugin-list",  tmg_plugin_list, 0, 0, 0);
@@ -6106,6 +6566,9 @@ initialize_glue_basic () {
   tmscm_install_procedure ("tree-empty?",  tmg_tree_emptyP, 1, 0, 0);
   tmscm_install_procedure ("tree-is-buffer?",  tmg_tree_is_bufferP, 1, 0, 0);
   tmscm_install_procedure ("tree-search-sections",  tmg_tree_search_sections, 1, 0, 0);
+  tmscm_install_procedure ("tag-minimal-arity",  tmg_tag_minimal_arity, 1, 0, 0);
+  tmscm_install_procedure ("tag-maximal-arity",  tmg_tag_maximal_arity, 1, 0, 0);
+  tmscm_install_procedure ("tag-possible-arity?",  tmg_tag_possible_arityP, 2, 0, 0);
   tmscm_install_procedure ("tree-assign",  tmg_tree_assign, 2, 0, 0);
   tmscm_install_procedure ("tree-var-insert",  tmg_tree_var_insert, 3, 0, 0);
   tmscm_install_procedure ("tree-remove",  tmg_tree_remove, 3, 0, 0);
@@ -6186,6 +6649,7 @@ initialize_glue_basic () {
   tmscm_install_procedure ("escape-generic",  tmg_escape_generic, 1, 0, 0);
   tmscm_install_procedure ("escape-verbatim",  tmg_escape_verbatim, 1, 0, 0);
   tmscm_install_procedure ("escape-shell",  tmg_escape_shell, 1, 0, 0);
+  tmscm_install_procedure ("escape-to-ascii",  tmg_escape_to_ascii, 1, 0, 0);
   tmscm_install_procedure ("string-convert",  tmg_string_convert, 3, 0, 0);
   tmscm_install_procedure ("utf8->cork",  tmg_utf8_2cork, 1, 0, 0);
   tmscm_install_procedure ("cork->utf8",  tmg_cork_2utf8, 1, 0, 0);
@@ -6234,24 +6698,35 @@ initialize_glue_basic () {
   tmscm_install_procedure ("parse-bib",  tmg_parse_bib, 1, 0, 0);
   tmscm_install_procedure ("upgrade-tmml",  tmg_upgrade_tmml, 1, 0, 0);
   tmscm_install_procedure ("upgrade-mathml",  tmg_upgrade_mathml, 1, 0, 0);
+  tmscm_install_procedure ("url->url",  tmg_url_2url, 1, 0, 0);
+  tmscm_install_procedure ("root->url",  tmg_root_2url, 1, 0, 0);
   tmscm_install_procedure ("string->url",  tmg_string_2url, 1, 0, 0);
-  tmscm_install_procedure ("url",  tmg_url, 2, 0, 0);
-  tmscm_install_procedure ("url-system",  tmg_url_system, 1, 0, 0);
+  tmscm_install_procedure ("url->string",  tmg_url_2string, 1, 0, 0);
+  tmscm_install_procedure ("system->url",  tmg_system_2url, 1, 0, 0);
+  tmscm_install_procedure ("url->system",  tmg_url_2system, 1, 0, 0);
+  tmscm_install_procedure ("unix->url",  tmg_unix_2url, 1, 0, 0);
+  tmscm_install_procedure ("url->unix",  tmg_url_2unix, 1, 0, 0);
+  tmscm_install_procedure ("url-unix",  tmg_url_unix, 2, 0, 0);
   tmscm_install_procedure ("url-none",  tmg_url_none, 0, 0, 0);
   tmscm_install_procedure ("url-any",  tmg_url_any, 0, 0, 0);
   tmscm_install_procedure ("url-wildcard",  tmg_url_wildcard, 1, 0, 0);
+  tmscm_install_procedure ("url-pwd",  tmg_url_pwd, 0, 0, 0);
   tmscm_install_procedure ("url-parent",  tmg_url_parent, 0, 0, 0);
   tmscm_install_procedure ("url-ancestor",  tmg_url_ancestor, 0, 0, 0);
   tmscm_install_procedure ("url-append",  tmg_url_append, 2, 0, 0);
   tmscm_install_procedure ("url-or",  tmg_url_or, 2, 0, 0);
-  tmscm_install_procedure ("url->string",  tmg_url_2string, 1, 0, 0);
   tmscm_install_procedure ("url-none?",  tmg_url_noneP, 1, 0, 0);
+  tmscm_install_procedure ("url-rooted?",  tmg_url_rootedP, 1, 0, 0);
   tmscm_install_procedure ("url-rooted-web?",  tmg_url_rooted_webP, 1, 0, 0);
+  tmscm_install_procedure ("url-rooted-tmfs?",  tmg_url_rooted_tmfsP, 1, 0, 0);
+  tmscm_install_procedure ("url-root",  tmg_url_root, 1, 0, 0);
+  tmscm_install_procedure ("url-unroot",  tmg_url_unroot, 1, 0, 0);
   tmscm_install_procedure ("url-concat?",  tmg_url_concatP, 1, 0, 0);
   tmscm_install_procedure ("url-or?",  tmg_url_orP, 1, 0, 0);
   tmscm_install_procedure ("url-ref",  tmg_url_ref, 2, 0, 0);
   tmscm_install_procedure ("url-head",  tmg_url_head, 1, 0, 0);
   tmscm_install_procedure ("url-tail",  tmg_url_tail, 1, 0, 0);
+  tmscm_install_procedure ("url-format",  tmg_url_format, 1, 0, 0);
   tmscm_install_procedure ("url-suffix",  tmg_url_suffix, 1, 0, 0);
   tmscm_install_procedure ("url-glue",  tmg_url_glue, 2, 0, 0);
   tmscm_install_procedure ("url-unglue",  tmg_url_unglue, 2, 0, 0);
@@ -6278,6 +6753,7 @@ initialize_glue_basic () {
   tmscm_install_procedure ("url-temp",  tmg_url_temp, 0, 0, 0);
   tmscm_install_procedure ("url-scratch",  tmg_url_scratch, 3, 0, 0);
   tmscm_install_procedure ("url-scratch?",  tmg_url_scratchP, 1, 0, 0);
+  tmscm_install_procedure ("url-cache-invalidate",  tmg_url_cache_invalidate, 1, 0, 0);
   tmscm_install_procedure ("string-save",  tmg_string_save, 2, 0, 0);
   tmscm_install_procedure ("string-load",  tmg_string_load, 1, 0, 0);
   tmscm_install_procedure ("system-move",  tmg_system_move, 2, 0, 0);
@@ -6287,6 +6763,11 @@ initialize_glue_basic () {
   tmscm_install_procedure ("system-search-score",  tmg_system_search_score, 2, 0, 0);
   tmscm_install_procedure ("system-1",  tmg_system_1, 2, 0, 0);
   tmscm_install_procedure ("system-2",  tmg_system_2, 3, 0, 0);
+  tmscm_install_procedure ("persistent-set",  tmg_persistent_set, 3, 0, 0);
+  tmscm_install_procedure ("persistent-remove",  tmg_persistent_remove, 2, 0, 0);
+  tmscm_install_procedure ("persistent-has?",  tmg_persistent_hasP, 2, 0, 0);
+  tmscm_install_procedure ("persistent-get",  tmg_persistent_get, 2, 0, 0);
+  tmscm_install_procedure ("persistent-file-name",  tmg_persistent_file_name, 2, 0, 0);
   tmscm_install_procedure ("tmfs-set",  tmg_tmfs_set, 2, 0, 0);
   tmscm_install_procedure ("tmfs-reset",  tmg_tmfs_reset, 2, 0, 0);
   tmscm_install_procedure ("tmfs-get",  tmg_tmfs_get, 1, 0, 0);
@@ -6384,60 +6865,71 @@ initialize_glue_basic () {
   tmscm_install_procedure ("get-style-menu",  tmg_get_style_menu, 0, 0, 0);
   tmscm_install_procedure ("get-add-package-menu",  tmg_get_add_package_menu, 0, 0, 0);
   tmscm_install_procedure ("get-remove-package-menu",  tmg_get_remove_package_menu, 0, 0, 0);
-  tmscm_install_procedure ("this-buffer",  tmg_this_buffer, 0, 0, 0);
-  tmscm_install_procedure ("all-buffers",  tmg_all_buffers, 0, 0, 0);
-  tmscm_install_procedure ("path->buffer",  tmg_path_2buffer, 1, 0, 0);
-  tmscm_install_procedure ("set-name-buffer",  tmg_set_name_buffer, 1, 0, 0);
-  tmscm_install_procedure ("get-name-buffer",  tmg_get_name_buffer, 0, 0, 0);
-  tmscm_install_procedure ("buffer-set-short-name",  tmg_buffer_set_short_name, 2, 0, 0);
-  tmscm_install_procedure ("buffer-get-short-name",  tmg_buffer_get_short_name, 1, 0, 0);
-  tmscm_install_procedure ("buffer-modified?",  tmg_buffer_modifiedP, 1, 0, 0);
-  tmscm_install_procedure ("buffer-in-menu?",  tmg_buffer_in_menuP, 1, 0, 0);
+  tmscm_install_procedure ("buffer-list",  tmg_buffer_list, 0, 0, 0);
+  tmscm_install_procedure ("current-buffer-url",  tmg_current_buffer_url, 0, 0, 0);
+  tmscm_install_procedure ("path-to-buffer",  tmg_path_to_buffer, 1, 0, 0);
+  tmscm_install_procedure ("buffer-new",  tmg_buffer_new, 0, 0, 0);
+  tmscm_install_procedure ("buffer-rename",  tmg_buffer_rename, 2, 0, 0);
+  tmscm_install_procedure ("buffer-set",  tmg_buffer_set, 2, 0, 0);
+  tmscm_install_procedure ("buffer-get",  tmg_buffer_get, 1, 0, 0);
+  tmscm_install_procedure ("buffer-set-body",  tmg_buffer_set_body, 2, 0, 0);
+  tmscm_install_procedure ("buffer-get-body",  tmg_buffer_get_body, 1, 0, 0);
+  tmscm_install_procedure ("buffer-set-master",  tmg_buffer_set_master, 2, 0, 0);
+  tmscm_install_procedure ("buffer-get-master",  tmg_buffer_get_master, 1, 0, 0);
+  tmscm_install_procedure ("buffer-set-title",  tmg_buffer_set_title, 2, 0, 0);
+  tmscm_install_procedure ("buffer-get-title",  tmg_buffer_get_title, 1, 0, 0);
+  tmscm_install_procedure ("buffer-last-save",  tmg_buffer_last_save, 1, 0, 0);
   tmscm_install_procedure ("buffer-last-visited",  tmg_buffer_last_visited, 1, 0, 0);
-  tmscm_install_procedure ("buffer-set-tree",  tmg_buffer_set_tree, 2, 0, 0);
-  tmscm_install_procedure ("buffer-get-tree",  tmg_buffer_get_tree, 1, 0, 0);
-  tmscm_install_procedure ("buffer-revert-tree",  tmg_buffer_revert_tree, 2, 0, 0);
-  tmscm_install_procedure ("new-buffer",  tmg_new_buffer, 0, 0, 0);
-  tmscm_install_procedure ("switch-to-buffer-path",  tmg_switch_to_buffer_path, 1, 0, 0);
+  tmscm_install_procedure ("buffer-modified?",  tmg_buffer_modifiedP, 1, 0, 0);
+  tmscm_install_procedure ("buffer-modified-since-autosave?",  tmg_buffer_modified_since_autosaveP, 1, 0, 0);
+  tmscm_install_procedure ("buffer-pretend-modified",  tmg_buffer_pretend_modified, 1, 0, 0);
+  tmscm_install_procedure ("buffer-pretend-saved",  tmg_buffer_pretend_saved, 1, 0, 0);
+  tmscm_install_procedure ("buffer-pretend-autosaved",  tmg_buffer_pretend_autosaved, 1, 0, 0);
+  tmscm_install_procedure ("buffer-has-name?",  tmg_buffer_has_nameP, 1, 0, 0);
+  tmscm_install_procedure ("buffer-aux?",  tmg_buffer_auxP, 1, 0, 0);
+  tmscm_install_procedure ("buffer-import",  tmg_buffer_import, 3, 0, 0);
+  tmscm_install_procedure ("buffer-load",  tmg_buffer_load, 1, 0, 0);
+  tmscm_install_procedure ("buffer-export",  tmg_buffer_export, 3, 0, 0);
+  tmscm_install_procedure ("buffer-save",  tmg_buffer_save, 1, 0, 0);
+  tmscm_install_procedure ("tree-import",  tmg_tree_import, 2, 0, 0);
+  tmscm_install_procedure ("tree-export",  tmg_tree_export, 3, 0, 0);
+  tmscm_install_procedure ("view-list",  tmg_view_list, 0, 0, 0);
+  tmscm_install_procedure ("buffer->views",  tmg_buffer_2views, 1, 0, 0);
+  tmscm_install_procedure ("current-view-url",  tmg_current_view_url, 0, 0, 0);
+  tmscm_install_procedure ("window->view",  tmg_window_2view, 1, 0, 0);
+  tmscm_install_procedure ("view->buffer",  tmg_view_2buffer, 1, 0, 0);
+  tmscm_install_procedure ("view->window-url",  tmg_view_2window_url, 1, 0, 0);
+  tmscm_install_procedure ("view-new",  tmg_view_new, 1, 0, 0);
+  tmscm_install_procedure ("view-passive",  tmg_view_passive, 1, 0, 0);
+  tmscm_install_procedure ("view-recent",  tmg_view_recent, 1, 0, 0);
+  tmscm_install_procedure ("view-delete",  tmg_view_delete, 1, 0, 0);
+  tmscm_install_procedure ("window-set-view",  tmg_window_set_view, 3, 0, 0);
   tmscm_install_procedure ("switch-to-buffer",  tmg_switch_to_buffer, 1, 0, 0);
-  tmscm_install_procedure ("switch-to-active-buffer",  tmg_switch_to_active_buffer, 1, 0, 0);
-  tmscm_install_procedure ("revert-buffer",  tmg_revert_buffer, 0, 0, 0);
-  tmscm_install_procedure ("kill-buffer",  tmg_kill_buffer, 0, 0, 0);
-  tmscm_install_procedure ("no-name?",  tmg_no_nameP, 0, 0, 0);
-  tmscm_install_procedure ("help-buffer?",  tmg_help_bufferP, 0, 0, 0);
-  tmscm_install_procedure ("aux-buffer?",  tmg_aux_bufferP, 1, 0, 0);
-  tmscm_install_procedure ("set-aux",  tmg_set_aux, 2, 0, 0);
-  tmscm_install_procedure ("set-aux-buffer",  tmg_set_aux_buffer, 3, 0, 0);
-  tmscm_install_procedure ("set-help-buffer",  tmg_set_help_buffer, 2, 0, 0);
+  tmscm_install_procedure ("window-list",  tmg_window_list, 0, 0, 0);
+  tmscm_install_procedure ("windows-number",  tmg_windows_number, 0, 0, 0);
+  tmscm_install_procedure ("current-window",  tmg_current_window, 0, 0, 0);
+  tmscm_install_procedure ("buffer->windows",  tmg_buffer_2windows, 1, 0, 0);
+  tmscm_install_procedure ("window-to-buffer",  tmg_window_to_buffer, 1, 0, 0);
+  tmscm_install_procedure ("window-set-buffer",  tmg_window_set_buffer, 2, 0, 0);
+  tmscm_install_procedure ("window-focus",  tmg_window_focus, 1, 0, 0);
+  tmscm_install_procedure ("new-buffer",  tmg_new_buffer, 0, 0, 0);
   tmscm_install_procedure ("open-buffer-in-window",  tmg_open_buffer_in_window, 3, 0, 0);
   tmscm_install_procedure ("open-window",  tmg_open_window, 0, 0, 0);
   tmscm_install_procedure ("open-window-geometry",  tmg_open_window_geometry, 1, 0, 0);
   tmscm_install_procedure ("clone-window",  tmg_clone_window, 0, 0, 0);
+  tmscm_install_procedure ("buffer-close",  tmg_buffer_close, 1, 0, 0);
   tmscm_install_procedure ("kill-window",  tmg_kill_window, 0, 0, 0);
   tmscm_install_procedure ("kill-window-and-buffer",  tmg_kill_window_and_buffer, 0, 0, 0);
   tmscm_install_procedure ("project-attach",  tmg_project_attach, 1, 0, 0);
   tmscm_install_procedure ("project-detach",  tmg_project_detach, 0, 0, 0);
   tmscm_install_procedure ("project-attached?",  tmg_project_attachedP, 0, 0, 0);
   tmscm_install_procedure ("project-get",  tmg_project_get, 0, 0, 0);
-  tmscm_install_procedure ("window-current",  tmg_window_current, 0, 0, 0);
-  tmscm_install_procedure ("window-list",  tmg_window_list, 0, 0, 0);
-  tmscm_install_procedure ("buffer->windows",  tmg_buffer_2windows, 1, 0, 0);
-  tmscm_install_procedure ("window->buffer",  tmg_window_2buffer, 1, 0, 0);
-  tmscm_install_procedure ("window-set-buffer",  tmg_window_set_buffer, 2, 0, 0);
-  tmscm_install_procedure ("window-focus",  tmg_window_focus, 1, 0, 0);
-  tmscm_install_procedure ("pretend-save-buffer",  tmg_pretend_save_buffer, 0, 0, 0);
-  tmscm_install_procedure ("buffer-unsaved?",  tmg_buffer_unsavedP, 0, 0, 0);
-  tmscm_install_procedure ("exists-unsaved-buffer?",  tmg_exists_unsaved_bufferP, 0, 0, 0);
-  tmscm_install_procedure ("texmacs-load-tree",  tmg_texmacs_load_tree, 2, 0, 0);
-  tmscm_install_procedure ("texmacs-load-buffer",  tmg_texmacs_load_buffer, 4, 0, 0);
-  tmscm_install_procedure ("texmacs-save-buffer",  tmg_texmacs_save_buffer, 2, 0, 0);
-  tmscm_install_procedure ("auto-save",  tmg_auto_save, 0, 0, 0);
-  tmscm_install_procedure ("window-handle",  tmg_window_handle, 0, 0, 0);
-  tmscm_install_procedure ("window-create",  tmg_window_create, 4, 0, 0);
-  tmscm_install_procedure ("window-create-quit",  tmg_window_create_quit, 4, 0, 0);
-  tmscm_install_procedure ("window-delete",  tmg_window_delete, 1, 0, 0);
-  tmscm_install_procedure ("window-show",  tmg_window_show, 1, 0, 0);
-  tmscm_install_procedure ("window-hide",  tmg_window_hide, 1, 0, 0);
+  tmscm_install_procedure ("alt-window-handle",  tmg_alt_window_handle, 0, 0, 0);
+  tmscm_install_procedure ("alt-window-create",  tmg_alt_window_create, 4, 0, 0);
+  tmscm_install_procedure ("alt-window-create-quit",  tmg_alt_window_create_quit, 4, 0, 0);
+  tmscm_install_procedure ("alt-window-delete",  tmg_alt_window_delete, 1, 0, 0);
+  tmscm_install_procedure ("alt-window-show",  tmg_alt_window_show, 1, 0, 0);
+  tmscm_install_procedure ("alt-window-hide",  tmg_alt_window_hide, 1, 0, 0);
   tmscm_install_procedure ("bib-add-period",  tmg_bib_add_period, 1, 0, 0);
   tmscm_install_procedure ("bib-upcase-first",  tmg_bib_upcase_first, 1, 0, 0);
   tmscm_install_procedure ("bib-locase",  tmg_bib_locase, 1, 0, 0);

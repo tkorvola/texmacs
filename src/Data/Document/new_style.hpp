@@ -1,5 +1,5 @@
 
-/******************************************************************************
+/******************************************************************************			
 * MODULE     : new_style.hpp
 * DESCRIPTION: Style and DRD computation and caching
 * COPYRIGHT  : (C) 1999-2012  Joris van der Hoeven
@@ -12,7 +12,9 @@
 #ifndef NEW_STYLE_H
 #define NEW_STYLE_H
 #include "drd_std.hpp"
-#include "Scheme/object.hpp"
+#include "scheme.hpp"
+
+tree preprocess_style (tree st, url name);
 
 void style_invalidate_cache ();
 void style_set_cache (tree style, hashmap<string,tree> H, tree t);
