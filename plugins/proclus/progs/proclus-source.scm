@@ -17,7 +17,9 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (proclus-source)
-  (:use (proclus-lib)
+  (:use (utils library tree)
+	(generic document-edit)
+	(proclus-lib)
         (proclus-locus)))
 
 (define last-locus '())

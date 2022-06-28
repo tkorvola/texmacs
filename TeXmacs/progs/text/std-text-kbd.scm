@@ -13,14 +13,14 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (text std-text-kbd)
-  (:use (text std-text-edit)))
+  (:use (text format-text-edit)
+	(text std-text-edit)))
 
 (kbd-map
   (:mode in-std-text?)
   ("$" (if (inside? 'hybrid) (insert "$") (make-with "mode" "math")))
   ("text $" (make 'equation*) (temp-proof-fix))
   ("text &" (make 'eqnarray*) (temp-proof-fix))
-  ("text *" (toggle-section-number))
 
   ("text a" (make 'abbr))
   ("text d" (make-tmlist 'description))

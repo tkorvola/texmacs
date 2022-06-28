@@ -621,6 +621,130 @@ tmg_path_end (SCM arg1, SCM arg2) {
 }
 
 SCM
+tmg_path_next (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= next_valid (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= previous_valid (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_next_word (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-word");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-word");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= next_word (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous_word (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous-word");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous-word");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= previous_word (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_next_tag (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-tag");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-tag");
+  SCM_ASSERT_SCHEME_TREE (arg3, SCM_ARG3, "path-next-tag");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+  scheme_tree in3= scm_to_scheme_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  path out= next_tag (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous_tag (SCM arg1, SCM arg2, SCM arg3) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous-tag");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous-tag");
+  SCM_ASSERT_SCHEME_TREE (arg3, SCM_ARG3, "path-previous-tag");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+  scheme_tree in3= scm_to_scheme_tree (arg3);
+
+  // SCM_DEFER_INTS;
+  path out= previous_tag (in1, in2, in3);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_next_argument (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-next-argument");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-next-argument");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= next_argument (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
+tmg_path_previous_argument (SCM arg1, SCM arg2) {
+  SCM_ASSERT_CONTENT (arg1, SCM_ARG1, "path-previous-argument");
+  SCM_ASSERT_PATH (arg2, SCM_ARG2, "path-previous-argument");
+
+  content in1= scm_to_content (arg1);
+  path in2= scm_to_path (arg2);
+
+  // SCM_DEFER_INTS;
+  path out= previous_argument (in1, in2);
+  // SCM_ALLOW_INTS;
+
+  return path_to_scm (out);
+}
+
+SCM
 tmg_string_numberP (SCM arg1) {
   SCM_ASSERT_STRING (arg1, SCM_ARG1, "string-number?");
 
@@ -2376,6 +2500,14 @@ initialize_glue_basic () {
   gh_new_procedure ("path-less-eq?", (FN) tmg_path_less_eqP, 2, 0, 0);
   gh_new_procedure ("path-start", (FN) tmg_path_start, 2, 0, 0);
   gh_new_procedure ("path-end", (FN) tmg_path_end, 2, 0, 0);
+  gh_new_procedure ("path-next", (FN) tmg_path_next, 2, 0, 0);
+  gh_new_procedure ("path-previous", (FN) tmg_path_previous, 2, 0, 0);
+  gh_new_procedure ("path-next-word", (FN) tmg_path_next_word, 2, 0, 0);
+  gh_new_procedure ("path-previous-word", (FN) tmg_path_previous_word, 2, 0, 0);
+  gh_new_procedure ("path-next-tag", (FN) tmg_path_next_tag, 3, 0, 0);
+  gh_new_procedure ("path-previous-tag", (FN) tmg_path_previous_tag, 3, 0, 0);
+  gh_new_procedure ("path-next-argument", (FN) tmg_path_next_argument, 2, 0, 0);
+  gh_new_procedure ("path-previous-argument", (FN) tmg_path_previous_argument, 2, 0, 0);
   gh_new_procedure ("string-number?", (FN) tmg_string_numberP, 1, 0, 0);
   gh_new_procedure ("string-search-forwards", (FN) tmg_string_search_forwards, 3, 0, 0);
   gh_new_procedure ("string-search-backwards", (FN) tmg_string_search_backwards, 3, 0, 0);

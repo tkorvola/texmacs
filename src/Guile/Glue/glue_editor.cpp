@@ -257,19 +257,23 @@ tmg_path_remove_with (SCM arg1, SCM arg2) {
 }
 
 SCM
-tmg_position_new () {
+tmg_position_new_path (SCM arg1) {
+  SCM_ASSERT_PATH (arg1, SCM_ARG1, "position-new-path");
+
+  path in1= scm_to_path (arg1);
+
   // SCM_DEFER_INTS;
-  int out= get_server()->get_editor()->position_new ();
+  observer out= get_server()->get_editor()->position_new (in1);
   // SCM_ALLOW_INTS;
 
-  return int_to_scm (out);
+  return observer_to_scm (out);
 }
 
 SCM
 tmg_position_delete (SCM arg1) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "position-delete");
+  SCM_ASSERT_OBSERVER (arg1, SCM_ARG1, "position-delete");
 
-  int in1= scm_to_int (arg1);
+  observer in1= scm_to_observer (arg1);
 
   // SCM_DEFER_INTS;
   get_server()->get_editor()->position_delete (in1);
@@ -280,10 +284,10 @@ tmg_position_delete (SCM arg1) {
 
 SCM
 tmg_position_set (SCM arg1, SCM arg2) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "position-set");
+  SCM_ASSERT_OBSERVER (arg1, SCM_ARG1, "position-set");
   SCM_ASSERT_PATH (arg2, SCM_ARG2, "position-set");
 
-  int in1= scm_to_int (arg1);
+  observer in1= scm_to_observer (arg1);
   path in2= scm_to_path (arg2);
 
   // SCM_DEFER_INTS;
@@ -295,9 +299,9 @@ tmg_position_set (SCM arg1, SCM arg2) {
 
 SCM
 tmg_position_get (SCM arg1) {
-  SCM_ASSERT_INT (arg1, SCM_ARG1, "position-get");
+  SCM_ASSERT_OBSERVER (arg1, SCM_ARG1, "position-get");
 
-  int in1= scm_to_int (arg1);
+  observer in1= scm_to_observer (arg1);
 
   // SCM_DEFER_INTS;
   path out= get_server()->get_editor()->position_get (in1);
@@ -436,6 +440,19 @@ tmg_insert_argument (SCM arg1) {
 
   // SCM_DEFER_INTS;
   get_server()->get_editor()->insert_argument (in1);
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_remove_argument (SCM arg1) {
+  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "remove-argument");
+
+  bool in1= scm_to_bool (arg1);
+
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->remove_argument (in1);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -1178,26 +1195,26 @@ tmg_table_insert_column (SCM arg1) {
 }
 
 SCM
-tmg_table_delete_row (SCM arg1) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "table-delete-row");
+tmg_table_remove_row (SCM arg1) {
+  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "table-remove-row");
 
   bool in1= scm_to_bool (arg1);
 
   // SCM_DEFER_INTS;
-  get_server()->get_editor()->table_delete_row (in1);
+  get_server()->get_editor()->table_remove_row (in1);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
 }
 
 SCM
-tmg_table_delete_column (SCM arg1) {
-  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "table-delete-column");
+tmg_table_remove_column (SCM arg1) {
+  SCM_ASSERT_BOOL (arg1, SCM_ARG1, "table-remove-column");
 
   bool in1= scm_to_bool (arg1);
 
   // SCM_DEFER_INTS;
-  get_server()->get_editor()->table_delete_column (in1);
+  get_server()->get_editor()->table_remove_column (in1);
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -1643,6 +1660,24 @@ SCM
 tmg_go_page_down () {
   // SCM_DEFER_INTS;
   get_server()->get_editor()->go_page_down ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_go_start_paragraph () {
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->go_start_paragraph ();
+  // SCM_ALLOW_INTS;
+
+  return SCM_UNSPECIFIED;
+}
+
+SCM
+tmg_go_end_paragraph () {
+  // SCM_DEFER_INTS;
+  get_server()->get_editor()->go_end_paragraph ();
   // SCM_ALLOW_INTS;
 
   return SCM_UNSPECIFIED;
@@ -2745,7 +2780,7 @@ initialize_glue_editor () {
   gh_new_procedure ("path-correct", (FN) tmg_path_correct, 1, 0, 0);
   gh_new_procedure ("path-insert-with", (FN) tmg_path_insert_with, 3, 0, 0);
   gh_new_procedure ("path-remove-with", (FN) tmg_path_remove_with, 2, 0, 0);
-  gh_new_procedure ("position-new", (FN) tmg_position_new, 0, 0, 0);
+  gh_new_procedure ("position-new-path", (FN) tmg_position_new_path, 1, 0, 0);
   gh_new_procedure ("position-delete", (FN) tmg_position_delete, 1, 0, 0);
   gh_new_procedure ("position-set", (FN) tmg_position_set, 2, 0, 0);
   gh_new_procedure ("position-get", (FN) tmg_position_get, 1, 0, 0);
@@ -2760,6 +2795,7 @@ initialize_glue_editor () {
   gh_new_procedure ("make-arity", (FN) tmg_make_arity, 2, 0, 0);
   gh_new_procedure ("activate", (FN) tmg_activate, 0, 0, 0);
   gh_new_procedure ("insert-argument", (FN) tmg_insert_argument, 1, 0, 0);
+  gh_new_procedure ("remove-argument", (FN) tmg_remove_argument, 1, 0, 0);
   gh_new_procedure ("make-with", (FN) tmg_make_with, 2, 0, 0);
   gh_new_procedure ("make-mod-active", (FN) tmg_make_mod_active, 1, 0, 0);
   gh_new_procedure ("make-style-with", (FN) tmg_make_style_with, 2, 0, 0);
@@ -2818,8 +2854,8 @@ initialize_glue_editor () {
   gh_new_procedure ("table-extract-format", (FN) tmg_table_extract_format, 0, 0, 0);
   gh_new_procedure ("table-insert-row", (FN) tmg_table_insert_row, 1, 0, 0);
   gh_new_procedure ("table-insert-column", (FN) tmg_table_insert_column, 1, 0, 0);
-  gh_new_procedure ("table-delete-row", (FN) tmg_table_delete_row, 1, 0, 0);
-  gh_new_procedure ("table-delete-column", (FN) tmg_table_delete_column, 1, 0, 0);
+  gh_new_procedure ("table-remove-row", (FN) tmg_table_remove_row, 1, 0, 0);
+  gh_new_procedure ("table-remove-column", (FN) tmg_table_remove_column, 1, 0, 0);
   gh_new_procedure ("table-nr-rows", (FN) tmg_table_nr_rows, 0, 0, 0);
   gh_new_procedure ("table-nr-columns", (FN) tmg_table_nr_columns, 0, 0, 0);
   gh_new_procedure ("table-which-row", (FN) tmg_table_which_row, 0, 0, 0);
@@ -2859,6 +2895,8 @@ initialize_glue_editor () {
   gh_new_procedure ("go-end-line", (FN) tmg_go_end_line, 0, 0, 0);
   gh_new_procedure ("go-page-up", (FN) tmg_go_page_up, 0, 0, 0);
   gh_new_procedure ("go-page-down", (FN) tmg_go_page_down, 0, 0, 0);
+  gh_new_procedure ("go-start-paragraph", (FN) tmg_go_start_paragraph, 0, 0, 0);
+  gh_new_procedure ("go-end-paragraph", (FN) tmg_go_end_paragraph, 0, 0, 0);
   gh_new_procedure ("go-to-label", (FN) tmg_go_to_label, 1, 0, 0);
   gh_new_procedure ("select-all", (FN) tmg_select_all, 0, 0, 0);
   gh_new_procedure ("select-line", (FN) tmg_select_line, 0, 0, 0);

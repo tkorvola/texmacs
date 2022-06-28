@@ -12,27 +12,11 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (kernel boot content))
+(texmacs-module (kernel library content))
 
-(define-public (atomic-tree? t)
-  (and (tree? t) (tree-atomic? t)))
-
-(define-public (compound-tree? t)
-  (and (tree? t) (tree-compound? t)))
-
-(define-public (tree->list t)
-  (cons (tree-label t) (tree-children t)))
-
-(define-public (tree-explode t)
-  (if (atomic-tree? t)
-      (tree->string t)
-      (cons (tree-label t) (tree-children t))))
-
-(define-public (tree->path t)
-  (and (tree? t)
-       (let ((ip (tree-ip t)))
-	 (if (== (cAr ip) -5) #f
-	     (reverse ip)))))
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Routines for general content
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define-public (tm? x)
   (or (string? x) (list? x) (tree? x)))
@@ -56,10 +40,22 @@
 	      (tm-equal? (cdr x) (cdr y))))
 	(else (== x y))))
 
+(define-public (tm-length x)
+  (cond ((string? x) (string-length x))
+	((list? x) (- (length x) 1))
+	((tree-atomic? x) (string-length (tree->string x)))
+	(else (tree-arity x))))
+
 (define-public (tm-arity x)
   (cond ((list? x) (- (length x) 1))
 	((string? x) 0)
 	(else (tree-arity x))))
+
+(define-public (tm->string x)
+  (if (string? x) x (tree->string x)))
+
+(define-public (tm->list x)
+  (if (list? x) x (tree->list x)))
 
 (define-public (tm-car x)
   (car (if (pair? x) x (tree->list x))))
@@ -67,10 +63,20 @@
 (define-public (tm-cdr x)
   (cdr (if (pair? x) x (tree->list x))))
 
-(define-public (tm->list x)
-  (if (list? x) x (tree->list x)))
+(define-public (tm-range x from to)
+  (cond ((string? x) (substring x from to))
+	((list? x) (cons (car x) (sublist (cdr x) from to)))
+	((tree-atomic? x) (substring (tm->string x) from to))
+	(else (cons (tm-car x) (sublist (tm-cdr x) from to)))))
 
 (define-public (tm-func? x . args)
-  (cond ((list? x) (apply func? (cons x args)))
-	((compound-tree? x) (apply func? (cons (tree->list x) args)))
-	(else #f)))
+  (or (and (list? x) (apply func? (cons x args)))
+      (and (compound-tree? x) (apply func? (cons (tree->list x) args)))))
+
+(define-public (tm-is? x lab)
+  (or (and (pair? x) (== (car x) lab))
+      (and (compound-tree? x) (== (tree-label x) lab))))
+
+(define-public (tm-in? x l)
+  (or (and (pair? x) (in? (car x) l))
+      (and (compound-tree? x) (in? (tree-label x) l))))

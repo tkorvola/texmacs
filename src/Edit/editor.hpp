@@ -142,10 +142,14 @@ public:
 
   /* public routines from edit_cursor */
   virtual void go_to (SI x, SI y) = 0;
+  virtual void go_left_physical () = 0;
+  virtual void go_right_physical () = 0;
   virtual void go_left () = 0;
   virtual void go_right () = 0;
   virtual void go_up () = 0;
   virtual void go_down () = 0;
+  virtual void go_start_line () = 0;
+  virtual void go_end_line () = 0;
   virtual void go_page_up () = 0;
   virtual void go_page_down () = 0;
   virtual void go_to (path p) = 0;
@@ -160,8 +164,8 @@ public:
   virtual void go_end_of (tree_label what) = 0;
   virtual void go_start_with (string var, string val) = 0;
   virtual void go_end_with (string var, string val) = 0;
-  virtual void go_start_line () = 0;
-  virtual void go_end_line () = 0;
+  virtual void go_start_paragraph () = 0;
+  virtual void go_end_paragraph () = 0;
   virtual void go_to_label (string s) = 0;
   virtual tree get_labels () = 0;
 
@@ -238,10 +242,10 @@ public:
   virtual void forget_undo () = 0;
   virtual void undo () = 0;
   virtual void redo () = 0;
-  virtual int  position_new () = 0;
-  virtual void position_delete (int i) = 0;
-  virtual void position_set (int i, path p) = 0;
-  virtual path position_get (int i) = 0;
+  virtual observer position_new (path p) = 0;
+  virtual void position_delete (observer o) = 0;
+  virtual void position_set (observer o, path p) = 0;
+  virtual path position_get (observer o) = 0;
 
   /* public routines from edit_text */
   virtual void correct (path p) = 0;
@@ -292,8 +296,8 @@ public:
   virtual void   table_extract_format () = 0;
   virtual void   table_insert_row (bool forward) = 0;
   virtual void   table_insert_column (bool forward) = 0;
-  virtual void   table_delete_row (bool forward) = 0;
-  virtual void   table_delete_column (bool forward) = 0;
+  virtual void   table_remove_row (bool forward, bool flag= false) = 0;
+  virtual void   table_remove_column (bool forward, bool flag= false) = 0;
   virtual int    table_nr_rows () = 0;
   virtual int    table_nr_columns () = 0;
   virtual int    table_which_row () = 0;
@@ -324,6 +328,7 @@ public:
   virtual void insert_argument (path p, bool forward) = 0;
   virtual void insert_argument (bool forward) = 0;
   virtual void remove_argument (path p, bool forward) = 0;
+  virtual void remove_argument (bool forward) = 0;
   virtual void make_with (string var, string val) = 0;
   virtual void insert_with (path p, string var, tree val) = 0;
   virtual void remove_with (path p, string var) = 0;

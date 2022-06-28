@@ -13,7 +13,8 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(texmacs-module (graphics graphics-edit))
+(texmacs-module (graphics graphics-edit)
+  (:use (utils library tree)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Overloaded keyboard actions
@@ -600,16 +601,16 @@
   (:argument val "Line width")
   (graphics-set-property "gr-line-width" val))
 
-(tm-define (graphics-set-line-style val)
-  (:argument val "Line style")
+(tm-define (graphics-set-dash-style val)
+  (:argument val "Dash style")
   (define (convert)
     (define (convert-1 ch)
       (if (or (eq? ch #\0) (eq? ch #\space)) "0" "1"))
     (if (and (string? val) (not (equal? val "")))
 	(cons 'tuple (map convert-1 (string->list val)))
-        'solid))
+        'none))
   (graphics-set-property
-   "gr-line-style" (if (== val "default") "default" (convert))))
+   "gr-dash-style" (if (== val "default") "default" (convert))))
 
 (tm-define (graphics-set-fill-mode val)
   (:argument val "Fill mode")
@@ -619,28 +620,29 @@
   (:argument val "Fill color")
   (graphics-set-property "gr-fill-color" val))
 
-(define default-line-patterns
-  #((tuple
-      (line (point "1.3" "1.3") (point "1.6" "1.2") (point "1.3" "1.1")))
+(define default-line-arrows
+  ;; IMPORTANT NOTE: the points of the arrow are specified
+  ;; in absolute coordinates using tuples. Alternatively,
+  ;; one might include the arrows in a (with "gr-frame" ...) tag,
+  ;; but this does not yet work due to incorrect frame retrieval
+  ;; in edit_graphics.cpp.
+  #("none"
     (tuple
-      (line (point "1.3" "1.3") (point "1" "1.2") (point "1.3" "1.1"))
-      (line (point "1.3" "1.3") (point "1.6" "1.2") (point "1.3" "1.1")))
+     (line (tuple "-10ln" "6ln") (tuple "0ln" "0ln")
+	   (tuple "-10ln" "-6ln")))
     (tuple
-      ""
-      (concat (line (point "1.3" "1.2") (point "1.6" "1.2"))
-	      (line (point "1.3" "1.3") (point "1.6" "1.2")
-		    (point "1.3" "1.1")))
-      (spline (point "0.4" "1.2") (point "0.5" "1.3")
-	      (point "0.7" "1.1") (point "0.8" "1.2")))))
+     (line (tuple "10ln" "6ln") (tuple "0ln" "0ln")
+	   (tuple "10ln" "-6ln"))
+     (line (tuple "-10ln" "6ln") (tuple "0ln" "0ln")
+	   (tuple "-10ln" "-6ln")))))
 
-(tm-define (graphics-set-line-pattern mode pattern)
-  (graphics-set-property "gr-line-pattern-mode" mode)
-  (cond ((integer? pattern)
+(tm-define (graphics-set-line-arrows arrows)
+  (cond ((integer? arrows)
 	 (graphics-set-property
-	   "gr-line-pattern"
-	   (vector-ref default-line-patterns pattern)))
-        ((pair? pattern)
-	 (graphics-set-property "gr-line-pattern" pattern))))
+	   "gr-line-arrows"
+	   (vector-ref default-line-arrows arrows)))
+        ((pair? arrows)
+	 (graphics-set-property "gr-line-arrows" arrows))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enriching graphics with properties like color, line width, etc.
@@ -661,14 +663,14 @@
 	t
 	`(with ,@f ,t))))
 
-(define (graphics-enrich-bis t color lw st lpm lp fm fc)
+(define (graphics-enrich-bis t color lw st lp fm fc)
   (let* ((mode (car t)))
     (cond ((== mode 'point)
 	   (graphics-enrich-sub t `(("color" , color))))
 	  ((in? mode '(line cline spline cspline arc carc))
 	   (graphics-enrich-sub t `(("color" , color)
-	      ("line-width" ,lw) ("line-style" ,st)
-	      ("line-pattern-mode" ,lpm) ("line-pattern" ,lp)
+	      ("line-width" ,lw) ("dash-style" ,st)
+	      ("line-arrows" ,lp)
 	      ("fill-mode" ,fm) ("fill-color" ,fc))))
 	  (else
 	   (graphics-enrich-sub t '())))))
@@ -676,12 +678,11 @@
 (define (graphics-enrich t)
   (let* ((color (get-env "gr-color"))
 	 (lw (get-env "gr-line-width"))
-	 (st (get-env-stree "gr-line-style"))
-	 (lpm (get-env "gr-line-pattern-mode"))
-	 (lp (get-env-stree "gr-line-pattern"))
+	 (st (get-env-stree "gr-dash-style"))
+	 (lp (get-env-stree "gr-line-arrows"))
 	 (fm (get-env "gr-fill-mode"))
 	 (fc (get-env "gr-fill-color")))
-    (graphics-enrich-bis t color lw st lpm lp fm fc)))
+    (graphics-enrich-bis t color lw st lp fm fc)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for modifying the innermost group of graphics
@@ -703,9 +704,9 @@
 (define (graphics-group-enrich-insert t)
   (graphics-group-insert (graphics-enrich t)))
 
-(define (graphics-group-enrich-insert-bis t color lw st lpm lp fm fc go-into)
+(define (graphics-group-enrich-insert-bis t color lw st lp fm fc go-into)
   (graphics-group-insert-bis
-    (graphics-enrich-bis t color lw st lpm lp fm fc) go-into))
+    (graphics-enrich-bis t color lw st lp fm fc) go-into))
 
 (define (graphics-group-start)
   (graphics-finish)
@@ -881,8 +882,7 @@
 (define graphical-color "default")
 (define graphical-lwidth "default")
 (define graphical-lstyle "default")
-(define graphical-lpattern-mode "default")
-(define graphical-lpattern "default")
+(define graphical-larrows "default")
 (define graphical-fmode "default")
 (define graphical-fcolor "default")
 
@@ -892,10 +892,8 @@
        (begin
 	  (set! graphical-color (find-prop-bis o "color" "default"))
 	  (set! graphical-lwidth (find-prop-bis o "line-width" "default"))
-	  (set! graphical-lstyle (find-prop-bis o "line-style" "default"))
-          (set! graphical-lpattern-mode
-		(find-prop-bis o "line-pattern-mode" "default"))
-          (set! graphical-lpattern (find-prop-bis o "line-pattern" "default"))
+	  (set! graphical-lstyle (find-prop-bis o "dash-style" "default"))
+          (set! graphical-larrows (find-prop-bis o "line-arrows" "default"))
 	  (set! graphical-fmode (find-prop-bis o "fill-mode" "default"))
 	  (set! graphical-fcolor (find-prop-bis o "fill-color" "default"))))
     (if (pair? o)
@@ -970,7 +968,6 @@
 	  (let ((color #f)
 		(lw #f)
 		(st #f)
-		(lpm #f)
 		(lp #f)
 		(fm #f)
 		(fc #f))
@@ -979,26 +976,23 @@
 		       (set! color graphical-color)
 		       (set! lw graphical-lwidth)
 		       (set! st graphical-lstyle)
-		       (set! lpm graphical-lpattern-mode)
-		       (set! lp graphical-lpattern)
+		       (set! lp graphical-larrows)
 		       (set! fm graphical-fmode)
 		       (set! fc graphical-fcolor)))
 		 (if (list? mode)
 		     (begin
 		       (set! color (graphics-path-property mode "color"))
 		       (set! lw (graphics-path-property mode "line-width"))
-		       (set! st (graphics-path-property mode "line-style"))
-		       (set! lpm (graphics-path-property mode "line-pattern-mode"))
-		       (set! lp (graphics-path-property mode "line-pattern"))
+		       (set! st (graphics-path-property mode "dash-style"))
+		       (set! lp (graphics-path-property mode "line-arrows"))
 		       (set! fm (graphics-path-property mode "fill-mode"))
 		       (set! fc (graphics-path-property mode "fill-color"))))
 		 (if (== mode 'new)
 		     (begin
 		       (set! color (get-env "gr-color"))
 		       (set! lw (get-env "gr-line-width"))
-		       (set! st (get-env-stree "gr-line-style"))
-		       (set! lpm (get-env-stree "gr-line-pattern-mode"))
-		       (set! lp (get-env-stree "gr-line-pattern"))
+		       (set! st (get-env-stree "gr-dash-style"))
+		       (set! lp (get-env-stree "gr-line-arrows"))
 		       (set! fm (get-env "gr-fill-mode"))
 		       (set! fc (get-env "gr-fill-color"))))
 		 (set-graphical-object
@@ -1006,9 +1000,8 @@
 		   (list 'with "point-style" "square"
 			 "color" color
 			 "line-width" lw
-			 "line-style" st
-			 "line-pattern-mode" lpm
-			 "line-pattern" lp
+			 "dash-style" st
+			 "line-arrows" lp
 			 "fill-mode" fm
 			 "fill-color" (if (== fc "default")
 					  (get-default-val "fill-color")
@@ -1348,7 +1341,7 @@
 	(graphics-group-enrich-insert-bis
 	 obj graphical-color graphical-lwidth
 	 graphical-lstyle
-	 graphical-lpattern-mode graphical-lpattern
+	 graphical-larrows
 	 graphical-fmode graphical-fcolor #f)
 	(if (== (state-ref graphics-first-state 'graphics-action)
 		'start-move)
@@ -1497,8 +1490,8 @@
   (graphics-remove p)
   (graphics-group-enrich-insert-bis
      obj (get-env "gr-color") (get-env "gr-line-width")
-     (get-env-stree "gr-line-style")
-     (get-env "gr-line-pattern-mode") (get-env-stree "gr-line-pattern")
+     (get-env-stree "gr-dash-style")
+     (get-env-stree "gr-line-arrows")
      (get-env "gr-fill-mode") (get-env "gr-fill-color") #f)
   (create-graphical-object obj 'new 'points #f))
 

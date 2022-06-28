@@ -18,8 +18,9 @@
 (load (url-concretize "$TEXMACS_PATH/progs/kernel/boot/boot.scm"))
 (inherit-modules (kernel boot compat) (kernel boot abbrevs)
 		 (kernel boot debug) (kernel boot srfi)
-		 (kernel boot ahash-table) (kernel boot prologue)
-		 (kernel boot content) (kernel boot extra))
+		 (kernel boot ahash-table) (kernel boot prologue))
+(inherit-modules (kernel library base) (kernel library list)
+		 (kernel library tree) (kernel library content))
 (inherit-modules (kernel regexp regexp-match) (kernel regexp regexp-select))
 (inherit-modules (kernel drd drd-rules) (kernel drd drd-query)
 		 (kernel drd drd-data))
@@ -32,10 +33,6 @@
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting utilities\n")
-(inherit-modules (utils library base) (utils library list)
-		 (utils library tree))
-(inherit-modules (utils misc misc-funcs) (utils misc markup-funcs))
-(use-modules (utils plugins plugin-cmd))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting main TeXmacs functionality\n")
@@ -66,12 +63,6 @@
 	   insert-page-insertion-menu position-float-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
-;(display "Booting source mode\n")
-(lazy-keyboard (source source-kbd) always?)
-(lazy-menu (source source-menu) source-menu source-icons
-	   source-transformational-menu source-executable-menu)
-;(display* "time: " (- (texmacs-time) boot-start) "\n")
-
 ;(display "Booting text mode\n")
 (lazy-keyboard (text text-kbd) in-text?)
 (lazy-keyboard (text format-text-kbd) in-text?)
@@ -80,15 +71,21 @@
 (lazy-menu (text text-menu) text-menu text-icons)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
-;(display "Booting table mode\n")
-(lazy-keyboard (table table-kbd) in-table?)
-(lazy-menu (table table-menu) table-menu table-icons insert-table-menu)
-;(display* "time: " (- (texmacs-time) boot-start) "\n")
-
 ;(display "Booting math mode\n")
 (lazy-keyboard (math math-kbd) in-math?)
 (lazy-menu (math format-math-menu) math-format-menu math-format-icons)
 (lazy-menu (math math-menu) math-menu math-icons insert-math-menu)
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
+;(display "Booting source mode\n")
+(lazy-keyboard (source source-kbd) always?)
+(lazy-menu (source source-menu) source-menu source-icons
+	   source-transformational-menu source-executable-menu)
+;(display* "time: " (- (texmacs-time) boot-start) "\n")
+
+;(display "Booting table mode\n")
+(lazy-keyboard (table table-kbd) in-table?)
+(lazy-menu (table table-menu) table-menu table-icons insert-table-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting graphics mode\n")
@@ -103,8 +100,7 @@
 ;(display "Booting dynamic features\n")
 (lazy-menu (dynamic format-prog-menu) prog-format-menu prog-format-icons)
 (lazy-menu (dynamic fold-menu) insert-fold-menu)
-(lazy-menu (dynamic session-menu)
-	   supported-sessions-menu insert-session-menu
+(lazy-menu (dynamic session-menu) insert-session-menu
 	   session-menu session-icons session-help-icons help-icons)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
