@@ -102,14 +102,17 @@
   (in-std-text% #t in-text% in-std%)
   (in-plugin-with-converters%
    (plugin-supports-math-input-ref (get-env "prog-language")))
-  (with-active-selection% (selection-active-normal?)))
+  (with-active-selection% (selection-active-normal?))
+  (in-scheme% (== (get-env "prog-language") "scheme")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Language related
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-modes
-  (in-cyrillic% (in? (get-env "language") '("russian" "ukrainian")) in-text%)
+  (in-cyrillic% (in? (get-env "language")
+		     '("bulgarian" "russian" "ukrainian")) in-text%)
+  (in-bulgarian% (== (get-env "language") "bulgarian") in-text%)
   (in-czech% (== (get-env "language") "czech") in-text%)
   (in-danish% (== (get-env "language") "danish") in-text%)
   (in-dutch% (== (get-env "language") "dutch") in-text%)

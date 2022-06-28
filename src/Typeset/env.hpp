@@ -43,8 +43,8 @@
 #define Env_Paragraph         12
 #define Env_Page              13
 #define Env_Preamble          14
-#define Env_Frame             15
-#define Env_Clipping          16
+#define Env_Geometry          15
+#define Env_Frame             16
 #define Env_Line_Width        17
 #define Env_Grid              18
 #define Env_Grid_Aspect       19
@@ -55,9 +55,8 @@
 #define Env_Point_Style       24
 #define Env_Dash_Style        25
 #define Env_Dash_Style_Unit   26
-#define Env_Fill_Mode         27
-#define Env_Fill_Color        28
-#define Env_Line_Arrows       29
+#define Env_Fill_Color        27
+#define Env_Line_Arrows       28
 
 /******************************************************************************
 * For style file editing
@@ -101,9 +100,10 @@
 * Other enumerated values
 ******************************************************************************/
 
-#define FILL_MODE_NONE    0
-#define FILL_MODE_INSIDE  1
-#define FILL_MODE_BOTH    2
+#define FILL_MODE_NOTHING  0
+#define FILL_MODE_NONE     1
+#define FILL_MODE_INSIDE   2
+#define FILL_MODE_BOTH     3
 
 /******************************************************************************
 * The edit environment
@@ -149,6 +149,9 @@ public:
   SI           lw;
   string       point_style;
   bool         preamble;
+  SI           gw;
+  SI           gh;
+  string       gvalign;
   frame        fr;
   point        clip_lim1;
   point        clip_lim2;
@@ -265,6 +268,8 @@ private:
   tree exec_pag_length ();
   tree exec_tmpt_length ();
   tree exec_px_length ();
+  tree exec_gw_length ();
+  tree exec_gh_length ();
   tree exec_msec_length ();
   tree exec_sec_length ();
   tree exec_min_length ();
@@ -349,15 +354,13 @@ public:
   void   update_color ();
   void   update_mode ();
   void   update_language ();
+  void   update_geometry ();
   void   update_frame ();
-  void   update_clipping ();
   void   update_src_style ();
   void   update_src_special ();
   void   update_src_compact ();
   void   update_src_close ();
   void   update_dash_style ();
-  void   update_fill_mode ();
-  void   update_fill_color ();
   void   update_line_arrows ();
   void   update ();
   void   update (string env_var);

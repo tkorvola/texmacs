@@ -4,7 +4,7 @@
 ;; MODULE      : graphics-edit.scm
 ;; DESCRIPTION : editing routines for graphics mode
 ;; COPYRIGHT   : (C) 2001  Joris van der Hoeven
-;;               (C) 2004  Joris van der Hoeven and Henri Lesourd
+;;               (C) 2004, 2005  Joris van der Hoeven and Henri Lesourd
 ;;
 ;; This software falls under the GNU general public license and comes WITHOUT
 ;; ANY WARRANTY WHATSOEVER. See the file $TEXMACS_PATH/LICENSE for details.
@@ -24,6 +24,21 @@
   (:mode in-graphics?)
   (graphics-choose-point))
 
+(kbd-map
+  (:mode in-graphics?)
+  ("+" (graphics-zoom (/ 1.0 0.75)))
+  ("-" (graphics-zoom 0.75))
+  ("left" (graphics-move-origin "+0.1gw" "0gh"))
+  ("right" (graphics-move-origin "-0.1gw" "0gh"))
+  ("down" (graphics-move-origin "0gw" "+0.1gh"))
+  ("up" (graphics-move-origin "0gw" "-0.1gh"))
+  ("C-left" (graphics-change-extents "-0.5cm" "0cm"))
+  ("C-right" (graphics-change-extents "+0.5cm" "0cm"))
+  ("C-down" (graphics-change-extents "0cm" "+0.5cm"))
+  ("C-up" (graphics-change-extents "0cm" "-0.5cm"))
+  ("M-down" (graphics-change-geo-valign #f))
+  ("M-up" (graphics-change-geo-valign #t)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Frequently used subroutines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -33,6 +48,7 @@
 
 (define (get-env-stree var)
   (tree->stree (get-env-tree var)))
+  ; NOTE : (graphics-get-property) should supersede this one
 
 (define (graphics-graphics-path)
   ;; path to innermost graphics tag
@@ -53,9 +69,11 @@
   (if (or (null? path) (null? (cdr path)))
       #f
       (with p (cDr path)
-	 (with o (stree-at p)
-	    (if (and (pair? o) (in? (car o) gr-tags-all))
-		p
+	 (with o (path->tree p)
+	    (if (and (tree? o) (in? (tree-label o) gr-tags-all))
+		(begin
+		  ;(display* "gp=" (path->tree (cDr path)) "\n")
+		   p)
 		(graphics-path (cDr path)))))))
 
 (define (graphics-active-path)
@@ -102,6 +120,14 @@
           (set-cdr! seek-eq?-prec (cddr seek-eq?-prec))
           (set! ,l (cdr ,l)))))
 
+(define (list-filter-multiple-elements l)
+  (define already '())
+  (foreach (e l)
+     (if (not (in? e already))
+	 (set! already (cons e already)))
+  )
+  (reverse already))
+
 (define-macro (foreach i . b)
   `(for-each (lambda
                 (,(car i))
@@ -120,6 +146,13 @@
        ,(car i))
       ,(cons 'begin b)))
 
+(define (tm-upper-path p tags)
+  (if (in? (tree-label (path->tree p)) tags)
+      p
+      (if (> (length p) 2)
+	  (tm-upper-path (reverse (cdr (reverse p))) tags)
+	  #f)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Global geometry of graphics
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -128,10 +161,8 @@
   (graphics-reset-context 'begin)
   (insert-raw-go-to
    '(with "gr-mode" "point"
-	  "gr-frame" (tuple "scale" "1cm" (tuple "0.5par" "0cm"))
-	  "gr-clip"  (tuple "clip"
-			    (tuple "0par" "-0.3par")
-			    (tuple "1par" "0.3par"))
+	  "gr-frame" (tuple "scale" "1cm" (tuple "0.5gw" "0.5gh"))
+	  "gr-geometry" (tuple "geometry" "1par" "0.6par")
       (graphics))
    '(6 1)))
 
@@ -142,6 +173,72 @@
 (tm-define (graphics-remove-property var)
   (with p (graphics-graphics-path)
     (if p (path-remove-with p var))))
+
+(tm-define (graphics-frozen-property? var)
+  (with val (get-env-tree var)
+     (and (tree? val) (== (tree-label val) 'frozen))))
+
+(tm-define (graphics-frozen-property! var b)
+  (if b
+      (if (not (graphics-frozen-property? var))
+	  (graphics-set-property var
+	    `(quote (frozen ,(tree->stree (get-env-tree var))))))
+      (if (graphics-frozen-property? var)
+	  (graphics-set-property var (tree-ref (get-env-tree var) 0)))))
+
+(tm-define (graphics-get-property var)
+  (with val (get-env-tree var)
+     (tree->stree
+	(if (graphics-frozen-property? var)
+	    (tree-ref val 0)
+	    val))))
+
+(tm-define (graphics-change-property var val)
+  (if (tree? val)
+      (set! val (tree->stree val)))
+  (if (graphics-frozen-property? var)
+      (graphics-set-property var `(quote (frozen ,val)))
+      (graphics-set-property var val)))
+
+(define (graphics-geometry)
+  (with geo (tree->stree (get-env-tree "gr-geometry"))
+    (if (match? geo '(tuple "geometry" :2))
+	(append geo '("center"))
+        (if (match? geo '(tuple "geometry" :3))
+	    geo
+	    '(tuple "geometry" "1par" "0.6par" "center")))))
+
+(tm-define (graphics-set-width w)
+  (:argument w "Width of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,w ,(cadddr geo) ,align))
+      )
+      (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-set-height h)
+  (:argument h "Height of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,(caddr geo) ,h ,align))
+      )
+      (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-set-geo-valign a)
+  (:argument a "Alignment of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (new-geo `(tuple "geometry" ,(caddr geo) ,(cadddr geo) ,a))
+      )
+      (graphics-set-property "gr-geometry" new-geo)))
+
+(tm-define (graphics-set-extents w h)
+  (:argument w "Width of the graphics")
+  (:argument h "Height of the graphics")
+  (let* ((geo (graphics-geometry))
+	 (align (if (>= (length geo) 5) (cAr geo) "center"))
+	 (new-geo `(tuple "geometry" ,w ,h ,align))
+      )
+      (graphics-set-property "gr-geometry" new-geo)))
 
 (define (graphics-cartesian-frame)
   (with frame (tree->stree (get-env-tree "gr-frame"))
@@ -161,14 +258,6 @@
   (with frame (graphics-cartesian-frame)
     (with new-frame (append (cDr frame) `((tuple ,x ,y)))
       (graphics-set-property "gr-frame" new-frame))))
-
-(tm-define (graphics-set-extents l b r t)
-  (:argument l "Left corner")
-  (:argument b "Bottom corner")
-  (:argument r "Right corner")
-  (:argument t "Top corner")
-  (with clip `(tuple "clip" (tuple ,l ,b) (tuple ,r ,t))
-    (graphics-set-property "gr-clip" clip)))
 
 (tm-define (length-extract-unit len)
   (define l (reverse (string->list len)))
@@ -667,11 +756,15 @@
 
 (tm-define (graphics-set-color val)
   (:argument val "Color")
-  (graphics-set-property "gr-color" val))
+  (graphics-change-property "gr-color" val))
+
+(tm-define (graphics-set-point-style val)
+  (:argument val "Point style")
+  (graphics-change-property "gr-point-style" val))
 
 (tm-define (graphics-set-line-width val)
   (:argument val "Line width")
-  (graphics-set-property "gr-line-width" val))
+  (graphics-change-property "gr-line-width" val))
 
 (tm-define (graphics-set-dash-style val)
   (:argument val "Dash style")
@@ -681,16 +774,16 @@
     (if (and (string? val) (not (equal? val "")))
 	(cons 'tuple (map convert-1 (string->list val)))
         'none))
-  (graphics-set-property
+  (graphics-change-property
    "gr-dash-style" (if (== val "default") "default" (convert))))
 
-(tm-define (graphics-set-fill-mode val)
-  (:argument val "Fill mode")
-  (graphics-set-property "gr-fill-mode" val))
+(tm-define (graphics-set-dash-style-unit val)
+  (:argument val "Dash style unit")
+  (graphics-change-property "gr-dash-style-unit" val))
 
 (tm-define (graphics-set-fill-color val)
   (:argument val "Fill color")
-  (graphics-set-property "gr-fill-color" val))
+  (graphics-change-property "gr-fill-color" val))
 
 (define default-line-arrows
   ;; IMPORTANT NOTE: the points of the arrow are specified
@@ -713,65 +806,109 @@
 
 (tm-define (graphics-set-line-arrows arrows)
   (cond ((integer? arrows)
-	 (graphics-set-property
+	 (graphics-change-property
 	   "gr-line-arrows"
 	   (vector-ref default-line-arrows arrows)))
         ((pair? arrows)
-	 (graphics-set-property "gr-line-arrows" arrows))))
+	 (graphics-change-property "gr-line-arrows" arrows))))
+
+(tm-define (graphics-set-text-halign val)
+  (:argument val "Text-at horizontal alignment")
+  (graphics-change-property "gr-text-halign" val))
+
+(tm-define (graphics-set-text-valign val)
+  (:argument val "Text-at vertical alignment")
+  (graphics-change-property "gr-text-valign" val))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Enriching graphics with properties like color, line width, etc.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (graphics-enrich-filter l)
+(define (graphics-valid-attribute? attr tag)
+  (cond ((== tag 'point)
+	 (in? attr '("color" "fill-color" "point-style")))
+	((in? tag gr-tags-curves)
+	 (in? attr '("color" "fill-color" "line-width"
+		     "dash-style" "dash-style-unit"
+		     "line-arrows")))
+	((== tag 'gr-group)
+	 (in? attr '("color" "fill-color"
+		     "point-style" "line-width"
+		     "dash-style" "dash-style-unit"
+		     "line-arrows")))
+	(else #f)))
+
+(define (graphics-enrich-filter t l)
   (if (null? l) l
       (let* ((head (car l))
-	     (tail (graphics-enrich-filter (cdr l))))
+	     (tail (graphics-enrich-filter t (cdr l))))
 	(if (or (== (cadr head) "default")
-		(== (cadr head) (get-default-val (car head))))
+		(== (cadr head) (get-default-val (car head)))
+		(not (graphics-valid-attribute? (car head) t)))
 	    tail
 	    (cons* (car head) (cadr head) tail)))))
 
 (define (graphics-enrich-sub t l)
-  (with f (graphics-enrich-filter l)
+  (with f (graphics-enrich-filter (car t) l)
     (if (null? f)
 	t
 	`(with ,@f ,t))))
 
-(define (graphics-enrich-bis t color lw st lp fm fc)
+(define (graphics-enrich-bis t color ps lw st stu lp fc)
   (let* ((mode (car t)))
     (cond ((== mode 'point)
-	   (graphics-enrich-sub t `(("color" , color))))
+	   (graphics-enrich-sub t
+	    `(("color" ,color)
+	      ("fill-color" ,fc)
+	      ("point-style" ,ps))))
 	  ((in? mode gr-tags-curves)
-	   (graphics-enrich-sub t `(("color" , color)
-	      ("line-width" ,lw) ("dash-style" ,st)
+	   (graphics-enrich-sub t
+	    `(("color" ,color)
+	      ("line-width" ,lw)
+	      ("dash-style" ,st) ("dash-style-unit" ,stu)
 	      ("line-arrows" ,lp)
-	      ("fill-mode" ,fm) ("fill-color" ,fc))))
+	      ("fill-color" ,fc))))
+	  ((== mode 'gr-group)
+	   (graphics-enrich-sub t
+	    `(("color" ,color)
+	      ("point-style" ,ps)
+	      ("line-width" ,lw)
+	      ("dash-style" ,st) ("dash-style-unit" ,stu)
+	      ("line-arrows" ,lp)
+	      ("fill-color" ,fc))))
 	  (else
 	   (graphics-enrich-sub t '())))))
 
 (define (graphics-enrich t)
-  (let* ((color (get-env "gr-color"))
-	 (lw (get-env "gr-line-width"))
-	 (st (get-env-stree "gr-dash-style"))
-	 (lp (get-env-stree "gr-line-arrows"))
-	 (fm (get-env "gr-fill-mode"))
-	 (fc (get-env "gr-fill-color")))
-    (graphics-enrich-bis t color lw st lp fm fc)))
+  (let* ((color (graphics-get-property "gr-color"))
+	 (ps (graphics-get-property "gr-point-style"))
+	 (lw (graphics-get-property "gr-line-width"))
+	 (st (graphics-get-property "gr-dash-style"))
+	 (stu (graphics-get-property "gr-dash-style-unit"))
+	 (lp (graphics-get-property "gr-line-arrows"))
+	 (fc (graphics-get-property "gr-fill-color")))
+    (graphics-enrich-bis t color ps lw st stu lp fc)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Subroutines for modifying the innermost group of graphics
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (graphics-group-insert-bis t go-into)
-  (with p (graphics-group-path)
+  (let* ((p (graphics-group-path))
+	 (p2 #f)
+    )
     (if p (with n (- (length (stree-at p)) 1)
 	    (path-insert (rcons p n) (list 'tuple t))
 	    (if (func? t 'with)
-		(go-to (append p (list n (- (length t) 2) 1)))
+		(set! p2 (append p (list n (- (length t) 2) 1)))
 		(if (and go-into (func? t 'text-at))
-		    (go-to (append p (list n 0 0)))
-		    (go-to (append p (list n 1)))))))))
+		    (set! p2 (append p (list n 0 0)))
+		    (set! p2 (append p (list n 1))))
+	    )
+	    (go-to p2)
+            (graphics-path p2)
+	  )
+	  #f)))
 
 (define (graphics-group-insert t)
   (graphics-group-insert-bis t #t))
@@ -779,9 +916,9 @@
 (define (graphics-group-enrich-insert t)
   (graphics-group-insert (graphics-enrich t)))
 
-(define (graphics-group-enrich-insert-bis t color lw st lp fm fc go-into)
+(define (graphics-group-enrich-insert-bis t color ps lw st stu lp fc go-into)
   (graphics-group-insert-bis
-    (graphics-enrich-bis t color lw st lp fm fc) go-into))
+    (graphics-enrich-bis t color ps lw st stu lp fc) go-into))
 
 (define (graphics-group-start)
   (graphics-finish)
@@ -810,18 +947,15 @@
 (define (graphics-active-lwidth)
   (get-env "line-width"))
 
-(define (graphics-active-property-bis var default-val)
-  (with c (get-env var)
-    (if (== c "") default-val c)))
-
-(define (graphics-active-property var)
-  (graphics-active-property-bis var "default"))
+(define (graphics-active-property var default-val)
+  (with c (graphics-get-property var)
+    (if (== c "default") default-val c)))
 
 (define (search-upwards-from p tag)
   (if (null? p)
      '() 
-      (with o (stree-at p)
-	 (if (func? o tag)
+      (with o (path->tree p)
+	 (if (== (tree-label o) tag)
 	     p
 	     (search-upwards-from (cDr p) tag)))))
 
@@ -841,10 +975,26 @@
       (find (cdr l))))
 
 (define (find-prop-bis l var default)
-  (with val (find-prop l var)
+  (with val ((if (tree? l) tm-find-prop find-prop) l var)
      (if (== val nothing)
 	 default
 	 val)))
+
+(define (tm-find-prop p var)
+  (if (null? p)
+      nothing
+      (let* ((t (if (tree? p) p (path->tree p)))
+	     (n (tree-arity t))
+	 )
+	 (if (> n 2)
+	     (with res nothing
+		(foreach-number (i 0 < (- (/ n 2) 1))
+		   (if (== (tree->stree (tree-ref t (* 2 i))) var)
+		       (set! res (tree->stree (tree-ref t (+ (* 2 i) 1)))))
+		)
+		res
+	     )
+	     nothing))))
 
 (define (get-upwards-property p var)
   (if (null? p)
@@ -852,7 +1002,7 @@
       (with q (search-upwards-from p 'with)
 	 (if (null? q)
 	     nothing
-	     (with val (find-prop (stree-at q) var)
+	     (with val (tm-find-prop q var)
 		(if (== val nothing)
 		    (get-upwards-property (cDr q) var)
 		    val))))))
@@ -954,23 +1104,31 @@
   (tree->stree (texmacs-exec `(frame-inverse ,p))))
 
 ;; Graphical object
+(define default-color-go-points "#4040ff")
+(define default-color-selected-points "#ff6060")
 (define graphical-color "default")
+(define graphical-pstyle "default")
 (define graphical-lwidth "default")
 (define graphical-lstyle "default")
+(define graphical-lstyle-unit "default")
 (define graphical-larrows "default")
-(define graphical-fmode "default")
 (define graphical-fcolor "default")
 
 (define (graphical-object fetch)
+; FIXME: Remove this (tree->stree) should give more speed, but I'm not sure
+;   about what is the best way now. Then, directly plug the tree and test
+;   the new version of (find-prop-bis) that works directly on trees.
   (with o (tree->stree (get-graphical-object))
    ;(display* "o=" o "\n")
     (if (and fetch (pair? o))
        (begin
 	  (set! graphical-color (find-prop-bis o "color" "default"))
+	  (set! graphical-pstyle (find-prop-bis o "point-style" "default"))
 	  (set! graphical-lwidth (find-prop-bis o "line-width" "default"))
 	  (set! graphical-lstyle (find-prop-bis o "dash-style" "default"))
+	  (set! graphical-lstyle-unit
+		(find-prop-bis o "dash-style-unit" "default"))
           (set! graphical-larrows (find-prop-bis o "line-arrows" "default"))
-	  (set! graphical-fmode (find-prop-bis o "fill-mode" "default"))
 	  (set! graphical-fcolor (find-prop-bis o "fill-color" "default"))))
     (if (pair? o)
 	(if (== (cdr o) '()) o (cAr o))
@@ -997,12 +1155,26 @@
        `((line (point ,l ,y) (point ,(i2s (- (s2i l) len)) ,y))
 	 (line (point ,r ,y) (point ,(i2s (+ (s2i r) len)) ,y))))
   )
+  (define (get-textat-vbase b0)
+     (if (and (eq? (car o) 'text-at)
+	      (equal? (car (cddddr o)) "base"))
+	 (begin
+	    (set-car! (cddddr o) "bottom")
+	    (let* ((info0 (cdr (box-info o "lbLB")))
+		   (b (i2s (min (s2i (cadr info0)) (s2i (cadddr info0)))))
+		  )
+		  (set-car! (cddddr o) "base")
+		  b)
+	 )
+	 b0)
+  )
   (let* ((info0 (cdr (box-info o "lbLB")))
 	 (info1 (cdr (box-info o "rtRT")))
 	 (l (i2s (min (s2i (car  info0)) (s2i (caddr  info0)))))
-	 (b (i2s (min (s2i (cadr info0)) (s2i (cadddr info0)))))
+	 (b0 (i2s (min (s2i (cadr info0)) (s2i (cadddr info0)))))
 	 (r (i2s (max (s2i (car  info1)) (s2i (caddr  info1)))))
 	 (t (i2s (max (s2i (cadr info1)) (s2i (cadddr info1)))))
+         (b (get-textat-vbase b0))
 	 (p0 (frame-inverse `(tuple ,l ,b)))
 	 (p1 (frame-inverse `(tuple ,r ,b)))
 	 (p2 (frame-inverse `(tuple ,r ,t)))
@@ -1023,8 +1195,8 @@
 						 (cadr p1) (caddr p2)))))
 		   res)))
 
-(define (in-interval? x i1 i2)
-  (and (>= x i1) (<= x i2)))
+(define (in-interval? x i1 i2 supop infop)
+  (and (supop x i1) (infop x i2)))
 
 (define (on-graphical-contour? x y o eps)
   (set! eps (length-decode eps))
@@ -1038,81 +1210,136 @@
 	)
 	(set! x (s2i (cadr p)))
 	(set! y (s2i (caddr p)))
-        (or (and (in-interval? x (- l eps) (+ l eps))
-		 (in-interval? y (- b eps) (+ t eps)))
-	    (and (in-interval? x (- r eps) (+ r eps))
-		 (in-interval? y (- b eps) (+ t eps)))
-	    (and (in-interval? x (- l eps) (+ r eps))
-		 (in-interval? y (- b eps) (+ b eps)))
-	    (and (in-interval? x (- l eps) (+ r eps))
-		 (in-interval? y (- t eps) (+ t eps))))))
+        (or (and (in-interval? x (- l eps) l >= <)
+		 (in-interval? y (- b eps) (+ t eps) >= <=))
+	    (and (in-interval? x r (+ r eps) > <=)
+		 (in-interval? y (- b eps) (+ t eps) >= <=))
+	    (and (in-interval? x (- l eps) (+ r eps) >= <=)
+		 (in-interval? y (- b eps) b >= <))
+	    (and (in-interval? x (- l eps) (+ r eps) >= <=)
+		 (in-interval? y t (+ t eps) > <=)))))
 
-(define (create-graphical-props mode ps)
+(define (create-graphical-props mode ps0)
+  (define (dv var val)
+     (if (== val "default")
+	 (get-default-val var)
+	 val)
+  )
   (let ((color #f)
+	(ps #f)
 	(lw #f)
 	(st #f)
+	(stu #f)
 	(lp #f)
-	(fm #f)
 	(fc #f)
      )
-     (if (== mode 'active)
-     (begin
-	(set! color graphical-color)
-	(set! lw graphical-lwidth)
-	(set! st graphical-lstyle)
-	(set! lp graphical-larrows)
-	(set! fm graphical-fmode)
-	(set! fc graphical-fcolor))
+     (cond
+	((== mode 'active)
+	 (set! color graphical-color)
+	 (set! ps graphical-pstyle)
+	 (set! lw graphical-lwidth)
+	 (set! st graphical-lstyle)
+	 (set! stu graphical-lstyle-unit)
+	 (set! lp graphical-larrows)
+	 (set! fc graphical-fcolor))
+	((list? mode)
+	 (set! color (graphics-path-property mode "color"))
+	 (set! ps (graphics-path-property mode "point-style"))
+	 (set! lw (graphics-path-property mode "line-width"))
+	 (set! st (graphics-path-property mode "dash-style"))
+	 (set! stu (graphics-path-property mode "dash-style-unit"))
+	 (set! lp (graphics-path-property mode "line-arrows"))
+	 (set! fc (graphics-path-property mode "fill-color")))
+	((== mode 'new)
+	 (set! color (graphics-get-property "gr-color"))
+	 (set! ps (graphics-get-property "gr-point-style"))
+	 (set! lw (graphics-get-property "gr-line-width"))
+	 (set! st (graphics-get-property "gr-dash-style"))
+	 (set! stu (graphics-get-property "gr-dash-style-unit"))
+	 (set! lp (graphics-get-property "gr-line-arrows"))
+	 (set! fc (graphics-get-property "gr-fill-color")))
+	((== mode 'default)
+	 (set! color (get-default-val "gr-color"))
+	 (set! ps (get-default-val "gr-point-style"))
+	 (set! lw (get-default-val "gr-line-width"))
+	 (set! st (get-default-val "gr-dash-style"))
+	 (set! stu (get-default-val "gr-dash-style-unit"))
+	 (set! lp (get-default-val "gr-line-arrows"))
+	 (set! fc (get-default-val "gr-fill-color")))
      )
-     (if (list? mode)
-     (begin
-	(set! color (graphics-path-property mode "color"))
-	(set! lw (graphics-path-property mode "line-width"))
-	(set! st (graphics-path-property mode "dash-style"))
-	(set! lp (graphics-path-property mode "line-arrows"))
-	(set! fm (graphics-path-property mode "fill-mode"))
-	(set! fc (graphics-path-property mode "fill-color")))
-     )
-     (if (== mode 'new)
-     (begin
-	(set! color (get-env "gr-color"))
-	(set! lw (get-env "gr-line-width"))
-	(set! st (get-env-stree "gr-dash-style"))
-	(set! lp (get-env-stree "gr-line-arrows"))
-	(set! fm (get-env "gr-fill-mode"))
-	(set! fc (get-env "gr-fill-color")))
-     )
-     (list 'with "point-style" (if ps ps "square")
-		 "color" color
-		 "line-width" lw
-		 "dash-style" st
-		 "line-arrows" lp
-		 "fill-mode" fm
-		 "fill-color" (if (== fc "default")
-				  (get-default-val "fill-color")
-				  fc))))
+     (list 'with "point-style"
+		  (if ps0 ps0 (if ps (dv "point-style" ps) "square"))
+		 "color" (dv "color" color)
+		 "line-width" (dv "line-width" lw)
+		 "dash-style" (dv "dash-style" st)
+		 "dash-style-unit" (dv "dash-style-unit" stu)
+		 "line-arrows" (dv "line-arrows" lp)
+		 "fill-color" (dv "fill-color" fc))))
 
+(define (add-selections-colors op color fill-color)
+  (if (not color) (set! color "none"))
+  (if (not fill-color) (set! fill-color "none"))
+  (list (list 'with "color" color
+                    "point-style" "square"
+		    "fill-color" fill-color
+		    (cons 'concat op))))
+
+;; FIXME: This routine is hardwired to draw the current
+;;   selection & the points of the object under cursor.
+;;   Generalize it, and reuse it to clean the code around.
 (define (create-graphical-contours l mode)
+  (define on-aobj #f)
+  (define aobj-selected #f)
+  (define (asc col fcol op)
+     (if (and on-aobj (not aobj-selected))
+	 (set! fcol #f))
+     (add-selections-colors op col fcol)
+  )
   (define res '())
+  (define curscol #f)
+  (foreach (o l)
+     (if (tree? o)
+	 (with path (reverse (tree-ip o))
+	       (if (equal? path current-path-under-mouse)
+		   (set! aobj-selected #t)))))
+  (if (and (== mode 'points) current-path-under-mouse)
+  (begin
+     (set! l (cons (path->tree current-path-under-mouse) l))))
   (foreach (o l)
      (if (not (and (tree? o) (< (cAr (tree-ip o)) 0)))
      (let* ((props #f)
 	    (t #f)
 	)
+        (set! curscol #f)
+        (set! on-aobj #f)
 	(if (tree? o)
-	    (begin
-	       (set! props (create-graphical-props (reverse (tree-ip o))
+	    (with path (reverse (tree-ip o))
+	       (set! props (create-graphical-props (if (== mode 'points)
+						       'default path)
 						   (if (== mode 'object)
-						       "disc" "square")))
+						       #f "square")))
+	       (if (equal? path current-path-under-mouse)
+	       (begin
+		  (set! on-aobj #t)
+		  (set! curscol default-color-go-points)))
 	       (set! o (tree->stree o)))
 	)
+	(if (and (== (car o) 'gr-group) (!= mode 'object))
+	    (set! props (create-graphical-props 'default #f)))
 	(cond ((== (car o) 'point)
-	       (set! t `(,o))
+	       (if (not curscol)
+		   (set! curscol default-color-selected-points))
+	       (set! t (if (== mode 'object)
+			  `(,o)
+			   (asc curscol #f `(,o))))
 	      )
 	      ((== (car o) 'text-at)
+	       (if (not curscol)
+		   (set! curscol default-color-selected-points))
 	       (set! t (let* ((a (cdddr o))
-			      (gc (create-graphical-contour
-				    o (car a) (cadr a) 0.1))
+			      (gc (asc curscol #f
+				    (create-graphical-contour
+				      o (car a) (cadr a) 0.1)))
 			  )
 			  (if (== mode 'object-and-points)
 			      (cons o gc)
@@ -1121,8 +1348,11 @@
 				  gc))))
 	      )
 	      ((== (car o) 'gr-group)
-	       (set! t (with gc (create-graphical-contour
-				   o "center" "center" 0.1)
+	       (if (not curscol)
+		   (set! curscol default-color-selected-points))
+	       (set! t (with gc (asc curscol #f
+				  (create-graphical-contour
+				     o "center" "center" 0.1))
 			  (if (== mode 'object-and-points)
 			      (cons o gc)
 			      (if (== mode 'object)
@@ -1131,10 +1361,12 @@
 	      )
 	      (else
 		 (set! t (if (== mode 'object-and-points)
-			     (cons o (cdr o))
+			     (cons o (asc curscol default-color-selected-points
+					  (cdr o)))
 			     (if (== mode 'object)
 				`(,o)
-				 (cdr o)))))
+				 (asc curscol default-color-selected-points
+				      (cdr o))))))
 	)
 	(set! res (append res
 			  (if props
@@ -1188,11 +1420,15 @@
 				        (if (> ll 2) (list-tail l 2) '())))
 			        (cdr o))))
 	       )
-	       (props (create-graphical-props mode #f))
+	       (props (create-graphical-props 'default #f))
 	   )
+	   (if (and pts (!= pts 'points))
+	       (set! props (create-graphical-props mode #f)))
+	   (set! op (add-selections-colors op default-color-go-points #f))
 	   (graphical-object!
 	      (if (or (eq? no 'group)
-		      (graphics-group-mode? (graphics-mode))
+		      (and (not (eq? no 'no-group))
+			   (graphics-group-mode? (graphics-mode)))
 		  )
 		  (cons 'concat
 			(create-graphical-contours selected-objects pts)
@@ -1258,6 +1494,10 @@
 (define current-y #f)
 (tm-define graphics-undo-enabled #t)
 (define selected-objects '())
+(define selecting-x0 #f)
+(define selecting-y0 #f)
+(define multiselecting #f)
+(define current-path-under-mouse #f) ; volatile
 
 (define state-slots
   ''(graphics-action
@@ -1271,7 +1511,10 @@
      current-x
      current-y
      graphics-undo-enabled
-     selected-objects))
+     selected-objects
+     selecting-x0
+     selecting-y0
+     multiselecting))
 
 (define-macro (state-len)
   `(length ,state-slots))
@@ -1302,6 +1545,9 @@
     (state-set! st 'current-y current-y)
     (state-set! st 'graphics-undo-enabled graphics-undo-enabled)
     (state-set! st 'selected-objects selected-objects)
+    (state-set! st 'selecting-x0 selecting-x0)
+    (state-set! st 'selecting-y0 selecting-y0)
+    (state-set! st 'multiselecting multiselecting)
     st))
 
 (define (graphics-state-set st)
@@ -1318,7 +1564,10 @@
   (set! current-x (state-ref st 'current-x))
   (set! current-y (state-ref st 'current-y))
   (set! graphics-undo-enabled (state-ref st 'graphics-undo-enabled))
-  (set! selected-objects (state-ref st 'selected-objects)))
+  (set! selected-objects (state-ref st 'selected-objects))
+  (set! selecting-x0 (state-ref st 'selecting-x0))
+  (set! selecting-y0 (state-ref st 'selecting-y0))
+  (set! multiselecting (state-ref st 'multiselecting)))
 
 ;; State stack
 (define graphics-states '())
@@ -1378,7 +1627,10 @@
   (set! current-x #f)
   (set! current-y #f)
   (set! graphics-undo-enabled #t)
-  (set! selected-objects '()))
+  (set! selected-objects '())
+  (set! selecting-x0 #f)
+  (set! selecting-y0 #f)
+  (set! multiselecting #f))
 
 (define (graphics-forget-states)
   (set! graphics-first-state #f)
@@ -1390,7 +1642,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Graphical select
-(tm-define (graphics-select x y d)
+(define (filter-graphical-select l)
   (define (filter-path p)
     (with p2 (map string->number (cdr p))
       (if (graphics-path p2) p2 #f))
@@ -1410,14 +1662,24 @@
 	l)
       #f)
   )
-  (define (filter l)
-    (with l2 (cons 'tuple (map filter-sel (cdr l)))
-      (remove-filtered-elts l2)
-      (cdr l2))
-  )
+  (with l2 (cons 'tuple (map filter-sel (cdr l)))
+    (remove-filtered-elts l2)
+    (cdr l2)))
+
+(tm-define (graphics-select x y d)
   (with res (tree->stree (graphical-select x y))
    ;(display* "res=" res "\n")
-    (filter res)))
+    (filter-graphical-select res)))
+
+(tm-define (graphics-select-area x1 y1 x2 y2)
+  (define l '())
+  (with res (tree->stree (graphical-select-area x1 y1 x2 y2))
+   ;(display* "res=" res "\n")
+    (set! res (filter-graphical-select res))
+    (foreach (e res)
+       (set! l (cons (graphics-path (car e)) l))
+    )
+    (reverse (list-filter-multiple-elements l))))
 
 (define (select-first x y)
   (with sel (graphics-select x y 15)
@@ -1438,11 +1700,38 @@
 	(if (>= subsel-no (length current-selection))
 	    (set! subsel-no 0)))))
 
+;; Graphics X cursor
+(tm-define graphics-texmacs-pointer 'none)
+(define (set-texmacs-pointer curs)
+  (define (set-pointer name)
+     (if (symbol? name)
+	 (set! name (symbol->string name)))
+     (set! graphics-texmacs-pointer name)
+  )
+  (if (!= graphics-texmacs-pointer curs)
+  (cond ((== curs 'none)
+	 (set-pointer 'none)
+	 (set-mouse-pointer
+	    (tm_xpm "tm_cursor_none.xpm")
+	    (tm_xpm "tm_mask_none.xpm")))
+	((== curs 'text-arrow)
+	 (set-pointer 'none)
+	 (set-predef-mouse-pointer "XC_top_left_arrow"))
+	((== curs 'graphics-cross)
+	 (set-texmacs-pointer 'none)
+	 (set-pointer 'graphics-cross))
+	((== curs 'graphics-cross-arrows)
+	 (set-texmacs-pointer 'none)
+	 (set-pointer 'graphics-cross-arrows))
+	(else
+	   #t))))
+
 ;; Graphics context
 (define-macro (with-graphics-context msg x y path obj no edge . body)
   `(begin
      (set! current-x x)
      (set! current-y y)
+     (set! current-path-under-mouse #f)
      (with gm (graphics-group-mode? (graphics-mode))
 	(if sticky-point
 	    (with o (graphical-object #t)
@@ -1462,6 +1751,7 @@
 		   (,obj (if gm '(point) (graphics-object pxy)))
 		   (,edge (and sel (== (length sel) 2)))
 		   (,no (if sel (cAr (car sel)) #f)))
+              (set! current-path-under-mouse ,path)
 	      (if ,obj
 	          ,(cons 'begin body)
 	          (if (and (string? ,msg) (== (substring ,msg 0 1) ";"))
@@ -1484,21 +1774,15 @@
     (if (not (== current-cursor 'text-cursor))
     (begin
        (set! current-cursor 'text-cursor)
-       (set-predef-mouse-pointer "XC_top_left_arrow"))))
+       (set-texmacs-pointer 'text-arrow))))
    ((== cmd 'graphics-cursor)
     (if (not (== current-cursor 'graphics-cursor))
     (begin
        (set! current-cursor 'graphics-cursor)
-       (set-mouse-pointer
-	 (tm_xpm "tm_graphics_cursor.xpm") (tm_xpm "tm_graphics_mask.xpm")))))
-      ;; TODO: There is a problem now that we use the X cursor
-      ;;   during graphics editing : the cursor doesn't aligns
-      ;;   on the grid anymore. A good solution to this problem
-      ;;   would be to shut it down as soon as we enter the
-      ;;   sticky mode (all the more because that most of the
-      ;;   time, the cursor is more a hindrance than something
-      ;;   else, e.g., when editing a line).
+       (set-texmacs-pointer 'graphics-cross))))
    ((and (in? cmd '(begin exit)) (or (== cmd 'begin) (not sticky-point)))
+   ; FIXME : when we move the cursor from one <graphics> to another,
+   ;   we are not called, whereas it should be the case.
     (graphics-reset-state)
     (graphics-forget-states)
     (with p (graphics-active-path)
@@ -1517,8 +1801,9 @@
    ((== cmd 'undo)
     (if (and sticky-point (not graphics-undo-enabled)
 	     (in? (state-ref graphics-first-state 'graphics-action)
-		 '(start-move start-operation start-redim)))
+		 '(start-move start-operation)))
 	(begin
+	; FIXME : In this begin, the state variables should be raz-ed as well !
 	  (set! graphics-undo-enabled #t)
 	  (unredoable-undo))
 	(begin
@@ -1526,13 +1811,16 @@
 	  (if (and graphics-undo-enabled (not sticky-point))
 	      (with p (graphics-active-path)
 		(if p
-		    (create-graphical-object (graphics-active-object) p 'points #f)
+		    (create-graphical-object
+		       (graphics-active-object) p 'points #f)
 		    (create-graphical-object #f #f #f #f))))
 	  (if (and (not graphics-undo-enabled) sticky-point)
 	      (create-graphical-object #f #f #f #f))
 	  (set! sticky-point #f)
 	  (set! current-point-no #f)
 	  (set! graphics-undo-enabled #t)
+	  (set! selected-objects '())
+	  (set! multiselecting #f)
 	  (if graphics-first-state
 	      (graphics-back-first))
 	  (graphics-forget-states)
@@ -1576,10 +1864,12 @@
       (begin
 	(create-graphical-object obj 'active 'points #f)
 	(graphics-group-enrich-insert-bis
-	 obj graphical-color graphical-lwidth
+	 obj graphical-color graphical-pstyle
+	 graphical-lwidth
 	 graphical-lstyle
+	 graphical-lstyle-unit
 	 graphical-larrows
-	 graphical-fmode graphical-fcolor #f)
+	 graphical-fcolor #f)
 	(if (== (state-ref graphics-first-state 'graphics-action)
 		'start-move)
 	    (remove-undo-mark))
@@ -1606,10 +1896,7 @@
       (point_left-button x y p obj 1 edge)
       (if (on-graphical-contour? x y obj "1mm")
 	  (begin
-	     (set-mouse-pointer
-		(tm_xpm "tm_graphics_cursor.xpm")
-		(tm_xpm "tm_graphics_mask.xpm")
-	     )
+	     (set-texmacs-pointer 'graphics-cross)
 	     (point_left-button x y p obj 1 edge))
 	  (go-to (car (select-first (s2i x) (s2i y)))))))
 
@@ -1624,17 +1911,13 @@
 	  (if edge no `(,edge ,no))))
       (begin
 	(create-graphical-object obj p 'points (if edge no `(,edge ,no)))
-	(go-to (rcons p 1)))))
+	(if p (go-to (rcons p 1))))))
 
 (define (text-at_move x y p obj no edge)
   (if (and (not sticky-point)
 	   (on-graphical-contour? x y obj "1mm"))
-      (set-mouse-pointer
-	 (tm_xpm "tm_graphics_cursorM.xpm")
-	 (tm_xpm "tm_graphics_maskM.xpm"))
-      (set-mouse-pointer
-	 (tm_xpm "tm_graphics_cursor.xpm")
-	 (tm_xpm "tm_graphics_mask.xpm"))
+      (set-texmacs-pointer 'graphics-cross-arrows)
+      (set-texmacs-pointer 'graphics-cross)
   )
   (point_move x y p obj 1 edge))
 
@@ -1691,8 +1974,8 @@
 (define (text-at_nonsticky-right-button x y mode)
   (graphics-group-enrich-insert
     `(text-at "" (point ,x ,y)
-       ,(graphics-active-property-bis "gr-text-halign" "left")
-       ,(graphics-active-property-bis "gr-text-valign" "bottom"))))
+       ,(graphics-active-property "gr-text-halign" "left")
+       ,(graphics-active-property "gr-text-valign" "bottom"))))
 
 ;; Dispatch
 (define (edit_left-button x y)
@@ -1712,10 +1995,7 @@
 		 move (x y p obj no edge) do-tick
        )
        (begin
-	  (set-mouse-pointer
-	     (tm_xpm "tm_graphics_cursor.xpm")
-	     (tm_xpm "tm_graphics_mask.xpm")
-	  )
+	  (set-texmacs-pointer 'graphics-cross)
 	  (create-graphical-object '(nothing) #f 'points #f)))))
 
 (define (edit_middle-button x y)
@@ -1747,20 +2027,148 @@
 	(invalidate-graphical-object))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Edit properties mode
+;; Edit properties (implemented as a group mode, see below)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; Left button
-(define (point_assign-props p obj)
-  (graphics-remove p)
-  (graphics-group-enrich-insert-bis
-     obj (get-env "gr-color") (get-env "gr-line-width")
-     (get-env-stree "gr-dash-style")
-     (get-env-stree "gr-line-arrows")
-     (get-env "gr-fill-mode") (get-env "gr-fill-color") #f)
-  (create-graphical-object obj 'new 'points #f))
+;; Functions with check marks for all the properties ("Enable change" menu)
+(define (enabled-var? var)
+  (not (graphics-frozen-property? var)))
 
-(define (text-at_change-halign p obj)
+(tm-define (graphics-color-enabled?)
+  (enabled-var? "gr-color"))
+
+(tm-define (graphics-toggle-color-enabled)
+  (:check-mark "v" graphics-color-enabled?)
+  (graphics-frozen-property! "gr-color"
+			     (graphics-color-enabled?)))
+
+(tm-define (graphics-point-style-enabled?)
+  (enabled-var? "gr-point-style"))
+
+(tm-define (graphics-toggle-point-style-enabled)
+  (:check-mark "v" graphics-point-style-enabled?)
+  (graphics-frozen-property! "gr-point-style"
+			     (graphics-point-style-enabled?)))
+
+(tm-define (graphics-line-width-enabled?)
+  (enabled-var? "gr-line-width"))
+
+(tm-define (graphics-toggle-line-width-enabled)
+  (:check-mark "v" graphics-line-width-enabled?)
+  (graphics-frozen-property! "gr-line-width"
+			     (graphics-line-width-enabled?)))
+
+(tm-define (graphics-dash-style-enabled?)
+  (enabled-var? "gr-dash-style"))
+
+(tm-define (graphics-toggle-dash-style-enabled)
+  (:check-mark "v" graphics-dash-style-enabled?)
+  (graphics-frozen-property! "gr-dash-style"
+			     (graphics-dash-style-enabled?)))
+
+(tm-define (graphics-dash-style-unit-enabled?)
+  (enabled-var? "gr-dash-style-unit"))
+
+(tm-define (graphics-toggle-dash-style-unit-enabled)
+  (:check-mark "v" graphics-dash-style-unit-enabled?)
+  (graphics-frozen-property! "gr-dash-style-unit"
+			     (graphics-dash-style-unit-enabled?)))
+
+(tm-define (graphics-line-arrows-enabled?)
+  (enabled-var? "gr-line-arrows"))
+
+(tm-define (graphics-toggle-line-arrows-enabled)
+  (:check-mark "v" graphics-line-arrows-enabled?)
+  (graphics-frozen-property! "gr-line-arrows"
+			     (graphics-line-arrows-enabled?)))
+
+(tm-define (graphics-fill-color-enabled?)
+  (enabled-var? "gr-fill-color"))
+
+(tm-define (graphics-toggle-fill-color-enabled)
+  (:check-mark "v" graphics-fill-color-enabled?)
+  (graphics-frozen-property! "gr-fill-color"
+			     (graphics-fill-color-enabled?)))
+
+(tm-define (graphics-text-halign-enabled?)
+  (enabled-var? "gr-text-halign"))
+
+(tm-define (graphics-toggle-text-halign-enabled)
+  (:check-mark "v" graphics-text-halign-enabled?)
+  (graphics-frozen-property! "gr-text-halign"
+			     (graphics-text-halign-enabled?)))
+
+(tm-define (graphics-text-valign-enabled?)
+  (enabled-var? "gr-text-valign"))
+
+(tm-define (graphics-toggle-text-valign-enabled)
+  (:check-mark "v" graphics-text-valign-enabled?)
+  (graphics-frozen-property! "gr-text-valign"
+			     (graphics-text-valign-enabled?)))
+
+;; Functions for managing properties
+(define (graphics-assign-props p obj mode)
+  (let* ((color (graphics-path-property p "color"))
+	 (ps (graphics-path-property p "point-style"))
+	 (lw (graphics-path-property p "line-width"))
+	 (st (graphics-path-property p "dash-style"))
+	 (stu (graphics-path-property p "dash-style-unit"))
+	 (lp (graphics-path-property p "line-arrows"))
+	 (fc (graphics-path-property p "fill-color"))
+     )
+     (graphics-remove p)
+     (with res
+	   (graphics-group-enrich-insert-bis obj
+	      (if (graphics-color-enabled?)
+		  (graphics-get-property "gr-color") color)
+	      (if (graphics-point-style-enabled?)
+		  (graphics-get-property "gr-point-style") ps)
+	      (if (graphics-line-width-enabled?)
+		  (graphics-get-property "gr-line-width") lw)
+	      (if (graphics-dash-style-enabled?)
+		  (graphics-get-property "gr-dash-style") st)
+	      (if (graphics-dash-style-unit-enabled?)
+		  (graphics-get-property "gr-dash-style-unit") stu)
+	      (if (graphics-line-arrows-enabled?)
+		  (graphics-get-property "gr-line-arrows") lp)
+	      (if (graphics-fill-color-enabled?)
+		  (graphics-get-property "gr-fill-color") fc) #f)
+	(if mode
+	    (create-graphical-object obj 'new 'points mode))
+	res)))
+
+(define (graphics-copy-props p)
+  (let* ((color (graphics-path-property p "color"))
+	 (ps (graphics-path-property p "point-style"))
+	 (lw (graphics-path-property p "line-width"))
+	 (st (graphics-path-property p "dash-style"))
+	 (stu (graphics-path-property p "dash-style-unit"))
+	 (lp (graphics-path-property p "line-arrows"))
+	 (fc (graphics-path-property p "fill-color"))
+     )
+     (if (!= color "default")
+	 (graphics-change-property "gr-color" color)
+	 (graphics-remove-property "gr-color"))
+     (if (!= ps "default")
+	 (graphics-change-property "gr-point-style" ps)
+	 (graphics-remove-property "gr-point-style"))
+     (if (!= lw "default")
+	 (graphics-change-property "gr-line-width" lw)
+	 (graphics-remove-property "gr-line-width"))
+     (if (!= st "default")
+	 (graphics-change-property "gr-dash-style" st)
+	 (graphics-remove-property "gr-dash-style"))
+     (if (!= stu "default")
+	 (graphics-change-property "gr-dash-style-unit" stu)
+	 (graphics-remove-property "gr-dash-style-unit"))
+     (if (!= lp "default")
+	 (graphics-change-property "gr-line-arrows" lp)
+	 (graphics-remove-property "gr-line-arrows"))
+     (if (!= fc "default")
+	 (graphics-change-property "gr-fill-color" fc)
+	 (graphics-remove-property "gr-fill-color"))))
+
+(define (text-at-change-halign p obj)
   (graphics-remove p)
   (with halign (cadddr obj)
      (set-car! (cdddr obj) (cond ((== halign "left") "center")
@@ -1768,51 +2176,33 @@
 				 ((== halign "right") "left")
 				 (else "left")))
      (graphics-group-insert-bis obj #f)
-     (create-graphical-object obj '() 'points #f)))
+     (create-graphical-object obj '() 'points 'no-group)))
 
-(define (text-at_assign-props p obj)
-  (text-at_change-halign p obj))
-
-;; Right button
-(define (text-at_change-valign p obj)
+(define (text-at-change-valign p obj)
   (graphics-remove p)
   (with valign (car (cddddr obj))
-     (set-car! (cddddr obj) (cond ((== valign "bottom") "center")
+     (set-car! (cddddr obj) (cond ((== valign "bottom") "base")
+				  ((== valign "base") "center")
 				  ((== valign "center") "top")
 				  ((== valign "top") "bottom")
 				  (else "bottom")))
      (graphics-group-insert-bis obj #f)
-     (create-graphical-object obj '() 'points #f)))
-
-;; Dispatch
-(define (edit-prop_move x y)
-  (edit_move x y))
-
-(define (edit-prop_left-button x y)
-  (with-graphics-context "assign-props" x y p obj no edge
-     (dispatch (car obj) ((point line cline spline cspline arc carc)
-			  (text-at))
-	       assign-props (p obj) do-tick)))
-
-(define (edit-prop_right-button x y)
-  (with-graphics-context "change-valign" x y p obj no edge
-     (dispatch (car obj) ((text-at))
-	       change-valign (p obj) do-tick)))
-
-(define (edit-prop_tab-key)
- ;(display* "Graphics] Edit-prop(Tab)\n")
-  (edit_tab-key))
+     (create-graphical-object obj '() 'points 'no-group)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Group edit mode
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; Util
-(define (group-list l)
+(define (group-list l tag)
   (if (pair? l)
-      (if (== (car l) "point-style")
-	  (group-list (cddr l))
-	  (cons `(,(car l) ,(cadr l)) (group-list (cddr l))))
+      (if (and #f ; FIXME: Just added #f. This (if) should not be
+		  ;   needed anymore. After some time using the soft,
+		  ;   if no strange behaviour is observed, remove it.
+	       (!= tag 'point)
+	       (== (car l) "point-style"))
+	  (group-list (cddr l) tag)
+	  (cons `(,(car l) ,(cadr l)) (group-list (cddr l) tag)))
      '()))
 
 (define (restore-selected-objects n)
@@ -1949,12 +2339,14 @@
 	  (foreach (o (cdr go))
 	  (with t (cadr (cAr o))
 	     (set-cdr! (list-tail o (- (length o) 2)) '())
-	     (set! l (cons (graphics-enrich-sub t (group-list (cdr o))) l))
+	     (set! l (cons (graphics-enrich-sub
+			      t (group-list (cdr o) (car t))) l))
 	  ))
-	  (graphics-group-insert
-	     (cons 'gr-group (reverse l))
+	  (with p (graphics-group-insert (cons 'gr-group (reverse l)))
+	     (set! selected-objects `(,(path->tree p)))
+	     (create-graphical-object '(nothing) #f 'points 'group)
 	  )
-	  (create-graphical-object #f #f #f #f)
+	 ;(create-graphical-object #f #f #f #f)
 	  (graphics-group-start)))
     )
     (set! graphics-undo-enabled #t)
@@ -1987,10 +2379,16 @@
 	  (foreach (o (cdr go))
 	  (with t (cadr (cAr o))
 	     (set-cdr! (list-tail o (- (length o) 2)) '())
-	     (graphics-group-insert
-		(graphics-enrich-sub t (group-list (cdr o))))
+	     (with p (graphics-group-insert
+			(graphics-enrich-sub
+			   t (group-list (cdr o) (car t))))
+		(set! selected-objects
+		      (cons (path->tree p) selected-objects))
+	     )
 	  ))
-	  (create-graphical-object #f #f #f #f)
+	  (set! selected-objects (reverse selected-objects))
+	  (create-graphical-object '(nothing) #f 'points 'group)
+	 ;(create-graphical-object #f #f #f #f)
 	  (graphics-group-start)))
     )
     (set! graphics-undo-enabled #t)
@@ -1998,6 +2396,7 @@
 
 ;; State transitions
 (define (point_start-operation opn p obj)
+  (set! current-path-under-mouse #f)
   (if sticky-point
       ;;Perform operation
       (begin
@@ -2010,12 +2409,13 @@
 	       (with t (cadr (cAr o))
 		  (set-cdr! (list-tail o (- (length o) 2)) '())
 		  (graphics-group-insert
-		     (graphics-enrich-sub t (group-list (cdr o)))
+		     (graphics-enrich-sub
+			t (group-list (cdr o) (car t)))
 		  )
 		  (set! n (+ n 1))
 	       ))
-	      ;(restore-selected-objects n)
-	       (set! selected-objects '())
+	       (restore-selected-objects n)
+	      ;(set! selected-objects '())
 	       (create-graphical-object '(nothing) #f 'points 'group)
 	       (graphics-group-start)))
 	 )
@@ -2026,32 +2426,115 @@
 	 (set! graphics-undo-enabled #t)
 	 (graphics-forget-states))
       ;;Start operation
-      (if (or p (nnull? selected-objects))
-      (begin
-	 (if (null? selected-objects)
-	     (point_toggle-select p obj))
-	 (if (store-important-points)
-	 (begin
-	    (graphics-store-state 'start-operation)
-	    (create-graphical-object obj p 'object #f)
-	    (set! group-first-go (get-graphical-object))
-	    (foreach (o selected-objects)
-	       (graphics-remove (reverse (tree-ip o)))
-	    )
-	    (set! selected-objects '())
-	    (set! sticky-point #t)
-	    (set! graphics-undo-enabled #f)
-	    (graphics-store-state #f)
-	    (set! group-old-x (s2i current-x))
-	    (set! group-old-y (s2i current-y))))))))
+      (cond
+	 ((and (not multiselecting) (== (cadr (graphics-mode)) 'group-ungroup))
+	  (if (and p (not sticky-point) (null? selected-objects)
+		   (== (tree-label (path->tree p)) 'gr-group))
+	      (set! selected-objects `(,(path->tree p))))
+	  (if (and (not sticky-point)
+		   (== (length selected-objects) 1)
+		   (== (tree-label (car selected-objects)) 'gr-group))
+	      (ungroup-current-object)
+	      (group-selected-objects))
+	 )
+	 ((and (not multiselecting) (== (cadr (graphics-mode)) 'props))
+	; FIXME: in (with-graphics-context), if we are in group mode,
+	;   obj is := to '(point). Find why it is so, and remove this.
+	  (if (null? selected-objects)
+	      (if p
+	      (begin
+		 (set! obj (stree-at p))
+		 (if (eq? (car obj) 'text-at)
+		     (text-at-change-halign p obj)
+		     (graphics-assign-props p obj 'no-group))))
+	      (with l '()
+		 (foreach (o selected-objects)
+		    (with p (graphics-assign-props
+		       (reverse (tree-ip o))
+		       (tree->stree o) #f)
+		       (set! l (cons (path->tree p) l)))
+		 )
+		 (set! selected-objects (reverse l))
+		 (create-graphical-object '(nothing) #f 'points 'group))
+	  )
+	  (graphics-group-start)
+	 )
+	 ((and (not multiselecting) (or p (nnull? selected-objects)))
+	  (if (null? selected-objects)
+	      (point_toggle-select #f #f p obj))
+	  (if (store-important-points)
+	  (begin
+	     (graphics-store-state 'start-operation)
+	     (create-graphical-object obj p 'object #f)
+	     (set! group-first-go (get-graphical-object))
+	     (foreach (o selected-objects)
+	        (graphics-remove (reverse (tree-ip o)))
+	     )
+	     (set! selected-objects '())
+	     (set! sticky-point #t)
+	     (set! graphics-undo-enabled #f)
+	     (graphics-store-state #f)
+	     (set! group-old-x (s2i current-x))
+	     (set! group-old-y (s2i current-y))))))))
 
-(define (point_toggle-select p obj)
-  (if p (with t (path->tree p)
-     (if (seek-eq? t selected-objects)
-	 (seek-eq?-remove t selected-objects)
-	 (set! selected-objects (rcons selected-objects t)))
-  ))
-  (create-graphical-object obj p 'points #f))
+(define (point_toggle-select x y p obj)
+  (if multiselecting
+      (let* ((x1 (s2i selecting-x0))
+	     (y1 (s2i selecting-y0))
+	     (x2 (s2i x))
+	     (y2 (s2i y))
+	     (tmp 0)
+	     (sel #f)
+	 )
+	 (if (> x1 x2)
+	     (begin
+		(set! tmp x1)
+		(set! x1 x2)
+		(set! x2 tmp))
+	 )
+	 (if (> y1 y2)
+	     (begin
+		(set! tmp y1)
+		(set! y1 y2)
+		(set! y2 tmp))
+	 )
+	 (set! sel (graphics-select-area x1 y1 x2 y2))
+	 (set! selected-objects '())
+	 (foreach (p sel)
+	    (set! selected-objects (cons (path->tree p) selected-objects))
+	 )
+	 (set! selected-objects (reverse selected-objects))
+	 (create-graphical-object '(nothing) #f 'points 'group)
+	 (set! multiselecting #f)
+	 (set! selecting-x0 #f)
+	 (set! selecting-y0 #f)
+      )
+      (if p
+	  (if (and (null? selected-objects) (eq? (car (stree-at p)) 'text-at)
+		   (== (cadr (graphics-mode)) 'props))
+	; FIXME: in (with-graphics-context), if we are in group mode,
+	;   obj is := to '(point). Find why it is so, and remove this.
+	      (text-at-change-valign p (stree-at p))
+	      (with t (path->tree p)
+		 (if (seek-eq? t selected-objects)
+		     (seek-eq?-remove t selected-objects)
+		     (set! selected-objects (rcons selected-objects t))
+		 )
+		 (create-graphical-object obj p 'points #f))
+          )
+          (begin
+	     (set! selecting-x0 x)
+	     (set! selecting-y0 y)
+	     (set! multiselecting #t)))))
+
+(define (point_unselect-all p)
+  (if (nnull? selected-objects)
+  (begin
+     (set! selected-objects '())
+     (create-graphical-object '(nothing) #f 'points 'group))
+  (if (and p (not multiselecting)
+	   (== (cadr (graphics-mode)) 'props))
+      (graphics-copy-props p))))
 
 ;; Dispatch
 (define (group-edit_move x y)
@@ -2078,7 +2561,17 @@
 	    )
 	    (set! group-old-x x)
 	    (set! group-old-y y))
-	 (create-graphical-object obj p 'points #f))))
+	 (if multiselecting
+	     (begin
+		(graphical-object!
+		   (append
+		      (create-graphical-props 'default #f)
+		     `((with color red
+			 (cline (point ,selecting-x0 ,selecting-y0)
+			        (point ,x ,selecting-y0)
+			        (point ,x ,y)
+			        (point ,selecting-x0 ,y)))))))
+	     (create-graphical-object obj p 'points #f)))))
 
 (define (group-edit_left-button x y)
   (with-graphics-context "start-operation" x y p obj no edge
@@ -2090,130 +2583,150 @@
   (with-graphics-context "toggle-select" x y p obj no edge
      (dispatch (car obj) ((point line cline spline cspline arc carc
 			   text-at))
-	       toggle-select (p obj) do-tick)))
+	       toggle-select (x y p obj) do-tick)))
+
+(define (group-edit_middle-button x y)
+  (with-graphics-context "unselect-all" x y p obj no edge
+     (dispatch (car obj) ((point line cline spline cspline arc carc
+			   text-at))
+	       unselect-all (p) do-tick)))
+
+(define (group-edit_tab-key)
+ ;(display* "Graphics] Group-edit(Tab)\n")
+  (edit_tab-key))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Redim graphics mode
+;; Cut & paste actions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define redim-did1move #f)
-(define redim-direction #f)
-(define redim-precx #f)
-(define redim-precy #f)
-(define (redim-graphics_left-button x y)
-  (if sticky-point
-      (begin
-	(set! sticky-point #f)
-	(set! graphics-undo-enabled #t)
-	(graphics-forget-states))
-      (begin
-	(set! redim-direction #f)
-	(let* ((p (frame-direct `(point ,x ,y)))
-	       (xp (cadr p))
-	       (yp (caddr p))
+(tm-define (graphics-selection-active?)
+  (nnull? selected-objects))
+
+(tm-define (graphics-copy)
+  (if (== (car (graphics-mode)) 'group-edit)
+  (with copied-objects '()
+     (foreach (o selected-objects)
+     (with p (tm-upper-path (tree->path o) '(with))
+        (let* ((t (if p (path->tree p) #f))
+	       (n (if t (tree-arity t) #f))
+	       (o2 (if (and t n (> n 0)) (tree-ref t (- n 1)) #f))
 	   )
-	   (set! redim-precx (s2i xp))
-	   (set! redim-precy (s2i yp)))
-	(redim-graphics_move x y)
-	(graphics-store-state 'start-redim)
-	(set! redim-did1move #f)
-        (create-graphical-object '(nothing) #f 'points #f)
-	(set! sticky-point #t)
-	(set! graphics-undo-enabled #f))))
+	   (if (or (not p) (and o2 (!= o2 o)))
+	       (set! p (tree->path o)))
+	)
+	(set! copied-objects
+	      (cons (tree->stree (path->tree p)) copied-objects)))
+     )
+     (set! copied-objects (reverse copied-objects))
+     (point_unselect-all #f)
+     (update-buffer)
+     (if (null? copied-objects)
+	 (stree->tree "")
+	 (stree->tree (cons 'graphics copied-objects)))
+  )
+  (stree->tree "")))
+
+(tm-define (graphics-cut)
+  (if (== (car (graphics-mode)) 'group-edit)
+  (let* ((l selected-objects)
+	 (res (graphics-copy))
+     )
+     (foreach (o l)
+        (graphics-remove (reverse (tree-ip o)))
+     )
+     res
+  )
+  (stree->tree "")))
+
+(tm-define (graphics-paste sel)
+  (if (and (== (car (graphics-mode)) 'group-edit)
+	   (tree-compound? sel)
+	   (== (tree-label sel) 'graphics)
+	   (> (tree-arity sel) 0))
+  (with l '()
+     (foreach-number (i 0 < (tree-arity sel))
+     (let* ((t (tree-ref sel i))
+	    (v (if (== (tree-label t) 'with)
+		   (if (> (tree-arity t) 0)
+		       (tree-ref t (- (tree-arity t) 1))
+		       t)
+		   t))
+	)
+	(if (in? (tree-label v) gr-tags-all)
+	    (with p (graphics-group-insert (tree->stree t))
+	       (if p (set! l (cons (path->tree p) l))))))
+     )
+     (set! selected-objects (reverse l))
+     (create-graphical-object '(nothing) #f 'points 'group)
+     (graphics-group-start))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Changing graphics global properties
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (graphics-zoom e)
+  (let* ((fr (graphics-cartesian-frame))
+	 (u (caddr fr))
+         (newu (length-mult e u))
+         (newud (length-decode newu))
+         (newfr `(tuple "scale" ,newu ,(cAr fr)))
+     )
+     (if (and (> newud 100) (< newud 10000000))
+     (begin
+        (create-graphical-object #f #f #f #f)
+	(graphics-set-property "gr-frame" newfr)))))
+
+(define (graphics-move-origin dx dy)
+  (define (add l1 l2)
+     (if (pair? l1)
+	`(tmlen ,(i2s (+ (s2i (cadr l1)) (length-decode l2))))
+	 (length-add l1 l2))
+  )
+  (let* ((fr (graphics-cartesian-frame))
+	 (x (cadr (cadddr fr)))
+	 (y (caddr (cadddr fr)))
+         (newfr `(tuple "scale" ,(caddr fr)
+				 (tuple ,(add x dx)
+					,(add y dy))))
+     )
+     (create-graphical-object #f #f #f #f)
+     (graphics-set-property "gr-frame" newfr)))
+
+(define (graphics-change-extents dw dh)
+  (let* ((geo (graphics-geometry))
+         (w (caddr geo))
+         (h (cadddr geo))
+         (w2 (length-add w dw))
+         (h2 (length-add h dh))
+     )
+     (if (> (length-decode w2) 0)
+	 (set! w w2))
+     (if (> (length-decode h2) 0)
+	 (set! h h2))
+     (create-graphical-object #f #f #f #f)
+     (graphics-set-extents w h)))
+
+(define (graphics-change-geo-valign dirn)
+  (let* ((geo (graphics-geometry))
+         (a (car (cddddr geo)))
+     )
+     (graphics-set-geo-valign
+	(if dirn
+	    (cond ((== a "top") "bottom")
+		  ((== a "center") "top")
+		  ((== a "bottom") "center")
+		  (else "default"))
+	    (cond ((== a "top") "center")
+		  ((== a "center") "bottom")
+		  ((== a "bottom") "top")
+		  (else "default"))))))
+  
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Old modes
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define (redim-graphics_move x y)
-  (let* ((p (frame-direct `(point ,x ,y)))
-	 (xp (cadr p))
-	 (yp (caddr p))
-	 (clip (get-env-stree "gr-clip"))
-	 (N (caddr (cadddr clip)))
-	 (S (caddr (caddr clip)))
-	 (E (cadr (cadddr clip)))
-	 (O (cadr (caddr clip)))
-	 (UN (length-extract-unit N))
-	 (US (length-extract-unit S))
-	 (UE (length-extract-unit E))
-	 (UND (length-decode (string-append "1" UN)))
-	 (USD (length-decode (string-append "1" US)))
-	 (UED (length-decode (string-append "1" UE)))
-     )
-     (if sticky-point
-	 (let* ((newN N)
-		(newS S)
-		(newE E)
-	    )
-	    (cond ((== redim-direction 'N)
-		   (set! newN (+ (length-decode N) (- (s2i xp) redim-precx)))
-		   (if (< newN (length-decode "2mm"))
-		       (set! newN (length-decode "2mm")))
-		   (set! newN (/ newN UND))
-		   (set! newN (string-append (i2s newN) UN))
-		  )
-		  ((== redim-direction 'S)
-		   (set! newS (- (s2i yp) (length-decode "5mm")))
-		   (if (> newS (length-decode "2mm"))
-		       (set! newS (length-decode "2mm")))
-		   (set! newS (/ newS USD))
-		   (set! newS (string-append (i2s newS) US))
-		  )
-		  ((== redim-direction 'E)
-		   (set! newE (+ (s2i xp) (length-decode "5mm")))
-		   (if (> newE (length-decode "1par"))
-		       (set! newE (length-decode "1par")))
-		   (set! newE (/ newE UED))
-		   (set! newE (string-append (i2s newE) UE))
-		  )
-	    )
-	    (with clip `(tuple "clip" (tuple ,O ,newS) (tuple ,newE ,newN))
-	       (graphics-set-property "gr-clip" clip)
-	    )
-	    (set! redim-precx (s2i xp))
-	    (set! redim-precy (s2i yp))
-	    (if redim-did1move
-	        (remove-undo-mark)
-	        (set! redim-did1move #t))
-         )
-         (let* ((OX (length-decode O))
-		(OY (length-decode S))
-		(wquad (/ (- (length-decode E) OX) 3))
-		(hquad (/ (- (length-decode N) OY) 3))
-	   )
-           (set! xp (s2i xp))
-           (set! yp (s2i yp))
-           (set! redim-direction (cond
-		 ((and (>= (- xp OX) wquad) (<= (- xp OX) (* 2 wquad))
-		       (>= (- yp OY) (* 2 hquad)))
-		  'N
-		 )
-		 ((and (>= (- xp OX) wquad) (<= (- xp OX) (* 2 wquad))
-		       (<= (- yp OY) hquad))
-		  'S
-		 )
-		 ((and (>= (- xp OX) (* 2 wquad))
-		       (>= (- yp OY) hquad) (<= (- yp OY) (* 2 hquad)))
-		  'E
-		 )
-		 (else #f)
-	   ))
-	   (cond ((== redim-direction 'N)
-		  (set-mouse-pointer
-		     (tm_xpm "tm_graphics_cursor_redimN.xpm")
-		     (tm_xpm "tm_graphics_mask_redimN.xpm"))
-		 )
-		 ((== redim-direction 'S)
-		  (set-mouse-pointer
-		     (tm_xpm "tm_graphics_cursor_redimS.xpm")
-		     (tm_xpm "tm_graphics_mask_redimS.xpm"))
-		 )
-		 ((== redim-direction 'E)
-		  (set-mouse-pointer
-		     (tm_xpm "tm_graphics_cursor_redimE.xpm")
-		     (tm_xpm "tm_graphics_mask_redimE.xpm"))
-		 )
-		 (else
-		    (set-mouse-pointer
-		       (tm_xpm "tm_graphics_cursor.xpm")
-		       (tm_xpm "tm_graphics_mask.xpm"))))))))
+  (graphics-set-mode "point"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Event hooks
@@ -2223,16 +2736,13 @@
   ;(display* "Graphics] Insert " x ", " y "\n")
   (dispatch (car (graphics-mode))
 	    ((edit)
-	     (edit-prop)
-	     (group-edit)
-	     (redim-graphics))
+	     (group-edit))
 	    left-button (x y)))
 
 (tm-define (graphics-move-point x y)
   ;(display* "Graphics] Move " x ", " y "\n")
   (dispatch (car (graphics-mode))
 	    ((edit)
-	     (edit-prop)
 	     (group-edit)
 	     (redim-graphics))
 	    move (x y)))
@@ -2240,14 +2750,14 @@
 (tm-define (graphics-remove-point x y)
   ;(display* "Graphics] Remove " x ", " y "\n")
   (dispatch (car (graphics-mode))
-	    ((edit))
+	    ((edit)
+	     (group-edit))
 	    middle-button (x y)))
 
 (tm-define (graphics-last-point x y)
   ;(display* "Graphics] Last " x ", " y "\n")
   (dispatch (car (graphics-mode))
 	    ((edit)
-	     (edit-prop)
 	     (group-edit))
 	    right-button (x y)))
 
@@ -2267,7 +2777,7 @@
   ;(display* "Graphics] Choose\n")
   (dispatch (car (graphics-mode))
 	    ((edit)
-	     (edit-prop))
+	     (group-edit))
 	    tab-key ()))
 
 (define (graphics-enter-mode old-mode new-mode)
@@ -2279,11 +2789,7 @@
   (if (and (not (graphics-group-mode? old-mode))
            (graphics-group-mode? new-mode)
       )
-      (create-graphical-object '(nothing) #f 'points 'group)
-  )
-  (if (== old-mode '(redim-graphics))
-      (set-mouse-pointer
-	(tm_xpm "tm_graphics_cursor.xpm") (tm_xpm "tm_graphics_mask.xpm"))))
+      (create-graphical-object '(nothing) #f 'points 'group)))
 
 (define (graphics-finish)
   ;;(display* "Graphics] Finish\n")
@@ -2294,10 +2800,6 @@
 		   ((in? submode gr-tags-curves) (noop))
 		   ((== submode 'text-at) (noop))
 		   (else (display* "Uncaptured finish (edit)\n")))))
-	 ((== (car mode) 'edit-prop)
-	   (noop))
 	 ((== (car mode) 'group-edit)
 	   (noop))
-	 ((== (car mode) 'redim-graphics)
-	   (noop))
-	  (else (display* "Uncaptured finish\n")))))
+	 (else (display* "Uncaptured finish\n")))))
