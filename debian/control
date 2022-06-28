@@ -6,7 +6,7 @@ Homepage: http://www.texmacs.org
 Build-Depends: autotools-dev,
                debhelper (>= 7.0),
                ghostscript,
-               guile-1.8-dev,
+               guile-2.2-dev,
                imagemagick,
                ispell,
                libfreetype6-dev,
