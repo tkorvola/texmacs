@@ -33,8 +33,10 @@
 (define tmtex-replace-style? #t)
 (define tmtex-indirect-bib? #f)
 (define tmtex-oriental? #f)
+(define tmtex-chinese? #f)
 (define tmtex-japanese? #f)
 (define tmtex-korean? #f)
+(define tmtex-taiwanese? #f)
 
 (tm-define (tmtex-initialize opts)
   (set! tmtex-env (make-ahash-table))
@@ -226,6 +228,13 @@
 	       (tmtex-korean?
 		(let* ((qs (string-append "<" s ">"))
 		       (cv (string-convert qs "Cork" "UTF-8")))
+		  (list '!widechar (string->symbol cv))))
+	       ((or tmtex-chinese? tmtex-taiwanese?)
+		(let* ((qs (string-append "<" s ">"))
+		       ;;(cv (string-convert qs "Cork" "cp936")) ; Chinese?
+		       ;;(cv (string-convert qs "Cork" "cp950")) ; Taiwanese ?
+		       (cv (string-convert qs "Cork" "UTF-8")))
+		  (set! cv (string-append cv ex))
 		  (list '!widechar (string->symbol cv))))))
 	(else (let ((ss (list (string->symbol s))))
 		(cond ((not (drd-in? (car ss) latex-symbol%))
@@ -1519,12 +1528,17 @@
 	     (doc (list '!file body style lan init (get-texmacs-path))))
 	(latex-set-language lan)
 	(latex-set-style main-style)
+	(set! tmtex-chinese? (== lan "chinese"))
 	(set! tmtex-japanese? (== lan "japanese"))
 	(set! tmtex-korean? (== lan "korean"))
-	(set! tmtex-oriental? (or tmtex-japanese? tmtex-korean?))
+	(set! tmtex-taiwanese? (== lan "taiwanese"))
+	(set! tmtex-oriental? (or tmtex-chinese? tmtex-japanese?
+				  tmtex-korean? tmtex-taiwanese?))
 	(with result (texmacs->latex doc opts)
+	  (set! tmtex-chinese? #f)
 	  (set! tmtex-japanese? #f)
 	  (set! tmtex-korean? #f)
+	  (set! tmtex-taiwanese? #f)
 	  (set! tmtex-oriental? #f)
 	  result))
       (let* ((x2 (tmtm-eqnumber->nonumber x))

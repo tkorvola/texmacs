@@ -37,6 +37,8 @@
 
 ;(display "Booting utilities\n")
 (lazy-define (utils cas cas-out) cas->stree)
+(lazy-define (utils remote client) remote-get remote-put)
+(lazy-menu (utils remote remote-menu) remote-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting main TeXmacs functionality\n")
@@ -90,7 +92,8 @@
 
 ;(display "Booting table mode\n")
 (lazy-keyboard (table table-kbd) in-table?)
-(lazy-menu (table table-menu) table-menu table-icons insert-table-menu)
+(lazy-menu (table table-menu) table-menu table-icons insert-table-menu
+	   horizontal-table-cell-menu vertical-table-cell-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting graphics mode\n")
@@ -111,6 +114,7 @@
 	   session-menu session-icons session-help-icons help-icons)
 (lazy-menu (dynamic scripts-menu) scripts-eval-menu
 	   plugin-eval-menu plugin-eval-toggle-menu plugin-plot-menu)
+(lazy-menu (dynamic chat-menu) chat-menu)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 
 ;(display "Booting documentation\n")

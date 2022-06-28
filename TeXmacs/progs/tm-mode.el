@@ -26,11 +26,12 @@
      (concat "\\<\\("
       (mapconcat 'symbol-name
        '(texmacs-module define-macro define-public-macro
-         tm-define tm-define-macro tm-property
+         tm-define tm-define-macro tm-property request-handler
 	 define-table define-preferences define-secure-symbols
          texmacs-modes and-let\\* case-lambda with with-global
          ahash-with and-with for repeat
-	 with-innermost with-action with-mutator with-module with-cursor
+	 with-innermost with-action with-mutator
+	 with-module with-cursor with-server
 	 call/cc with-cc values receive map-in-order
          drd-group drd-table drd-dispatcher
          define-grammar drd-rule drd-rules assume menu-bind
@@ -47,7 +48,7 @@
      (concat "(\\("
       (mapconcat 'symbol-name
        '(texmacs-module define-macro define-public-macro define-table
-	 tm-define tm-define-macro tm-property define-group
+	 tm-define tm-define-macro tm-property request-handler define-group
 	 menu-bind menu-extend plugin-configure
 	 plugin-input-converters define-format) "\\|")
       "\\)\\>[ 	]*\\((?\\)\\(\\sw+\\)\\>")
@@ -66,11 +67,11 @@
     (put s 'scheme-indent-function 2))
   (dolist (s '(texmacs-module and-let* setup-append-if define-group
 	       define-macro define-public-macro while for repeat when
-	       tm-define tm-define-macro tm-property
+	       tm-define tm-define-macro tm-property request-handler
 	       drd-group drd-table drd-dispatcher menu-bind
 	       menu-extend plugin-configure plugin-input-converters
 	       with-cc format with-aux with-mutator
-	       with-action with-module with-cursor
+	       with-action with-module with-cursor with-server
 	       interactive dialogue-user))
     (put s 'scheme-indent-function 1))
   (dolist (s '(cond call/cc values define-preferences menu-dynamic
