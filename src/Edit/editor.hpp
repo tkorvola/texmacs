@@ -130,6 +130,7 @@ public:
   virtual bool complete_try () = 0;
   virtual void complete_start (string prefix, array<string> compls) = 0;
   virtual bool complete_keypress (string key) = 0;
+  virtual unsigned int get_kbd_modifiers () = 0;
   virtual void mouse_any (string s, SI x, SI y, time_t t) = 0;
   virtual void mouse_click (SI x, SI y) = 0;
   virtual bool mouse_extra_click (SI x, SI y) = 0;
@@ -176,8 +177,8 @@ public:
   virtual tree get_labels () = 0;
 
   /* public routines from edit_graphics */
-  virtual bool   inside_graphics () = 0;
-  virtual bool   inside_active_graphics () = 0;
+  virtual bool   inside_graphics (bool b=true) = 0;
+  virtual bool   inside_active_graphics (bool b=true) = 0;
   virtual bool   over_graphics (SI x, SI y) = 0;
   virtual tree   get_graphics () = 0;
   virtual frame  find_frame () = 0;
@@ -378,8 +379,6 @@ public:
 
   virtual void session_go_up () = 0;
   virtual void session_go_down () = 0;
-  virtual void session_go_left () = 0;
-  virtual void session_go_right () = 0;
   virtual void session_go_page_up () = 0;
   virtual void session_go_page_down () = 0;
   virtual void session_remove (bool forward) = 0;

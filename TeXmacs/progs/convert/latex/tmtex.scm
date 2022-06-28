@@ -498,8 +498,15 @@
 (define (tmtex-space l)
   (tmtex-hspace (list (car l))))
 
-(define (tmtex-float-make size type position x caption)
-  (list 'tmfloat position size type (tmtex x) (tmtex caption)))
+(define (tmtex-float-make size type position x capt)
+  (let* ((body (tmtex x))
+	 (caption (tmtex capt))
+	 (body* `(!paragraph ,body (caption ,caption))))
+    (cond ((and (== size "big") (== type "figure"))
+	   `((!begin "figure" (!option ,position)) ,body*))
+	  ((and (== size "big") (== type "table"))
+	   `((!begin "table" (!option ,position)) ,body*))
+	  (else (list 'tmfloat position size type body caption)))))
 
 (define (tmtex-float-table? x)
   (or (func? x 'small-table 2) (func? x 'big-table 2)))
@@ -880,13 +887,14 @@
 
 (define (tmtex-specific l)
   (cond ((== (car l) "latex") (tmtex (cadr l)))
-	((== (car l) "image") (tmtex-eps (cadr l)))))
+	((== (car l) "image") (tmtex-eps (cadr l)))
+	(else "")))
 
 (define (tmtex-hyperlink l)
   (tmtex-function 'tmhlink l))
 
 (define (tmtex-action l)
-  (tmtex-function 'tmaction l))
+  (list 'tmaction (tmtex (car l)) (tmtex (cadr l))))
 
 (define (tmtex-eps-names)
   (set! tmtex-serial (+ tmtex-serial 1))
@@ -1374,9 +1382,10 @@
   (really-large (,tmtex-LARGE 1))
   (really-huge (,tmtex-Huge 1))
 
+  (math (,tmtex-math 1))
   ((:or equation equation*) (,tmtex-equation 1))
   ((:or eqnarray eqnarray* leqnarray*) (,tmtex-eqnarray 1))
-  (math (,tmtex-math 1))
+  (eq-number (,tmtex-default -1))
   ((:or the-index the-glossary) (,tmtex-dummy -1))
   ((:or table-of-contents) (,tmtex-toc 2))
   (bibliography (,tmtex-bib 4))
