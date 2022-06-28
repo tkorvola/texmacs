@@ -43,10 +43,7 @@
 (menu-bind color-menu
   (pick-color (make-with "color" answer))
   ---
-  ("Palette"
-   (if (and #f (qt-gui?))
-    (interactive-color (lambda (col) (make-with "color" col)) '())
-    (interactive-rgb-picker (lambda (col) (make-with "color" col)) '())))
+  ("Palette" (interactive-color (lambda (col) (make-with "color" col)) '()))
   ("Other" (make-interactive-with "color")))
 
 (menu-bind horizontal-space-menu
@@ -153,7 +150,8 @@
   ---
   ("Floating object" (make-insertion "float"))
   ("Floating figure" (begin (make-insertion "float") (make 'big-figure)))
-  ("Floating table" (begin (make-insertion "float") (make 'big-table))))
+  ("Floating table" (begin (make-insertion "float") (make 'big-table)))
+  ("Floating algorithm" (begin (make-insertion "float") (make 'algorithm))))
 
 (menu-bind position-float-menu
   ("Top" (toggle-insertion-positioning "t"))

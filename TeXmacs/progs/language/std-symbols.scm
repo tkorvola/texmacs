@@ -37,7 +37,7 @@
 
   (define Quantifier-symbol
     (:type prefix)
-    "<forall>" "<exists>" "<nexists>")
+    "<forall>" "<exists>" "<nexists>" "<Exists>" "<mathlambda>")
 
   (define Imply-nolim-symbol
     (:type infix)
@@ -89,8 +89,8 @@
     "<equiv>" "<nequiv>" "<sim>" "<simeq>" "<asymp>" "<approx>" "<cong>"
     "<subsetsim>" "<supsetsim>" "<doteq>" "<propto>" "<varpropto>"
     "<perp>" "<bowtie>" "<Join>" "<smile>" "<frown>" "<signchange>"
-    "<mid>" "<parallel>" "<shortmid>" "<shortparallel>" "<nmid>"
-    "<nparallel>" "<nshortmid>" "<nshortparallel>" "<divides>" "<ndivides>"
+    "<parallel>" "<shortparallel>" "<nparallel>" "<nshortparallel>"
+    "<shortmid>" "<nshortmid>" "<nmid>" "<divides>" "<ndivides>"
 
     "<approxeq>" "<backsim>" "<backsimeq>" "<Bumpeq>" "<bumpeq>" "<circeq>"
     "<curlyeqprec>" "<curlyeqsucc>" "<Doteq>" "<doteqdot>" "<eqcirc>"
@@ -139,7 +139,7 @@
     "<equallim>" "<longequallim>")
 
   (define Relation-symbol
-    Relation-nolim-symbol Relaton-symbol)
+    Relation-nolim-symbol Relation-lim-symbol)
 
   (define Arrow-nolim-symbol
     (:type infix)
@@ -153,7 +153,7 @@
     "<longmapsto>" "<longmapsfrom>"
     "<longhookleftarrow>" "<longhookrightarrow>" "<leftharpoonup>"
     "<leftharpoondown>" "<rightleftharpoons>" "<rightharpoonup>"
-    "<rightharpoondown>" "<leadsto>"
+    "<rightharpoondown>" "<leadsto>" "<nleadsto>"
     "<nearrow>" "<searrow>" "<swarrow>" "<nwarrow>"
     "<longtwoheadleftarrow>" "<longtwoheadrightarrow>"
     "<leftprec>" "<leftpreceq>" "<succright>" "<succeqright>"
@@ -228,7 +228,7 @@
     (:type infix)
     (:penalty 30)
     (:spacing default default)
-    "-" "<pm>" "<mp>" "<ominus>" "<boxminus>")
+    "-" "<pm>" "<mp>" "<minus>" "<ominus>" "<boxminus>" "<longminus>")
 
   (define Minus-prefix-symbol
     (:type prefix)
@@ -242,7 +242,7 @@
     (:spacing default default)
     "<cdot>" "<times>" "<otimes>" "<circ>" "<boxdot>" "<boxtimes>"
     "<dottimes>" "<dototimes>" "<ltimes>" "<rtimes>" "<atimes>" "<btimes>"
-    "<join>" "<ast>" "<star>" "<oast>" "<asterisk>")
+    "<exterior>" "<join>" "<ast>" "<star>" "<oast>" "<asterisk>")
 
   (define Times-invisible-symbol
     (:type infix)
@@ -307,18 +307,18 @@
   (define Other-postfix-symbol
     (:type postfix)
     (:penalty panic)
-    "!" "%")
+    "!" "%" "<permil>" "<postup>" "<postdown>")
 
   (define Prime-symbol
     (:type symbol)
     (:penalty panic)
-    "'" "`" "<dag>" "<ddag>")
+    "'" "`" "<dag>" "<ddag>" "<ast>")
 
   (define Ponctuation-visible-symbol
     (:type separator)
     (:penalty 0)
     (:spacing none default)
-    "," ";" ":" "<point>")
+    "," ";" ":" "<point>" "<mid>")
 
   (define Ponctuation-invisible-symbol
     (:type separator)
@@ -370,11 +370,11 @@
   (define Letter-symbol
     (:type symbol)
 
-    "<mathd>" "<mathe>" "<mathi>" "<mathpi>"
-    "<mathD>" "<matheuler>" "<mathcatalan>"
+    "<mathe>" "<mathi>" "<mathpi>"
+    "<matheuler>" "<mathcatalan>" "<mathGamma>"
     "<aleph>" "<beth>" "<gimel>" "<daleth>"
-    "<hbar>" "<hslash>" "<imath>" "<jmath>" "<ell>"
-    "<wp>" "<digamma>"
+    "<hbar>" "<hslash>" "<imath>" "<jmath>"
+    "<ell>" "<b-ell>" "<wp>" "<digamma>"
 
     "<alpha>" "<beta>" "<gamma>" "<delta>" "<epsilon>"
     "<varepsilon>" "<zeta>" "<eta>" "<theta>" "<vartheta>"
@@ -522,7 +522,9 @@
     (:type unary)
     (:penalty panic)
     (:spacing none none)
-    "<partial>" "<nabla>" "<Re>" "<Im>" "<complement>")
+    "<mathd>" "<mathD>" "<mathLaplace>" "<partial>" "<nabla>"
+    "<Re>" "<Im>" "<complement>"
+    "<sum>" "<prod>" "<int>" "<oint>")
 
   (define Unary-operator-textual-symbol
     (:type unary)
@@ -539,7 +541,7 @@
   (define Binary-operator-symbol
     (:type binary)
     (:penalty panic)
-    (:spacing default default)
+    (:spacing none default)
     "div" "mod")
 
   (define N-ary-operator-symbol
@@ -550,6 +552,7 @@
     "inf" "lim" "liminf" "limsup" "max" "min" "sup")
 
   (define Prefix-symbol
+    Not-symbol
     Minus-prefix-symbol
     Plus-prefix-symbol
     Other-prefix-symbol)

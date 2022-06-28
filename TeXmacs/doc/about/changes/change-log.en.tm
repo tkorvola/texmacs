@@ -1,13 +1,29 @@
-<TeXmacs|1.0.7.8>
+<TeXmacs|1.0.7.9>
 
 <style|tmdoc>
 
 <\body>
   <tmdoc-title|<TeXmacs> changelog>
 
-  <section|Changes from version 1.0.7 to 1.0.7.9>
+  <section|Changes from version 1.0.7 to 1.0.7.10>
 
   <\itemize>
+    <item>Several improvements for <LaTeX> importation (1.0.7.10).
+
+    <item>Menus for mathematical semantics and preferences (1.0.7.10).
+
+    <item>Menus for algorithmic and prominent environments (1.0.7.10).
+
+    <item>Reorganized textual and mathematical menus (1.0.7.10).
+
+    <item>Spacing inside mathematical formulas as a function of adjacency
+    semantics (1.0.7.10).
+
+    <item>Further improved support for semantic editing, now at
+    <math|\<beta\>>-stage (1.0.7.10).
+
+    <item>Support for remotely controlled laptop presentation (1.0.7.10).
+
     <item>Many fixes for the Qt version (1.0.7.9).
 
     <item>Various fixes for semantic editing (1.0.7.9).
