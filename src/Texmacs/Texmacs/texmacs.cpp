@@ -15,6 +15,10 @@
 #include "server.hpp"
 #include "timer.hpp"
 #include "data_cache.hpp"
+#ifdef EXPERIMENTAL
+#include "../../Style/Memorizer/clean_copy.hpp"
+#include "../../Style/Environment/environment.hpp"
+#endif
 
 extern bool   char_clip;
 extern bool   reverse_colors;
@@ -239,42 +243,39 @@ immediate_options (int argc, char** argv) {
     string s= argv[i];
     if ((N(s)>=2) && (s(0,2)=="--")) s= s (1, N(s));
     if ((s == "-S") || (s == "-setup")) {
-      remove ("$TEXMACS_HOME_PATH/system/settings.scm");
-      remove ("$TEXMACS_HOME_PATH/system/setup.scm");
-      remove ("$TEXMACS_HOME_PATH/system/cache" * url_wildcard ("*"));
-      remove ("$TEXMACS_HOME_PATH/fonts/error" * url_wildcard ("*"));
+      remove (url ("$TEXMACS_HOME_PATH/system/settings.scm"));
+      remove (url ("$TEXMACS_HOME_PATH/system/setup.scm"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache") * url_wildcard ("*"));
+      remove (url ("$TEXMACS_HOME_PATH/fonts/error") * url_wildcard ("*"));
     }
     else if (s == "-delete-cache")
-      remove ("$TEXMACS_HOME_PATH/system/cache" * url_wildcard ("*"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache") * url_wildcard ("*"));
     else if (s == "-delete-style-cache")
-      remove ("$TEXMACS_HOME_PATH/system/cache" * url_wildcard ("__*"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache") * url_wildcard ("__*"));
     else if (s == "-delete-font-cache")
-      remove ("$TEXMACS_HOME_PATH/system/cache/font_cache.scm");
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/font_cache.scm"));
     else if (s == "-delete-doc-cache") {
-      remove ("$TEXMACS_HOME_PATH/system/cache/doc_cache");
-      remove ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm");
-      remove ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm");
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/doc_cache"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm"));
     }
     else if (s == "-delete-file-cache") {
-      remove ("$TEXMACS_HOME_PATH/system/cache/doc_cache");
-      remove ("$TEXMACS_HOME_PATH/system/cache/file_cache");
-      remove ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm");
-      remove ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm");
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/doc_cache"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/file_cache"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm"));
+      remove (url ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm"));
     }
   }
 }
 
 int
 main (int argc, char** argv) {
-#ifdef GUILE_C
-  cout << "Guile 1.8.0 is uncompatible with earlier versions.\n";
-  cout << "Please recompile TeXmacs with an older version of Guile,\n";
-  cout << "since TeXmacs is likely to crash with Guile 1.8.0.\n";
-  cout << "Any help for fixing this problem would be appreciated.\n";
-#endif
   //cout << "Bench  ] Started TeXmacs\n";
   the_et     = tuple ();
   the_et->obs= ip_observer (path ());
+#ifdef EXPERIMENTAL
+  global_notify_assign (path (), tuple ());
+#endif
   immediate_options (argc, argv);
   cache_initialize ();
   bench_start ("initialize texmacs");
@@ -283,6 +284,9 @@ main (int argc, char** argv) {
 #ifdef ENABLE_TESTS
   test_routines ();
 #endif
+//#ifdef EXPERIMENTAL
+//  test_environments ();
+//#endif
   start_guile (argc, argv, TeXmacs_main);
   return 0;
 }

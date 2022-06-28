@@ -36,6 +36,10 @@
 (define-public (nlist-3? x) (not (list-3? x)))
 (define-public (list-4? x) (and (list? x) (= (length x) 4)))
 (define-public (nlist-4? x) (not (list-4? x)))
+(define-public (list>0? x) (and (pair? x) (list? x)))
+(define-public (nlist>0? x) (not (list>0? x)))
+(define-public (list>1? x) (and (list? x) (> (length x) 1)))
+(define-public (nlist>1? x) (not (list>1? x)))
 
 (define-public (in? x l) (not (not (member x l))))
 (define-public (nin? x l) (not (member x l)))
@@ -49,12 +53,12 @@
 (define-public (true? . l) #t)
 (define-public (false? . l) #f)
 
-(define-public (identity x) x)
+(provide-public (identity x) x)
 
 (define-public (keyword->number x)
-  (string->number (symbol->string (keyword->symbol x))))
+  (string->number (string-tail (symbol->string (keyword->symbol x)) 1)))
 (define-public (number->keyword x)
-  (symbol->keyword (string->symbol (number->string x))))
+  (symbol->keyword (string->symbol (string-append "%" (number->string x)))))
 
 (define-public (save-object file value)
   (write value (open-file (url-materialize file "") OPEN_WRITE))
@@ -67,7 +71,8 @@
 ;; Common programming constructs
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define-public call/cc call-with-current-continuation)
+(provide-public call/cc call-with-current-continuation)
+
 (define-public-macro (with-cc cont . body)
   `(call/cc (lambda (,cont) ,@body)))
 
@@ -97,15 +102,31 @@
       '()))
 
 (define-public-macro (for what . body)
-  (cond ((list-2? what)
-	;;(for (elt list) body[elt])
-	 `(for-each (lambda (,(car what)) ,@body)
-		    ,(cadr what)))
-	((list-3? what)
-	;;(for (i i0 iN) body[i])
-	 `(for-each (lambda (,(car what)) ,@body)
-		    (.. ,(cadr what) ,(caddr what))))
-	(else '(noop))))
+  (let ((n (length what)))
+    (cond ((== n 2)
+	   ;; range over values of a list
+	   `(for-each (lambda (,(car what)) ,@body)
+		      ,(cadr what)))
+	  ((== n 3)
+	   ;; range over values from start to end with step 1
+	   `(do ((,(car what) ,(cadr what) (+ ,(car what) 1)))
+		((>= ,(car what) ,(caddr what)) (noop))
+	      ,@body))
+	  ((== n 4)
+	   ;; range over values from start to end with step
+	   `(if (> ,(cadddr what) 0)
+		(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+		    ((>= ,(car what) ,(caddr what)) (noop))
+		  ,@body)
+		(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+		    ((<= ,(car what) ,(caddr what)) (noop))
+		  ,@body)))
+	  ((== n 5)
+	   ;; range over values from start to end with step and comparison
+	   `(do ((,(car what) ,(cadr what) (+ ,(car what) ,(cadddr what))))
+		((not (,(car (cddddr what)) ,(car what) ,(caddr what))) (noop))
+	      ,@body))
+	  (else '(noop)))))
 
 (define-public-macro (repeat n . body)
   (let ((x (gensym)))

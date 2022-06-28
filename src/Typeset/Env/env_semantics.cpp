@@ -490,6 +490,7 @@ edit_env_rep::update (string s) {
   case Env_Magnification:
     magn= get_double (MAGNIFICATION);
     update_font ();
+    lw= get_length (LINE_WIDTH);
     break;
   case Env_Language:
     update_language ();

@@ -229,17 +229,38 @@
 			       "\\setlength{\\itemindent}{\\parindent}"
 			       "\\setlength{\\parsep}{\\parskip}"))
     (!append "\\item[]"
-	     ---))))
+	     ---)))
+  ("tmparsep"
+   (!append (begingroup) "\\setlength{\\parskip}{" 1 "}"
+	     ---
+	     (endgroup)))
+  ("tmindent"
+   ((!begin "tmparmod" "1.5em" "0pt" "0pt") ---))
+  ("elsequation" ((!begin "eqnarray") (!append --- "&&")))
+  ("elsequation*" ((!begin "eqnarray*") (!append --- "&&"))))
 
 (drd-table latex-texmacs-env-arity%
   ("proof" 0)
   ("proof*" 1)
-  ("tmparmod" 3))
+  ("tmparmod" 3)
+  ("tmparsep" 1)
+  ("tmindent" 0)
+  ("proof" 0)
+  ("elsequation" 0)
+  ("elsequation*" 0))
 
-(drd-group latex-texmacs-tag% begin-proof begin-proof* begin-tmparmod)
-(drd-group latex-environment-0% begin-proof)
-(drd-group latex-environment-1% begin-proof*)
-(drd-group latex-environment-3% begin-tmparmod)
+(drd-group latex-texmacs-tag%
+  begin-proof begin-proof* begin-tmparmod begin-tmparsep begin-tmindent
+  begin-elsequation begin-elsequation*)
+
+(drd-group latex-environment-0%
+  begin-proof begin-tmindent begin-elsequation begin-elsequation*)
+
+(drd-group latex-environment-1%
+  begin-proof*)
+
+(drd-group latex-environment-3%
+  begin-tmparmod begin-tmparsep)
 
 (define-macro (latex-texmacs-itemize env lab)
   (with env-sym (string->symbol (string-append "begin-" env))
@@ -267,6 +288,16 @@
        (drd-group latex-texmacs-tag% ,env-sym)
        (drd-group latex-list% ,env-sym))))
 
+(define-macro (latex-texmacs-description env)
+  (with env-sym (string->symbol (string-append "begin-" env))
+    `(begin
+       (drd-table latex-texmacs-environment%
+	 (,env ((!begin "description") ---)))
+       (drd-table latex-texmacs-env-arity% (,env 0))
+       ;;;
+       (drd-group latex-texmacs-tag% ,env-sym)
+       (drd-group latex-list% ,env-sym))))
+
 (latex-texmacs-itemize "itemizeminus" "$-$")
 (latex-texmacs-itemize "itemizedot" "$\\bullet$")
 (latex-texmacs-itemize "itemizearrow" "$\\rightarrow$")
@@ -275,6 +306,10 @@
 (latex-texmacs-enumerate "enumerateromancap" "I.")
 (latex-texmacs-enumerate "enumeratealpha" "a{\\textup{)}}")
 (latex-texmacs-enumerate "enumeratealphacap" "A.")
+(latex-texmacs-description "descriptioncompact")
+(latex-texmacs-description "descriptionaligned")
+(latex-texmacs-description "descriptiondash")
+(latex-texmacs-description "descriptionlong")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extra preamble definitions which are needed to export certain macros
@@ -333,11 +368,10 @@
 (latex-texmacs-theorem "proposition" "Proposition")
 (latex-texmacs-theorem "lemma" "Lemma")
 (latex-texmacs-theorem "corollary" "Corollary")
-(latex-texmacs-theorem "lemma" "Lemma")
 (latex-texmacs-theorem "axiom" "Axiom")
-(latex-texmacs-theorem "lemma" "Lemma")
 (latex-texmacs-theorem "definition" "Definition")
 (latex-texmacs-theorem "notation" "Notation")
+(latex-texmacs-theorem "conjecture" "Conjecture")
 (latex-texmacs-remark "remark" "Remark")
 (latex-texmacs-remark "note" "Note")
 (latex-texmacs-remark "example" "Example")

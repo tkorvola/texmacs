@@ -15,7 +15,8 @@
 (texmacs-module (dynamic scripts-edit)
   (:use (utils library tree)
 	(utils library cursor)
-	(utils plugins plugin-cmd)))
+	(utils plugins plugin-cmd)
+	(convert tools tmconcat)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Some switches
@@ -23,6 +24,7 @@
 
 (define script-keep-input-flag? #f)
 (define script-eval-math-flag? #t)
+(tm-define script-approx-cmd (make-ahash-table))
 
 (tm-define (script-keep-input?) script-keep-input-flag?)
 (tm-define (toggle-keep-input)
@@ -44,42 +46,60 @@
   (or (selection-active-any?)
       (nnot (tree-innermost formula-context? #t))))
 
-(tm-define (script-modified-evaluate fun1 fun2)
+(define (script-equal? t)
+  (in? t '((script-approx) (script-equal))))
+
+(define (script-lhs t)
+  (if (not (func? t 'concat)) t
+      (with i (list-find-index t script-equal?)
+	(if (not i) t
+	    (apply tmconcat* (tmconcat-simplify (sublist t 1 i)))))))
+
+(tm-define (script-modified-evaluate fun1 fun2 . opts)
   (let* ((lan (get-env "prog-scripts"))
 	 (session (get-env "prog-session"))
 	 (scripts? (supports-scripts? lan)))
     (cond ((and (selection-active-any?) scripts?)
-	   (let* ((t (fun1 (tree->stree (selection-tree))))
+	   (let* ((sel (tree->stree (selection-tree)))
+		  (def? (and (func? sel 'concat) (in? '(script-assign) sel)))
+		  (lhs (script-lhs sel))
+		  (t (fun1 lhs))
 		  (r (plugin-eval lan session t :math-input))
 		  (m1? (in-var-math?))
 		  (m2? (tm-func? r 'math 1)))
 	     (clipboard-cut "primary")
 	     (if m2? (set! r (cadr r)))
 	     (if (and (not m1?) m2?) (insert-raw-go-to '(math "") '(0 0)))
-	     (if (script-keep-input?)
-		 (begin
-		   (insert "=")
-		   (with-cursor (cursor-after (go-to-previous))
-		     (fun2)
-		     (clipboard-paste "primary"))))
-	     (insert r)))
+	     (cond (def? (insert sel))
+		   ((script-keep-input?)
+		    (insert (if (== opts '(approx))
+				'(script-approx)
+				'(script-equal)))
+		    (with-cursor (cursor-after (go-to-previous))
+		      (fun2)
+		      (insert (if (== opts '(approx)) lhs t)))
+		    (insert r))
+		   (else (insert r)))))
 	  ((and (tree-innermost formula-context? #t)
 		scripts? script-eval-math-flag?)
 	   (with t (tree-innermost formula-context? #t)
 	     (tree-select t)
-	     (script-modified-evaluate fun1 fun2)))
+	     (apply script-modified-evaluate (cons* fun1 fun2 opts))))
 	  ((selection-active-any?)
 	   (clipboard-cut "primary")
-	   (script-modified-evaluate fun1 fun2)
+	   (apply script-modified-evaluate (cons* fun1 fun2 opts))
 	   (clipboard-paste "primary"))
 	  (else
 	   (if (not-in-session?) (make 'script-eval))
 	   (fun2)))))
 
 (tm-define (script-eval)
-  (script-modified-evaluate
-   (lambda (t) t)
-   noop))
+  (script-modified-evaluate (lambda (t) t) noop))
+
+(tm-define (script-approx)
+  (and-with cmd (ahash-ref script-approx-cmd (get-env "prog-scripts"))
+    (script-modified-evaluate
+     (lambda (t) (list 'concat cmd "(" t ")")) noop 'approx)))
 
 (define (insert-function fun)
   (insert fun)

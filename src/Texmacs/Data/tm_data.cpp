@@ -14,6 +14,9 @@
 #include "convert.hpp"
 #include "file.hpp"
 #include "web_files.hpp"
+#ifdef EXPERIMENTAL
+#include "../../Style/Memorizer/clean_copy.hpp"
+#endif
 
 url tm_init_buffer_file= url_none ();
 url my_init_buffer_file= url_none ();
@@ -261,7 +264,6 @@ tm_data_rep::new_view (url name) {
   ed->notify_page_change ();
   ed->add_init (buf->init);
   ed->notify_change (THE_DECORATIONS);
-  ed->notify_change (THE_AUTOMATIC_SIZE);
   ed->typeset_invalidate_env ();
 
   tm_view temp_vw= get_view (false);
@@ -691,18 +693,27 @@ new_document () {
       return path (i); // obtain_ip (the_et[i]);
     }
   insert (the_et, n, tuple (tree (DOCUMENT, "")));
+#ifdef EXPERIMENTAL
+  global_notify_insert (path (n), tuple (tree (DOCUMENT, "")));
+#endif
   return path (n); // obtain_ip (the_et[n]);
 }
 
 void
 delete_document (path rp) {
   assign (subtree (the_et, rp), UNINIT);
+#ifdef EXPERIMENTAL
+  global_notify_assign (rp, UNINIT);
+#endif
 }
 
 void
 set_document (path rp, tree t) {
   //assign (subtree (the_et, rp), t);
   assign (subtree (the_et, rp), copy (t));
+#ifdef EXPERIMENTAL
+  global_notify_assign (rp, copy (t));
+#endif
 }
 
 /******************************************************************************
