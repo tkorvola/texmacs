@@ -9,4 +9,6 @@
 10_tex-files.cpp.patch
 11_desktop-file.patch
 #14_maxima.patch
-15_clang.patch
+##15_clang.patch
+90_guile3.patch
+zz_adhoc_autoreconf.patch

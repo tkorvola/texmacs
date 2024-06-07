@@ -9,6 +9,7 @@ include /usr/share/cdbs/1/class/gnome.mk
 #include /usr/share/dpkg/buildflags.mk
 
 DEB_CONFIGURE_EXTRA_FLAGS := --prefix=/usr/ --libexecdir=/usr/lib/texmacs --datadir=/usr/share/texmacs --mandir=/usr/share/man
+DEB_CONFIGURE_EXTRA_FLAGS += --with-guile2 --enable-guile2
 UST=/usr/share/texmacs
 DTC=debian/texmacs-common
 
@@ -32,33 +33,35 @@ binary-post-install/texmacs-common::
 	mv $(DTC)$(UST)/TeXmacs/misc/pixmaps $(DTC)/usr/share/pixmaps/texmacs
 	# mime support
 	cp $(DTC)$(UST)/TeXmacs/misc/mime/texmacs.xml $(DTC)/usr/share/mime/packages/
-	cp $(DTC)$(UST)/TeXmacs/misc/images/text-texmacs.svg $(DTC)/usr/share/icons/gnome/scalable/mimetypes/
+	##cp $(DTC)$(UST)/TeXmacs/misc/images/text-texmacs.svg $(DTC)/usr/share/icons/gnome/scalable/mimetypes/
 	cp $(DTC)$(UST)/TeXmacs/misc/mime/texmacs.desktop $(DTC)/usr/share/applications/
-	cp $(DTC)$(UST)/TeXmacs/misc/images/TeXmacs.svg $(DTC)/usr/share/pixmaps/
+	cp $(DTC)$(UST)/TeXmacs/misc/images/texmacs.svg $(DTC)/usr/share/pixmaps/
 
-	rm $(DTC)$(UST)/TeXmacs/LICENSE \
+	rm -f \
+	   $(DTC)$(UST)/TeXmacs/LICENSE \
 	   $(DTC)$(UST)/TeXmacs/fonts/LICENSE \
 	   $(DTC)$(UST)/TeXmacs/fonts/LATEX_LICENSE \
 	   $(DTC)/usr/share/pixmaps/texmacs/LICENSE \
 	   $(DTC)$(UST)/TeXmacs/plugins/octave/doc/COPYING
 	# fonts license issue!!!!!!
-	rm -rf $(DTC)$(UST)/TeXmacs/fonts/type1/hoekwater \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/adobe \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/cmextra \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/cm \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/euler \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/symbols \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/la \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/math \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/ec \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/tc \
-	$(DTC)$(UST)/TeXmacs/fonts/type1/public/txfonts
+	rm -rf \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/hoekwater \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/adobe \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/cmextra \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/cm \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/euler \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/bluesky/symbols \
+ 	   $(DTC)$(UST)/TeXmacs/fonts/type1/la \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/math \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/ec \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/tc \
+	   $(DTC)$(UST)/TeXmacs/fonts/type1/public/txfonts
 #	rm -rf $(DTC)$(UST)/TeXmacs/fonts/truetype/stix/
 	install -m 644 debian/texmacs-common.lintian debian/texmacs-common/usr/share/lintian/overrides/texmacs-common
 	install -m 644 debian/texmacs.lintian-override debian/texmacs/usr/share/lintian/overrides/texmacs
 
 	ln -s ../../../pixmaps/texmacs $(DTC)$(UST)/TeXmacs/misc/pixmaps
-	ln -s ../../common-licenses/GPL $(DTC)$(UST)/TeXmacs/LICENSE 
+	ln -s ../../common-licenses/GPL $(DTC)$(UST)/TeXmacs/LICENSE
 
 binary-post-install/texmacs::
 	sh ./debian/fixsh

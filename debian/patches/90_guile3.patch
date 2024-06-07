@@ -1,0 +1,277 @@
+Description: autotools: guild-3.0 support
+ Import guile-3.0 support extracted by hand
+ from the upstream guile3_branch_2.1 branch.
+Origin: vendor, Debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-06-08
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -288,11 +288,20 @@
+ set(SCHEME_IMPL "default" CACHE STRING "Implementation of Scheme to compile for.")
+ set_property(CACHE SCHEME_IMPL PROPERTY STRINGS default guile-1.8 guile-2.0 guile-2.2 guile-3.0 chez s7)
+ message(STATUS "Looking for Scheme implementation: " ${SCHEME_IMPL})
++option(BUILD_PRIO_GUILE3 "Give guile3 higher priority." OFF)
+ 
+ if (${SCHEME_IMPL} STREQUAL "default")
+   # Find Guile and determine which version we are using.
+-  # Look for guile versions in this order: 1.8 > 3.0 > 2.2 > 2.0
+-  pkg_search_module (Guile REQUIRED guile-1.8 guile-3.0 guile-2.2 guile-2.0)
++  # Depending on whether BUILD_PRIO_GUILE3 is set:
++  # Look for guile versions in: 1.8 > 3.0 > 2.2 > 2.0 or
++  # Look for guile versions in: 3.0 > 1.8 > 2.2 > 2.0
++
++  if(BUILD_PRIO_GUILE3)
++    pkg_search_module (Guile REQUIRED guile-3.0 guile-1.8 guile-2.2 guile-2.0)
++  else ()
++    pkg_search_module (Guile REQUIRED guile-1.8 guile-3.0 guile-2.2 guile-2.0)
++  endif(BUILD_PRIO_GUILE3)
++
+   if (NOT Guile_FOUND)
+     message(FATAL_ERROR "Guile not installed or pkg-config cannot detect it.")
+   endif ()
+--- a/misc/m4/guile.m4
++++ b/misc/m4/guile.m4
+@@ -129,7 +129,7 @@
+       (1.0 | 1.1 | 1.2 | 1.3 | 1.4 | 1.5) AC_DEFINE([GUILE_A],[1],[Guile version]) ;;
+       (1.6 | 1.7) AC_DEFINE(GUILE_B,[1],[Guile version]) ;;
+       (1.8 | 1.9) AC_DEFINE(GUILE_C,[1],[Guile version]) ;;
+-      (2.*) AC_DEFINE(GUILE_D,[1],[Guile version])
++      (2.* | 3.*) AC_DEFINE(GUILE_D,[1],[Guile version])
+             AC_ARG_ENABLE(guile2,
+               AS_HELP_STRING([--disable-guile2=[yes]],
+               [enable compilation with Guile 2, for development purposes]),
+--- a/src/Scheme/Guile/guile_tm.cpp
++++ b/src/Scheme/Guile/guile_tm.cpp
+@@ -2,7 +2,7 @@
+ /******************************************************************************
+ * MODULE     : guile_tm.cpp
+ * DESCRIPTION: Interface to Guile
+-* COPYRIGHT  : (C) 1999-2011  Joris van der Hoeven and Massimiliano Gubinelli
++* COPYRIGHT  : (C) 1999-2019  Joris van der Hoeven and Massimiliano Gubinelli
+ *******************************************************************************
+ * This software falls under the GNU general public license version 3 or later.
+ * It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+@@ -85,9 +85,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_eval_file (char *file) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) scm_c_primitive_load, file,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, file, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) scm_c_primitive_load, file,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, file);
++#endif
+ }
+ #endif
+ 
+@@ -98,7 +104,7 @@
+                              (scm_t_catch_body) TeXmacs_lazy_eval_file, file,
+                              (scm_t_catch_handler) TeXmacs_catcher, file);
+ #else
+-  return 	scm_c_primitive_load (file);										 
++  return 	scm_c_primitive_load (file);
+ #endif
+ }
+ 
+@@ -121,9 +127,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_eval_string (char *s) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) scm_c_eval_string, s,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, s, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) scm_c_eval_string, s,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, s);
++#endif
+ }
+ #endif
+ 
+@@ -180,9 +192,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_call_scm (arg_list* args) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) TeXmacs_call, (void*) args,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, (void*) args, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) TeXmacs_call, (void*) args,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, (void*) args);
++#endif
+ }
+ #endif
+ 
+@@ -309,12 +327,20 @@
+ 
+ SCM
+ int_to_scm (int i) {
++#if (defined(GUILE_D))
++  return scm_from_int (i);
++#else
+   return scm_long2scm ((long) i);
++#endif
+ }
+ 
+ SCM
+ long_to_scm (long l) {
++#if (defined(GUILE_D))
++  return scm_from_long (l);
++#else
+   return scm_long2scm (l);
++#endif
+ }
+ 
+ #if (defined(GUILE_A) || defined(GUILE_B))
+@@ -368,18 +394,79 @@
+ #endif
+ }
+ 
++#ifdef GUILE_D
++
++// Guile-2 uses proper encoding of strings...
++//
++//  we have to hardcode some implementation details from libguile
++// since we need to peek at the internals of strings
++// in order to understand if they have a wide representation
++// or can be smuggled into a latin1 encoding
++
++// situation with strings is currently quite messy since TeXmacs uses its own
++// encoding while guile >1.8 want an explicit standard exconding
++// so we just inject everything into a latin1 (which allow to use 8-bits)
++// with this default we have the problem of scheme strings which contains
++// unicode chars, for example. They do not fit in 8-bit and some conversions is needed.
++// in this case we just convert them into a proper latin1
++
++
++#define STRINGBUF_F_WIDE        SCM_I_STRINGBUF_F_WIDE
++#define STRINGBUF_F_MUTABLE     SCM_I_STRINGBUF_F_MUTABLE
++
++#define STRINGBUF_WIDE(buf)     (SCM_CELL_WORD_0(buf) & STRINGBUF_F_WIDE)
++#define STRING_STRINGBUF(str) (SCM_CELL_OBJECT_1(str))
++
++/* (from libguile) True if the string is 'narrow', meaning it has a 8-bit Latin-1
++   encoding.  False if it is 'wide', having a 32-bit UCS-4
++   encoding.  */
++int
++scm_i_is_narrow_string (SCM str)
++{
++  return !STRINGBUF_WIDE (STRING_STRINGBUF (str));
++}
++
++string
++tmscm_to_string (tmscm s) {
++  guile_str_size_t len_r;
++  char* _r;
++
++  if (scm_i_is_narrow_string(s)) {
++    _r = scm_scm2str (s, &len_r);
++    string r (_r, len_r);
++    #ifdef OS_WIN32
++      scm_must_free(_r);
++    #else
++      free (_r);
++    #endif
++    return r;
++  } else {
++    _r = scm_to_utf8_stringn (s, &len_r);
++    string r (_r, len_r);
++    string rr= utf8_to_cork (r);
++    #ifdef OS_WIN32
++      scm_must_free(_r);
++    #else
++      free (_r);
++    #endif
++    return rr;
++  }
++}
++#else
+ string
+ tmscm_to_string (tmscm s) {
+   guile_str_size_t len_r;
+   char* _r= scm_scm2str (s, &len_r);
+   string r (_r, len_r);
+-#ifdef OS_WIN32
+-  scm_must_free(_r);
+-#else
+-  free (_r);
+-#endif
++  #ifdef OS_WIN32
++    scm_must_free(_r);
++  #else
++    free (_r);
++  #endif
+   return r;
+ }
++#endif // #ifdef GUILE_D
++
+ 
+ /******************************************************************************
+  * Symbols
+@@ -428,6 +515,11 @@
+ tmscm
+ blackbox_to_tmscm (blackbox b) {
+   SCM blackbox_smob;
++#if (defined(GUILE_D))
++  // we run finalizers on the main thread periodically since our memory allocation scheme
++  // is not thread safe.
++  scm_run_finalizers ();
++#endif
+   SET_SMOB (blackbox_smob, (void*) (tm_new<blackbox> (b)), (SCM) blackbox_tag);
+   return blackbox_smob;
+ }
+@@ -532,10 +624,21 @@
+ 
+ void
+ initialize_scheme () {
++
++#if (defined(GUILE_D))
++  // we do not want finalizers to be called in concurrent threads...
++  scm_set_automatic_finalization_enabled (0);
++#endif
++
+   const char* init_prg =
++//  "(display (current-module)) (display \"\\n\")\n"
++//  "(set-current-module the-root-module)\n"
++//  "(display (current-module)) (display \"\\n\")\n"
+   "(read-set! keywords 'prefix)\n"
+   "(read-enable 'positions)\n"
++#if (!defined(GUILE_D))
+   "(debug-enable 'debug)\n"
++#endif
+ #ifdef DEBUG_ON
+   "(debug-enable 'backtrace)\n"
+ #endif
+@@ -555,7 +658,7 @@
+   initialize_glue ();
+   object_stack= scm_lookup_string ("object-stack");
+   
+-    // uncomment to have a guile repl available at startup	
++    // uncomment to have a guile repl available at startup
+     //	gh_repl(guile_argc, guile_argv);
+     //scm_shell (guile_argc, guile_argv);
+   
+--- a/src/Scheme/Guile/guile_tm.hpp
++++ b/src/Scheme/Guile/guile_tm.hpp
+@@ -87,10 +87,11 @@
+ #define scm_scm2long(x) scm_num2long(x,SCM_ARG1,"scm2long")
+ #define scm_double2scm scm_from_double
+ #define scm_scm2double scm_to_double
+-#define scm_str2scm scm_from_locale_stringn
+-#define scm_scm2str scm_to_locale_stringn
++#define scm_str2scm scm_from_latin1_stringn
++#define scm_scm2str scm_to_latin1_stringn
+ #define scm_symbol2scm scm_from_locale_symbol
+ #define scm_scm2symbol(x,y) scm_to_locale_stringn(scm_symbol_to_string(x),y)
++#define scm_sizet size_t //FIXME: deprecated, maybe change in our code
+ 
+ #else
+ #ifdef GUILE_C
