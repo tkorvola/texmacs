@@ -161,6 +161,11 @@ rotate_2D (point p, point o, double angle) {
   return mult (cos (angle), sin (angle), p - o) + o;
 }
 
+point
+slanted (point p, double slant) {
+  return point (p[0] + p[1] * slant, p[1]);
+}
+
 double
 norm (point p) {
   return sqrt (inner (p, p));
@@ -203,6 +208,14 @@ seg_dist (axis ax, point p) {
     return dist (ax, p);
   else
     return min (norm (ap), norm (bp));
+}
+
+double
+seg_dist (point p1, point p2, point p) {
+  axis ax;
+  ax.p0= p1;
+  ax.p1= p2;
+  return seg_dist (ax, p);
 }
 
 bool

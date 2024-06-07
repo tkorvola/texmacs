@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.21>
+<TeXmacs|1.99.13>
 
 <style|<tuple|source|std>>
 
@@ -10,7 +10,8 @@
       Some environments for typesetting algorithms.
     </src-purpose>
 
-    <src-copyright|1998--2012|Joris van der Hoeven, François Poulain>
+    <src-copyright|1998--2020|Joris van der Hoeven, Franï¿½ois Poulain, Darcy
+    Shen>
 
     <\src-license>
       This software falls under the <hlink|GNU general public license,
@@ -19,6 +20,28 @@
       which the software. If not, see <hlink|http://www.gnu.org/licenses/gpl-3.0.html|http://www.gnu.org/licenses/gpl-3.0.html>.
     </src-license>
   </src-title>>
+
+  <use-package|env-pseudo-code>
+
+  <\active*>
+    <\src-comment>
+      Code environments
+    </src-comment>
+  </active*>
+
+  <assign|code-numbered-offset|0.5tab>
+
+  <assign|render-code|<\macro|body>
+    <\surround||<no-indent*>>
+      <\padded*>
+        <\indent>
+          <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>|numbered-offset|<value|code-numbered-offset>>
+            <arg|body>
+          </with>
+        </indent>
+      </padded*>
+    </surround>
+  </macro>>
 
   <\active*>
     <\src-comment>
@@ -30,27 +53,17 @@
 
   <assign|algorithm-sep|<macro|<enunciation-sep>>>
 
-  <assign|render-code|<\macro|body>
-    <\surround||<no-indent*>>
-      <\padded*>
-        <\indent>
-          <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
-            <arg|body>
-          </with>
-        </indent>
-      </padded*>
-    </surround>
-  </macro>>
+  <assign|algorithm-numbered-offset|0.5tab>
 
   <assign|render-algorithm|<\macro|name|body>
     <\padded*>
-      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
+      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>|numbered-offset|<value|algorithm-numbered-offset>>
         <surround||<vspace|0.5fn>|<algorithm-name|<arg|name>>>
 
         <\surround||<yes-indent*>>
-          <\indent>
+          <\algorithm-indent>
             <arg|body>
-          </indent>
+          </algorithm-indent>
         </surround>
       </with>
     </padded*>
@@ -58,7 +71,7 @@
 
   <assign|render-specified-algorithm|<\macro|name|intro|body>
     <\padded*>
-      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>>
+      <\with|par-first|0fn|par-par-sep|0fn|item-hsep|<macro|1tab>|numbered-offset|<value|algorithm-numbered-offset>>
         <\surround||<vspace|0.5fn>>
           <algorithm-name|<arg|name>>
 
@@ -66,9 +79,9 @@
         </surround>
 
         <\surround||<yes-indent*>>
-          <\indent>
+          <\algorithm-indent>
             <arg|body>
-          </indent>
+          </algorithm-indent>
         </surround>
       </with>
     </padded*>
@@ -100,7 +113,7 @@
 
   \;
 
-  <assign|algorithm-name|<macro|name|<with|font-series|bold|<arg|name>>>>
+  <assign|algorithm-name|<macro|name|<strong|<arg|name>>>>
 
   <\active*>
     <\src-comment>
@@ -108,7 +121,17 @@
     </src-comment>
   </active*>
 
+  <assign|algorithm-indentation|1tab>
+
   <assign|indent-indentation|1tab>
+
+  <assign|algorithm-indent|<\macro|body>
+    <\surround||<right-flush>>
+      <\with|par-left|<plus|<value|par-left>|<value|algorithm-indentation>>>
+        <arg|body>
+      </with>
+    </surround>
+  </macro>>
 
   <assign|indent*|<\macro|body>
     <\with|par-left|<plus|<value|par-left>|<value|indent-indentation>>>
@@ -128,6 +151,8 @@
 
   <assign|tabbed*|<macro|body|<tformat|<twith|table-valign|T>|<twith|table-width|1par>|<twith|table-hmode|min>|<cwith|1|-1|1|-1|cell-halign|l>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-1|1|-1|cell-bsep|0spc>|<cwith|1|-1|1|-1|cell-tsep|0spc>|<cwith|1|-1|-1|-1|cell-hpart|1>|<cwith|1|-1|-1|-1|cell-hyphen|t>|<cwith|1|-1|-1|-1|cell-vcorrect|n>|<arg|body>>>>
 
+  <assign|wide-tabbed|<macro|body|<tformat|<twith|table-valign|T>|<twith|table-width|1par>|<twith|table-hmode|exact>|<cwith|1|-1|1|-1|cell-halign|l>|<cwith|1|-1|1|-1|cell-lsep|0spc>|<cwith|1|-1|1|-1|cell-rsep|0spc>|<cwith|1|-2|1|-1|cell-bsep|<plus|<value|par-sep>|<value|par-line-sep>>>|<cwith|1|-1|-1|-1|cell-hpart|1>|<cwith|1|-1|-1|-1|cell-hyphen|t>|<arg|body>>>>
+
   <\active*>
     <\src-comment>
       Standard languages
@@ -138,9 +163,21 @@
 
   <assign|c++|<macro|<name|C++>>>
 
+  <assign|java|<macro|<name|Java>>>
+
   <assign|mathemagix|<macro|<name|Mathemagix>>>
 
   <assign|scilab|<macro|<name|Scilab>>>
+
+  <assign|fortran|<macro|<name|Fortran>>>
+
+  <assign|python|<macro|<name|Python>>>
+  
+  <assign|julia|<macro|<name|Julia>>>
+
+  <assign|scala|<macro|<name|Scala>>>
+
+  <assign|r|<macro|<name|R>>>
 
   <assign|shell|<macro|body|<with|mode|prog|prog-language|shell|font-family|rm|<arg|body>>>>
 
@@ -148,9 +185,29 @@
 
   <assign|cpp|<macro|body|<with|mode|prog|prog-language|cpp|font-family|rm|<arg|body>>>>
 
+  <assign|java|<macro|body|<with|mode|prog|prog-language|java|font-family|rm|<arg|body>>>>
+
+  <assign|python|<macro|body|<with|mode|prog|prog-language|python|font-family|rm|<arg|body>>>>
+  
+  <assign|julia|<macro|body|<with|mode|prog|prog-language|julia|font-family|rm|<arg|body>>>>
+
+  <assign|scala|<macro|body|<with|mode|prog|prog-language|scala|font-family|rm|<arg|body>>>>
+
+  <assign|r|<macro|body|<with|mode|prog|prog-language|r|font-family|rm|<arg|body>>>>
+
   <assign|scilab|<macro|body|<with|mode|prog|prog-language|scilab|font-family|rm|<arg|body>>>>
 
+  <assign|fortran|<macro|body|<with|mode|prog|prog-language|fortran|font-family|rm|<arg|body>>>>
+
   <assign|mmx|<macro|body|<with|mode|prog|prog-language|mathemagix|font-family|rm|<arg|body>>>>
+
+  <assign|dot-lang|<macro|body|<with|mode|prog|prog-language|dot|font-family|rm|<arg|body>>>>
+
+  <assign|javascript-lang|<macro|body|<with|mode|prog|prog-language|javascript|font-family|rm|<arg|body>>>>
+
+  <assign|json-lang|<macro|body|<with|mode|prog|prog-language|json|font-family|rm|<arg|body>>>>
+
+  <assign|octave-lang|<macro|body|<with|mode|prog|prog-language|octave|font-family|rm|<arg|body>>>>
 
   <\active*>
     <\src-comment>
@@ -188,9 +245,69 @@
     </pseudo-code>
   </macro>>
 
+  <assign|dot-code|<\macro|body>
+    <\pseudo-code>
+      <dot-lang|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|java-code|<\macro|body>
+    <\pseudo-code>
+      <java|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|javascript-code|<\macro|body>
+    <\pseudo-code>
+      <javascript-lang|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|json-code|<\macro|body>
+    <\pseudo-code>
+      <json-lang|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
   <assign|scilab-code|<\macro|body>
     <\pseudo-code>
       <scilab|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|fortran-code|<\macro|body>
+    <\pseudo-code>
+      <fortran|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|octave-code|<\macro|body>
+    <\pseudo-code>
+      <octave-lang|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|python-code|<\macro|body>
+    <\pseudo-code>
+      <python|<arg|body>>
+    </pseudo-code>
+  </macro>>
+  
+  <assign|julia-code|<\macro|body>
+    <\pseudo-code>
+      <julia|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|scala-code|<\macro|body>
+    <\pseudo-code>
+      <scala|<arg|body>>
+    </pseudo-code>
+  </macro>>
+
+  <assign|r-code|<\macro|body>
+    <\pseudo-code>
+      <r|<arg|body>>
     </pseudo-code>
   </macro>>
 
@@ -206,18 +323,50 @@
     </src-comment>
   </active*>
 
-  <assign|named-algorithm-old|<macro|name|body|<surround|<vspace*|1fn>|<vspace|1fn><right-flush><yes-indent*>|<with|par-first|0cm|<surround|<with|font-series|bold|<translate|Algorithm|english|<language>>>
-  <tt|<arg|name>>||<with|item*|<macro|what|<with|font-series|bold|math-font-series|bold|<arg|what>
+  <assign|named-algorithm-old|<macro|name|body|<surround|<vspace*|1fn>|<vspace|1fn><right-flush><yes-indent*>|<with|par-first|0cm|<surround|<strong|<translate|Algorithm|english|<language>>>
+  <tt|<arg|name>>||<with|item*|<macro|what|<strong|<arg|what>
   >>|<arg|body>>>>>>>
 
-  <assign|algorithm-body|<macro|body|<surround|<vspace*|0.5fn>|<yes-indent*>|<with|item*|<macro|name|<vspace*|0.5fn><with|font-series|bold|math-font-series|bold|<arg|name>
+  <assign|algorithm-body|<macro|body|<surround|<vspace*|0.5fn>|<yes-indent*>|<with|item*|<macro|name|<vspace*|0.5fn><strong|<arg|name>
   >>|<arg|body>>>>>
 
   <assign|minimal|<macro|body|<with|mode|prog|prog-language|minimal|<arg|body>>>>
 
   <\active*>
     <\src-comment>
-      Experimental listings
+      Line numbered listings
+    </src-comment>
+  </active*>
+
+  <assign|numbered-offset|-1spc>
+
+  <assign|numbered-color|dark grey>
+
+  <assign|numbered-font-size|0.841>
+
+  <assign|numbered-block|<\macro|body>
+    <\surround||<right-flush>>
+      <\with|line-nr|0>
+        <arg|body>
+      </with>
+    </surround>
+  </macro>>
+
+  <assign|render-line-number|<macro|nr|offset|<set-binding|<arg|nr>><line-note|<with|color|<value|numbered-color>|font-size|<value|numbered-font-size>|font-shape|upright|font-series|medium|<move|<arg|nr>|-1r|>>|<arg|offset>|0cm>>>
+
+  <assign|numbered-line|<macro|body|<assign|line-nr|<plus|<value|line-nr>|1>><render-line-number|<value|line-nr>|<value|numbered-offset>><arg|body>>>
+
+  <assign|numbered|<\macro|body>
+    <\with|dummy1|<value|numbered-offset>|dummy2|<value|numbered-color>|dummy3|<value|numbered-font-size>>
+      <extern|ext-numbered|<quote-arg|body>>
+    </with>
+  </macro>>
+
+  <drd-props|numbered|arity|1|accessible|all>
+
+  <\active*>
+    <\src-comment>
+      Fancy listings using stripes
     </src-comment>
   </active*>
 
@@ -228,313 +377,6 @@
   </macro>>
 
   <drd-props|listing|arity|1|accessible|all>
-
-  <\active*>
-    <\src-comment>
-      Algorithm pseudocode keywords
-    </src-comment>
-  </active*>
-
-  <assign|algo-if|<\macro|cond|body>
-    <render-if> <arg|cond> <render-then>
-
-    <indent|<arg|body>>
-  </macro>>
-
-  <assign|algo-else-if|<\macro|cond|body>
-    <render-else> <render-if> <arg|cond> <render-then>
-
-    <indent|<arg|body>>
-  </macro>>
-
-  <assign|algo-else|<\macro|body>
-    <render-else>
-
-    <indent|<arg|body>>
-  </macro>>
-
-  <assign|algo-make-if-else-if|<\macro|args>
-    <compound|<if|<equal|<length|<arg|args>>|0>|algo-null|<compound|<if|<equal|<length|<arg|args>>|1>|algo-else|<compound|<if|<greatereq|<length|<arg|args>>|2>|algo-else-if|algo-null>|<look-up|<arg|args>|0>|<look-up|<arg|args>|1>>>|<look-up|<arg|args>|0>>>>
-
-    <compound|<if|<greater|<length|<arg|args>>|2>|algo-make-if-else-if|<render-end-if>>|<range|<arg|args>|2|<length|<arg|args>>>>
-  </macro>>
-
-  <assign|algo-if-else-if|<\xmacro|test-seq>
-    <algo-if|<arg|test-seq|0>|<arg|test-seq|1>>
-
-    <\with|args|<map-args|identity|tuple|test-seq>|arity|<length|<map-args|identity|tuple|test-seq>>>
-      <compound|<if|<greater|<arity>|2>|algo-make-if-else-if|render-end-if>|<range|<value|args>|2|<arity>>>
-    </with>
-  </xmacro>>
-
-  <assign|algo-for|<\macro|cond|block>
-    <render-for> <arg|cond> <render-do>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-end-for>
-  </macro>>
-
-  <assign|algo-for-all|<\macro|cond|block>
-    <render-for-all> <arg|cond> <render-do>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-end-for>
-  </macro>>
-
-  <assign|algo-for-each|<\macro|cond|block>
-    <render-for-each> <arg|cond> <render-do>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-end-for>
-  </macro>>
-
-  <assign|algo-to|<macro|<render-to>>>
-
-  <assign|algo-globals|<macro|<render-globals>>>
-
-  <assign|algo-while|<\macro|cond|block>
-    <render-while> <arg|cond> <render-do>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-end-while>
-  </macro>>
-
-  <assign|algo-repeat|<\macro|cond|block>
-    <render-repeat>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-until> \ <arg|cond>
-  </macro>>
-
-  <assign|algo-body|<\macro|block>
-    <render-do>
-
-    <\indent>
-      <arg|block>
-    </indent>
-  </macro>>
-
-  <assign|algo-begin|<\macro|block>
-    <render-begin>
-
-    <\indent>
-      <arg|block>
-    </indent>
-  </macro>>
-
-  <assign|algo-inputs|<\macro|block>
-    <render-inputs>
-
-    <\indent>
-      <arg|block>
-    </indent>
-  </macro>>
-
-  <assign|algo-outputs|<\macro|block>
-    <render-outputs>
-
-    <\indent>
-      <arg|block>
-    </indent>
-  </macro>>
-
-  <assign|algo-loop|<\macro|block>
-    <render-loop>
-
-    <\indent>
-      <arg|block>
-    </indent>
-
-    <render-end-loop>
-  </macro>>
-
-  <assign|algo-procedure|<\macro|name|args|body>
-    <render-procedure> <with|font-shape|small-caps|<arg|name>>(<arg|args>)
-
-    <\indent>
-      <arg|body>
-    </indent>
-
-    <render-end-procedure>
-  </macro>>
-
-  <assign|algo-function|<\macro|name|args|body>
-    <render-function> <with|font-shape|small-caps|<arg|name>>(<arg|args>)
-
-    <\indent>
-      <arg|body>
-    </indent>
-
-    <render-end-function>
-  </macro>>
-
-  <assign|algo-call|<\macro|name|args>
-    <with|font-shape|small-caps|<arg|name>>(<arg|args>)
-  </macro>>
-
-  <assign|algo-print|<macro|body|<render-print> <arg|body>>>
-
-  <assign|algo-comment|<macro|body|<with|font-shape|italic|color|dark
-  grey|{<arg|body>}>>>
-
-  <assign|algo-require|<macro|body|<render-require> <arg|body>>>
-
-  <assign|algo-data|<macro|body|<render-data> <arg|body>>>
-
-  <assign|algo-result|<macro|body|<render-result> <arg|body>>>
-
-  <assign|algo-ensure|<macro|body|<render-ensure> <arg|body>>>
-
-  <assign|algo-return|<macro|body|<render-return> <arg|body>>>
-
-  <assign|algo-state|<macro|body|<arg|body>>>
-
-  <assign|algo-and|<macro|<render-and>>>
-
-  <assign|algo-or|<macro|<render-or>>>
-
-  <assign|algo-xor|<macro|<render-xor>>>
-
-  <assign|algo-not|<macro|<render-not>>>
-
-  <assign|algo-true|<macro|<render-true>>>
-
-  <assign|algo-false|<macro|<render-false>>>
-
-  <\active*>
-    <\src-comment>
-      Algorithm constructors
-    </src-comment>
-  </active*>
-
-  <assign|algo-new-keyword|<macro|name|body|<assign|<arg|name>|<with|font-family|ss|<arg|body>>>>>
-
-  <assign|algo-new-function|<macro|name|body|<quasiquote|<assign|<merge|<arg|name>|*>|<\macro|x>
-    <with|font-series|bold|<unquote|<arg|body>>:> <arg|x>
-  </macro>><assign|<arg|name>|<macro|<with|font-series|bold|<unquote|<arg|body>>:>
-  >>>>>
-
-  <assign|algo-new-data|<macro|name|body|<quasiquote|<assign|<merge|<arg|name>|*>|<\macro|x>
-    <with|font-series|bold|<unquote|<arg|body>>:> <arg|x>
-  </macro>><assign|<arg|name>|<macro|<with|font-series|bold|<unquote|<arg|body>>:>
-  >>>>>
-
-  <assign|algo-new-input|<macro|name|body|<quasiquote|<assign|<arg|name>|<\macro|x>
-    <with|font-series|bold|<unquote|<arg|body>>:> <arg|x>
-  </macro>>>>>
-
-  <assign|algo-new-in-out|<macro|name|body|<quasiquote|<assign|<arg|name>|<\macro|x>
-    <with|font-series|bold|<unquote|<arg|body>>:> <arg|x>
-  </macro>>>>>
-
-  <assign|algo-number-label|<macro|lab|<label|<arg|lab>>>>
-
-  <assign|algo-label|<macro|lab|<label|<arg|lab>>>>
-
-  <\active*>
-    <\src-comment>
-      Rendering style for pseudo-code
-    </src-comment>
-  </active*>
-
-  <assign|render-new-line|<macro|>>
-
-  <assign|render-inc-indent|<macro|<assign|par-left|<plus|<value|par-left>|1.5fn>>>>
-
-  <assign|render-dec-indent|<macro|<assign|par-left|<plus|<value|par-left>|1.5fn>>>>
-
-  <assign|render-begin|<macro|<with|font-series|bold|begin>>>
-
-  <assign|render-call|<macro|<with|font-series|bold|call>>>
-
-  <assign|render-data|<macro|<with|font-series|bold|Data:>>>
-
-  <assign|render-do|<macro|<with|font-series|bold|do>>>
-
-  <assign|render-else-if|<macro|<render-else> <render-if>>>
-
-  <assign|render-else|<macro|<with|font-series|bold|else>>>
-
-  <assign|render-end-for|<macro|<render-end> <render-for>>>
-
-  <assign|render-end-function|<macro|<render-end> <render-function>>>
-
-  <assign|render-end-if|<macro|<render-end> <render-if>>>
-
-  <assign|render-end-loop|<macro|<render-end> <render-loop>>>
-
-  <assign|render-end-procedure|<macro|<render-end> <render-procedure>>>
-
-  <assign|render-end-while|<macro|<render-end> <render-while>>>
-
-  <assign|render-end|<macro|<with|font-series|bold|end>>>
-
-  <assign|render-ensure|<macro|<with|font-series|bold|Ensure:>>>
-
-  <assign|render-false|<macro|<with|font-series|bold|false>>>
-
-  <assign|render-for-all|<macro|<with|font-series|bold|for all>>>
-
-  <assign|render-for-each|<macro|<with|font-series|bold|for each>>>
-
-  <assign|render-for|<macro|<with|font-series|bold|for>>>
-
-  <assign|render-function|<macro|<with|font-series|bold|function>>>
-
-  <assign|render-globals|<macro|<with|font-series|bold|globals>>>
-
-  <assign|render-if|<macro|<with|font-series|bold|if>>>
-
-  <assign|render-inputs|<macro|<with|font-series|bold|inputs>>>
-
-  <assign|render-loop|<macro|<with|font-series|bold|loop>>>
-
-  <assign|render-outputs|<macro|<with|font-series|bold|outputs>>>
-
-  <assign|render-print|<macro|<with|font-series|bold|print>>>
-
-  <assign|render-procedure|<macro|<with|font-series|bold|procedure>>>
-
-  <assign|render-repeat|<macro|<with|font-series|bold|repeat>>>
-
-  <assign|render-require|<macro|<with|font-series|bold|Require:>>>
-
-  <assign|render-result|<macro|<with|font-series|bold|Result:>>>
-
-  <assign|render-return|<macro|<with|font-series|bold|return>>>
-
-  <assign|render-then|<macro|<with|font-series|bold|then>>>
-
-  <assign|render-true|<macro|<with|font-series|bold|true>>>
-
-  <assign|render-until|<macro|<with|font-series|bold|until>>>
-
-  <assign|render-while|<macro|<with|font-series|bold|while>>>
-
-  <assign|render-and|<macro|<with|font-series|bold|and>>>
-
-  <assign|render-xor|<macro|<with|font-series|bold|xor>>>
-
-  <assign|render-or|<macro|<with|font-series|bold|or>>>
-
-  <assign|render-not|<macro|<with|font-series|bold|not>>>
-
-  <assign|render-to|<macro|<with|font-series|bold|to>>>
 </body>
 
 <\initial>

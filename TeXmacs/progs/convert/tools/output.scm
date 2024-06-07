@@ -26,6 +26,7 @@
 (define output-break-flag #t)
 (define output-tail "")
 (define output-exact #f)
+(define output-line-length 79)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The output machinery
@@ -34,6 +35,11 @@
 (tm-define (output-set-exact x)
   (with old output-exact
     (set! output-exact x)
+    old))
+
+(tm-define (output-set-line-length x)
+  (with old output-line-length
+    (set! output-line-length x)
     old))
 
 (tm-define (output-produce)
@@ -49,6 +55,9 @@
     (set! output-tail "")
 ;;    (display* "OUTPUT\n" r "\n")
     r))
+
+(tm-define (get-output-start-flag)
+  output-start-flag)
 
 (tm-define (get-output-comment)
   output-comment)
@@ -87,7 +96,7 @@
 	(if output-space-flag (set! output-count (+ output-count 1)))
 	(set! output-count (+ output-count (string-length s)))
 	(if output-space-flag (set! output-break-flag #t))
-	(if (or (< output-count 79) output-start-flag 
+	(if (or (< output-count output-line-length) output-start-flag
 		(not output-break-flag) output-exact)
 	    (begin
 	      (if (and output-space-flag (not output-start-flag))
@@ -113,13 +122,37 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (output-test-end? s)
-  ; to be used with extreme care
+  ;; to be used with extreme care
   (string-ends? output-tail s))
 
 (tm-define (output-remove n)
-  ; to be used with extreme care
+  ;; to be used with extreme care
   (let ((k (string-length output-tail)))
     (if (>= k n) (set! output-tail (substring output-tail 0 (- k n))))))
+
+(define (trim-right-spaces s)
+  (if (string-ends? s " ")
+      (trim-right-spaces (string-drop-right s 1))
+      s))
+
+(tm-define (output-remove-indentation)
+  ;; to be used with extreme care
+  (if (== output-tail "")
+      (when (nnull? output-accu)
+        (with s (trim-right-spaces (car output-accu))
+          (cond ((== s "")
+                 (set! output-accu (cdr output-accu))
+                 (set! output-count (- 1 output-count))
+                 (output-remove-indentation))
+                ((string-ends? s "\n")
+                 (set! output-accu (cons s (cdr output-accu)))
+                 (set! output-count (- 1 output-count))))))
+      (with s (trim-right-spaces output-tail)
+        (cond ((== s "")
+               (set! output-tail "")
+               (output-remove-indentation))
+              ((string-ends? s "\n")
+               (set! output-tail s))))))
 
 (tm-define (output-flush)
   (output-prepared output-tail)
@@ -130,30 +163,39 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (tm-define (output-verb . ss)
-  ;(display-err* "Output verb " ss "\n")
+  ;;(display-err* "Output verb " ss "\n")
   (if (!= output-tail "") (output-flush))
   (output-prepared (apply string-append ss)))
 
 (tm-define (output-lf-verbatim . ss)
-  ;(display-err* "Output lf verbatim " ss "\n")
+  ;;(display-err* "Output lf verbatim " ss "\n")
   (output-flush)
   (if (not output-start-flag) (output-raw "\n"))
   (output-raw (apply string-append ss))
   (set! output-break-flag #f))
 
+(tm-define (output-invariant . ss)
+  ;;(display-err* "Output invariant " ss "\n")
+  (output-remove-indentation)
+  (apply output-lf-verbatim ss))
+
 (tm-define (output-verbatim . ss)
-  ;(display-err* "Output verbatim " ss "\n")
+  ;;(display-err* "Output verbatim " ss "\n")
   (output-flush)
   (output-raw (apply string-append ss))
   (set! output-break-flag #f))
 
 (tm-define (output-lf)
-  ;(display-err* "Output lf\n")
+  ;;(display-err* "Output lf\n")
   (if (!= output-tail "") (output-flush))
   (output-return))
 
 (tm-define (output-text . ss)
-  ;(display-err* "Output text " ss "\n")
+  ;;(display-err* "Output text " ss "\n")
   (let ((s (apply string-append (cons output-tail ss))))
     (output-sub s 0)))
 
+(tm-define (output-marker s)
+  ;;(display-err* "Output marker " s "\n")
+  (if (!= output-tail "") (output-flush))
+  (set! output-accu (cons s output-accu)))

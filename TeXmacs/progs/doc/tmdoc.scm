@@ -33,9 +33,22 @@
 ;; Main expansions routines
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define (tmdoc-relative cur name)
+  ;;(display* "tmdoc-relative " cur ", " name "\n")
+  (with rel (url-relative cur name)
+    (if (url-regular? rel) rel
+        (let* ((nname (string-append name "." (ext-language-suffix) ".tm"))
+               (nfile (url-search-upwards (url-head cur) nname
+                                          (list "doc" "web" "texmacs"))))
+          (if (not (url-none? nfile)) nfile
+              (let* ((ename (string-append name ".en.tm"))
+                     (efile (url-search-upwards (url-head cur) ename
+                                                (list "doc" "web" "texmacs"))))
+                (if (not (url-none? efile)) efile rel)))))))
+
 (define (tmdoc-branch x root cur level done)
   (let* ((name (caddr x))
-	 (rel-name (url-relative cur name)))
+	 (rel-name (tmdoc-relative cur name)))
     (tmdoc-expand root rel-name level done)))
 
 (define (tmdoc-substitute-sub l root cur)
@@ -49,14 +62,38 @@
                 (u2 (url-delta root u1)))
            ;;(display* root ", " cur ", " (caddr x) " -> " u2 "\n")
            (list (car x) (cadr x) (url->unix u2))))
-	((list? x) (cons (car x) (tmdoc-substitute-sub (cdr x) root cur)))
+        ((tm-func? x 'if-ref*)
+         (cons 'if-ref (tmdoc-substitute-sub (cdr x) root cur)))
+        ((tm-func? x 'if-nref*)
+         (cons 'if-nref (tmdoc-substitute-sub (cdr x) root cur)))
+        ((tm-func? x 'tmdoc-link*)
+         (cons 'tmdoc-link (tmdoc-substitute-sub (cdr x) root cur)))
+        ((and (tm-in? x '(bibliography bibliography*))
+              (tm-atomic? (tm-ref x 2)))
+         (let* ((name (tm->string (tm-ref x 2)))
+                (rel (if (== name "") "" (url-relative cur name))))
+           `(,(tm-label x) ,(tm-ref x 0) ,(tm-ref x 1)
+             ,(url->string rel) ,@(cdddr (cDr (tm-children x)))
+             ,(tmdoc-substitute (cAr x) root cur))))
+	((list? x)
+         (cons (car x) (tmdoc-substitute-sub (cdr x) root cur)))
 	(else x)))
 
 (define (tmdoc-rewrite-one x root cur the-level done)
   (let* ((omit? (list? the-level))
 	 (level (if omit? (car the-level) the-level)))
     (cond ((or (func? x 'tmdoc-title) (func? x 'tmdoc-title*))
-	   (if omit? '(document) (cons level (cdr x))))
+	   (cond (omit? '(document))
+                 ((== level 'title) (cons level (cdr x)))
+                 (else
+                   (let* ((name (url-basename (url-basename cur)))
+                          (lab  (string-append "sec-" (url->string name))))
+                     `(concat ,(cons level (cdr x)) (label ,lab))))))
+          ((and (func? x 'concat)
+                (or (func? (tm-ref x 0) 'tmdoc-title)
+                    (func? (tm-ref x 0) 'tmdoc-title*)))
+           `(concat ,@(map (cut tmdoc-rewrite-one <> root cur the-level done)
+                           (tm-children x))))
 	  ((func? x 'tmdoc-license)
 	   '(document))
 	  ((func? x 'traverse)
@@ -87,13 +124,52 @@
     (if done?
 	'(document "")
 	(with t (tree->stree (tree-import cur "texmacs"))
-	  (if (string? t)
+	  (if (not (and (pair? t) (list? (cdr t)) (forall? pair? (cdr t))))
 	      (begin
 		(display* "TeXmacs] bad link or file " cur "\n")
 		'(document ""))
 	      (with u (cadr (assoc 'body (cdr t)))
 		(cons 'document
 		      (tmdoc-rewrite (cdr u) root cur level done))))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Make all TeXmacs hyperlinks internal to the document
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (tmdoc-label-table doc t)
+  (cond ((tm-atomic? doc) (noop))
+        ((tm-func? doc 'label 1)
+         (ahash-set! t (tm->stree (tm-ref doc 0)) #t))
+        (else (for-each (cut tmdoc-label-table <> t) (tm-children doc)))))
+
+(define (tmdoc-internal-label dest)
+  (and (string? dest)
+       (with pos (string-search-backwards "#" (string-length dest) dest)
+         (if (>= pos 0)
+             (substring dest (+ pos 1) (string-length dest))
+             (with name (url-basename (url-basename dest))
+               (string-append "sec-" (url->string name)))))))
+
+(define (tmdoc-internal-link dest t)
+  (and-with lab (tmdoc-internal-label dest)
+    (and (ahash-ref t lab)
+         (string-append "#" lab))))
+
+(define (tmdoc-internalize* doc t)
+  (cond ((tm-atomic? doc) doc)
+        ((or (tm-func? doc 'hlink 2) (tm-func? doc 'hyper-link 2))
+         (let* ((text (tm-ref doc 0))
+                (dest (tmdoc-internal-link (tm-ref doc 1) t)))
+           (if dest `(hlink ,text ,dest) text)))
+        ((tm-compound? doc)
+         (cons (tm-label doc)
+               (map (cut tmdoc-internalize* <> t) (tm-children doc))))
+        (else "")))
+
+(define (tmdoc-internalize doc)
+  (with t (make-ahash-table)
+    (tmdoc-label-table doc t)
+    (tmdoc-internalize* doc t)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Further subroutines
@@ -103,27 +179,43 @@
   (with t (tree-import file-name "texmacs")
     (tmfile-language t)))
 
+(define (has-bib? doc)
+  (cond ((tm-atomic? doc) #f)
+        ((tm-is? doc 'cite) #t)
+        (else (list-or (map has-bib? (tm-children doc))))))
+
+(define (replace-special doc)
+  (cond ((tm-atomic? doc) doc)
+        ((tm-equal? doc '(chapter "Preface")) `(chapter* "Preface"))
+        (else (cons (tm-label doc) (map replace-special (tm-children doc))))))
+
 (define (tmdoc-add-aux doc)
-  (let* ((l0 (cdr doc))
+  (let* ((doc* (replace-special doc))
+         (l0 (cdr doc*))
          (i  (list-find-index l0 (lambda (x) (func? x 'title))))
          (l1 (if i (sublist l0 0 (+ i 1)) '()))
-         (l2 (if i (sublist l0 (+ i 1) (length l0)) l0)))
+         (l2 (if i (sublist l0 (+ i 1) (length l0)) l0))
+         (bib? (has-bib? `(document ,@l2))))
     `(document
        ,@l1
        (table-of-contents "toc" (document ""))
        ,@l2
+       ,@(if bib? `((bibliography "bib" "tm-plain" "" (document ""))) '())
        (the-index "idx" (document "")))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; User interface
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(define-preferences
+  ("manual style" "tmmanual" (lambda args (noop))))
+
 (tmfs-permission-handler (help name type)
   (and (== type "read")
        (let* ((file (or (tmfs-cdr name) ""))
               (root (tmfs-string->url file)))
          (if (or (== file "") (not (url-exists? root)))
-             (in? (url-suffix root) (list "html" "tm"))
+             (in? (url-suffix root) (list "html" "tm" "tmml"))
              #t))))
 
 (tmfs-load-handler (help name)
@@ -142,17 +234,20 @@
              `(document
                 (TeXmacs ,(texmacs-version))
                 ,@(cdr doc))))
+          ((== (url-suffix root) "tmml")
+           (tm->stree (tree-import root "tmml")))
           ((!= (url-suffix root) "tm")
            (string-load root))
           ((== type "normal")
            (tm->stree (tree-import root "texmacs")))
           ((== type "book")
-           (let* ((body (tmdoc-expand root root 'title))
+           (let* ((body* (tmdoc-expand root root 'title))
+                  (body (tmdoc-internalize body*))
                   (lan (tmdoc-language root)))
              (tm->stree
               `(document
                  (TeXmacs ,(texmacs-version))
-                 (style (tuple "tmmanual" ,lan))
+                 (style (tuple ,(get-preference "manual style") ,lan))
                  (body ,(tmdoc-add-aux body))
                  (initial (collection (associate "page-medium" "paper")))))))
           (else
@@ -189,7 +284,7 @@
     (when (string-starts? name "tmfs/help/")
       (set! name (string-drop name 10))
       (set! name (tmfs-cdr name)))
-    (load-buffer (string-append "tmfs://help/" type "/" name))))
+    (load-document (string-append "tmfs://help/" type "/" name))))
 
 (tm-define (delayed-update nr cont)
   (system-wait "Generating automatic content" nr)
@@ -197,7 +292,7 @@
   (update-current-buffer)
   (user-delayed cont))
 
-(tm-define (tmdoc-expand-help-manual root)
+(tm-define (tmdoc-expand-help-manual* root next)
   (system-wait "Generating manual" "(can be long)")
   (tmdoc-expand-help root "book")
   (user-delayed
@@ -209,9 +304,13 @@
               (delayed-update "(pass 3/3)"
                 (lambda ()
                   (buffer-pretend-saved (current-buffer))
-                  (system-wait "Finishing manual" "(soon ready)"))))))))))
+                  (next))))))))))
 
-(tm-define (tmdoc-expand-this type)
+(tm-define (tmdoc-expand-help-manual root)
+  (tmdoc-expand-help-manual*
+   root (lambda () (system-wait "Finishing manual" "(soon ready)"))))
+
+(tm-define (tmdoc-expand-this* type next)
   (system-wait (string-append "Generating " type) "(can be long)")
   (with mmx? (style-has? "mmxdoc-style")
     (tmdoc-expand-help (current-buffer) type)
@@ -225,7 +324,11 @@
                 (delayed-update "(pass 3/3)"
                   (lambda ()
                     (buffer-pretend-saved (current-buffer))
-                    (system-wait "Finishing" "(soon ready)")))))))))))
+                    (next)))))))))))
+
+(tm-define (tmdoc-expand-this type)
+  (tmdoc-expand-this*
+   type (lambda () (system-wait "Finishing manual" "(soon ready)"))))
 
 (define (tmdoc-remove-hyper-links l)
   (cond ((npair? l) l)

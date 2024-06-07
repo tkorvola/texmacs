@@ -1,14 +1,15 @@
-/******************************************************************************
- * MODULE     : guile_tm.cpp
- * DESCRIPTION: Interface to Guile
- * COPYRIGHT  : (C) 1999-2011  Joris van der Hoeven and Massimiliano Gubinelli
- *******************************************************************************
- * This software falls under the GNU general public license version 3 or later.
- * It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
- * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
- ******************************************************************************/
 
-#ifdef __MINGW32__
+/******************************************************************************
+* MODULE     : guile_tm.cpp
+* DESCRIPTION: Interface to Guile
+* COPYRIGHT  : (C) 1999-2011  Joris van der Hoeven and Massimiliano Gubinelli
+*******************************************************************************
+* This software falls under the GNU general public license version 3 or later.
+* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+******************************************************************************/
+
+#ifdef OS_MINGW
   //FIXME: if this include is not here we have compilation problems on mingw32
   //       (probably name clashes with Windows headers)
   //#include "tree.hpp"
@@ -24,6 +25,7 @@
 /******************************************************************************
  * Installation of guile and initialization of guile
  ******************************************************************************/
+bool scm_busy= false;
 
 #if (defined(GUILE_C) || defined(GUILE_D))
 static void (*old_call_back) (int, char**)= NULL;
@@ -80,18 +82,24 @@ TeXmacs_catcher (void *data, SCM tag, SCM args) {
  * Evaluation of files
  ******************************************************************************/
 
+#ifndef DEBUG_ON
 static SCM
 TeXmacs_lazy_eval_file (char *file) {
   return scm_internal_lazy_catch (SCM_BOOL_T,
                                   (scm_t_catch_body) scm_c_primitive_load, file,
                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, file);
 }
+#endif
 
 static SCM
 TeXmacs_eval_file (char *file) {
+#ifndef DEBUG_ON
   return scm_internal_catch (SCM_BOOL_T,
                              (scm_t_catch_body) TeXmacs_lazy_eval_file, file,
                              (scm_t_catch_handler) TeXmacs_catcher, file);
+#else
+  return 	scm_c_primitive_load (file);										 
+#endif
 }
 
 SCM
@@ -110,26 +118,38 @@ eval_scheme_file (string file) {
  * Evaluation of strings
  ******************************************************************************/
 
+#ifndef DEBUG_ON
 static SCM
 TeXmacs_lazy_eval_string (char *s) {
   return scm_internal_lazy_catch (SCM_BOOL_T,
                                   (scm_t_catch_body) scm_c_eval_string, s,
                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, s);
 }
+#endif
 
 static SCM
 TeXmacs_eval_string (char *s) {
+#ifndef DEBUG_ON
   return scm_internal_catch (SCM_BOOL_T,
                              (scm_t_catch_body) TeXmacs_lazy_eval_string, s,
                              (scm_t_catch_handler) TeXmacs_catcher, s);
+#else
+  return  scm_c_eval_string(s);
+#endif
 }
 
 SCM
 eval_scheme (string s) {
     // cout << "Eval] " << s << "\n";
+#ifdef DEBUG_ON
+if ( ! scm_busy) {
+#endif
   c_string _s (s);
   SCM result= TeXmacs_eval_string (_s);
   return result;
+#ifdef DEBUG_ON
+  } else return SCM_BOOL_F;
+#endif
 }
 
 /******************************************************************************
@@ -157,22 +177,37 @@ TeXmacs_call (arg_list* args) {
   }
 }
 
+#ifndef DEBUG_ON
 static SCM
 TeXmacs_lazy_call_scm (arg_list* args) {
   return scm_internal_lazy_catch (SCM_BOOL_T,
                                   (scm_t_catch_body) TeXmacs_call, (void*) args,
                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, (void*) args);
 }
+#endif
 
 static SCM
 TeXmacs_call_scm (arg_list *args) {
+#ifndef DEBUG_ON
   return scm_internal_catch (SCM_BOOL_T,
                              (scm_t_catch_body) TeXmacs_lazy_call_scm, (void*) args,
                              (scm_t_catch_handler) TeXmacs_catcher, (void*) args);
+#else
+  return TeXmacs_call(args);
+#endif
 }
 
 SCM
 call_scheme (SCM fun) {
+// uncomment block to display scheme call
+/*
+  SCM ENDLscm= scm_from_locale_string ("\n");
+  SCM source=scm_procedure_source(fun);
+  scm_call_2(scm_c_eval_string("display*"), source, ENDLscm);
+  scm_call_2(scm_c_eval_string("display*"),  scm_procedure_environment(fun), ENDLscm);
+  scm_call_2(scm_c_eval_string("display*"),  scm_procedure_properties(fun), ENDLscm);
+  //DBGFMT1(debug_tmwidgets, source);
+*/
   SCM a[]= { fun }; arg_list args= { 0, a };
   return TeXmacs_call_scm (&args);
 }
@@ -323,8 +358,14 @@ scm_to_double (SCM i) {
 tmscm
 string_to_tmscm (string s) {
   c_string _s (s);
+#ifdef DEBUG_ON
+  if (! scm_busy) {
+#endif
   SCM r= scm_str2scm (_s, N(s));
   return r;
+#ifdef DEBUG_ON
+  } else return SCM_BOOL_F;
+#endif
 }
 
 string
@@ -405,7 +446,13 @@ mark_blackbox (SCM blackbox_smob) {
 static scm_sizet
 free_blackbox (SCM blackbox_smob) {
   blackbox *ptr = (blackbox *) SCM_CDR (blackbox_smob);
+#ifdef DEBUG_ON
+  scm_busy= true;
+#endif
   tm_delete (ptr);
+#ifdef DEBUG_ON
+  scm_busy= false;
+#endif
   return 0;
 }
 
@@ -414,26 +461,31 @@ print_blackbox (SCM blackbox_smob, SCM port, scm_print_state *pstate) {
   (void) pstate;
   string s = "<blackbox>";
   int type_ = type_box (tmscm_to_blackbox(blackbox_smob)) ;
-  if (type_ == type_helper<tree>::id)
-  {
-    tree   t= tmscm_to_tree (blackbox_smob);
+  if (type_ == type_helper<tree>::id) {
+    tree t= tmscm_to_tree (blackbox_smob);
     s= "<tree " * tree_to_texmacs (t) * ">";
-  } else if (type_ == type_helper<observer>::id)
-  {
+  }
+  else if (type_ == type_helper<observer>::id) {
     s= "<observer>";
-  } else if (type_ == type_helper<widget>::id)
-  {
+  }
+  else if (type_ == type_helper<widget>::id) {
     s= "<widget>";
-  } else if (type_ == type_helper<promise<widget> >::id)
-  {
+  }
+  else if (type_ == type_helper<promise<widget> >::id) {
     s= "<promise-widget>";
-  } else if (type_ == type_helper<command>::id)
-  {
+  }
+  else if (type_ == type_helper<command>::id) {
     s= "<command>";
-  } else if (type_ == type_helper<url>::id)
-  {
-    url    u= tmscm_to_url (blackbox_smob);
+  }
+  else if (type_ == type_helper<url>::id) {
+    url u= tmscm_to_url (blackbox_smob);
     s= "<url " * as_string (u) * ">";
+  }
+  else if (type_ == type_helper<modification>::id) {
+    s= "<modification>";
+  }
+  else if (type_ == type_helper<patch>::id) {
+    s= "<patch>";
   }
   
   scm_display (string_to_tmscm (s), port);
@@ -484,7 +536,9 @@ initialize_scheme () {
   "(read-set! keywords 'prefix)\n"
   "(read-enable 'positions)\n"
   "(debug-enable 'debug)\n"
-  ";(debug-enable 'backtrace)\n"
+#ifdef DEBUG_ON
+  "(debug-enable 'backtrace)\n"
+#endif
   "\n"
   "(define (display-to-string obj)\n"
   "  (call-with-output-string\n"

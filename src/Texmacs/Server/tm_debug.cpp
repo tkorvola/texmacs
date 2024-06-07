@@ -59,8 +59,23 @@ path_as_string (path p) {
 string
 get_editor_status_report () {
   string r;
-  r << "Editor status:\n";
+
+  if (!is_server_started ()) {
+    r << "TeXmacs server not yet started";
+    return r;
+  }
+
+  // If an error happens too early then there is no current view
+  // and get_current_editor() will raise an exception leading to
+  // an infinite loop. So we stop before.
+  
+  if (!has_current_view()) {
+    r << "TeXmacs does not yet have a current view";
+    return r;
+  }
+  
   server sv= get_server ();
+  r << "Editor status:\n";
   editor ed= get_current_editor ();
   path start_p, end_p;
   ed->get_selection (start_p, end_p);

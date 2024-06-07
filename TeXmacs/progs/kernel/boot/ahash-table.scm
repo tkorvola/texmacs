@@ -82,6 +82,11 @@
     (for-each (lambda (x) (ahash-set! t (car x) (cdr x))) l)
     t))
 
+(define-public (list->frequencies l)
+  (let ((t (make-ahash-table)))
+    (for-each (lambda (x) (ahash-set! t x (+ 1 (or (ahash-ref t x) 0)))) l)
+    t))
+
 (define-public-macro (ahash-with t var val . body)
   (let ((old-val (gensym))
 	(ret-val (gensym)))
@@ -99,6 +104,13 @@
 (define-public (ahash-table-append . tl)
   (with ls (map ahash-table->list tl)
     (list->ahash-table (apply append ls))))
+
+(define-public (ahash-table-difference t1 t2)
+  (let ((r (make-ahash-table)))
+    (for (x (map car (ahash-table->list t1)))
+      (when (not (ahash-ref t2 x))
+        (ahash-set! r x (ahash-ref t1 x))))
+    r))
 
 (define-public (ahash-table-map fun t)
   (let* ((l (ahash-table->list t))

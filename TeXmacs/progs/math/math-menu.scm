@@ -19,23 +19,41 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind insert-math-menu
-  ("Formula" (make 'math))
+  ("Inline formula" (make 'math))
   (if (style-has? "env-math-dtd")
-      ("Equation" (make-equation*))
-      ("Equations" (make-eqnarray*))))
+      ("Displayed formula" (make-equation*))
+      ("Several equations" (make-eqnarray*))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; General purpose markup that is also relevant for mathematics
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind math-content-tag-menu
+  ("Deleted" (make 'deleted))
+  ("Fill out" (make 'fill-out))
+  ("Marked" (make 'marked)))
+
+(menu-bind math-presentation-tag-menu
+  ("Decorated" (make 'decorated))
+  (if (and (style-has? "std-markup-dtd")
+           (== (get-preference "experimental alpha") "on"))
+      ---
+      ("Pastel" (make 'pastel))
+      ("Greyed" (make 'greyed))
+      ("Light" (make 'light))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Special mathematical text properties
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind math-special-format-menu
+  (-> "Display style"
+      ("On" (make-with "math-display" "true"))
+      ("Off" (make-with "math-display" "false")))
   (-> "Index level"
       ("Normal" (make-with "math-level" "0"))
       ("Script size" (make-with "math-level" "1"))
       ("Script script size" (make-with "math-level" "2")))
-  (-> "Display style"
-      ("On" (make-with "math-display" "true"))
-      ("Off" (make-with "math-display" "false")))
   (-> "Condensed"
       ("On" (make-with "math-condensed" "true"))
       ("Off" (make-with "math-condensed" "false"))))
@@ -66,7 +84,11 @@
       ("Font" (interactive open-font-selector)))
   (if (not (new-fonts?))
       (-> "Font" (link math-font-menu)))
-  (-> "Mathematics" (link math-special-format-menu))
+  (when (inside? 'table)
+      ("Cell" (open-cell-properties))
+      ("Table" (open-table-properties)))
+  ---
+  (link math-special-format-menu)
   ---
   (-> "Whitespace" (link horizontal-space-menu))
   (-> "Line break" (link line-break-menu))
@@ -77,8 +99,12 @@
 	  ---)
       (link color-menu))
   (-> "Adjust" (link adjust-menu))
+  (-> "Transform" (link linear-transform-menu))
   (-> "Specific" (link specific-menu))
-  (-> "Special" (link format-special-menu)))
+  (-> "Special" (link format-special-menu))
+  (-> "Font effects" (link text-font-effects-menu))
+  (assuming (== (get-preference "bitmap effects") "on")
+    (-> "Graphical effects" (link text-effects-menu))))
 
 (menu-bind math-format-menu
   (if (use-menus?)
@@ -95,9 +121,9 @@
   (-> "Large separator" (tile 8 (link middle-delimiter-menu)))
   (-> "Large closing bracket" (tile 8 (link right-delimiter-menu)))
   (-> "Big operator"
-      (tile 8 (link big-operator-menu)))
+      (tile 6 (link big-operator-menu)))
   ---
-  (-> "Binary operation"
+  (-> "Binary operator"
       (tile 8 (link binary-operation-menu)))
   (-> "Binary relation"
       (tile 8 (link binary-relation-menu-1))
@@ -129,10 +155,10 @@
 
 (menu-bind textual-operator-menu
   ("Normal" (make 'math-up))
-  ("Sans serif" (make 'math-ss))
-  ("Typewriter" (make 'math-tt))
-  ("Bold" (make 'math-bf))
   ("Italic" (make 'math-it))
+  ("Bold" (make 'math-bf))
+  ("Typewriter" (make 'math-tt))
+  ("Sans serif" (make 'math-ss))
   ("Slanted" (make 'math-sl)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -234,26 +260,30 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (menu-bind big-operator-menu
+  (symbol "<big-int-2>" (math-big-operator "int"))
+  (symbol "<big-iint-2>" (math-big-operator "iint"))
+  (symbol "<big-iiint-2>" (math-big-operator "iiint"))
+  (symbol "<big-idotsint-2>" (math-big-operator "idotsint"))
+  (symbol "<big-oint-2>" (math-big-operator "oint"))
+  (symbol "<big-oiint-2>" (math-big-operator "oiint"))
   (symbol "<big-sum-2>" (math-big-operator "sum"))
   (symbol "<big-prod-2>" (math-big-operator "prod"))
-  (symbol "<big-int-2>" (math-big-operator "int"))
-  (symbol "<big-oint-2>" (math-big-operator "oint"))
   (symbol "<big-amalg-2>" (math-big-operator "amalg"))
-  (symbol "<big-cap-2>" (math-big-operator "cap"))
-  (symbol "<big-cup-2>" (math-big-operator "cup"))
-  (symbol "<big-wedge-2>" (math-big-operator "wedge"))
-  (symbol "<big-vee-2>" (math-big-operator "vee"))
   (symbol "<big-odot-2>" (math-big-operator "odot"))
   (symbol "<big-oplus-2>" (math-big-operator "oplus"))
   (symbol "<big-otimes-2>" (math-big-operator "otimes"))
+  (symbol "<big-cap-2>" (math-big-operator "cap"))
+  (symbol "<big-cup-2>" (math-big-operator "cup"))
+  (symbol "<big-pluscup-2>" (math-big-operator "pluscup"))
   (symbol "<big-sqcap-2>" (math-big-operator "sqcap"))
   (symbol "<big-sqcup-2>" (math-big-operator "sqcup"))
+  (symbol "<big-box-2>" (math-big-operator "box"))
+  (symbol "<big-wedge-2>" (math-big-operator "wedge"))
+  (symbol "<big-vee-2>" (math-big-operator "vee"))
   (symbol "<big-curlywedge-2>" (math-big-operator "curlywedge"))
   (symbol "<big-curlyvee-2>" (math-big-operator "curlyvee"))
   (symbol "<big-triangleup-2>" (math-big-operator "triangleup"))
   (symbol "<big-triangledown-2>" (math-big-operator "triangledown"))
-  (symbol "<big-box-2>" (math-big-operator "box"))
-  (symbol "<big-pluscup-2>" (math-big-operator "pluscup"))
   (symbol "<big-parallel-2>" (math-big-operator "parallel"))
   (symbol "<big-interleave-2>" (math-big-operator "interleave")))
 
@@ -437,7 +467,17 @@
   (symbol "<rightleftarrows>")
   (symbol "<mapsto>")
   (symbol "<rightsquigarrow>")
-  (symbol "<leftrightsquigarrow>"))
+  (symbol "<leftrightsquigarrow>")
+
+  (symbol "<leftleftarrows>")
+  (symbol "<threeleftarrows>")
+  (symbol "<fourleftarrows>")
+  (symbol "<rightrightarrows>")
+  (symbol "<threerightarrows>")
+  (symbol "<fourrightarrows>")
+  (symbol "<Lleftarrow>")
+  (symbol "<Rrightarrow>")
+  (symbol "<LRleftrightarrow>"))
 
 (menu-bind vertical-arrow-menu
   (symbol "<uparrow>")
@@ -527,7 +567,12 @@
   (symbol "<supsetneq>")
   (symbol "<supsetneqq>")
   (symbol "<varsupsetneq>")
-  (symbol "<varsupsetneqq>"))
+  (symbol "<varsupsetneqq>")
+
+  (symbol "<nsqsubset>")
+  (symbol "<nsqsubseteq>")
+  (symbol "<nsqsupset>")
+  (symbol "<nsqsupseteq>"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Greek characters
@@ -988,7 +1033,8 @@
 (menu-bind semantic-math-preferences-menu
   ("Semantic editing" (toggle-preference "semantic editing"))
   (when (== (get-preference "semantic editing") "on")
-    ("Semantic selections" (toggle-preference "semantic selections"))))
+    ("Semantic selections" (toggle-preference "semantic selections")))
+  (if #t ("Semantic correctness" (toggle-preference "semantic correctness"))))
 
 (menu-bind semantic-annotation-menu
   ("Ordinary symbol" (make 'math-ordinary))
@@ -1016,17 +1062,16 @@
   ("Other" (make 'syntax)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; The Mathematics menu
+;; Menu for inserting mathematical markup
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(menu-bind math-menu
+(menu-bind math-insert-menu
   ("Fraction" (make-fraction))
   ("Square root" (make-sqrt))
   ("N-th root" (make-var-sqrt))
   ("Negation" (make-neg))
   ("Tree" (make-tree))
   ---
-  (-> "Size tag" (link size-tag-menu))
   (-> "Script"
       ("Left subscript" (make-script #f #f))
       ("Left superscript" (make-script #t #f))
@@ -1047,14 +1092,20 @@
       ("Grave" (make-wide "<grave>"))
       ("Dot" (make-wide "<dot>"))
       ("Two dots" (make-wide "<ddot>"))
+      ("Three dots" (make-wide "<dddot>"))
+      ("Four dots" (make-wide "<ddddot>"))
       ("Circle" (make-wide "<abovering>"))
       ---
       ("Overbrace" (make-wide "<wide-overbrace>"))
       ("Underbrace" (make-wide "<wide-underbrace*>"))
+      ("Round overbrace" (make-wide "<wide-poverbrace>"))
+      ("Round underbrace" (make-wide "<wide-punderbrace*>"))
       ("Square overbrace" (make-wide "<wide-sqoverbrace>"))
       ("Square underbrace" (make-wide "<wide-squnderbrace*>"))
+      ---
       ("Right arrow" (make-wide "<wide-varrightarrow>"))
       ("Left arrow" (make-wide "<wide-varleftarrow>"))
+      ("Left-right arrow" (make-wide "<wide-varleftrightarrow>"))
       ("Wide bar" (make-wide "<wide-bar>")))
   (-> "Accent below"
       ("Tilda" (make-wide-under "~"))
@@ -1069,28 +1120,38 @@
       ("Grave" (make-wide-under "<grave>"))
       ("Dot" (make-wide-under "<dot>"))
       ("Two dots" (make-wide-under "<ddot>"))
+      ("Three dots" (make-wide-under "<dddot>"))
+      ("Four dots" (make-wide-under "<ddddot>"))
       ("Circle" (make-wide-under "<abovering>"))
       ---
       ("Overbrace" (make-wide-under "<wide-overbrace*>"))
       ("Underbrace" (make-wide-under "<wide-underbrace>"))
+      ("Round overbrace" (make-wide-under "<wide-poverbrace*>"))
+      ("Round underbrace" (make-wide-under "<wide-punderbrace>"))
       ("Square overbrace" (make-wide-under "<wide-sqoverbrace*>"))
       ("Square underbrace" (make-wide-under "<wide-squnderbrace>"))
+      ---
       ("Right arrow" (make-wide-under "<wide-varrightarrow>"))
       ("Left arrow" (make-wide-under "<wide-varleftarrow>"))
+      ("Left-right arrow" (make-wide-under "<wide-varleftrightarrow>"))
       ("Wide bar" (make-wide-under "<wide-bar>")))
   (-> "Symbol" (link symbol-menu))
   (-> "Textual operator" (link textual-operator-menu))
   (if (== (get-preference "semantic editing") "on")
       (-> "Semantics" (link semantic-annotation-menu)))
   ---
-  ("Text" (make 'text))
-  (-> "Table" (link insert-table-menu))
-  (-> "Image" (link insert-image-menu))
-  (-> "Link" (link insert-link-menu))
-  (if (detailed-menus?)
-      (if (style-has? "std-fold-dtd")
-          (-> "Fold" (link insert-fold-menu)))
-      (-> "Animation" (link insert-animation-menu))))
+  (-> "Content tag" (link math-content-tag-menu))
+  (-> "Size tag" (link size-tag-menu))
+  (-> "Presentation tag" (link math-presentation-tag-menu)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; The Mathematics menu
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind math-menu
+  (link math-insert-menu)
+  ---
+  (link texmacs-insert-menu))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Icons for modifying mathematical text properties
@@ -1106,25 +1167,26 @@
       ("Small inline" (make-with "math-display" "false"))
       ("Large displayed" (make-with "math-display" "true"))
       ---
-      (group "Spacing")
-      ("Normal" (make-with "math-condensed" "false"))
-      ("Condensed" (make-with "math-condensed" "true"))
-      ---
       (group "Size")
       ("Normal" (make-with "math-level" "0"))
       ("Script size" (make-with "math-level" "1"))
-      ("Script script size" (make-with "math-level" "2"))))
+      ("Script script size" (make-with "math-level" "2"))
+      ---
+      (group "Spacing")
+      ("Normal" (make-with "math-condensed" "false"))
+      ("Condensed" (make-with "math-condensed" "true"))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Icons for math mode
+;; Icons for inserting mathematical markup
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(menu-bind math-icons
+(menu-bind math-insert-icons
   (=> (balloon (icon "tm_fraction.xpm") "Insert a fraction")
       ("Standard fraction" (make-fraction))
       ("Small inline fraction" (make 'tfrac))
       ("Large displayed fraction" (make 'dfrac))
-      ("Slash" (make 'frac*)))
+      ("Slashed fraction" (make 'frac*))
+      ("Continued fraction" (make 'cfrac)))
   (=> (balloon (icon "tm_root.xpm") "Insert a root")
       ("Square root" (make-sqrt))
       ("Multiple root" (make-var-sqrt)))
@@ -1137,7 +1199,7 @@
       ("Superscript above" (make-above)))
   /
   (=> (balloon (icon "tm_bigop.xpm") "Insert a big operator")
-      (tile 8 (link big-operator-menu)))
+      (tile 6 (link big-operator-menu)))
   (=> (balloon (icon "tm_bigaround.xpm") "Insert large delimiters")
       (tile 8 (link large-delimiter-menu))
       ---
@@ -1181,7 +1243,7 @@
       ---
       (tile 6 (link dots-menu)))
   /
-  (=> (balloon (icon "tm_greek.xpm") "Insert a greek character")
+  (=> (balloon (icon "tm_greek_char.xpm") "Insert a greek character")
       (tile 8 (link lower-greek-menu))
       ---
       (tile 8 (link upper-greek-menu)))
@@ -1220,8 +1282,18 @@
   (if (== (get-preference "semantic editing") "on")
       (=> (balloon (icon "tm_math_syntax.xpm")
                    "Specify semantics of a symbol or formula")
-          (link semantic-annotation-menu)))
-  (link texmacs-insert-icons))
+          (link semantic-annotation-menu))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Icons for math mode
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(menu-bind math-icons
+  (link math-insert-icons)
+  (link texmacs-insert-icons)
+  (if (and (in-presentation?) (not (visible-icon-bar? 0)))
+    /
+    (link dynamic-icons)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Math focus menus
@@ -1229,15 +1301,19 @@
 
 (tm-define (standard-options l)
   (:require (in? l '(math equation equation* eqnarray eqnarray*)))
-  (list "math-check"))
+  (list :recurse "number-long-article" "math-check"))
+
+(tm-define (standard-options l)
+  (:require (== l 'math-colored))
+  (list "math-ss"))
 
 (tm-define (focus-tag-name l)
   (:require (== l 'math))
-  "Formula")
+  "Inline formula")
 
 (tm-define (focus-tag-name l)
   (:require (in? l '(equation equation*)))
-  "Equation")
+  "Displayed formula")
 
 (tm-define (focus-tag-name l)
   (:require (in? l '(eqnarray eqnarray*)))
@@ -1253,8 +1329,8 @@
 
 (tm-menu (focus-variant-menu t)
   (:require (tree-in? t '(math equation equation*)))
-  ("Formula" (variant-formula t))
-  ("Equation" (variant-equation t)))
+  ("Inline formula" (variant-formula t))
+  ("Displayed formula" (variant-equation t)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Script focus menus
@@ -1374,8 +1450,23 @@
           (alternate-second? (focus-tree)))
    (alternate-toggle (focus-tree))))
 
+(tm-menu (focus-extra-menu t)
+  (:require (tree-in? t '(left mid right around around*)))
+  ---
+  ("Increase size" (geometry-up))
+  ("Decrease size" (geometry-down))
+  ("Default size" (geometry-reset)))
+
 (tm-menu (focus-toggle-icons t)
   (:require (tree-in? t '(around around*)))
   ((check (balloon (icon "tm_large_around.xpm") "Large brackets") "v"
           (alternate-second? (focus-tree)))
-   (alternate-toggle (focus-tree))))
+   (alternate-toggle (focus-tree)))
+  ;; TODO: create suitable icons
+  ;;((balloon (icon "tm_plus.xpm") "Increase bracket size")
+  ;; (geometry-up))
+  ;;((balloon (icon "tm_minus.xpm") "Decrease bracket size")
+  ;; (geometry-down))
+  ;;((balloon (icon "tm_reset.xpm") "Reset to default bracket size")
+  ;; (geometry-reset))
+  )

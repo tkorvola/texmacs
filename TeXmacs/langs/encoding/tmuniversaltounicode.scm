@@ -105,28 +105,28 @@
 ;("<wasyleadsto>"	"#219C")
 
 ;;; Negated symbols with no aggregated character
-("<nsqsubset>"		"#228F#0338")
-("<nsqsupset>"		"#2290#0338")
-("<nll>"		"#226A#0338")
-("<ngg>"		"#226B#0338")
-("<nlll>"		"#22D8#0338")
-("<nggg>"		"#22D9#0338")
-("<nleqslant>"		"#2A7D#0338")
-("<ngeqslant>"		"#2A7E#0338")
-("<npreceq>"		"#2AAF#0338")
-("<nsucceq>"		"#2AB0#0338")
-("<nleqq>"		"#2266#0338")
-("<ngeqq>"		"#2267#0338")
-("<nsubseteqq>"		"#2AC5#0338")
-("<nsupseteqq>"		"#2AC6#0338")
+;("<nsqsubset>"		"#228F#0338")
+;("<nsqsupset>"		"#2290#0338")
+;("<nll>"		"#226A#0338")
+;("<ngg>"		"#226B#0338")
+;("<nlll>"		"#22D8#0338")
+;("<nggg>"		"#22D9#0338")
+;("<nleqslant>"		"#2A7D#0338")
+;("<ngeqslant>"		"#2A7E#0338")
+;("<npreceq>"		"#2AAF#0338")
+;("<nsucceq>"		"#2AB0#0338")
+;("<nleqq>"		"#2266#0338")
+;("<ngeqq>"		"#2267#0338")
+;("<nsubseteqq>"		"#2AC5#0338")
+;("<nsupseteqq>"		"#2AC6#0338")
 
 ;;; Glyph variants supported by Unicode
-("<lvertneqq>"		"#2268#FE00") ; variant of <lneqq>
-("<gvertneqq>"		"#2269#FE00") ; variant of <gneqq>
-("<varsubsetneq>"	"#228A#FE00") ; variant of <subsetneq>
-("<varsupsetneq>"	"#228B#FE00") ; variant of <supsetneq>
-("<varsubsetneqq>"	"#2ACB#FE00") ; variant of <subsetneqq>
-("<varsupsetneqq>"	"#2ACC#FE00") ; variant of <supsetneqq>
+;("<lvertneqq>"		"#2268#FE00") ; variant of <lneqq>
+;("<gvertneqq>"		"#2269#FE00") ; variant of <gneqq>
+;("<varsubsetneq>"	"#228A#FE00") ; variant of <subsetneq>
+;("<varsupsetneq>"	"#228B#FE00") ; variant of <supsetneq>
+;("<varsubsetneqq>"	"#2ACB#FE00") ; variant of <subsetneqq>
+;("<varsupsetneqq>"	"#2ACC#FE00") ; variant of <supsetneqq>
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -219,7 +219,7 @@
 ("<bullet>"	"#2022")
 
 ;; General punctuation
-("<ldots>"	"#2026")
+("..."	        "#2026")
 ;("<permil>"	"#2030") ; see symbol-unicode-math.scm
 ("<prime>"	"#2032")
 ("<backprime>"	"#2035")
@@ -454,11 +454,11 @@
 ("<cap>"		"#2229")
 ("<cup>"		"#222A")
 ("<big-int>"		"#222B")
-; double integral	"#222E"
-; triple integral	"#222D"
+("<big-iint>"		"#222C")
+("<big-iiint>"		"#222D")
 ("<big-oint>"		"#222E")
-; surface integral	"#222F"
-; volume integral	"#2230"
+("<big-oiint>"		"#222F")
+("<big-oiiint>"		"#2230")
 ; clockwise integral	"#2231"
 ; clockwise contour integral "#2232"
 ; anticlockwise contour integral "#2233"
@@ -672,6 +672,7 @@
 ("<ntriangleright>"	"#22EB")
 ("<ntrianglelefteq>"	"#22EC")
 ("<ntrianglerighteq>"	"#22ED")
+("<ldots>"		"#2026")
 ("<vdots>"		"#22EE")
 ("<cdots>"		"#22EF")
 ("<udots>"		"#22F0")
@@ -718,8 +719,9 @@
 ("<recorder>"		"#2315")
 ; position indicator	"#2316"
 ; viewdata square	"#2317"
-; place of interest sign "#2318"
+("<place of interest sign>"		"#2318");; Apple command key 
 ; turned not sign	"#2319"
+("<option key>"		"#2325")
 
 ;; GUI icons
 ; watch			"#231A"
@@ -819,14 +821,14 @@
 
 ;;; Enclosed Alphanumerics			2460--24FF
 
-("<circledS>"		"#24C8")
+("<circledS>"		                "#24C8")
 
 
 ;;; Geometric Shapes				25A0--25FF
 
 ;; Geometric Shapes
-("<blacksquare>"				"#25A0")
-("<Square>"					"#25A1")
+("<blacksquare>"			"#25A0")
+("<Square>"				"#25A1")
 ; white square with rounded corners		"#25A2"
 ; white square containing black small square	"#25A3"
 ; square with horizontal fill			"#25A4"
@@ -998,6 +1000,7 @@
 
 ("<checkmark>"		"#2713")
 ("<maltese>"		"#2720")
+; black diamond minus white x	"#2756"
 
 
 ;;; Supplemental Arrows-B

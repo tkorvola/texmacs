@@ -25,8 +25,8 @@ string verbatim_escape (string s);
 * During the parsing, the following global variables are used:
 *
 *     command_type   Contains the types of all currently defined tex commands.
-*                    This is either 'command' 'modifier' 'operator'
-*                    'environment' 'list' 'symbol' 'big-symbol' or 'user'.
+*                    See latex-type in latex-drd.scm for the list of possible
+*                    types.
 *     command_arity  Contains the corresponding arity.
 *     command_def    Contains the definitions of user commands.
 *
@@ -49,8 +49,8 @@ struct latex_parser {
   bool unicode;
   char lf;
   bool pic;
-  bool keep_src;
   hashmap<string,bool> loaded_package;
+  hashmap<string,bool> loaded_include;
   latex_parser (bool unicode2): level (0), unicode (unicode2) {}
   void latex_error (string s, int i, string message);
 
@@ -72,6 +72,7 @@ struct latex_parser {
   tree parse_verbatim    (string s, int& i, string end, string env);
   tree parse_alltt       (string s, int& i, string end, string env,
                           tree opt= tree (CONCAT));
+  tree parse_char_code   (string s, int& i);
 
   tree parse             (string s, int change);
 };
@@ -134,15 +135,15 @@ is_tex_alpha (string s) {
   return true;
 }
 
-static bool
+bool
 test_macro (string s, int i, string name) {
   while (i < N(s) && s[i] == ' ') i++;
   return test (s, i, name) &&
     (N(s) == i + N(name) || !is_tex_alpha (s[i+N(name)]));
 }
 
-static bool
-test_env (string s, int i, string name, bool end=false) {
+bool
+test_env (string s, int i, string name, bool end= false) {
   string tok= end? "\\end":"\\begin";
   int step= end? 4:6;
   if (!test_macro (s, i, tok)) return false;
@@ -193,14 +194,22 @@ latex_parser::parse (string s, int& i, string stop, int change) {
 
   while ((i<n) && is_space (s[i])) i++;
   while ((i<n) && no_error &&
-	 (s[i] != '\0' || N (stop) != 0) &&
-	 (N(stop) != 1 || s[i] != stop[0]) &&
-	 (s[i] != '$' || stop != "$$" || i+1>=n || s[i+1] != '$') &&
-	 (stop != "denom" ||
-	  (s[i] != '$' && s[i] != '}' &&
-	   (i+2>n || s(i,i+2) != "\\]") &&
-	   (i+2>n || s(i,i+2) != "\\)") &&
-	   (i+4>n || s(i,i+4) != "\\end")))) {
+         (s[i] != '\0' || N (stop) != 0) &&
+         (N(stop) != 1 || s[i] != stop[0]) &&
+         (s[i] != '$' || stop != "$$" || i+1>=n || s[i+1] != '$') &&
+         (stop != "denom" ||
+          (s[i] != '$' && s[i] != '}' &&
+           (i+2>n || s(i,i+2) != "\\]") &&
+           (i+2>n || s(i,i+2) != "\\)") &&
+           (i+4>n || s(i,i+4) != "\\end"))) &&
+         (stop != "\\egroup" || i+7>n || s(i,i+7) != "\\egroup")) {
+    if (N(stop) != 0 && stop[0] == '$' && test (s, i, "\\begin{")) {
+      // Emergency break from math mode on certain text environments
+      int j= i+7, start= j;
+      while (j < n && s[j] != '}') j++;
+      string cmd= "\\begin-" * s(start, j);
+      if (latex_type (cmd) == "enunciation") break;
+    }
     if (lf == 'N' && s[i] != '\n') lf= 'M';
     switch (s[i]) {
     case '~':
@@ -221,11 +230,11 @@ latex_parser::parse (string s, int& i, string stop, int change) {
       if (i<n) i++;
       int ln=0;
       while ((i<n) && is_space (s[i]))
-	if (s[i++]=='\n') ln++;
+        if (s[i++]=='\n') ln++;
       if (ln > 0) {
-	if ((N(t)>0) && ((t[N(t)-1]==" ") || (t[N(t)-1]=="\n")))
-	  t[N(t)-1]= "\n";
-	else t << "\n";
+        if ((N(t)>0) && ((t[N(t)-1]==" ") || (t[N(t)-1]=="\n")))
+          t[N(t)-1]= "\n";
+        else t << "\n";
       }
       break;
     }
@@ -233,14 +242,14 @@ latex_parser::parse (string s, int& i, string stop, int change) {
       i++;
       if (i==n) return t;
       if (is_numeric (s[i])) {
-	t << s (i-1, i+1);
-	i++;
+        t << s (i-1, i+1);
+        i++;
       }
       else t << s (i-1, i);
       break;
     case '\\':
       // TODO: move this in parse_command
-      if (s (i+1, i+6) == "hskip" || s (i+1, i+6) == "vskip"){
+      if ((i+6)<n && (s (i+1, i+6) == "hskip" || s (i+1, i+6) == "vskip")) {
         string skip = s (i+1, i+6);
         i+=7;
         bool tmp_textm_class_flag = textm_class_flag;
@@ -253,56 +262,59 @@ latex_parser::parse (string s, int& i, string stop, int change) {
         }
         textm_class_flag = tmp_textm_class_flag;
       }
+      else if ((i+6)<n && s (i+1, i+5) == "char")
+        t << parse_char_code (s, i);
       // end of move
       else if (((i+7)<n && !is_tex_alpha (s (i+5, i+7)) &&
-	  (s (i, i+5) == "\\over" || s (i, i+5) == "\\atop")) ||
-	  ((i+9)<n && !is_tex_alpha (s (i+7, i+9)) && s (i, i+7) == "\\choose"))
-	{
-    int start = i;
-	  i++;
-    while (i<n && is_alpha (s[i])) i++;
-	  string fr_cmd= s(start, i);
-	  if (fr_cmd == "\\over") fr_cmd= "\\frac";
-	  if (fr_cmd == "\\atop") fr_cmd= "\\ontop";
-	  int j;
-	  for (j=N(t); j>0 && is_regular (t[j-1]); j--) {}
-	  tree num= t (j, N(t));
-	  if (N(num) == 0) num= "";
-	  t= t (0, j);
-	  while (i<n && (s[i] == ' ' || s[i] == '\n' || s[i] == '\t')) i++;
-	  tree den= parse (s, i, "denom");
-	  t << tree (TUPLE, fr_cmd, num, den);
-	}
+          (s (i, i+5) == "\\over" || s (i, i+5) == "\\atop")) ||
+          ((i+9)<n && !is_tex_alpha (s (i+7, i+9)) && s (i, i+7) == "\\choose"))
+        {
+          int start = i;
+          i++;
+          while (i<n && is_alpha (s[i])) i++;
+          string fr_cmd= s(start, i);
+          if (fr_cmd == "\\over") fr_cmd= "\\frac";
+          if (fr_cmd == "\\atop") fr_cmd= "\\ontop";
+          int j;
+          for (j=N(t); j>0 && is_regular (t[j-1]); j--) {}
+          tree num= t (j, N(t));
+          if (N(num) == 0) num= "";
+          t= t (0, j);
+          while (i<n && (s[i] == ' ' || s[i] == '\n' || s[i] == '\t')) i++;
+          tree den= parse (s, i, "denom");
+          t << tree (TUPLE, fr_cmd, num, den);
+        }
       else if ((i+5) < n && s(i,i+3) == "\\sp" && !is_tex_alpha (s[i+3])) {
-	i+=3;
-	t << parse_command (s, i, "\\<sup>");
+        i+=3;
+        t << parse_command (s, i, "\\<sup>");
       }
       else if ((i+5) < n && s(i,i+3) == "\\sb" && !is_tex_alpha (s[i+3])) {
-	i+=3;
-	t << parse_command (s, i, "\\<sub>");
+        i+=3;
+        t << parse_command (s, i, "\\<sub>");
       }
       else if ((i+10) < n && s(i,i+8) == "\\pmatrix") {
-	i+=8;
-	tree arg= parse_command (s, i, "\\pmatrix");
-	if (is_tuple (arg, "\\pmatrix", 1)) arg= arg[1];
-	t << tree (TUPLE, "\\begin-pmatrix");
-	if (is_concat (arg)) t << A (arg);
-	else t << arg;
-	t << tree (TUPLE, "\\end-pmatrix");
+        i+=8;
+        tree arg= parse_command (s, i, "\\pmatrix");
+        if (is_tuple (arg, "\\pmatrix", 1)) arg= arg[1];
+        t << tree (TUPLE, "\\begin-pmatrix");
+        if (is_concat (arg)) t << A (arg);
+        else t << arg;
+        t << tree (TUPLE, "\\end-pmatrix");
       }
       else if (can_parse_length (s, i))
-	t << parse_length (s, i);
+        t << parse_length (s, i);
       else {
-	tree u= parse_backslash (s, i, change);
-	if (u != "") t << u;
+        tree u= parse_backslash (s, i, change);
+        if (u != "") t << u;
+        if (u == tuple ("\\\n")) t << "\n";
       }
       break;
     case '\'':
       i++;
       if (command_type ["!mode"] == "math") {
-	int start= i-1;
-	while ((i < N(s)) && (s[i] == '\'')) i++;
-	t << tuple ("\\prime", s (start, i));
+        int start= i-1;
+        while ((i < N(s)) && (s[i] == '\'')) i++;
+        t << tuple ("\\prime", s (start, i));
       }
       else {
         t << s (i-1, i);
@@ -318,7 +330,7 @@ latex_parser::parse (string s, int& i, string stop, int change) {
       t << parse_command (s, i, "\\<sub>");
       /*
       if (command_type ["!mode"] == "math")
-	t << parse_command (s, i, "\\<sub>");
+        t << parse_command (s, i, "\\<sub>");
       else t << s (i-1, i);
       */
       break;
@@ -327,7 +339,7 @@ latex_parser::parse (string s, int& i, string stop, int change) {
       t << parse_command (s, i, "\\<sup>");
       /*
       if (command_type ["!mode"] == "math")
-	t << parse_command (s, i, "\\<sup>");
+        t << parse_command (s, i, "\\<sup>");
       else t << s (i-1, i);
       */
       break;
@@ -353,7 +365,7 @@ latex_parser::parse (string s, int& i, string stop, int change) {
       int ln=0;
       if ((i<n) && (!is_space (s[i]))) break;
       while ((i<n) && is_space (s[i]))
-	if (s[i++]=='\n') ln++;
+        if (s[i++]=='\n') ln++;
       if (ln >= 2) t << "\n";
       else if (i<n) t << " ";
       break;
@@ -361,22 +373,22 @@ latex_parser::parse (string s, int& i, string stop, int change) {
     case '$': {
       i++;
       if ((i<n) & (s[i]=='$')) {
-	i++;
-	t << tree (TUPLE, "\\begin-displaymath");
-	command_type ("!mode")= "math";
-	t << parse (s, i, "$$");
-	command_type ("!mode")= "text";
-	if ((i<n) && (s[i]=='$')) i++;
-	if ((i<n) && (s[i]=='$')) i++;
-	t << tree (TUPLE, "\\end-displaymath");
+        i++;
+        t << tree (TUPLE, "\\begin-displaymath");
+        command_type ("!mode")= "math";
+        t << parse (s, i, "$$");
+        command_type ("!mode")= "text";
+        if ((i<n) && (s[i]=='$')) i++;
+        if ((i<n) && (s[i]=='$')) i++;
+        t << tree (TUPLE, "\\end-displaymath");
       }
       else {
-	t << tree (TUPLE, "\\begin-math");
-	command_type ("!mode")= "math";
-	t << parse (s, i, "$");
-	command_type ("!mode")= "text";
-	if ((i<n) && (s[i]=='$')) i++;
-	t << tree (TUPLE, "\\end-math");
+        t << tree (TUPLE, "\\begin-math");
+        command_type ("!mode")= "math";
+        t << parse (s, i, "$");
+        command_type ("!mode")= "text";
+        if ((i<n) && (s[i]=='$')) i++;
+        t << tree (TUPLE, "\\end-math");
       }
       break;
     }
@@ -385,48 +397,48 @@ latex_parser::parse (string s, int& i, string stop, int change) {
         i+=3;
         t << tree (TUPLE, "\\emdash");
       }
-      else if ((s[i] == '-' || (s[i] >= '0' && s[i] <= '9')) &&
-	  can_parse_length (s, i))
-	t << parse_length (s, i);
+      else if ((s[i] == '-' || is_digit (s[i])) &&
+          can_parse_length (s, i))
+        t << parse_length (s, i);
       else if (unicode && ((unsigned char) s[i]) >= 128) {
-	unsigned int code= decode_from_utf8 (s, i);
+        unsigned int code= decode_from_utf8 (s, i);
         string c = utf8_to_cork(encode_as_utf8(code));
         if (c(0,1) == "<#")
-	  t << tree (TUPLE, "\\" * c(1, N(c)-1));
+          t << tree (TUPLE, "\\" * c(1, N(c)-1));
         else
           t << c;
       }
       else if (!unicode && is_iso_alpha (s[i])) {
-	// If we encounter too much text in math mode, then return
-	int start= i;
-	while ((i<n) && is_iso_alpha (s[i])) i++;
-	int end= i;
-	if ((i >= start+3) && (command_type ["!mode"] == "math")) {
-	  while ((i<n) && (is_iso_alpha (s[i]) ||
-			   is_punctuation (s[i]) ||
-			   is_space (s[i])))
-	    i++;
-	  if (i >= start+20) {
-	    int last= i, words= 0, letters= 0;
-	    for (i=start; i<last; i++) {
-	      if (is_iso_alpha (s[i])) {
-		letters++;
-		if ((i==start) || (!is_iso_alpha (s[i-1]))) words++;
-	      }
-	    }
-	    if ((words > 3) && (letters/words >= 3) && (letters >= 15)) {
-	      i= start;
-	      no_error= false;
-	    }
-	  }
-	}
-	if (no_error)
-	  for (i=start; i<end; i++)
-	    t << s(i, i+1);
+        // If we encounter too much text in math mode, then return
+        int start= i;
+        while ((i<n) && is_iso_alpha (s[i])) i++;
+        int end= i;
+        if ((i >= start+3) && (command_type ["!mode"] == "math")) {
+          while ((i<n) && (is_iso_alpha (s[i]) ||
+                           is_punctuation (s[i]) ||
+                           is_space (s[i])))
+            i++;
+          if (i >= start+20) {
+            int last= i, words= 0, letters= 0;
+            for (i=start; i<last; i++) {
+              if (is_iso_alpha (s[i])) {
+                letters++;
+                if ((i==start) || (!is_iso_alpha (s[i-1]))) words++;
+              }
+            }
+            if ((words > 3) && (letters/words >= 3) && (letters >= 15)) {
+              i= start;
+              no_error= false;
+            }
+          }
+        }
+        if (no_error)
+          for (i=start; i<end; i++)
+            t << s(i, i+1);
       }
       else {
-	t << s (i, i+1);
-	i++;
+        t << s (i, i+1);
+        i++;
       }
       break;
     }
@@ -457,6 +469,14 @@ tree
 latex_parser::parse_backslash (string s, int& i, int change) {
   int n= N(s);
   if (((i+7)<n) && (s(i,i+5)=="\\verb")) {
+    i+=6;
+    return parse_verbatim (s, i, s(i-1,i), "\\verbatim");
+  }
+  if (((i+6)<n) && (s(i,i+4)=="\\url") && s[i+4] != '{' && s[i+4] != ' ') {
+    i+=5;
+    return parse_verbatim (s, i, s(i-1,i), "\\url");
+  }
+  if (((i+7)<n) && (s(i,i+5)=="\\path") && s[i+5] != '{' && s[i+5] != ' ') {
     i+=6;
     return parse_verbatim (s, i, s(i-1,i), "\\verbatim");
   }
@@ -504,14 +524,36 @@ latex_parser::parse_backslash (string s, int& i, int change) {
     if (i<n && s[i] == '{') { i++; u= parse (s, i, "}"); i++; }
     return tree (TUPLE, "\\href", ss, u);
   }
-  if (((i+3)<n) && (s(i,i+2)=="\\\n")) {i++; return "";}
+  if (((i+8)<n) && (s(i,i+7)=="\\bgroup")) {
+    i+=7;
+    tree t (CONCAT);
+    t << tree (TUPLE, "\\begingroup");
+    t << parse (s, i, "\\egroup", change);
+    t << tree (TUPLE, "\\endgroup");
+    if (((i+8)<n) && (s(i,i+7)=="\\egroup")) i+=7;
+    if ((i<n) && (!is_space (s[i]))) return t;
+    int ln=0;
+    while ((i<n) && is_space (s[i]))
+      if (s[i++]=='\n') ln++;
+    if (ln >= 2) t << "\n";
+    else if (i<n) t << " ";
+    return t;
+  }
 
   /************************ special commands *********************************/
   i++;
   if (i==n) return "";
   if (s[i]==' ') {
-    i++;
-    return tree (TUPLE, "\\ ");
+    while (i<n && (s[i] == ' ' || s[i] == '\t')) i++;
+    if (i<n && s[i] != '\n')
+      return tree (TUPLE, "\\ ");
+    else
+      return tree (TUPLE, "\\\n");
+  }
+  if (s[i]=='\n') {
+    while (i<n && s[i]=='\n') i++;
+    lf= 'N';
+    return tree (TUPLE, "\\\n");
   }
   if (!is_tex_alpha(s[i])) {
     i++;
@@ -590,7 +632,7 @@ latex_parser::parse_symbol (string s, int& i) {
   }
   while ((i<N(s)) && s[i] == ' ') i++;
   if (s[i] == '\n') {lf= 'N'; i++;}
-  return s(start, end);
+  return tree (TUPLE, s(start, end));
 }
 
 static bool
@@ -604,11 +646,11 @@ is_math_environment (tree t) {
   for (i=N(b)-1; i>=0; i--)
     if (is_tuple (b[i]) && N(b[i])>0 && is_atomic (b[i][0]))
       if (latex_type (b[i][0]->label) == "math-environment")
-	break;
+        break;
   for (j=0; j<N(e); j++)
     if (is_tuple (e[j]) && N(e[j])>0 && is_atomic (e[j][0]))
       if (latex_type (e[j][0]->label) == "math-environment")
-	break;
+        break;
   if (i >= 0 && j < N(e)) {
     string bs= b[i][0]->label;
     string es= e[j][0]->label;
@@ -751,31 +793,15 @@ count_env_changes (tree t) {
 }
 
 static bool
-contains_board_effects (tree t, bool root= true) {
+contains_side_effects (tree t, bool root= true) {
   if (is_atomic (t)) return false;
   if (is_def (t) || is_var_def (t)) return true;
   if (root && count_env_changes (t) != 0) return true;
   int i, n= N(t);
   for (i=0; i<n; i++)
-    if (contains_board_effects (t[i], false))
+    if (contains_side_effects (t[i], false))
       return true;
   return false;
-}
-
-static string
-remove_textm_break (string s) {
-  string pattern= "\n\n\\textm@break{"; // followed by num + "}\n"
-  int i= 0, n= N(s), start= 0;
-  string r;
-  i= search_forwards (pattern, i, s);
-  while (i > 0 && i < n) {
-    r << s(start, i);
-    i= search_forwards ("}\n", i, s);
-    start= i+2;
-    i= search_forwards (pattern, i, s);
-  }
-  r << s(start, n);
-  return r;
 }
 
 tree
@@ -875,7 +901,7 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
   }
 
   bool mbox_flag=
-    ((cmd == "\\text") || (cmd == "\\mbox")) &&
+    (starts (cmd, "\\text") || cmd == "\\mbox") &&
     (command_type ["!mode"] == "math");
   if (mbox_flag) command_type ("!mode") = "text";
 
@@ -988,6 +1014,14 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
         if (arity>0) {
           i=j;
           tree st= parse_symbol (s, i);
+          if (cmd == "\\def" && arity == 2 && is_tuple (st) && N(st) == 1)
+            st= st[0];
+          else if (is_tuple (st) && N(st) == 1 && is_atomic (st[0]) &&
+                   latex_type  (st[0]->label) == "modifier" &&
+                   latex_arity (st[0]->label) != 0) {
+            string sub_cmd= st[0]->label;
+            st= parse_command (s, i, sub_cmd, change);
+          }
           t << st;
           u << st;
           arity--;
@@ -1023,12 +1057,12 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
       command_type  (var)= "user";
       command_arity (var)= 0;
       command_def   (var)= tree_to_str_array (u[2]);
-      // hack to retrive arity of shortcuts
+      // hack to retrieve arity of shortcuts
       if (is_func (t[2], TUPLE, 1) &&
           latex_type (as_string (t[2][0])) != "undefined") {
         command_arity (var)= latex_arity (as_string (t[2][0]));
       }
-      // hack to retrive shortcuts to environments
+      // hack to retrieve shortcuts to environments
       if (as_string (t[2]) == "\\begin" || as_string (t[2]) == "\\end") {
         command_arity (var)= 1;
         command_type  (var)= "begin-end!";
@@ -1058,18 +1092,18 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
     if (is_tuple (t, "\\declaretheorem*", 2) ||
         is_tuple (t, "\\declaretheorem",  1)) {
       string var= "\\begin-" * string_arg (t[N(t)-1]);
-      command_type  (var)= "environment";
+      command_type  (var)= "enunciation";
       command_arity (var)= 0;
       var= "\\end-" * string_arg (t[N(t)-1]);
-      command_type  (var)= "environment";
+      command_type  (var)= "enunciation";
       command_arity (var)= 0;
     }
     if (is_tuple (t, "\\newtheorem", 2) || is_tuple (t, "\\newtheorem*", 2)) {
       string var= "\\begin-" * string_arg (t[1]);
-      command_type  (var)= "environment";
+      command_type  (var)= "enunciation";
       command_arity (var)= 0;
       var= "\\end-" * string_arg (t[1]);
-      command_type  (var)= "environment";
+      command_type  (var)= "enunciation";
       command_arity (var)= 0;
     }
     if (is_tuple (t, "\\SetKwData", 2) || is_tuple (t, "\\SetKwFunction", 2)) {
@@ -1093,7 +1127,8 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
       command_type  (var)= "length";
       command_arity (var)= 0;
     }
-    if (is_tuple (t, "\\newenvironment", 3)) {
+    if (is_tuple (t, "\\newenvironment", 3) &&
+        latex_type ("\\begin-" * string_arg (t[1])) != "enunciation") {
       string var= "\\begin-" * string_arg (t[1]);
       command_type  (var)= "user";
       command_arity (var)= 0;
@@ -1110,7 +1145,8 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
       command_def   (var)= tree_to_str_array (u[3]);
       if (is_math_environment (t)) command_type (var)= "math-environment";
     }
-    if (is_tuple (t, "\\newenvironment*", 4)) {
+    if (is_tuple (t, "\\newenvironment*", 4) &&
+        latex_type ("\\begin-" * string_arg (t[1])) != "enunciation") {
       string var= "\\begin-" * string_arg (t[1]);
       command_type  (var)= "user";
       command_arity (var)= as_int (t[2]);
@@ -1122,7 +1158,8 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
       command_def   (var)= tree_to_str_array (u[4]);
       if (is_math_environment (t)) command_type (var)= "math-environment";
     }
-    if (is_tuple (t, "\\newenvironment**", 5)) {
+    if (is_tuple (t, "\\newenvironment**", 5) &&
+        latex_type ("\\begin-" * string_arg (t[1])) != "enunciation") {
       string var= "\\begin-" * string_arg (t[1]);
       command_type  (var)= "user";
       command_arity (var)= -as_int (t[2]);
@@ -1136,7 +1173,7 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
     }
   }
 
-  /***************** detecting substitutions and boards effects  *************/
+  /***************** detecting substitutions and side effects  *************/
   if (!done) {
     if (pic && is_def (t)) {
       bool subs= false;
@@ -1147,42 +1184,43 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
         string name= string_arg (t[1]);
         command_type (name)= "replace";
       }
-      if (subs && starts (as_string (t[0]), "\\newenvironment")) {
+      if (subs && starts (as_string (t[0]), "\\newenvironment") && N(t) >= 2) {
         string name= string_arg (t[1]);
         command_type ("\\begin-"*name)= "replace";
         command_type ("\\end-"*name)=   "replace";
       }
     }
-    if ((is_tuple (t, "\\def")   && contains_board_effects (t[N(t)-1])) ||
-        (is_tuple (t, "\\def*")  && contains_board_effects (t[N(t)-1])) ||
-        (is_tuple (t, "\\def**") && contains_board_effects (t[N(t)-1])) ||
-        (is_tuple (t, "\\def**") && contains_board_effects (t[N(t)-2]))) {
+    if ((is_tuple (t, "\\def")   && contains_side_effects (t[N(t)-1])) ||
+        (is_tuple (t, "\\def*")  && contains_side_effects (t[N(t)-1])) ||
+        (is_tuple (t, "\\def**") && contains_side_effects (t[N(t)-1])) ||
+        (is_tuple (t, "\\def**") && contains_side_effects (t[N(t)-2]))) {
       string name= string_arg (t[1]);
-      command_type (name)= "bord-effect!";
+      command_type (name)= "side-effect!";
     }
-    if ((is_tuple (t, "\\newenvironment")
-          && contains_board_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
-        (is_tuple (t, "\\newenvironment*")
-         && contains_board_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
-        (is_tuple (t, "\\newenvironment**")
-         && contains_board_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
-        (is_tuple (t, "\\newenvironment**")
-         && contains_board_effects (t[N(t)-3]))) {
+    if ((is_tuple (t, "\\newenvironment") && N(t) >= 2
+          && contains_side_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
+        (is_tuple (t, "\\newenvironment*") && N(t) >= 2
+         && contains_side_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
+        (is_tuple (t, "\\newenvironment**") && N(t) >= 2
+         && contains_side_effects (concat (t[N(t)-2], t[N(t)-1]))) ||
+        (is_tuple (t, "\\newenvironment**") && N(t) >= 3
+         && contains_side_effects (t[N(t)-3]))) {
       string name= string_arg (t[1]);
-      command_type ("\\begin-"*name)= "bord-effect!";
-      command_type ("\\end-"*name)  = "bord-effect!";
+      command_type ("\\begin-"*name)= "side-effect!";
+      command_type ("\\end-"*name)  = "side-effect!";
     }
   }
 
-  /***************** apply substitutions and bords effects  ******************/
+  /***************** apply substitutions and side effects  ******************/
   if ((pic && latex_type (cmd) == "replace")
       || latex_type (cmd) == "begin-end!"
       || latex_type (cmd) == "defined-env!"
-      || latex_type (cmd) == "bord-effect!") {
+      || latex_type (cmd) == "side-effect!") {
     int pos= 0;
     array<string> body= command_def[cmd];
+    if (cmd == "\\def") body= array<string> ();
     arity= command_arity[cmd];
-    if (N(body) > 0 && latex_type (cmd) == "bord-effect!"
+    if (N(body) > 0 && latex_type (cmd) == "side-effect!"
         && !occurs (cmd, body[0]))
       (void) parse (body[0], pos, "", change);
     else if (N(body) > 0 && latex_type (cmd) == "begin-end!"
@@ -1215,7 +1253,6 @@ latex_parser::parse_command (string s, int& i, string cmd, int change) {
       orig_cmd= "\\end{" * cmd(5, N(cmd)) * "}";
     string code= orig_cmd * s(begin_parse, i);
     code= verbatim_escape (code);
-    code= remove_textm_break (code);
     if (command_type ("!mode") == "math")
       t= tuple ("\\latex_preview", cmd(1, N(cmd)), compound ("text", code));
     else
@@ -1288,7 +1325,7 @@ latex_parser::can_parse_length (string s, int i) {
     if (is_numeric (s[i]) || s[i] == '.' || s[i] == '-') { stage= 1; i++; }
     else if (is_space (s[i]) && stage > 0) i++;
     else if (read (s, i, "plus") || read (s, i, "\\@plus") ||
-	     read (s, i, "minus") || read (s, i, "\\@minus"))
+             read (s, i, "minus") || read (s, i, "\\@minus"))
       return stage >= 2;
     else if (is_tex_alpha (s[i])) {
       if      (read (s, i, "cm")) stage= 2;
@@ -1333,24 +1370,24 @@ latex_parser::parse_length (string s, int& i, int e) {
     else if (read (s, i, "plus") || read (s, i, "\\@plus")) {
       tree next= parse_length (s, i);
       if (is_tuple (next, "\\tex-len", 3)) {
-	//ASSERT (next[2] == "0pt", "invalid multiple plus");
-	return tuple ("\\tex-len", r, next[1], next[3]);
+        //ASSERT (next[2] == "0pt", "invalid multiple plus");
+        return tuple ("\\tex-len", r, next[1], next[3]);
       }
       else return tuple ("\\tex-len", r, next, "0pt");
     }
     else if (read (s, i, "minus") || read (s, i, "\\@minus")) {
       tree next= parse_length (s, i);
       if (is_tuple (next, "\\tex-len", 3)) {
-	//ASSERT (next[3] == "0pt", "invalid multiple minus");
-	return tuple ("\\tex-len", r, next[2], next[1]);
+        //ASSERT (next[3] == "0pt", "invalid multiple minus");
+        return tuple ("\\tex-len", r, next[2], next[1]);
       }
       else return tuple ("\\tex-len", r, "0pt", next);
     }
     else if (is_tex_alpha (s[i]) && N(r) > 0 && is_atomic (r[N(r)-1]) &&
-	     (is_numeric (r[N(r)-1]->label) ||
-	      r[N(r)-1] == "." || r[N(r)-1] == "-")) {
+             (is_numeric (r[N(r)-1]->label) ||
+              r[N(r)-1] == "." || r[N(r)-1] == "-")) {
       for (;i<n && is_tex_alpha (s[i]); i++) {
-	r << s (i, i+1);
+        r << s (i, i+1);
         e += 1;
       }
       continue;
@@ -1463,10 +1500,52 @@ latex_parser::parse_alltt (string s, int& i, string end, string env, tree opt)
 }
 
 /******************************************************************************
+* Parse characters by number
+******************************************************************************/
+
+static tree
+from_char_code (int i) {
+  if (i == ((int) '<')) return tree (TUPLE, "\\<less>");
+  if (i == ((int) '>')) return tree (TUPLE, "\\<gtr>");
+  if (i == ((int) '\\')) return tree (TUPLE, "\\textbackslash");
+  string s ("?");
+  s[0]= (unsigned char) i;
+  return s;
+}
+
+tree
+latex_parser::parse_char_code (string s, int& i) {
+  if (s (i, i+5) == "\\char") {
+    i += 5;
+    while (i<N(s) && s[i] == ' ') i++;
+    if (i<N(s) && is_numeric (s[i])) {
+      int code= 0;
+      while (i<N(s) && is_numeric (s[i])) {
+        code= 10*code + ((int) (s[i] - '0'));
+        i++;
+      }
+      return from_char_code (code);
+    }
+    if (i<N(s) && s[i] == '\'') {
+      i++;
+      int code= 0;
+      while (i<N(s) && is_numeric (s[i])) {
+        code= 8*code + ((int) (s[i] - '0'));
+        i++;
+      }
+      return from_char_code (code);
+    }
+    //if (s[i] == '`') {}
+    //if (s[i] == '\"') {}
+  }
+  return "";
+}
+
+/******************************************************************************
 * This routine may be used to transform accented characters to the Cork format
 ******************************************************************************/
 
-static char Cork_unaccented[128]= {
+char Cork_unaccented[128]= {
   'A', 'A', 'C', 'C', 'D', 'E', 'E', 'G',
   'L', 'L', ' ', 'N', 'N', ' ', 'O', 'R',
   'R', 'S', 'S', 'S', 'T', 'T', 'U', 'U',
@@ -1485,7 +1564,7 @@ static char Cork_unaccented[128]= {
   ' ', 'u', 'u', 'u', 'u', 'y', ' ', ' '
 };
 
-static char Cork_accent[128]= {
+char Cork_accent[128]= {
   'u' , 'k' , '\'', 'v' , 'v' , 'v' , 'k' , 'u' ,
   '\'', 'v' , ' ' , '\'', 'v' , ' ' , 'H' , '\'',
   'v' , '\'', 'v' , 'c' , 'v' , 'c' , 'H' , 'r' ,
@@ -1518,28 +1597,35 @@ accented_to_Cork (tree t) {
     string v= r[1]->label;
     if (N(v)==0) {
       if (s[1] == '`' ) {
-	string ret_s (1);
-	ret_s[0]= '\000';
-	return ret_s;
+        string ret_s (1);
+        ret_s[0]= '\000';
+        return ret_s;
       }
       if (s[1] == '\'') return "\001";
+      if (s[1] == '\"') return "\004";
+      if (s[1] == 'H' ) return "\005";
+      if (s[1] == 'r' ) return "\006";
+      if (s[1] == 'v' ) return "\007";
+      if (s[1] == 'u' ) return "\010";
+      if (s[1] == '=' ) return "\011";
+      if (s[1] == '.' ) return tuple ("\\math", tuple ("\\wide", "", "<dot>"));
+      if (s[1] == 'c' ) return "\013";
+      if (s[1] == 'k' ) return "\014";
       if (s[1] == '^' ) return "\136";
-      if (s[1] == '\"') return "\004"; // "
       if (s[1] == '~' ) return "\176";
-      if (s[1] == '=' ) return "\026";
-      if (s[1] == '.' ) return "\137";
-      if (s[1] == 'u' ) return "\025";
-      if (s[1] == 'v' ) return "\024";
-      if (s[1] == 'H' ) return "\175";
-      if (s[1] == 'c' ) return "\030";
     }
     else {
       char c1= v[0], c2= s[1];
       if (v == "\\i") c1= 'i';
-      if ((N(v)==1) || (v=="\\i"))
-	for (i=0; i<127; i++)
-	  if ((Cork_unaccented[i]==c1) && (Cork_accent[i]==c2))
-	    return tree (string ((char) (i+128)));
+      if ((N(v)==1) || (v=="\\i")) {
+        for (i=0; i<127; i++)
+          if ((Cork_unaccented[i]==c1) && (Cork_accent[i]==c2))
+            return tree (string ((char) (i+128)));
+        if (c1 == 'A' && c2 == 'c') return "<#104>";
+        if (c1 == 'a' && c2 == 'c') return "<#105>";
+        if (c1 == 'E' && c2 == 'c') return "<#118>";
+        if (c1 == 'e' && c2 == 'c') return "<#119>";
+      }
     }
   }
   return r;
@@ -1548,6 +1634,46 @@ accented_to_Cork (tree t) {
 /******************************************************************************
 * Interface
 ******************************************************************************/
+
+static bool
+skip_expansion (url u) {
+  string s= as_string (tail (u));
+  return
+    s == "aaai1.sty" ||
+    s == "aixi.sty" ||
+    s == "algorithm.sty" ||
+    s == "algorithm2e.sty" ||
+    s == "algorithmic.sty" ||
+    s == "amssymb.sty" ||
+    s == "aopmath.sty" ||
+    s == "boxedeps.sty" ||
+    s == "braids.sty" ||
+    s == "bux2ref.sty" ||
+    s == "buxmath.sty" ||
+    s == "buxlayout.sty" ||
+    s == "chicagob.sty" ||
+    s == "chicagor.sty" ||
+    s == "cleveref.sty" ||
+    s == "courier.sty" ||
+    s == "dfadobe.sty" ||
+    s == "eepic.sty" ||
+    s == "fancyhdr.sty" ||
+    s == "geompsfi.sty" ||
+    s == "helvet.sty" ||
+    s == "hyperref.sty" ||
+    s == "IEEEtrantools.sty" ||
+    s == "jair.sty" ||
+    s == "jmlr2e.sty" ||
+    s == "latexsym.sty" ||
+    s == "microtype.sty" ||
+    s == "natbib.sty" ||
+    s == "psfig.tex" ||
+    s == "soul.sty" ||
+    s == "tcolorbox.sty" ||
+    s == "theapa.sty" ||
+    s == "tikz.sty" ||
+    s == "times.sty";
+}
 
 tree
 latex_parser::parse (string s, int change) {
@@ -1563,11 +1689,11 @@ latex_parser::parse (string s, int change) {
     if (s[i]=='\n' || (s[i] == '\\' && test (s, i, "\\nextbib"))) {
       while ((i<n) && is_space (s[i])) i++;
       if (test (s, i, "%%%%%%%%%% Start TeXmacs macros\n")) {
-	a << s (start, i);
-	while ((i<n) && (!test (s, i, "%%%%%%%%%% End TeXmacs macros\n")))
-	  i++;
-	i += 30;
-	start= i;
+        a << s (start, i);
+        while ((i<n) && (!test (s, i, "%%%%%%%%%% End TeXmacs macros\n")))
+          i++;
+        i += 30;
+        start= i;
       }
       else if (test_macro (s, i, "\\nextbib") || (count == 0 &&
                 (test_env   (s, i, "document")        ||
@@ -1607,11 +1733,15 @@ latex_parser::parse (string s, int change) {
           if (!ends (name, suffix)) name= name * suffix;
           url incl= relative (get_file_focus (), name);
           string body;
-          if (!exists (incl) || load_string (incl, body, false));
+          if (!exists (incl) ||
+              skip_expansion (incl) ||
+              loaded_include[as_string (incl)] ||
+              load_string (incl, body, false));
           else {
             //cout << "Include " << name << " -> " << incl << "\n";
             s= s (0, cut) * "\n" * body * "\n" * s (i+1, N(s));
             n= N(s);
+            loaded_include (as_string (incl))= true;
           }
           i= cut + 1;
         }
@@ -1715,16 +1845,18 @@ get_latex_language (string s) {
       break;
   string r = s(start+1, stop+1);
 
-  tree langs = concat();
-  langs << "british" << "bulgarian" << "chinese" << "czech" << "danish"
-    << "dutch" << "finnish" << "french" << "german" << "hungarian" << "italian"
-    << "japanese" << "korean" << "polish" << "portuguese" << "romanian"
-    << "russian" << "slovene" << "spanish" << "swedish" << "taiwanese"
-    << "ukrainian";
+  tree langs = concat(); 
+  langs << "british" << "bulgarian" << "chinese" << "croatian" << "czech"
+        << "danish" << "dutch" << "finnish" << "french" << "german"
+        << "greek" << "hungarian" << "italian" << "japanese" << "korean"
+        << "polish" << "portuguese" << "romanian" << "russian"
+        << "slovak" << "slovene" << "spanish" << "swedish"
+        << "taiwanese" << "ukrainian";
 
   for (int i = 0 ; i < N(langs) ; i++)
-    if (test(r, 0 , as_string(langs[i])))
-      return as_string(langs[i]);
+    if (test (r, 0, as_string (langs[i])))
+      return as_string (langs[i]);
+  if (r == "francais") return "french";
   if (r == "ngermanb") return "german";
   if (r == "magyar") return "hungarian";
   return "";
@@ -1849,191 +1981,33 @@ latex_encoding_to_iconv (string s) {
   return "";
 }
 
-static bool
-paragraph_break_here (string s, int i) {
-  int n= N(s);
-  if (i >= n || s[i] != '\n') return false;
-  i++;
-  while (i < n && s[i] == ' ') i++;
-  if (i >= n || s[i] != '\n') return false;
-  return true;
-}
-
-static bool
-in_range (double i, array<array<double> > ranges) {
-  int j, n= N(ranges);
-  for (j=0; j<n; j++)
-    if (N(ranges[j]) == 2 && ranges[j][0] <= i && i <= ranges[j][1])
-      return true;
-  return false;
-}
-
-static string
-add_paragraph_markup (string s, array<array<double> > ranges) {
-  string r;
-  int i= 0, start= 0, n= N(s), count= 0;
-  while (i < n) {
-    int j= i+1;
-    if (count == 0 && s[i] == '\n'
-        && !in_range (i, ranges)
-        && (paragraph_break_here (s, i) || (j < n && s[j] == '\\' &&
-        // strategic places to cut
-        (test_env   (s, j, "abstract")          ||
-         test_env   (s, j, "abstract", false)   ||
-         test_env   (s, j, "document")          ||
-         test_env   (s, j, "document", false)   ||
-         test_env   (s, j, "titlepage")         ||
-         test_env   (s, j, "titlepage", false)  ||
-         test_macro (s, j, "\\chapter")         ||
-         test_macro (s, j, "\\date")            ||
-         test_macro (s, j, "\\maketitle")       ||
-         test_macro (s, j, "\\part")            ||
-         test_macro (s, j, "\\section")         ||
-         test_macro (s, j, "\\subsection")      ||
-         test_macro (s, j, "\\subsubsection")   ||
-         test_macro (s, j, "\\tableofcontents") ||
-         test_macro (s, j, "\\title"))))) {
-      r << s(start, i+1)
-        << "\n\n\\textm@break{" << as_string (i) << "}\n";
-      start= i+1;
-      if (!(s[i] == '\n' && paragraph_break_here (s, i))) {
-        i+= 4;
-      }
-      else {
-        while (i < n) {
-          if (s[i] == ' ' || s[i] == '\n') i++;
-          else if (s[i] == '%' && (i == 0 || s[i-1] != '\\'))
-            while (i < n && s[i] != '\n') i++;
-          else break;
-        }
-      }
-    }
-    else if ((i == 0 || s[i-1] != '\\') && s[i] == '{')
-      i++, count++;
-    else if ((i == 0 || s[i-1] != '\\') && s[i] == '}')
-      i++, count--;
-    else
-      i++;
-  }
-  if (i!= start) r << s(start, n);
-  return r;
-}
-
-static tree
-clean_paragraph_markup (tree t, int d) {
-  if (is_atomic (t)) return t;
-  tree r(L(t));
-  int i, n= N(t);
-  if (!is_concat (t)) {
-    for (i=0; i<n; i++)
-      r << clean_paragraph_markup (t[i], d + 1);
-    return r;
-  }
-  bool merge= false;
-  for (i=0; i<n; i++) {
-    if (i+2 < n && t[i] == concat ("\n") && t[i+2] == concat ("\n")
-        && is_tuple (t[i+1], "\\textm@break", 1)) {
-      if (d == 0) {
-        if (merge)
-          r[N(r)-1]= t[i];
-        else
-          r << t[i+1];
-        merge= true;
-      }
-      else i++;
-    }
-    else if (is_tuple (t[i], "\\textm@break", 1)) {
-      if (d == 0) {
-        if (merge)
-          r[N(r)-1]= t[i];
-        else
-          r << t[i];
-        merge= true;
-      }
-    }
-    else {
-      r << clean_paragraph_markup (t[i], d);
-      merge= false;
-    }
-
-    if (is_tuple (t[i]) && N(t[i]) > 0
-        && starts (as_string (t[i][0]), "\\begin-")
-        && t[i][0] != "\\begin-document")
-      d++;
-    else if (is_tuple (t[i]) && N(t[i]) > 0
-        && starts (as_string (t[i][0]), "\\end-")
-        && t[i][0] != "\\end-document")
-      d--;
-    else if (is_tuple (t[i]) && N(t[i]) > 0 && t[i][0] == "\\begin-document")
-      d--;
-    else if (is_tuple (t[i]) && N(t[i]) > 0 && t[i][0] == "\\end-document")
-      d++;
-  }
-  return r;
-}
-
-static tree
-clean_paragraph_markup (tree t) {
-  return clean_paragraph_markup (t, 1);
-}
-
-static tree
-fill_paragraph_markup (tree t, string s) {
-  if (is_atomic (t)) return t;
-  tree r(L(t));
-  int start= 0, stop= 0;
-  for (int i=0; i<N(t); i++) {
-    if (is_tuple (t[i], "\\textm@break", 1)) {
-      stop= as_int (simplify_concat (t[i][1])) + 1;
-      r << tuple ("\\textm@break", verbatim_escape (s(start, stop)),
-            as_string (start),  as_string (stop));
-      start= stop+1;
-    }
-    else
-      r << t[i];
-  }
-  if (!is_tuple (t[N(t)-1], "\\textm@break", 1))
-    r << tuple ("\\textm@break", verbatim_escape (s(start, N(s))),
-          as_string (start),  as_string (N(s)));
-  return r;
-}
-
 tree
-parse_latex (string s, bool change, bool using_cork, bool as_pic,
-    bool keep_src, array<array<double> > ranges) {
+parse_latex (string s, bool change, bool as_pic) {
   tree r;
   s= dos_to_better (s);
-  string encoding= "Cork";
   string lan= get_latex_language (s);
-  if (!using_cork) {
-    encoding= latex_encoding_to_iconv (get_latex_encoding (s));
-    if (encoding != "UTF-8" && encoding != "Cork" && encoding != "")
-      s= convert (s, encoding, "UTF-8");
-    else if (encoding == "")
-      // migth be pure ascii TeX or TeX snippet:
-      // we then make heuristic charset detection
-      s= western_to_utf8 (s);
-  }
+  string encoding= latex_encoding_to_iconv (get_latex_encoding (s));
+  if (encoding != "UTF-8" && encoding != "Cork" && encoding != "")
+    s= convert (s, encoding, "UTF-8");
+  else if (encoding == "")
+    // migth be pure ascii TeX or TeX snippet:
+    // we then make heuristic charset detection
+    s= western_to_utf8 (s);
+
+  if (encoding != "Cork")
+    s= convert (s, "LaTeX", "UTF-8");
 
   latex_parser ltx (encoding != "Cork");
   ltx.lf= 'M';
   ltx.pic= as_pic;
-  ltx.keep_src= keep_src;
   string s1= s;
-  if (keep_src) s1= add_paragraph_markup (s, ranges);
   r= ltx.parse (s1, change?2:0);
-  if (keep_src) {
-    r= clean_paragraph_markup (r);
-    r= fill_paragraph_markup (r, s);
-  }
   r= accented_to_Cork (r);
   if (lan == "") return r;
   return compound ("!language", r, lan);
 }
 
 tree
-parse_latex_document (string s, bool change, bool as_pic,
-    bool keep_src, array<array<double> > range) {
-  return compound ("!file",
-           parse_latex (s, change, false, as_pic, keep_src, range));
+parse_latex_document (string s, bool change, bool as_pic) {
+  return compound ("!file", parse_latex (s, change, as_pic));
 }

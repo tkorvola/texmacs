@@ -40,9 +40,10 @@
     (shortcut :menu-wide-label :string?)))
   (:menu-item (:or
     ---
-    |
+    | ;; |
     (group :%1)
     (text :%1)
+    (invisible :%1)
     (glue :boolean? :boolean? :integer? :integer?)
     (color :%1 :boolean? :boolean? :integer? :integer?)
     (:menu-wide-label :%1)
@@ -54,11 +55,15 @@
     (choice :%3)
     (choices :%3)
     (filtered-choice :%4)
+    (color-input :%3)
+    (tree-view :%3)
     (toggle :%2)
     (horizontal :menu-item-list)
     (vertical :menu-item-list)
     (hlist :menu-item-list)
     (vlist :menu-item-list)
+    (division :%1 :menu-item-list)
+    (class :%1 :menu-item-list)
     (aligned :menu-item-list)
     (aligned-item :%2)
     (tabs :menu-item-list)
@@ -77,8 +82,10 @@
     (vsplit :menu-item :menu-item)
     (refresh :%1 :string?)
     (refreshable :%1 :menu-item-list)
+    (cached :%1 :%1 :menu-item-list)
     (if :%1 :menu-item-list)
     (when :%1 :menu-item-list)
+    (for :%1 :%1)
     (mini :%1 :menu-item-list)
     (link :%1)
     (promise :%1)
@@ -109,7 +116,7 @@
   (lambda x
     (exec-delayed
       (lambda ()
-	(protected-call (lambda () (apply cmd x)))))))
+        (protected-call (lambda () (apply cmd x)))))))
 
 (define (kbd-system shortcut menu-flag?)
   (cond ((nstring? shortcut) "")
@@ -145,6 +152,32 @@
 (define (greyed? style)
   (!= (logand style widget-style-grey) 0))
 
+(define (verb? style)
+  (!= (logand style widget-style-verb) 0))
+
+(define (recursive-occurs? w t)
+  (cond ((string? t) (string-occurs? w t))
+        ((list? t) (list-or (map (cut recursive-occurs? w <>) t)))
+        (else #f)))
+
+(define (recursive-replace t w b)
+  (cond ((string? t) (string-replace t w b))
+        ((list? t) (map (cut recursive-replace <> w b) t))
+        (else t)))
+
+(define (adjust-translation s t)
+  (cond ((not (and (qt-gui?) (os-macos?)
+                   (in? (get-preference "language")
+                        (list "english" "british"))))
+         t)
+        ((recursive-occurs? "reference" s)
+	 (recursive-replace (recursive-replace t "c" "<#441>") "e" "<#435>"))
+        ((recursive-occurs? "onfigur" s)
+	 (recursive-replace t "o" "<#43E>"))
+        ((in? s (list "Help" "Edit" "View"))
+	 (recursive-replace t "e" "<#435>"))
+        (else t)))
+
 (define (make-menu-label p style . opt)
   "Make widget for menu label @p."
   ;; Possibilities for p:
@@ -162,7 +195,7 @@
   (let ((tt? (and (nnull? opt) (car opt)))
         (col (color (if (greyed? style) "dark grey" "black"))))
     (cond ((translatable? p)            ; "text"
-           (widget-text (translate p) style col #t))
+           (widget-text (adjust-translation p (translate p)) style col #t))
           ((tuple? p 'balloon 2)        ; (balloon <label> "balloon text")
            (make-menu-label (cadr p) style tt?))
           ((tuple? p 'extend)           ; (extend <label> . ws)
@@ -203,7 +236,7 @@
 
 (define (make-menu-group s style)
   "Make @(group :string?) menu item."
-  (widget-menu-group (translate s) style))
+  (widget-menu-group (adjust-translation s (translate s)) style))
 
 (define (make-menu-text s style)
   "Make @(text :string?) menu item."
@@ -222,15 +255,25 @@
 
 (define (make-menu-input p style)
   "Make @(input :%1 :string? :%1 :string?) menu item."
-  (with (tag cmd type props width) p
+  (with (tag cmd type props width) p    
     (widget-input (object->command (menu-protect cmd)) type (props)
                   style width)))
 
 (define (make-enum p style)
   "Make @(enum :%3 :string?) item."
   (with (tag cmd vals val width) p
-    (widget-enum (object->command (menu-protect cmd))
-                 (vals) (val) style width)))
+    (let* ((translate* (if (verb? style) identity translate))
+           (xval (val))
+           (xvals (vals))
+           (nvals (if (and (nnull? xvals) (== (cAr xvals) ""))
+                      `(,@(cDr xvals) ,xval "") `(,@xvals ,xval)))
+           (xvals* (list-remove-duplicates nvals))
+           (tval (translate* xval))
+           (tvals (map translate* xvals*))
+           (dec (map (lambda (v) (cons (translate* v) v)) xvals*))
+           (cmd* (lambda (r) (cmd (or (assoc-ref dec r) r)))))
+      (widget-enum (object->command (menu-protect cmd*))
+                   tvals tval style width))))
 
 (define (make-choice p style)
   "Make @(choice :%3) item."
@@ -247,6 +290,17 @@
   (with (tag cmd vals val filterstr) p
     (widget-filtered-choice (object->command (menu-protect cmd)) (vals) (val)
                             (filterstr))))
+
+(define (make-color-input p style)
+  "Make @(color-input :%3) menu item."
+  (with (tag cmd bg? props) p
+    (widget-color-picker (object->command (menu-protect cmd)) bg? (props))))
+
+(define (make-tree-view p style)
+  "Make @(tree-view :%3) item."
+  (with (tag cmd data roles) p
+    (widget-tree-view (object->command (menu-protect cmd)) (data) (roles))))
+
 
 (define (make-toggle p style)
   "Make @(toggle :%2) item."
@@ -336,11 +390,19 @@
         (menu-label-add-dots label)
         label)))
 
+(define (make-menu-entry-style style action)
+  (with source (promise-source action)
+    (if (not (pair? source)) style
+	(with prop (property (car source) :applicable)
+	  (if (or (not prop) (apply (car prop) (list)))
+	      style
+	      (logior style (+ widget-style-inert widget-style-grey)))))))
+
 (define (make-menu-entry-attrs label action opt-key opt-check)
-  (cond ((match? label '(shortcut :%1 :string?))
-         (make-menu-entry-attrs (cadr label) action (caddr label) opt-check))
-        ((match? label '(check :%1 :string? :%1))
+  (cond ((match? label '(check :%1 :string? :%1))
          (make-menu-entry-attrs (cadr label) action opt-key (cddr label)))
+        ((match? label '(shortcut :%1 :string?))
+         (make-menu-entry-attrs (cadr label) action (caddr label) opt-check))
         (else (values label action opt-key opt-check))))
 
 (define (make-menu-entry-sub p style bar?)
@@ -348,7 +410,9 @@
       (label action opt-key opt-check)
       (make-menu-entry-attrs (car p) (cAr p) #f #f)
     (make-menu-entry-button
-     style bar? (tuple? (car p) 'balloon 2)
+     (make-menu-entry-style style action)
+     bar?
+     (tuple? (car p) 'balloon 2)
      (make-menu-entry-check opt-check action)
      (make-menu-entry-dots label action)
      (make-menu-entry-shortcut label action opt-key)
@@ -423,13 +487,25 @@
   "Make @(vlist :menu-item-list) menu item."
   (widget-vlist (make-menu-items (cdr p) style #f)))
 
+(define (make-menu-division p style)
+  "Make @(division :%1 :menu-item-list) item."
+  (with (tag name . items) p
+    (with inner (make-menu-items (list (cons 'vertical items)) style #f)
+      (widget-division (name) (car inner)))))
+
+(define (make-menu-class p style)
+  "Make @(class :%1 :menu-item-list) item."
+  (with (tag name . items) p
+    (with inner (make-menu-items (list (cons 'horizontal items)) style #f)
+      (widget-division (name) (car inner)))))
+
 (define (make-aligned p style)
   "Make @(aligned :menu-item-list) item."
   (widget-aligned (make-menu-items (map cadr (cdr p)) style #f)
                   (make-menu-items (map caddr (cdr p)) style #f)))
 
 (define (make-aligned-item p style)
-  "Make @(aligned-item :2%) item."
+  "Make @(aligned-item :%2) item."
   (display* "Error 'make-aligned-item', " p ", " style "\n")
   (list 'vlist))
 
@@ -564,6 +640,13 @@
                                   (+ widget-style-inert widget-style-grey)))))
       (make-menu-items-list items new-style bar?))))
 
+(define (make-menu-for p style bar?)
+  "Make @(for :%1 :%1) menu items."
+  (with (tag gen-func vals-promise) p
+    (let* ((vals (vals-promise))
+           (items (append-map gen-func vals)))
+      (make-menu-items-list items style bar?))))
+
 (define (make-menu-mini p style bar?)
   "Make @(mini :%1 :menu-item-list) menu items."
   (with (tag pred? . items) p
@@ -576,6 +659,12 @@
   "Make @(link :%1) menu items."
   (with linked ((eval (cadr p)))
     (if linked (make-menu-items linked style bar?)
+        (make-menu-error "bad link: " (object->string (cadr p))))))
+
+(define (make-menu-dynamic p style bar?)
+  "Make @(dynamic :%1) menu items."
+  (with dyn (eval (cadr p))
+    (if dyn (make-menu-items dyn style bar?)
         (make-menu-error "bad link: " (object->string (cadr p))))))
 
 (define (make-menu-promise p style bar?)
@@ -596,6 +685,24 @@
     (list (widget-refreshable
             (lambda () (widget-vmenu (make-menu-items-list items style bar?)))
             (kind)))))
+
+(define cached-widgets (make-ahash-table))
+
+(define (make-cached p style bar?)
+  "Make @(cached :%1 :menu-item-list) menu items."
+  (with (tag kind valid? . items) p
+    (let* ((kind* (kind))
+           (fun (lambda ()
+                  (or (and (valid?) (ahash-ref cached-widgets kind*))
+                      (let* ((l (make-menu-items-list items style bar?))
+                             (w (widget-vmenu l)))
+                        (ahash-set! cached-widgets kind* w)
+                        w)))))
+      (list (widget-refreshable fun kind*)))))
+
+(tm-define (invalidate-now kind)
+  (ahash-remove! cached-widgets kind)
+  (refresh-now kind))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Main routines for making menu items
@@ -623,7 +730,7 @@
             (else
              (make-menu-items-list p style bar?)))
       (cond ((== p '---) (list (make-menu-hsep)))
-            ((== p '|) (list (make-menu-vsep)))
+            ((== p '|) (list (make-menu-vsep))) ;; '|
             ((== p '()) p)
             (else (list (make-menu-bad-format p style))))))
 
@@ -640,6 +747,8 @@
          ,(lambda (p style bar?) (list (make-menu-group (cadr p) style))))
   (text (:%1)
          ,(lambda (p style bar?) (list (make-menu-text (cadr p) style))))
+  (invisible (:%1)
+             ,(lambda (p style bar?) (list)))
   (symbol (:string? :*)
           ,(lambda (p style bar?) (list (make-menu-symbol p style))))
   (texmacs-output (:%2)
@@ -656,10 +765,16 @@
            ,(lambda (p style bar?) (list (make-choices p style))))
   (filtered-choice (:%4)
            ,(lambda (p style bar?) (list (make-filtered-choice p style))))
+  (color-input (:%3)
+         ,(lambda (p style bar?) (list (make-color-input p style))))
+  (tree-view (:%3)
+             ,(lambda (p style bar?) (list (make-tree-view p style))))
   (toggle (:%2)
           ,(lambda (p style bar?) (list (make-toggle p style))))
   (link (:%1)
         ,(lambda (p style bar?) (make-menu-link p style bar?)))
+  (dynamic (:%1)
+           ,(lambda (p style bar?) (make-menu-dynamic p style bar?)))
   (horizontal (:*)
               ,(lambda (p style bar?) (list (make-menu-horizontal p style))))
   (vertical (:*)
@@ -668,6 +783,10 @@
          ,(lambda (p style bar?) (list (make-menu-hlist p style))))
   (vlist (:*)
          ,(lambda (p style bar?) (list (make-menu-vlist p style))))
+  (division (:%1 :*)
+            ,(lambda (p style bar?) (list (make-menu-division p style))))
+  (class (:%1 :*)
+            ,(lambda (p style bar?) (list (make-menu-class p style))))
   (aligned (:*)
          ,(lambda (p style bar?) (list (make-aligned p style))))
   (aligned-item (:%2)
@@ -706,6 +825,8 @@
       ,(lambda (p style bar?) (make-menu-if p style bar?)))
   (when (:%1 :*)
         ,(lambda (p style bar?) (make-menu-when p style bar?)))
+  (for (:%1 :%1)
+        ,(lambda (p style bar?) (make-menu-for p style bar?)))
   (mini (:%1 :*)
         ,(lambda (p style bar?) (make-menu-mini p style bar?)))
   (promise (:%1)
@@ -713,7 +834,9 @@
   (refresh (:%1 :string?)
            ,(lambda (p style bar?) (make-refresh p style bar?)))
   (refreshable (:%1 :*)
-               ,(lambda (p style bar?) (make-refreshable p style bar?))))
+               ,(lambda (p style bar?) (make-refreshable p style bar?)))
+  (cached (:%1 :%1 :*)
+               ,(lambda (p style bar?) (make-cached p style bar?))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Menu expansion
@@ -723,6 +846,11 @@
   "Expand menu link @p."
   (with linked ((eval (cadr p)))
     (if linked (menu-expand linked) p)))
+
+(define (menu-expand-dynamic p)
+  "Expand menu link @p."
+  (with dyn (eval (cadr p))
+    (if dyn (menu-expand dyn) p)))
 
 (define (menu-expand-if p)
   "Expand conditional menu @p."
@@ -735,6 +863,13 @@
     (if (pred?)
         (cons* 'when #t (menu-expand-list items))
         (cons* 'when #f (replace-procedures items)))))
+
+(define (menu-expand-for p)
+  "Expand menu @p generated using for loop."
+  (with (tag gen-func vals-promise) p
+    (let* ((vals (vals-promise))
+           (items (append-map gen-func vals)))
+      (menu-expand-list items))))
 
 (define (menu-expand-mini p)
   "Expand mini menu @p."
@@ -770,33 +905,51 @@
   "Expand enum item @p."
   `(enum ,(replace-procedures (cadr p))
          ,(replace-procedures (caddr p))
-         ,(replace-procedures (cadddr p))
+         ,((cadddr p))
          ,(fifth p)))
 
 (define (menu-expand-choice p)
   "Expand choice item @p."
   `(,(car p) ,(replace-procedures (cadr p))
              ,(caddr p)
-             ,(cadddr p)))
+             ,((cadddr p))))
 
 (define (menu-expand-filtered-choice p)
   "Expand filtered choice item @p."
   `(,(car p) ,(replace-procedures (cadr p))
              ,(caddr p)
-             ,(cadddr p)
+             ,((cadddr p))
              ,(car (cddddr p))))
+
+(define (menu-expand-color-input p)
+  "Expand color-input menu item @p."
+  `(input ,(replace-procedures (cadr p))
+          ,(caddr p)
+          ,(with r ((cadddr p))
+             (if (pair? r) (car r) (replace-procedures (cadddr p))))))
+
+(define (menu-expand-tree-view p)
+  "Expand tree-view item @p."
+  (display* "menu-expand-tree-view\n")
+  `(,(car p) ,(replace-procedures (cadr p))
+             ,(caddr p)
+             ,(cadddr p)))
 
 (define (menu-expand-toggle p)
   "Expand toggle item @p."
   `(toggle ,(replace-procedures (cadr p))
-           ,(replace-procedures (caddr p))))
+           ,((caddr p))))
 
 (define (menu-expand-list l)
   "Expand links and conditional menus in list of menus @l."
   (map menu-expand l))
 
+(define must-eval-list
+  '(input enum choice filtered-choice toggle))
+
 (define (replace-procedures x)
   (cond ((procedure? x) (procedure-source x))
+        ((and (pair? x) (in? (car x) must-eval-list)) (menu-expand x))
         ((list? x) (map replace-procedures x))
         (else x)))
 
@@ -816,15 +969,31 @@
                        (cadr a)
                        ((caddr a)))
                  (replace-procedures (cadr p)))))
+        ((match? (car p) '(shortcut :menu-wide-label :string?))
+         (with a (cdar p)
+           (list (list 'shortcut
+                       (menu-expand (car a))
+                       (cadr a))
+                 (replace-procedures (cadr p)))))
         ((match? (car p) ':menu-wide-label)
          (replace-procedures p))
         (else (menu-expand-list p))))
+
+(tm-define (cache-menu? r)
+  (:type (-> object bool))
+  (:synopsis "Cache expanded menu @r.")
+  (cond ((symbol? r) (!= r 'input))
+        ((pair? r)
+         (and (cache-menu? (car r))
+              (cache-menu? (cdr r))))
+        (else #t)))
 
 (define-table menu-expand-table
   (--- ,(lambda (p) `(--- ,@(menu-expand-list (cdr p)))))
   (| ,(lambda (p) `(| ,@(menu-expand-list (cdr p)))))
   (group ,replace-procedures)
   (text ,replace-procedures)
+  (invisible ,replace-procedures)
   (glue ,replace-procedures)
   (color ,replace-procedures)
   (symbol ,replace-procedures)
@@ -835,12 +1004,17 @@
   (choice ,menu-expand-choice)
   (choices ,menu-expand-choice)
   (filtered-choice ,menu-expand-filtered-choice)
+  (color-input ,menu-expand-color-input)
+  (tree-view ,menu-expand-tree-view)
   (toggle ,menu-expand-toggle)
   (link ,menu-expand-link p)
+  (dynamic ,menu-expand-dynamic p)
   (horizontal ,(lambda (p) `(horizontal ,@(menu-expand-list (cdr p)))))
   (vertical ,(lambda (p) `(vertical ,@(menu-expand-list (cdr p)))))
   (hlist ,(lambda (p) `(hlist ,@(menu-expand-list (cdr p)))))
   (vlist ,(lambda (p) `(vlist ,@(menu-expand-list (cdr p)))))
+  (division ,replace-procedures)
+  (class ,replace-procedures)
   (aligned ,(lambda (p) `(aligned ,@(menu-expand-list (cdr p)))))
   (aligned-item ,(lambda (p) `(aligned-item ,@(menu-expand-list (cdr p)))))
   (tabs ,(lambda (p) `(tabs ,@(menu-expand-list (cdr p)))))
@@ -860,10 +1034,12 @@
   (ink ,replace-procedures)
   (if ,menu-expand-if)
   (when ,menu-expand-when)
+  (for ,menu-expand-for)
   (mini ,menu-expand-mini)
   (promise ,menu-expand-promise)
   (refresh ,replace-procedures)
-  (refreshable ,replace-procedures))
+  (refreshable ,replace-procedures)
+  (cached ,replace-procedures))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Interface
@@ -882,28 +1058,54 @@
   (:argument style "menu style")
   ((wrap-catch make-menu-main) p style))
 
-(tm-define (top-window menu-promise name . opt-quit)
-  (:interactive #t)
-  (let* ((win (alt-window-handle))
-         (qqq (lambda () (if (nnull? opt-quit) ((car opt-quit)))))
-         (qui (object->command (lambda () (qqq) (alt-window-delete win))))
-         (men (menu-promise))
-         (scm (list 'vertical men))
-         (wid (make-menu-widget scm 0)))
-    (alt-window-create-quit win wid name qui)
-    (alt-window-show win)))
+(define (decode-options opts)
+  (let* ((bufs (list))
+         (qcmd noop))
+    (while (and (pair? opts) (url? (car opts)))
+      (set! bufs (cons (car opts) bufs))
+      (set! opts (cdr opts)))
+    (when (pair? opts)
+      (set! qcmd (car opts))
+      (set! opts (cdr opts)))
+    (list bufs qcmd)))
 
-(tm-define (dialogue-window menu-promise cmd name . opt-quit)
+(define window-deleters (make-ahash-table))
+
+(define (make-window-deleter win bufs)
+  (for-each (lambda (buf)
+              (and-with old-del (ahash-ref window-deleters buf) (old-del)))
+            bufs)
+  (with del
+      (lambda ()
+        (for-each (lambda (buf) (ahash-remove! window-deleters buf)) bufs)
+        (alt-window-delete win))
+    (for-each (lambda (buf) (ahash-set! window-deleters buf del)) bufs)
+    del))
+
+(tm-define (top-window menu-promise name . opts)
   (:interactive #t)
-  (let* ((win (alt-window-handle))
-         (qqq (lambda () (if (nnull? opt-quit) ((car opt-quit)))))
-         (qui (object->command (lambda () (qqq) (alt-window-delete win))))
-         (lbd (lambda x (apply cmd x) (alt-window-delete win)))
-         (men (menu-promise lbd))
-         (scm (list 'vertical men))
-         (wid (make-menu-widget scm 0)))
-    (alt-window-create-quit win wid name qui)
-    (alt-window-show win)))
+  (with (bufs qqq) (decode-options opts)
+    (let* ((win (alt-window-handle))
+           (del (make-window-deleter win bufs))
+           (qui (object->command (lambda () (qqq) (del))))
+           (men (menu-promise))
+           (scm (list 'vertical men))
+           (wid (make-menu-widget scm 0)))
+      (alt-window-create-quit win wid (translate name) qui)
+      (alt-window-show win))))
+
+(tm-define (dialogue-window menu-promise cmd name . opts)
+  (:interactive #t)
+  (with (bufs qqq) (decode-options opts)
+    (let* ((win (alt-window-handle))
+           (del (make-window-deleter win bufs))
+           (qui (object->command (lambda () (qqq) (del))))
+           (lbd (lambda x (apply cmd x) (del)))
+           (men (menu-promise lbd))
+           (scm (list 'vertical men))
+           (wid (make-menu-widget scm 0)))
+      (alt-window-create-quit win wid (translate name) qui)
+      (alt-window-show win))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Other top-level windows
@@ -915,7 +1117,7 @@
          (lbd (lambda x (apply cmd x) (alt-window-delete win)))
          (com (object->command (menu-protect lbd)))
          (wid (wid-promise com)))
-    (alt-window-create win wid name #t)
+    (alt-window-create-plain win wid (translate name))
     (alt-window-show win)))
 
 (tm-define (interactive-print done u)
@@ -930,6 +1132,7 @@
 
 (tm-define (interactive-color cmd proposals)
   (:interactive #t)
+  (set! proposals (map tm->tree proposals))
   (if (not (qt-gui?))
       (interactive-rgb-picker cmd proposals)
       (with p (lambda (com) (widget-color-picker com #f proposals))
@@ -938,9 +1141,139 @@
 
 (tm-define (interactive-background cmd proposals)
   (:interactive #t)
+  (set! proposals (map tm->tree proposals))
   (if (not (qt-gui?))
       (interactive-rgb-picker cmd proposals)
       ;;(with p (lambda (com) (widget-color-picker com #t proposals))
       (with p (lambda (com) (widget-color-picker com #f proposals))
         (with cmd* (lambda (t) (when t (cmd (tm->stree t))))
           (interactive-window p cmd* "Choose background")))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Reporting errors of system commands
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-widget ((system-error-widget cmd out err) done)
+  (padded
+    (resize ("300px" "600px" "1200px") ("275px" "400px" "600px")
+      (centered (bold (text "Input command")))  
+      (scrollable
+	(for (x (string-decompose cmd "\n"))
+	  (hlist // (text x) >>)))
+      ===
+      (centered (bold (text "Standard Output")))
+      (scrollable
+	(for (x (string-decompose out "\n"))
+	  (hlist // (text x) >>)))
+      ===
+      (centered (bold (text "Error output")))
+      (scrollable
+	(for (x (string-decompose err "\n"))
+	  (hlist // (text x) >>)))
+      ===
+      (bottom-buttons >> ("Ok" (done))))))
+
+(tm-define (report-system-error win-name cmd out err)
+  (:synopsis "Display command @cmd with its standard outputs @out and @err")
+  (when (list? cmd) (set! cmd (string-recompose cmd " ")))
+  (set! out (utf8->cork out))
+  (set! err (utf8->cork err))
+  (dialogue-window (system-error-widget cmd out err) noop win-name)
+  #f)
+
+(tm-widget ((message-widget msg) done)
+  (padded
+    (centered (text msg))
+    ===
+    (centered
+      (explicit-buttons
+        ("Ok" (done))))))
+
+(tm-define (show-message msg title)
+  (:interactive #t)
+  (dialogue-window (message-widget msg) noop title))
+
+(tm-define (restart-message)
+  (:interactive #t)
+  (show-message "Restart TeXmacs in order to let changes take effect"
+                "Notification"))
+
+(tm-widget ((notify-dialogue message) cmd)
+  (padded
+    (text message)
+    ===
+    (bottom-buttons
+      >>
+      ("Ok" (cmd "Ok"))
+      >>)))
+
+(tm-define (notify-now message)
+  (delayed
+    (:idle 1)
+    (dialogue-window (notify-dialogue message) noop "Notification")))
+
+(tm-define (notify-restart . args)
+  (notify-now "Restart TeXmacs in order to let changes take effect"))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Side tools
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define window-tools-table (make-ahash-table))
+
+(tm-widget (texmacs-side-tool win tool)
+  (division "title"
+    (text (string-append "Missing '" (object->string (car tool)) "' tool"))))
+
+(tm-define (window->tools win)
+  (or (ahash-ref window-tools-table win) (list)))
+
+(tm-define (set-window-tools win l)
+  (ahash-set! window-tools-table win l))
+
+(tm-define (tool? tool type)
+  (== (car tool) type))
+
+(tm-define (tool-active? tool . opt-win)
+  (when (func? tool 'quote)
+    (set! tool (cadr tool)))
+  (when (string? tool)
+    (set! tool (string->symbol tool)))
+  (when (symbol? tool)
+    (set! tool (list tool)))
+  (with win (if (null? opt-win) (current-window) (car opt-win))
+    (and-with l (ahash-ref window-tools-table win)
+      (in? tool l))))
+  
+(tm-define (tool-toggle tool . opt-win)
+  (:check-mark "v" tool-active?)
+  (when (string? tool)
+    (set! tool (string->symbol tool)))
+  (when (symbol? tool)
+    (set! tool (list tool)))
+  (with win (if (null? opt-win) (current-window) (car opt-win))
+    (with l (window->tools win)
+      (if (in? tool l)
+          (set-window-tools win (list-remove l tool))
+          (set-window-tools win (cons tool l))))))
+
+(tm-define-macro (tm-tool* tool name . body)
+  (cond ((or (npair? tool) (npair? (cdr tool)))
+         (texmacs-error "tm-tool" "tool name ~S should be a pair" tool))
+        ((not (func? name :name 1))
+         (texmacs-error "tm-tool" "~S should be of the form (:name :1)" name))
+        (else
+          `(begin
+             (tm-widget ,tool ,@body)
+             (tm-widget (texmacs-side-tool ,(cadr tool) tool)
+               (:require (== (car tool) ',(car tool)))
+               (division "title"
+                 (text ,(cadr name)))
+               (dynamic (,(car tool) ,(cadr tool)
+                         ,@(map (lambda (i) `(list-ref tool ,(- i 1)))
+                                (.. 2 (length tool)))))
+               ======)
+             ))))
+
+(tm-define-macro (tm-tool tool name . body)
+  `(tm-tool* ,tool ,name (centered ,@body)))

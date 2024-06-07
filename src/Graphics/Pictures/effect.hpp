@@ -47,6 +47,9 @@ effect argument_effect (int arg);
 effect move (effect eff, double dx, double dy);
 effect magnify (effect eff, double sx, double sy);
 effect bubble (effect eff, double r, double a);
+effect turbulence (effect e, long seed, double w, double h, int oct);
+effect fractal_noise (effect e, long seed, double w, double h, int oct);
+effect hatch (effect eff, int sx, int sy, double fill_prop, double deform);
 
 effect gaussian_pen (double r);
 effect oval_pen (double r);
@@ -61,6 +64,10 @@ effect outline (effect eff, effect pen);
 effect thicken (effect eff, effect pen);
 effect erode (effect eff, effect pen);
 
+effect degrade (effect eff, double wx, double wy, double th, double sh);
+effect distort (effect eff, double wx, double wy, double rx, double ry);
+effect gnaw (effect eff, double wx, double wy, double rx, double ry);
+
 effect compose (array<effect> effs, composition_mode mode);
 effect superpose (array<effect> effs);
 effect add (array<effect> effs);
@@ -72,7 +79,7 @@ effect mix (effect eff1, double a1, effect eff2, double a2);
 
 effect normalize (effect eff);
 effect color_matrix (effect eff, array<double> m);
-effect make_transparent (effect eff, color bgc);
+effect make_transparent (effect eff, color bgc, double t= 1.0);
 effect make_opaque (effect eff, color bgc);
 
 #endif // defined EFFECT_H

@@ -47,6 +47,8 @@
 #include "IResourceWritingTask.h"
 #include "IFormEndWritingTask.h"
 #include "PDFPageInput.h"
+#include "IndirectObjectsReferenceRegistry.h"
+#include "SimpleStringTokenizer.h"
 
 using namespace PDFHummus;
 
@@ -77,7 +79,7 @@ class IPageEmbedInFormCommand
 {
 public:
 
-	virtual PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix) = 0;
+	virtual PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix, ObjectIDType inPredefinedFormId) = 0;
 };
 
 class PageEmbedInFormWithCropBox: public IPageEmbedInFormCommand
@@ -88,9 +90,9 @@ public:
 		mCropBox = inCropBox;
 	}
 
-	PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix)
+	PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix, ObjectIDType inPredefinedFormId)
 	{
-		return inDocumentHandler->CreatePDFFormXObjectForPage(i,mCropBox,inTransformationMatrix);
+		return inDocumentHandler->CreatePDFFormXObjectForPage(i,mCropBox,inTransformationMatrix,inPredefinedFormId);
 	}
 
 private:
@@ -106,9 +108,9 @@ public:
 		mPageBoxToUseAsFormBox = inPageBoxToUseAsFormBox;
 	}
 
-	PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix)
+	PDFFormXObject* CreatePDFFormXObjectForPage(PDFDocumentHandler* inDocumentHandler,unsigned long i,const double* inTransformationMatrix, ObjectIDType inPredefinedFormId)
 	{
-		return inDocumentHandler->CreatePDFFormXObjectForPage(i,mPageBoxToUseAsFormBox,inTransformationMatrix);
+		return inDocumentHandler->CreatePDFFormXObjectForPage(i,mPageBoxToUseAsFormBox,inTransformationMatrix,inPredefinedFormId);
 	}
 
 private:
@@ -118,24 +120,27 @@ private:
 
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(	const std::string& inPDFFilePath,
+																				const PDFParsingOptions& inParsingOptions,
 																				const PDFPageRange& inPageRange,
 																				IPageEmbedInFormCommand* inPageEmbedCommand,
 																				const double* inTransformationMatrix,
-																				const ObjectIDTypeList& inCopyAdditionalObjects)
+																				const ObjectIDTypeList& inCopyAdditionalObjects,
+																				const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	if(StartFileCopyingContext(inPDFFilePath) != PDFHummus::eSuccess)
+	if(StartFileCopyingContext(inPDFFilePath, inParsingOptions) != PDFHummus::eSuccess)
 	{
 		return EStatusCodeAndObjectIDTypeList(PDFHummus::eFailure,ObjectIDTypeList());
 	}
 
-	return CreateFormXObjectsFromPDFInContext(inPageRange,inPageEmbedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDFInContext(inPageRange,inPageEmbedCommand,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDFInContext(
 																						const PDFPageRange& inPageRange,
 																						IPageEmbedInFormCommand* inPageEmbedCommand,
 																						const double* inTransformationMatrix,
-																						const ObjectIDTypeList& inCopyAdditionalObjects)
+																						const ObjectIDTypeList& inCopyAdditionalObjects,
+																						const ObjectIDTypeList& inPredefinedFormIDs)
 {
 	EStatusCodeAndObjectIDTypeList result;
 
@@ -164,9 +169,12 @@ EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDFInCo
 
 		if(PDFPageRange::eRangeTypeAll == inPageRange.mType)
 		{
+			ObjectIDTypeList::const_iterator itFormIDs = inPredefinedFormIDs.begin();
 			for(unsigned long i=0; i < mParser->GetPagesCount() && PDFHummus::eSuccess == result.first; ++i)
 			{
-				newObject = inPageEmbedCommand->CreatePDFFormXObjectForPage(this,i,inTransformationMatrix);
+				newObject = inPageEmbedCommand->CreatePDFFormXObjectForPage(this,i,inTransformationMatrix, itFormIDs == inPredefinedFormIDs.end() ? 0 : *itFormIDs);
+				if(itFormIDs != inPredefinedFormIDs.end())
+					++itFormIDs;
 				if(newObject)
 				{
 					result.second.push_back(newObject->GetObjectID());
@@ -183,13 +191,16 @@ EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDFInCo
 		{
 			// eRangeTypeSpecific
 			ULongAndULongList::const_iterator it = inPageRange.mSpecificRanges.begin();
+			ObjectIDTypeList::const_iterator itFormIDs = inPredefinedFormIDs.begin();
 			for(; it != inPageRange.mSpecificRanges.end() && PDFHummus::eSuccess == result.first;++it)
 			{
 				if(it->first <= it->second && it->second < mParser->GetPagesCount())
 				{
 					for(unsigned long i=it->first; i <= it->second && PDFHummus::eSuccess == result.first; ++i)
 					{
-						newObject = inPageEmbedCommand->CreatePDFFormXObjectForPage(this,i,inTransformationMatrix);
+						newObject = inPageEmbedCommand->CreatePDFFormXObjectForPage(this,i,inTransformationMatrix, itFormIDs == inPredefinedFormIDs.end() ? 0 : *itFormIDs);
+						if (itFormIDs != inPredefinedFormIDs.end())
+							++itFormIDs;
 						if(newObject)
 						{
 							result.second.push_back(newObject->GetObjectID());
@@ -232,28 +243,33 @@ EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDFInCo
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(	const std::string& inPDFFilePath,
+																				const PDFParsingOptions& inParsingOptions,
 																				const PDFPageRange& inPageRange,
 																				EPDFPageBox inPageBoxToUseAsFormBox,
 																				const double* inTransformationMatrix,
-																				const ObjectIDTypeList& inCopyAdditionalObjects)
+																				const ObjectIDTypeList& inCopyAdditionalObjects,
+																				const ObjectIDTypeList& inPredefinedFormIDs)
 {
 	PageEmbedInFormWithPageBox embedCommand(inPageBoxToUseAsFormBox);
-	return CreateFormXObjectsFromPDF(inPDFFilePath,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDF(inPDFFilePath,inParsingOptions,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects,inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(	const std::string& inPDFFilePath,
+																				const PDFParsingOptions& inParsingOptions,
 																				const PDFPageRange& inPageRange,
 																				const PDFRectangle& inCropBox,
 																				const double* inTransformationMatrix,
-																				const ObjectIDTypeList& inCopyAdditionalObjects)
+																				const ObjectIDTypeList& inCopyAdditionalObjects,
+																				const ObjectIDTypeList& inPredefinedFormIDs)
 {
 	PageEmbedInFormWithCropBox embedCommand(inCropBox);
-	return CreateFormXObjectsFromPDF(inPDFFilePath,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDF(inPDFFilePath, inParsingOptions,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(unsigned long inPageIndex,
 																EPDFPageBox inPageBoxToUseAsFormBox,
-																const double* inTransformationMatrix)
+																const double* inTransformationMatrix,
+																ObjectIDType inPredefinedFormId)
 {
 	RefCountPtr<PDFDictionary> pageObject = mParser->ParsePage(inPageIndex);
 
@@ -263,12 +279,13 @@ PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(unsigned long in
 		return NULL;
 	}
 	else
-		return CreatePDFFormXObjectForPage(pageObject.GetPtr(),DeterminePageBox(pageObject.GetPtr(),inPageBoxToUseAsFormBox),inTransformationMatrix);
+		return CreatePDFFormXObjectForPage(pageObject.GetPtr(),DeterminePageBox(pageObject.GetPtr(),inPageBoxToUseAsFormBox),inTransformationMatrix, inPredefinedFormId);
 }
 
 PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(PDFDictionary* inPageObject,
 																const PDFRectangle& inFormBox,
-																const double* inTransformationMatrix)
+																const double* inTransformationMatrix,
+																ObjectIDType inPredefinedFormId)
 {
 	PDFFormXObject* result = NULL;
 	EStatusCode status = PDFHummus::eSuccess;
@@ -289,7 +306,7 @@ PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(PDFDictionary* i
 			break;
 
 		// Create a new form XObject
-		result = mDocumentContext->StartFormXObject(inFormBox,inTransformationMatrix);
+		result = inPredefinedFormId == 0 ? mDocumentContext->StartFormXObject(inFormBox,inTransformationMatrix): mDocumentContext->StartFormXObject(inFormBox,inPredefinedFormId,inTransformationMatrix);
 
 		// copy the page content to the target XObject stream
 		if(WritePageContentToSingleStream(result->GetContentStream()->GetWriteStream(),inPageObject) != PDFHummus::eSuccess)
@@ -374,7 +391,8 @@ PDFRectangle PDFDocumentHandler::DeterminePageBox(PDFDictionary* inDictionary,EP
 
 PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(unsigned long inPageIndex,
 																const PDFRectangle& inCropBox,
-																const double* inTransformationMatrix)
+																const double* inTransformationMatrix,
+																ObjectIDType inPredefinedFormId)
 {
 	RefCountPtr<PDFDictionary> pageObject = mParser->ParsePage(inPageIndex);
 
@@ -384,7 +402,7 @@ PDFFormXObject* PDFDocumentHandler::CreatePDFFormXObjectForPage(unsigned long in
 		return NULL;
 	}
 	else
-		return CreatePDFFormXObjectForPage(pageObject.GetPtr(),inCropBox,inTransformationMatrix);
+		return CreatePDFFormXObjectForPage(pageObject.GetPtr(),inCropBox,inTransformationMatrix, inPredefinedFormId);
 }
 
 EStatusCode PDFDocumentHandler::WritePageContentToSingleStream(IByteWriter* inTargetStream,PDFDictionary* inPageObject)
@@ -433,7 +451,7 @@ EStatusCode PDFDocumentHandler::WritePageContentToSingleStream(IByteWriter* inTa
 	}
 	else
 	{
-		TRACE_LOG1("PDFDocumentHandler::WritePageContentToSingleStream, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel[pageContent->GetType()]);
+		TRACE_LOG1("PDFDocumentHandler::WritePageContentToSingleStream, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel(pageContent->GetType()));
 		status = PDFHummus::eFailure;
 	}
 	
@@ -464,7 +482,7 @@ EStatusCode PDFDocumentHandler::CopyResourcesIndirectObjects(PDFDictionary* inPa
 	// if indirect, run CopyInDirectObject on it (passing its ID and a new ID at the target PDF (just allocate as you go))
 	// if direct, let go.
 
-	PDFObjectCastPtr<PDFDictionary> resources(mParser->QueryDictionaryObject(inPage,"Resources"));
+	PDFObjectCastPtr<PDFDictionary> resources(FindPageResources(mParser, inPage));
 
 	// k. no resources...as wierd as that might be...or just wrong...i'll let it be
 	if(!resources)
@@ -572,258 +590,34 @@ EStatusCode PDFDocumentHandler::CopyInDirectObject(ObjectIDType inSourceObjectID
 	// Once done. loop what you registered, using CopyInDirectObject in the same manner. This should maintain that each object is written separately
 	EStatusCode status;
 	ObjectIDTypeList newObjectsToWrite;
+	OutWritingPolicy writingPolicy(this, newObjectsToWrite);
 
 	RefCountPtr<PDFObject> sourceObject = mParser->ParseNewObject(inSourceObjectID);
 	if(!sourceObject)
 	{
-		TRACE_LOG1("PDFDocumentHandler::CopyInDirectObject, object not found. %ld",inSourceObjectID);
-		return PDFHummus::eFailure;
+		XrefEntryInput* xrefEntry = mParser->GetXrefEntry(inSourceObjectID);
+		if (xrefEntry->mType == eXrefEntryDelete) {
+			// if the object is deleted, replace with a deleted object
+			mObjectsContext->GetInDirectObjectsRegistry().DeleteObject(inTargetObjectID);
+			return PDFHummus::eSuccess;
+		}
+		else {
+			// fail
+			TRACE_LOG1("PDFDocumentHandler::CopyInDirectObject, object not found. %ld", inSourceObjectID);
+			return PDFHummus::eFailure;
+		}
 	}
 
 	mObjectsContext->StartNewIndirectObject(inTargetObjectID);
-	status = WriteObjectByType(sourceObject.GetPtr(),eTokenSeparatorEndLine,newObjectsToWrite);
+	status = WriteObjectByType(sourceObject.GetPtr(),eTokenSeparatorEndLine, &writingPolicy);
 	if(PDFHummus::eSuccess == status)
 	{
-		mObjectsContext->EndIndirectObject();
+		if (sourceObject->GetType() != PDFObject::ePDFObjectStream) // write indirect object end for non streams only...cause they take care of writing their own
+			mObjectsContext->EndIndirectObject();
 		return WriteNewObjects(newObjectsToWrite,ioCopiedObjects);
 	}
 	else
 		return status;
-}
-
-EStatusCode PDFDocumentHandler::WriteObjectByType(PDFObject* inObject,ETokenSeparator inSeparator,ObjectIDTypeList& outSourceObjectsToAdd)
-{
-	EStatusCode status = PDFHummus::eSuccess;
-
-	switch(inObject->GetType())
-	{
-		case PDFObject::ePDFObjectBoolean:
-		{
-			mObjectsContext->WriteBoolean(((PDFBoolean*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectLiteralString:
-		{
-			mObjectsContext->WriteLiteralString(((PDFLiteralString*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectHexString:
-		{
-			mObjectsContext->WriteHexString(((PDFHexString*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectNull:
-		{
-			mObjectsContext->WriteNull(eTokenSeparatorEndLine);
-			break;
-		}
-		case PDFObject::ePDFObjectName:
-		{
-			mObjectsContext->WriteName(((PDFName*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectInteger:
-		{
-			mObjectsContext->WriteInteger(((PDFInteger*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectReal:
-		{
-			mObjectsContext->WriteDouble(((PDFReal*)inObject)->GetValue(),inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectSymbol:
-		{
-			mObjectsContext->WriteKeyword(((PDFSymbol*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectIndirectObjectReference:
-		{
-			ObjectIDType sourceObjectID = ((PDFIndirectObjectReference*)inObject)->mObjectID;
-			ObjectIDTypeToObjectIDTypeMap::iterator	itObjects = mSourceToTarget.find(sourceObjectID);
-			if(itObjects == mSourceToTarget.end())
-			{
-				ObjectIDType newObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
-				itObjects = mSourceToTarget.insert(ObjectIDTypeToObjectIDTypeMap::value_type(sourceObjectID,newObjectID)).first;
-				outSourceObjectsToAdd.push_back(sourceObjectID);
-			}
-			mObjectsContext->WriteNewIndirectObjectReference(itObjects->second,inSeparator);
-			break;
-		}
-		case PDFObject::ePDFObjectArray:
-		{
-			status = WriteArrayObject((PDFArray*)inObject,inSeparator,outSourceObjectsToAdd);
-			break;
-		}
-		case PDFObject::ePDFObjectDictionary:
-		{
-			status = WriteDictionaryObject((PDFDictionary*)inObject,outSourceObjectsToAdd);
-			break;
-		}
-		case PDFObject::ePDFObjectStream:
-		{
-			status = WriteStreamObject((PDFStreamInput*)inObject,outSourceObjectsToAdd);
-			break;
-		}
-	}
-	return status;
-}
-
-
-EStatusCode PDFDocumentHandler::WriteArrayObject(PDFArray* inArray,ETokenSeparator inSeparator,ObjectIDTypeList& outSourceObjectsToAdd)
-{
-	SingleValueContainerIterator<PDFObjectVector> it(inArray->GetIterator());
-
-	EStatusCode status = PDFHummus::eSuccess;
-	
-	mObjectsContext->StartArray();
-
-	while(it.MoveNext() && PDFHummus::eSuccess == status)
-		status = WriteObjectByType(it.GetItem(),eTokenSeparatorSpace,outSourceObjectsToAdd);
-
-	if(PDFHummus::eSuccess == status)
-		mObjectsContext->EndArray(inSeparator);
-
-	return status;
-}
-
-
-
-EStatusCode PDFDocumentHandler::WriteDictionaryObject(PDFDictionary* inDictionary,ObjectIDTypeList& outSourceObjectsToAdd)
-{
-	MapIterator<PDFNameToPDFObjectMap> it(inDictionary->GetIterator());
-	EStatusCode status = PDFHummus::eSuccess;
-	DictionaryContext* dictionary = mObjectsContext->StartDictionary();
-
-	while(it.MoveNext() && PDFHummus::eSuccess == status)
-	{
-		status = dictionary->WriteKey(it.GetKey()->GetValue());
-		if(PDFHummus::eSuccess == status)
-			status = WriteObjectByType(it.GetValue(),dictionary,outSourceObjectsToAdd);
-	}
-	
-	if(PDFHummus::eSuccess == status)
-	{
-		return mObjectsContext->EndDictionary(dictionary);
-	}
-	else
-		return PDFHummus::eSuccess;
-}
-
-EStatusCode PDFDocumentHandler::WriteObjectByType(PDFObject* inObject,DictionaryContext* inDictionaryContext,ObjectIDTypeList& outSourceObjectsToAdd)
-{
-	EStatusCode status = PDFHummus::eSuccess;
-
-	switch(inObject->GetType())
-	{
-		case PDFObject::ePDFObjectBoolean:
-		{
-			inDictionaryContext->WriteBooleanValue(((PDFBoolean*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectLiteralString:
-		{
-			inDictionaryContext->WriteLiteralStringValue(((PDFLiteralString*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectHexString:
-		{
-			inDictionaryContext->WriteHexStringValue(((PDFHexString*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectNull:
-		{
-			inDictionaryContext->WriteNullValue();
-			break;
-		}
-		case PDFObject::ePDFObjectName:
-		{
-			inDictionaryContext->WriteNameValue(((PDFName*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectInteger:
-		{
-			inDictionaryContext->WriteIntegerValue(((PDFInteger*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectReal:
-		{
-			inDictionaryContext->WriteDoubleValue(((PDFReal*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectSymbol:
-		{
-			// not sure this is supposed to happen...but then...it is probably not supposed to happen at any times...
-			inDictionaryContext->WriteKeywordValue(((PDFSymbol*)inObject)->GetValue());
-			break;
-		}
-		case PDFObject::ePDFObjectIndirectObjectReference:
-		{
-			ObjectIDType sourceObjectID = ((PDFIndirectObjectReference*)inObject)->mObjectID;
-			ObjectIDTypeToObjectIDTypeMap::iterator	itObjects = mSourceToTarget.find(sourceObjectID);
-			if(itObjects == mSourceToTarget.end())
-			{
-				ObjectIDType newObjectID = mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
-				itObjects = mSourceToTarget.insert(ObjectIDTypeToObjectIDTypeMap::value_type(sourceObjectID,newObjectID)).first;
-				outSourceObjectsToAdd.push_back(sourceObjectID);
-			}
-			inDictionaryContext->WriteNewObjectReferenceValue(itObjects->second);
-			break;
-		}
-		case PDFObject::ePDFObjectArray:
-		{
-			status = WriteArrayObject((PDFArray*)inObject,eTokenSeparatorEndLine,outSourceObjectsToAdd);
-			break;
-		}
-		case PDFObject::ePDFObjectDictionary:
-		{
-			status = WriteDictionaryObject((PDFDictionary*)inObject,outSourceObjectsToAdd);
-			break;
-		}
-		case PDFObject::ePDFObjectStream:
-		{
-			// k. that's not supposed to happen
-			TRACE_LOG("PDFDocumentHandler::WriteObjectByType, got that wrong sir. ain't gonna write a stream in a dictionary. must be a ref. we got exception here");
-			break;
-		}
-	}
-	return status;
-}
-
-EStatusCode PDFDocumentHandler::WriteStreamObject(PDFStreamInput* inStream,ObjectIDTypeList& outSourceObjectsToAdd)
-{
-	// i'm going to copy the stream directly, cause i don't need all this transcoding and such. if we ever do, i'll write a proper
-	// PDFStream implementation.
-	RefCountPtr<PDFDictionary> streamDictionary(inStream->QueryStreamDictionary());
-
-	if(WriteDictionaryObject(streamDictionary.GetPtr(),outSourceObjectsToAdd) != PDFHummus::eSuccess)
-	{
-		TRACE_LOG("PDFDocumentHandler::WriteStreamObject, failed to write stream dictionary");
-		return PDFHummus::eFailure;
-	}
-
-	mObjectsContext->WriteKeyword("stream");
-
-
-	PDFObjectCastPtr<PDFInteger> lengthObject(mParser->QueryDictionaryObject(streamDictionary.GetPtr(),"Length"));	
-
-	if(!lengthObject)
-	{
-		TRACE_LOG("PDFDocumentHandler::WriteStreamObject, stream does not have length, failing");
-		return PDFHummus::eFailure;
-	}
-
-	mPDFStream->SetPosition(inStream->GetStreamContentStart());
-
-	OutputStreamTraits traits(mObjectsContext->StartFreeContext());
-	EStatusCode status = traits.CopyToOutputStream(mPDFStream,(LongBufferSizeType)lengthObject->GetValue());	
-	if(PDFHummus::eSuccess == status)
-	{
-		mObjectsContext->EndFreeContext();
-		mObjectsContext->EndLine(); // this one just to make sure
-		mObjectsContext->WriteKeyword("endstream");
-	}
-	return status;
 }
 
 EStatusCode PDFDocumentHandler::OnResourcesWrite(
@@ -832,10 +626,13 @@ EStatusCode PDFDocumentHandler::OnResourcesWrite(
 						ObjectsContext* inPDFWriterObjectContext,
 						DocumentContext* inPDFWriterDocumentContext)
 {
+	(void) inResources;
+	(void) inPDFWriterObjectContext;
+	(void) inPDFWriterDocumentContext;
 	// Writing resources dictionary. simply loop internal elements and copy. nicely enough, i can use read methods, trusting
 	// that no new objects need be written
 	
-	PDFObjectCastPtr<PDFDictionary> resources(mParser->QueryDictionaryObject(mWrittenPage,"Resources"));
+	PDFObjectCastPtr<PDFDictionary> resources(FindPageResources(mParser, mWrittenPage));
 	ObjectIDTypeList dummyObjectList; // this one should remain empty...
 
 	// k. no resources...as wierd as that might be...or just wrong...i'll let it be
@@ -844,21 +641,23 @@ EStatusCode PDFDocumentHandler::OnResourcesWrite(
 
 	MapIterator<PDFNameToPDFObjectMap> it(resources->GetIterator());
 	EStatusCode status = PDFHummus::eSuccess;
+	OutWritingPolicy writingPolicy(this, dummyObjectList);
 
 	while(it.MoveNext() && PDFHummus::eSuccess == status)
 	{
 		status = inPageResourcesDictionaryContext->WriteKey(it.GetKey()->GetValue());
 		if(PDFHummus::eSuccess == status)
-			status = WriteObjectByType(it.GetValue(),inPageResourcesDictionaryContext,dummyObjectList);
+			status = WriteObjectByType(it.GetValue(),eTokenSeparatorEndLine, &writingPolicy);
 	}
 	return status;
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::AppendPDFPagesFromPDF(const std::string& inPDFFilePath,
+																		const PDFParsingOptions& inParsingOptions,
 																		const PDFPageRange& inPageRange,
 																		const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	if(StartFileCopyingContext(inPDFFilePath) != PDFHummus::eSuccess)
+	if(StartFileCopyingContext(inPDFFilePath, inParsingOptions) != PDFHummus::eSuccess)
 		return EStatusCodeAndObjectIDTypeList(PDFHummus::eFailure,ObjectIDTypeList());
 
 	return AppendPDFPagesFromPDFInContext(inPageRange,inCopyAdditionalObjects);
@@ -965,7 +764,6 @@ EStatusCodeAndObjectIDType PDFDocumentHandler::CreatePDFPageForPage(unsigned lon
 	EStatusCodeAndObjectIDType result;
 	result.first = PDFHummus::eFailure;
 	result.second = 0;
-	PDFPage* newPage = NULL;
 
 	if(!pageObject)
 	{
@@ -985,36 +783,39 @@ EStatusCodeAndObjectIDType PDFDocumentHandler::CreatePDFPageForPage(unsigned lon
 	if(status != PDFHummus::eSuccess)
 		return result;
 
+	// Create a new form XObject
+	PDFPage newPage;
+
 	do
 	{
 		if(CopyResourcesIndirectObjects(pageObject.GetPtr()) != PDFHummus::eSuccess)
 			break;
-
-		// Create a new form XObject
-		newPage = new PDFPage();
  
-		newPage->SetMediaBox(PDFPageInput(mParser,pageObject).GetMediaBox());
+		PDFPageInput pageInput(mParser,pageObject);
+		newPage.SetMediaBox(pageInput.GetMediaBox());
+		PDFRectangle cropBox = pageInput.GetCropBox();
+		if(cropBox != pageInput.GetMediaBox())
+			newPage.SetCropBox(pageInput.GetCropBox());
+		if(cropBox != pageInput.GetBleedBox())
+			newPage.SetBleedBox(pageInput.GetBleedBox());
+		if(cropBox != pageInput.GetArtBox())
+			newPage.SetArtBox(pageInput.GetArtBox());
+		if(cropBox != pageInput.GetTrimBox())
+			newPage.SetTrimBox(pageInput.GetTrimBox());
+		newPage.SetRotate(pageInput.GetRotate());
 
 		// copy the page content to the target page content
-		if(CopyPageContentToTargetPage(newPage,pageObject.GetPtr()) != PDFHummus::eSuccess)
-		{
-			delete newPage;
-			newPage = NULL;
+		if(CopyPageContentToTargetPagePassthrough(&newPage,pageObject.GetPtr()) != PDFHummus::eSuccess)
 			break;
-		}
 
 		// resources dictionary is gonna be empty at this point...so we can use our own code to write the dictionary, by extending.
 		// which will be a simple loop. note that at this point all indirect objects should have been copied, and have mapping
 		mDocumentContext->AddDocumentContextExtender(this);
 		mWrittenPage = pageObject.GetPtr();
 
-		result = mDocumentContext->WritePage(newPage);
+		result = mDocumentContext->WritePage(&newPage);
 		if(result.first != PDFHummus::eSuccess)
-		{
-			delete newPage;
-			newPage = NULL;
 			break;
-		}
 
 	}while(false);
 
@@ -1026,18 +827,64 @@ EStatusCodeAndObjectIDType PDFDocumentHandler::CreatePDFPageForPage(unsigned lon
 		it = mExtenders.begin();
 		for(; it != mExtenders.end() && PDFHummus::eSuccess == result.first; ++it)
 		{
-			result.first = (*it)->OnAfterCreatePageFromPage(newPage,pageObject.GetPtr(),mObjectsContext,mDocumentContext,this);
+			result.first = (*it)->OnAfterCreatePageFromPage(&newPage,pageObject.GetPtr(),mObjectsContext,mDocumentContext,this);
 			if(result.first != PDFHummus::eSuccess)
 				TRACE_LOG("DocumentContext::CreatePDFFormXObjectForPage, unexpected failure. extender declared failure after writing page.");
 		}
 	}
 
-	delete newPage;
-
 	return result;	
 }
 
-EStatusCode PDFDocumentHandler::CopyPageContentToTargetPage(PDFPage* inPage,PDFDictionary* inPageObject)
+EStatusCode PDFDocumentHandler::CopyPageContentToTargetPagePassthrough(PDFPage* inPage, PDFDictionary* inPageObject) 
+{
+	EStatusCode status = PDFHummus::eSuccess;
+
+	RefCountPtr<PDFObject> pageContent(mParser->QueryDictionaryObject(inPageObject, "Contents"));
+
+	// for empty page, do nothing
+	if (!pageContent)
+		return status;
+
+	if (pageContent->GetType() == PDFObject::ePDFObjectStream)
+	{
+		PDFObjectCastPtr<PDFIndirectObjectReference> streamReference = inPageObject->QueryDirectObject("Contents");
+		EStatusCodeAndObjectIDType copyObjectStatus = CopyObject(streamReference->mObjectID);
+		status = copyObjectStatus.first;
+		if (PDFHummus::eSuccess == status) {
+			inPage->AddContentStreamReference(copyObjectStatus.second);
+		}
+	}
+	else if (pageContent->GetType() == PDFObject::ePDFObjectArray)
+	{
+		SingleValueContainerIterator<PDFObjectVector> it = ((PDFArray*)pageContent.GetPtr())->GetIterator();
+		PDFObjectCastPtr<PDFIndirectObjectReference> refItem;
+		while (it.MoveNext() && status == PDFHummus::eSuccess)
+		{
+			refItem = it.GetItem();
+			if (!refItem)
+			{
+				status = PDFHummus::eFailure;
+				TRACE_LOG("PDFDocumentHandler::CopyPageContentToTargetPagePassthrough, content stream array contains non-refs");
+				break;
+			}
+			EStatusCodeAndObjectIDType copyObjectStatus = CopyObject(refItem->mObjectID);
+			status = copyObjectStatus.first;
+			if (PDFHummus::eSuccess == status) {
+				inPage->AddContentStreamReference(copyObjectStatus.second);
+			}
+		}
+	}
+	else
+	{
+		TRACE_LOG1("PDFDocumentHandler::CopyPageContentToTargetPagePassthrough, error copying page content, expected either array or stream, getting %s", PDFObject::scPDFObjectTypeLabel(pageContent->GetType()));
+		status = PDFHummus::eFailure;
+	}
+
+	return status;
+}
+
+EStatusCode PDFDocumentHandler::CopyPageContentToTargetPageRecoded(PDFPage* inPage,PDFDictionary* inPageObject)
 {
 	EStatusCode status = PDFHummus::eSuccess;
     
@@ -1062,14 +909,14 @@ EStatusCode PDFDocumentHandler::CopyPageContentToTargetPage(PDFPage* inPage,PDFD
 			if(!refItem)
 			{
 				status = PDFHummus::eFailure;
-				TRACE_LOG("PDFDocumentHandler::CopyPageContentToTargetPage, content stream array contains non-refs");
+				TRACE_LOG("PDFDocumentHandler::CopyPageContentToTargetPageRecoded, content stream array contains non-refs");
 				break;
 			}
 			PDFObjectCastPtr<PDFStreamInput> contentStream(mParser->ParseNewObject(refItem->mObjectID));
 			if(!contentStream)
 			{
 				status = PDFHummus::eFailure;
-				TRACE_LOG("PDFDocumentHandler::CopyPageContentToTargetPage, content stream array contains references to non streams");
+				TRACE_LOG("PDFDocumentHandler::CopyPageContentToTargetPageRecoded, content stream array contains references to non streams");
 				break;
 			}
 			status = WritePDFStreamInputToContentContext(pageContentContext,contentStream.GetPtr());
@@ -1077,7 +924,7 @@ EStatusCode PDFDocumentHandler::CopyPageContentToTargetPage(PDFPage* inPage,PDFD
 	}
 	else
 	{
-		TRACE_LOG1("PDFDocumentHandler::CopyPageContentToTargetPage, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel[pageContent->GetType()]);
+		TRACE_LOG1("PDFDocumentHandler::CopyPageContentToTargetPageRecoded, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel(pageContent->GetType()));
 		status = PDFHummus::eFailure;
 	}
 	
@@ -1115,7 +962,7 @@ EStatusCode PDFDocumentHandler::WritePDFStreamInputToContentContext(PageContentC
 
 }
 
-EStatusCode PDFDocumentHandler::StartFileCopyingContext(const std::string& inPDFFilePath)
+EStatusCode PDFDocumentHandler::StartFileCopyingContext(const std::string& inPDFFilePath, const PDFParsingOptions& inOptions)
 {
 	if(mPDFFile.OpenFile(inPDFFilePath) != PDFHummus::eSuccess)
 	{
@@ -1123,7 +970,7 @@ EStatusCode PDFDocumentHandler::StartFileCopyingContext(const std::string& inPDF
 		return PDFHummus::eFailure;
 	}
 
-	return StartCopyingContext(mPDFFile.GetInputStream());
+	return StartCopyingContext(mPDFFile.GetInputStream(), inOptions);
 }
 
 EStatusCode PDFDocumentHandler::StartCopyingContext(PDFParser* inPDFParser)
@@ -1140,7 +987,7 @@ EStatusCode PDFDocumentHandler::StartCopyingContext(PDFParser* inPDFParser)
         
 		if(mParser->IsEncrypted() && !mParser->IsEncryptionSupported())
 		{
-			TRACE_LOG("PDFDocumentHandler::StartCopyingContext, Document contains an encryption dictionary. Library does not support embedding of encrypted PDF");
+			TRACE_LOG("PDFDocumentHandler::StartCopyingContext, Document contains an unsupported encryption. Library does not support embedding of encrypted PDF that cant be decrypted");
 			status = PDFHummus::eFailure;
 			break;
 		}
@@ -1150,7 +997,7 @@ EStatusCode PDFDocumentHandler::StartCopyingContext(PDFParser* inPDFParser)
 	return status;    
 }
 
-EStatusCode PDFDocumentHandler::StartCopyingContext(IByteReaderWithPosition* inPDFStream)
+EStatusCode PDFDocumentHandler::StartCopyingContext(IByteReaderWithPosition* inPDFStream, const PDFParsingOptions& inOptions)
 {
 	EStatusCode status;
 
@@ -1161,7 +1008,7 @@ EStatusCode PDFDocumentHandler::StartCopyingContext(IByteReaderWithPosition* inP
 		mPDFStream = inPDFStream;
         mParserOwned = true;
 
-		status = mParser->StartPDFParsing(inPDFStream);
+		status = mParser->StartPDFParsing(inPDFStream, inOptions);
 		if(status != PDFHummus::eSuccess)
 		{
 			TRACE_LOG("PDFDocumentHandler::StartCopyingContext, failure occured while parsing PDF file.");
@@ -1170,7 +1017,7 @@ EStatusCode PDFDocumentHandler::StartCopyingContext(IByteReaderWithPosition* inP
 
 		if(mParser->IsEncrypted() && !mParser->IsEncryptionSupported())
 		{
-			TRACE_LOG("PDFDocumentHandler::StartCopyingContext, Document contains an encryption dictionary. Library does not support embedding of encrypted PDF");
+			TRACE_LOG("PDFDocumentHandler::StartCopyingContext, Cant decrypt document. make sure to provide appropriate password for this document in order to copy from it");
 			status = PDFHummus::eFailure;
 			break;
 		}
@@ -1182,14 +1029,15 @@ EStatusCode PDFDocumentHandler::StartCopyingContext(IByteReaderWithPosition* inP
 
 EStatusCodeAndObjectIDType PDFDocumentHandler::CreateFormXObjectFromPDFPage(unsigned long inPageIndex,
 																			EPDFPageBox inPageBoxToUseAsFormBox,
-																			const double* inTransformationMatrix)
+																			const double* inTransformationMatrix,
+																			ObjectIDType inPredefinedFormId)
 {
 	EStatusCodeAndObjectIDType result;
 	PDFFormXObject* newObject;
 
 	if(inPageIndex < mParser->GetPagesCount())
 	{
-		newObject = CreatePDFFormXObjectForPage(inPageIndex,inPageBoxToUseAsFormBox,inTransformationMatrix);
+		newObject = CreatePDFFormXObjectForPage(inPageIndex,inPageBoxToUseAsFormBox,inTransformationMatrix, inPredefinedFormId);
 		if(newObject)
 		{
 			result.first = PDFHummus::eSuccess;
@@ -1215,14 +1063,15 @@ EStatusCodeAndObjectIDType PDFDocumentHandler::CreateFormXObjectFromPDFPage(unsi
 
 EStatusCodeAndObjectIDType PDFDocumentHandler::CreateFormXObjectFromPDFPage(unsigned long inPageIndex,
 																			 const PDFRectangle& inCropBox,
-																			 const double* inTransformationMatrix)
+																			 const double* inTransformationMatrix,
+																			 ObjectIDType inPredefinedFormId)
 {
 	EStatusCodeAndObjectIDType result;
 	PDFFormXObject* newObject;
 
 	if(inPageIndex < mParser->GetPagesCount())
 	{
-		newObject = CreatePDFFormXObjectForPage(inPageIndex,inCropBox,inTransformationMatrix);
+		newObject = CreatePDFFormXObjectForPage(inPageIndex,inCropBox,inTransformationMatrix, inPredefinedFormId);
 		if(newObject)
 		{
 			result.first = PDFHummus::eSuccess;
@@ -1329,7 +1178,7 @@ void PDFDocumentHandler::StopCopyingContext()
             delete mParser;
         }
         mParser = NULL;
-        mParserOwned = NULL;
+        mParserOwned = false;
     }
 
 }
@@ -1347,10 +1196,11 @@ void PDFDocumentHandler::RemoveDocumentContextExtender(IDocumentContextExtender*
 
 EStatusCode PDFDocumentHandler::MergePDFPagesToPage(PDFPage* inPage,
 													const std::string& inPDFFilePath,
+													const PDFParsingOptions& inParsingOptions,
 													const PDFPageRange& inPageRange,
 													const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	if(StartFileCopyingContext(inPDFFilePath) != PDFHummus::eSuccess)
+	if(StartFileCopyingContext(inPDFFilePath, inParsingOptions) != PDFHummus::eSuccess)
 		return PDFHummus::eFailure;
 
 	return MergePDFPagesToPageInContext(inPage,inPageRange,inCopyAdditionalObjects);
@@ -1496,7 +1346,7 @@ EStatusCode PDFDocumentHandler::MergeResourcesToPage(PDFPage* inTargetPage,PDFDi
 {
 	// parse each individual resources dictionary separately and copy the resources. the output parameter should be used for old vs. new names
 	
-	PDFObjectCastPtr<PDFDictionary> resources(mParser->QueryDictionaryObject(inPage,"Resources"));
+	PDFObjectCastPtr<PDFDictionary> resources(FindPageResources(mParser, inPage));
 
 	// k. no resources...as wierd as that might be...or just wrong...i'll let it be
 	if(!resources)
@@ -1707,12 +1557,14 @@ EStatusCode PDFDocumentHandler::CopyDirectObjectToIndirectObject(PDFObject* inOb
 {
 	EStatusCode status;
 	ObjectIDTypeList newObjectsToWrite;
+	OutWritingPolicy writingPolicy(this, newObjectsToWrite);
 
 	mObjectsContext->StartNewIndirectObject(inTargetObjectID);
-	status = WriteObjectByType(inObject,eTokenSeparatorEndLine,newObjectsToWrite);
+	status = WriteObjectByType(inObject,eTokenSeparatorEndLine, &writingPolicy);
 	if(PDFHummus::eSuccess == status)
 	{
-		mObjectsContext->EndIndirectObject();
+		if(inObject->GetType() != PDFObject::ePDFObjectStream) // write indirect object end for non streams only...cause they take care of writing their own
+			mObjectsContext->EndIndirectObject();
 		return WriteNewObjects(newObjectsToWrite);
 	}
 	else
@@ -1761,7 +1613,7 @@ EStatusCode PDFDocumentHandler::MergePageContentToTargetPage(PDFPage* inTargetPa
 	}
 	else
 	{
-		TRACE_LOG1("PDFDocumentHandler::MergePageContentToTargetPage, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel[pageContent->GetType()]);
+		TRACE_LOG1("PDFDocumentHandler::MergePageContentToTargetPage, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel(pageContent->GetType()));
 		status = PDFHummus::eFailure;
 	}
 
@@ -1826,7 +1678,12 @@ EStatusCode PDFDocumentHandler::ScanStreamForResourcesTokens(PDFStreamInput* inS
 
 	mPDFStream->SetPosition(inSourceStream->GetStreamContentStart());
 
-	PDFParserTokenizer tokenizer;
+	// using simplestringtokenizer instead of regular pdfparsertokenizer, as content stream may contain
+	// streams, which may have tokens that will be interpreted as pdf tokens (like string start), and so will cause
+	// a wrong inclusion of content and so will skip content that should be replaced.
+	// There's still risk here, in that there will be a string that like a resource name with forward slash which will be mistaken
+	// for a resource usage. this is something to tackle still.
+	SimpleStringTokenizer tokenizer;
 	tokenizer.SetReadStream(streamReader);
 
 	BoolAndString tokenizerResult;
@@ -1913,43 +1770,50 @@ EStatusCode PDFDocumentHandler::MergePDFPageToPage(PDFPage* inTargetPage,unsigne
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(IByteReaderWithPosition* inPDFStream,
+																			const PDFParsingOptions& inParsingOptions,
 																			 const PDFPageRange& inPageRange,
 																			 EPDFPageBox inPageBoxToUseAsFormBox,
 																			 const double* inTransformationMatrix,
-																			 const ObjectIDTypeList& inCopyAdditionalObjects)
+																			 const ObjectIDTypeList& inCopyAdditionalObjects,
+																			 const ObjectIDTypeList& inPredefinedFormIDs)
 {
 	PageEmbedInFormWithPageBox embedCommand(inPageBoxToUseAsFormBox);
-	return CreateFormXObjectsFromPDF(inPDFStream,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDF(inPDFStream,inParsingOptions,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(IByteReaderWithPosition* inPDFStream,
+																			const PDFParsingOptions& inParsingOptions,
 																			const PDFPageRange& inPageRange,
 																			const PDFRectangle& inCropBox,
 																			const double* inTransformationMatrix,
-																			const ObjectIDTypeList& inCopyAdditionalObjects)
+																			const ObjectIDTypeList& inCopyAdditionalObjects,
+																			const ObjectIDTypeList& inPredefinedFormIDs)
 {
 	PageEmbedInFormWithCropBox embedCommand(inCropBox);
-	return CreateFormXObjectsFromPDF(inPDFStream,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDF(inPDFStream,inParsingOptions,inPageRange,&embedCommand,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CreateFormXObjectsFromPDF(	IByteReaderWithPosition* inPDFStream,
-																				const PDFPageRange& inPageRange,
+																				const PDFParsingOptions& inParsingOptions,
+																					const PDFPageRange& inPageRange,
 																				IPageEmbedInFormCommand* inPageEmbedCommand,
 																				const double* inTransformationMatrix,
-																				const ObjectIDTypeList& inCopyAdditionalObjects)
+																				const ObjectIDTypeList& inCopyAdditionalObjects,
+																				const ObjectIDTypeList& inPredefinedFormIDs)
 {
-	if(StartStreamCopyingContext(inPDFStream) != PDFHummus::eSuccess)
+	if(StartStreamCopyingContext(inPDFStream, inParsingOptions) != PDFHummus::eSuccess)
 		return EStatusCodeAndObjectIDTypeList(PDFHummus::eFailure,ObjectIDTypeList());
 
-	return CreateFormXObjectsFromPDFInContext(inPageRange,inPageEmbedCommand,inTransformationMatrix,inCopyAdditionalObjects);
+	return CreateFormXObjectsFromPDFInContext(inPageRange,inPageEmbedCommand,inTransformationMatrix,inCopyAdditionalObjects, inPredefinedFormIDs);
 }
 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::AppendPDFPagesFromPDF(IByteReaderWithPosition* inPDFStream,
+																		 const PDFParsingOptions& inParsingOptions,
 																		 const PDFPageRange& inPageRange,
 																		 const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	if(StartStreamCopyingContext(inPDFStream) != PDFHummus::eSuccess)
+	if(StartStreamCopyingContext(inPDFStream, inParsingOptions) != PDFHummus::eSuccess)
 		return EStatusCodeAndObjectIDTypeList(PDFHummus::eFailure,ObjectIDTypeList());
 
 	return AppendPDFPagesFromPDFInContext(inPageRange,inCopyAdditionalObjects);
@@ -1957,18 +1821,19 @@ EStatusCodeAndObjectIDTypeList PDFDocumentHandler::AppendPDFPagesFromPDF(IByteRe
 
 EStatusCode PDFDocumentHandler::MergePDFPagesToPage(PDFPage* inPage,
 													IByteReaderWithPosition* inPDFStream,
+													const PDFParsingOptions& inParsingOptions,
 													const PDFPageRange& inPageRange,
 													const ObjectIDTypeList& inCopyAdditionalObjects)
 {
-	if(StartStreamCopyingContext(inPDFStream) != PDFHummus::eSuccess)
+	if(StartStreamCopyingContext(inPDFStream, inParsingOptions) != PDFHummus::eSuccess)
 		return PDFHummus::eFailure;
 
 	return MergePDFPagesToPageInContext(inPage,inPageRange,inCopyAdditionalObjects);
 }
 
-EStatusCode PDFDocumentHandler::StartStreamCopyingContext(IByteReaderWithPosition* inPDFStream)
+EStatusCode PDFDocumentHandler::StartStreamCopyingContext(IByteReaderWithPosition* inPDFStream, const PDFParsingOptions& inOptions)
 {
-	return StartCopyingContext(inPDFStream);
+	return StartCopyingContext(inPDFStream,inOptions);
 }
 
 PDFHummus::EStatusCode PDFDocumentHandler::StartParserCopyingContext(PDFParser* inPDFParser)
@@ -1980,8 +1845,9 @@ PDFHummus::EStatusCode PDFDocumentHandler::StartParserCopyingContext(PDFParser* 
 EStatusCodeAndObjectIDTypeList PDFDocumentHandler::CopyDirectObjectWithDeepCopy(PDFObject* inObject)
 {
 	ObjectIDTypeList notCopiedReferencedObjects;
+	OutWritingPolicy writingPolicy(this, notCopiedReferencedObjects);
 
-	EStatusCode status = WriteObjectByType(inObject,eTokenSeparatorEndLine,notCopiedReferencedObjects);
+	EStatusCode status = WriteObjectByType(inObject,eTokenSeparatorEndLine, &writingPolicy);
 
 	return EStatusCodeAndObjectIDTypeList(status,notCopiedReferencedObjects);
 }
@@ -2015,10 +1881,28 @@ IByteReaderWithPosition* PDFDocumentHandler::GetSourceDocumentStream()
 // for modification scenarios, no need for deep copying. the following implement this path
 EStatusCode PDFDocumentHandler::CopyDirectObjectAsIs(PDFObject* inObject)
 {
-	return WriteObjectByType(inObject,eTokenSeparatorEndLine);    
+	InWritingPolicy writingPolicy(this);
+	return WriteObjectByType(inObject,eTokenSeparatorEndLine,&writingPolicy);
 }
 
-EStatusCode PDFDocumentHandler::WriteObjectByType(PDFObject* inObject,ETokenSeparator inSeparator)
+void InWritingPolicy::WriteReference(PDFIndirectObjectReference* inReference, ETokenSeparator inSeparator) {
+	mDocumentHandler->mObjectsContext->WriteIndirectObjectReference(inReference->mObjectID, inReference->mVersion, inSeparator);
+}
+
+void OutWritingPolicy::WriteReference(PDFIndirectObjectReference* inReference, ETokenSeparator inSeparator) {
+	ObjectIDType sourceObjectID = inReference->mObjectID;
+	ObjectIDTypeToObjectIDTypeMap::iterator	itObjects = mDocumentHandler->mSourceToTarget.find(sourceObjectID);
+	if (itObjects == mDocumentHandler->mSourceToTarget.end())
+	{
+		ObjectIDType newObjectID = mDocumentHandler->mObjectsContext->GetInDirectObjectsRegistry().AllocateNewObjectID();
+		itObjects = mDocumentHandler->mSourceToTarget.insert(ObjectIDTypeToObjectIDTypeMap::value_type(sourceObjectID, newObjectID)).first;
+		mSourceObjectsToAdd.push_back(sourceObjectID);
+	}
+	mDocumentHandler->mObjectsContext->WriteNewIndirectObjectReference(itObjects->second, inSeparator);
+}
+
+
+EStatusCode PDFDocumentHandler::WriteObjectByType(PDFObject* inObject,ETokenSeparator inSeparator, IObjectWritePolicy* inWritePolicy)
 {
 	EStatusCode status = PDFHummus::eSuccess;
     
@@ -2066,30 +1950,29 @@ EStatusCode PDFDocumentHandler::WriteObjectByType(PDFObject* inObject,ETokenSepa
 		}
 		case PDFObject::ePDFObjectIndirectObjectReference:
 		{
-			mObjectsContext->WriteIndirectObjectReference(((PDFIndirectObjectReference*)inObject)->mObjectID,
-                                                          ((PDFIndirectObjectReference*)inObject)->mVersion);
+			inWritePolicy->WriteReference((PDFIndirectObjectReference*)inObject, inSeparator);
 			break;
 		}
 		case PDFObject::ePDFObjectArray:
 		{
-			status = WriteArrayObject((PDFArray*)inObject,inSeparator);
+			status = WriteArrayObject((PDFArray*)inObject,inSeparator, inWritePolicy);
 			break;
 		}
 		case PDFObject::ePDFObjectDictionary:
 		{
-			status = WriteDictionaryObject((PDFDictionary*)inObject);
+			status = WriteDictionaryObject((PDFDictionary*)inObject, inWritePolicy);
 			break;
 		}
 		case PDFObject::ePDFObjectStream:
 		{
-			status = WriteStreamObject((PDFStreamInput*)inObject);
+			status = WriteStreamObject((PDFStreamInput*)inObject, inWritePolicy);
 			break;
 		}
 	}
 	return status;
 }
 
-EStatusCode PDFDocumentHandler::WriteArrayObject(PDFArray* inArray,ETokenSeparator inSeparator)
+EStatusCode PDFDocumentHandler::WriteArrayObject(PDFArray* inArray,ETokenSeparator inSeparator, IObjectWritePolicy* inWritePolicy)
 {
 	SingleValueContainerIterator<PDFObjectVector> it(inArray->GetIterator());
     
@@ -2098,7 +1981,7 @@ EStatusCode PDFDocumentHandler::WriteArrayObject(PDFArray* inArray,ETokenSeparat
 	mObjectsContext->StartArray();
     
 	while(it.MoveNext() && PDFHummus::eSuccess == status)
-		status = WriteObjectByType(it.GetItem(),eTokenSeparatorSpace);
+		status = WriteObjectByType(it.GetItem(),eTokenSeparatorSpace, inWritePolicy);
     
 	if(PDFHummus::eSuccess == status)
 		mObjectsContext->EndArray(inSeparator);
@@ -2106,7 +1989,7 @@ EStatusCode PDFDocumentHandler::WriteArrayObject(PDFArray* inArray,ETokenSeparat
 	return status;
 }
 
-EStatusCode PDFDocumentHandler::WriteDictionaryObject(PDFDictionary* inDictionary)
+EStatusCode PDFDocumentHandler::WriteDictionaryObject(PDFDictionary* inDictionary, IObjectWritePolicy* inWritePolicy)
 {
 	MapIterator<PDFNameToPDFObjectMap> it(inDictionary->GetIterator());
 	EStatusCode status = PDFHummus::eSuccess;
@@ -2116,7 +1999,7 @@ EStatusCode PDFDocumentHandler::WriteDictionaryObject(PDFDictionary* inDictionar
 	{
 		status = dictionary->WriteKey(it.GetKey()->GetValue());
 		if(PDFHummus::eSuccess == status)
-			status = WriteObjectByType(it.GetValue(),eTokenSeparatorEndLine);
+			status = WriteObjectByType(it.GetValue(),eTokenSeparatorEndLine, inWritePolicy);
 	}
 	
 	if(PDFHummus::eSuccess == status)
@@ -2127,39 +2010,48 @@ EStatusCode PDFDocumentHandler::WriteDictionaryObject(PDFDictionary* inDictionar
 		return PDFHummus::eSuccess;
 }
 
-EStatusCode PDFDocumentHandler::WriteStreamObject(PDFStreamInput* inStream)
+EStatusCode PDFDocumentHandler::WriteStreamObject(PDFStreamInput* inStream, IObjectWritePolicy* inWritePolicy)
 {
-	// i'm going to copy the stream directly, cause i don't need all this transcoding and such. if we ever do, i'll write a proper
-	// PDFStream implementation.
+	/*
+	1. Create stream dictionary, copy all elements of input stream but Length (which may be the same...but due to internals may not)
+	2. Create PDFStream with this dictionary and use its output stream to write the result
+	*/
 	RefCountPtr<PDFDictionary> streamDictionary(inStream->QueryStreamDictionary());
-    
-	if(WriteDictionaryObject(streamDictionary.GetPtr()) != PDFHummus::eSuccess)
+	DictionaryContext* newStreamDictionary = mObjectsContext->StartDictionary();
+
+	MapIterator<PDFNameToPDFObjectMap> it(streamDictionary->GetIterator());
+	EStatusCode status = PDFHummus::eSuccess;
+	while (it.MoveNext() && PDFHummus::eSuccess == status)
+	{
+		if (it.GetKey()->GetValue() != "Length") {
+			status = newStreamDictionary->WriteKey(it.GetKey()->GetValue());
+			if (PDFHummus::eSuccess == status)
+				status = WriteObjectByType(it.GetValue(), eTokenSeparatorEndLine, inWritePolicy);
+		}
+	}
+
+	if (status != PDFHummus::eSuccess)
 	{
 		TRACE_LOG("PDFDocumentHandler::WriteStreamObject, failed to write stream dictionary");
 		return PDFHummus::eFailure;
 	}
-    
-	mObjectsContext->WriteKeyword("stream");
-    
-    
-	PDFObjectCastPtr<PDFInteger> lengthObject(mParser->QueryDictionaryObject(streamDictionary.GetPtr(),"Length"));	
-    
-	if(!lengthObject)
+
+	PDFStream* newStream = mObjectsContext->StartUnfilteredPDFStream(newStreamDictionary);
+	OutputStreamTraits outputTraits(newStream->GetWriteStream());
+	IByteReader* streamReader = mParser->StartReadingFromStreamForPlainCopying(inStream);
+
+	status = outputTraits.CopyToOutputStream(streamReader);
+	if (status != PDFHummus::eSuccess)
 	{
-		TRACE_LOG("PDFDocumentHandler::WriteStreamObject, stream does not have length, failing");
+		TRACE_LOG("PDFDocumentHandler::WriteStreamObject, failed to copy stream");
+		delete newStream;
+		delete streamReader;
 		return PDFHummus::eFailure;
 	}
-    
-	mPDFStream->SetPosition(inStream->GetStreamContentStart());
-    
-	OutputStreamTraits traits(mObjectsContext->StartFreeContext());
-	EStatusCode status = traits.CopyToOutputStream(mPDFStream,(LongBufferSizeType)lengthObject->GetValue());	
-	if(PDFHummus::eSuccess == status)
-	{
-		mObjectsContext->EndFreeContext();
-		mObjectsContext->EndLine(); // this one just to make sure
-		mObjectsContext->WriteKeyword("endstream");
-	}
+
+	mObjectsContext->EndPDFStream(newStream);
+	delete newStream;
+	delete streamReader;
 	return status;
 }
 
@@ -2330,7 +2222,7 @@ EStatusCode PDFDocumentHandler::RegisterResourcesForForm(PDFFormXObject* inTarge
     
     do 
     {
-        PDFObjectCastPtr<PDFDictionary> resources(mParser->QueryDictionaryObject(inPageObject,"Resources"));
+		PDFObjectCastPtr<PDFDictionary> resources(FindPageResources(mParser, inPageObject));
         
         // k. no resources...as wierd as that might be...or just wrong...i'll let it be
         if(!resources)
@@ -2407,6 +2299,8 @@ public:
                               ObjectsContext* inObjectsContext,
                               PDFHummus::DocumentContext* inDocumentContext)
     {
+        (void) inObjectsContext;
+        (void) inDocumentContext;
         // write key
         inResoruceCategoryContext->WriteKey(mResourceName);
         
@@ -2519,7 +2413,7 @@ EStatusCode PDFDocumentHandler::MergePageContentToTargetXObject(PDFFormXObject* 
 	}
 	else
 	{
-		TRACE_LOG1("PDFDocumentHandler::MergePageContentToTargetXObject, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel[pageContent->GetType()]);
+		TRACE_LOG1("PDFDocumentHandler::MergePageContentToTargetXObject, error copying page content, expected either array or stream, getting %s",PDFObject::scPDFObjectTypeLabel(pageContent->GetType()));
 		status = PDFHummus::eFailure;
 	}
 
@@ -2538,6 +2432,9 @@ public:
                               ObjectsContext* inObjectsContext,
                               PDFHummus::DocumentContext* inDocumentContext)
     {
+        (void) inFormXObject;
+        (void) inObjectsContext;
+        (void) inDocumentContext;
         return mCopier->CopyNewObjectsForDirectObject(mObjectsToWrite);
     }
     
@@ -2551,4 +2448,23 @@ private:
 void PDFDocumentHandler::RegisterFormRelatedObjects(PDFFormXObject* inFormXObject,const ObjectIDTypeList& inObjectsToWrite)
 {
     mDocumentContext->RegisterFormEndWritingTask(inFormXObject,new ObjectsCopyingTask(this,inObjectsToWrite));
+}
+
+PDFObject* PDFDocumentHandler::FindPageResources(PDFParser* inParser, PDFDictionary* inDictionary) {
+	if(inDictionary->Exists("Resources")) {
+		return inParser->QueryDictionaryObject(inDictionary, "Resources");
+	}
+	else {
+		PDFObjectCastPtr<PDFDictionary> parentDict(
+			inDictionary->Exists("Parent") ? 
+				inParser->QueryDictionaryObject(inDictionary, "Parent"): 
+				NULL);
+		if(!parentDict) {
+			return NULL;
+		}
+		else {
+			return FindPageResources(inParser,parentDict.GetPtr());
+		}
+		
+	}	
 }

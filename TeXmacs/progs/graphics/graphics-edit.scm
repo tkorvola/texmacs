@@ -16,8 +16,8 @@
 (texmacs-module (graphics graphics-edit)
   (:use (graphics graphics-env)
         (graphics graphics-single)
-        (graphics graphics-group)))
-
+        (graphics graphics-group)
+        (graphics graphics-animate)))
 
 ;; TODO:
 ;;
@@ -170,13 +170,14 @@
   ;;(display* "Graphics] Finish\n")
   (with mode (graphics-mode)
     (cond ((== (car mode) 'edit)
-	  (with submode (cadr mode)
+           (with submode (cadr mode)
 	     (cond ((== submode 'point) (noop))
 		   ((in? submode gr-tags-curves) (noop))
 		   ((in? submode gr-tags-user) (noop))
 		   ((graphical-text-tag? submode) (noop))
 		   (else (display* "Uncaptured finish (edit)\n")))))
 	 ((== (car mode) 'group-edit) (noop))
+	 ((== (car mode) 'hand-edit) (noop))
 	 (else (display* "Uncaptured finish\n")))))
 
 (tm-define (graphics-busy?)
@@ -188,6 +189,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define the-keyboard-modifiers 0)
+(tm-define the-graphics-drop-object #f)
 
 (tm-define (set-keyboard-modifiers mods)
   (set! the-keyboard-modifiers mods))
@@ -264,3 +266,17 @@
   (:state graphics-state)
   ;(display* "Graphics] Choose\n")
   (edit_tab-key (car (graphics-mode)) inc))
+
+(tm-define (graphics-drop-object x y)
+  (:state graphics-state)
+  (sketch-reset)
+  (and-with gp (graphics-graphics-path)
+    (let* ((gt (path->tree gp))
+           (n (- (tree-arity gt) 1))
+           (ha (graphics-get-property "gr-text-at-halign"))
+           (va (graphics-get-property "gr-text-at-valign"))
+           (obj `(text-at ,the-graphics-drop-object (point ,x ,y)))
+           (rich `(with "text-at-halign" ,ha "text-at-valign" ,va ,obj)))
+      (tree-insert gt n (list rich))
+      (tree-go-to gt n 0 :end)
+      (graphics-set-mode '(edit text-at)))))

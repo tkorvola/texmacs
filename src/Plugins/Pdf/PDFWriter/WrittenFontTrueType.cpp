@@ -108,16 +108,16 @@ bool WrittenFontTrueType::AddToANSIRepresentation(	const GlyphUnicodeMappingList
 }
 
 
-EStatusCode WrittenFontTrueType::WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo)
+EStatusCode WrittenFontTrueType::WriteFontDefinition(FreeTypeFaceWrapper& inFontInfo,bool inEmbedFont)
 {
 	EStatusCode status = PDFHummus::eSuccess;
 	do
 	{
-		if(mANSIRepresentation && mANSIRepresentation->mWrittenObjectID != 0)
+		if(mANSIRepresentation && !mANSIRepresentation->isEmpty() && mANSIRepresentation->mWrittenObjectID != 0)
 		{
 			TrueTypeANSIFontWriter fontWriter;
 
-			status = fontWriter.WriteFont(inFontInfo,mANSIRepresentation,mObjectsContext);
+			status = fontWriter.WriteFont(inFontInfo, mANSIRepresentation, mObjectsContext, inEmbedFont);
 			if(status != PDFHummus::eSuccess)
 			{
 				TRACE_LOG("WrittenFontTrueType::WriteFontDefinition, Failed to write Ansi font definition");
@@ -126,12 +126,12 @@ EStatusCode WrittenFontTrueType::WriteFontDefinition(FreeTypeFaceWrapper& inFont
 			}
 		}
 
-		if(mCIDRepresentation && mCIDRepresentation->mWrittenObjectID != 0)
+		if(mCIDRepresentation && !mCIDRepresentation->isEmpty()  && mCIDRepresentation->mWrittenObjectID != 0)
 		{
 			CIDFontWriter fontWriter;
 			TrueTypeDescendentFontWriter descendentFontWriter;
 
-			status = fontWriter.WriteFont(inFontInfo,mCIDRepresentation,mObjectsContext,&descendentFontWriter);
+			status = fontWriter.WriteFont(inFontInfo, mCIDRepresentation, mObjectsContext, &descendentFontWriter, inEmbedFont);
 			if(status != PDFHummus::eSuccess)
 			{
 				TRACE_LOG("WrittenFontTrueType::WriteFontDefinition, Failed to write CID font definition");
@@ -244,4 +244,11 @@ EStatusCode WrittenFontTrueType::ReadState(PDFParser* inStateReader,ObjectIDType
 	PDFObjectCastPtr<PDFDictionary> writtenFontState(inStateReader->ParseNewObject(inObjectID));
 
 	return AbstractWrittenFont::ReadStateFromObject(inStateReader,writtenFontState.GetPtr());
+}
+
+unsigned short WrittenFontTrueType::EncodeCIDGlyph(unsigned int inGlyphId) {
+	// Gal 26/8/2017: Most of the times, the glyph IDs are CIDs. this is to retain a few requirements of True type fonts, and the case of fonts when they are not embedded.
+	// However, when CFF fonts are embedded, the matching code actually recreates a font from just the subset, and renumbers them based on the order
+	// of them joining the font. Hence, we need a slight difference for this case, and an override is provided
+	return (unsigned short)inGlyphId;
 }

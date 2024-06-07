@@ -15,14 +15,22 @@
 #include "sys_utils.hpp"
 #include "analyze.hpp"
 
+/**
+ * Load the url to a string, and return a boolean indicator
+ * @param u the url to load
+ * @param s the loaded string
+ * @return If there are errors, return true, else, return false
+ */
 bool load_string (url file_name, string& s, bool fatal);
 bool save_string (url file_name, string s, bool fatal=false);
+bool append_string (url u, string s, bool fatal= false);
 
 bool is_of_type (url name, string filter);
 bool is_regular (url name);
 bool is_directory (url name);
 bool is_symbolic_link (url name);
 bool is_newer (url which, url than);
+int  file_size (url u);
 int  last_modified (url u, bool cache_flag= true);
 url  url_temp_dir ();
 url  url_temp (string suffix= "");
@@ -53,6 +61,7 @@ inline string eval_system (string which, url u1, url u2) {
 void move (url from, url to);
 void copy (url from, url to);
 void remove (url what);
+void append_to (url what, url to);
 void mkdir (url dir);
 void rmdir (url what);
 void change_mode (url u, int mode);
@@ -60,8 +69,16 @@ void ps2pdf (url u1, url u2);
 
 int search_score (url u, array<string> a);
 
+url search_sub_dirs (url root);
 array<string> file_completions (url search, url dir);
 
 url grep (string what, url u);
+url search_file_in (url u, string name);
+url search_file_upwards (url u, string name, array<string> stops);
+
+#define CMD_GET_FROM_WEB    1
+#define CMD_GET_FROM_SERVER 2
+#define CMD_APPLY_EFFECT    3
+url make_file (int cmd, tree data, array<url> args);
 
 #endif // defined FILE_H

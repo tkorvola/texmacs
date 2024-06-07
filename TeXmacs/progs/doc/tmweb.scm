@@ -15,6 +15,36 @@
   (:use (texmacs texmacs tm-files)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Selecting a video
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (collect-thumbnails t)
+  (cond ((tm-atomic? t) (list))
+        ((tm-is? t 'youtube-thumbnail-legend) (list t))
+        (else (append-map collect-thumbnails (tm-children t)))))
+
+(define (transform-thumbnail t id ref)
+  (with lab (if (tm-equal? (tm-ref t 0) id) 'shown 'hidden)
+    `(,lab (youtube-video-legend ,(tm-ref t 0) ,(tm-ref t 1)
+                                 ,(tm-ref ref 2) ,(tm-ref ref 3)))))
+
+(define (select-thumbnail t l id)
+  (cond ((tm-atomic? t) (noop))
+        ((and (tm-is? t 'tiny-switch)
+              (tm-in? (tm-ref t 0) '(shown hidden))
+              (tm-is? (tm-ref t 0 0) 'youtube-video-legend))
+         (with r (map (cut transform-thumbnail <> id (tm-ref t 0 0)) l)
+           (tree-set! t `(tiny-switch ,@r))))
+        (else (for-each (cut select-thumbnail <> l id) (tm-children t)))))
+
+(tm-define (youtube-select t)
+  (:type (-> void))
+  (:synopsis "Select a video")
+  (:secure #t)
+  (when (tree->path t)
+    (select-thumbnail (buffer-tree) (collect-thumbnails (buffer-tree)) t)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Building a web site
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -57,8 +87,10 @@
 	 (name (url->system (url-tail u2)))
 	 (dir (url-expand (url-append u2 (url-parent))))
 	 (dir-name (url->system (url-tail dir))))
-    (when (and (!= dir-name "CVS") (!= dir-name ".svn")
-	       (!= dir-name "prop-base") (!= dir-name "text-base")
+    (when (and (!= dir-name "CVS")
+	       (!= dir-name "prop-base")
+               (!= dir-name "text-base")
+               (not (string-occurs? "/." (url->system u2)))
 	       (not (string-ends? name "~"))
                (not (string-ends? name "#")))
       (tmweb-make-dir dir (url-expand html-dir))
@@ -107,3 +139,52 @@
   (user-url "Source directory" "directory" 
     (lambda (src)  (user-url "Destination directory" "directory"
       (lambda (dest) (tmweb-convert-directory src dest #t #f))))))
+
+(tm-widget ((website-widget src-dir dest-dir) cmd)
+  (padded
+    === ===
+    (refreshable "website-tool-directories"
+      (aligned
+        (item (text "Source directory:")
+          (hlist
+            (input (when answer (set! src-dir answer))
+                   "file" (list src-dir) "30em") // //
+            (explicit-buttons
+              ((icon "tm_find.xpm")
+               (cpp-choose-file
+                (lambda (u) (set! src-dir (url->string u))
+                        (refresh-now "website-tool-directories"))
+                "Choose source dir" "directory" ""
+                (string->url src-dir))))))
+        (item (text "Destination directory:")
+          (hlist
+            (input (when answer (set! dest-dir answer))
+                   "file" (list dest-dir) "30em") // //
+            (explicit-buttons
+              ((icon "tm_find.xpm")
+               (cpp-choose-file
+                (lambda (u) (set! dest-dir (url->string u))
+                        (refresh-now "website-tool-directories"))
+                "Choose dest dir" "directory" ""
+                (string->url dest-dir))))))))
+    === ===
+    (refreshable "website-tool-dialog-buttons"
+      (bottom-buttons
+        >>>
+        ("Cancel" (cmd #f src-dir dest-dir #f)) // //
+        ("Create" (cmd #t src-dir dest-dir #f)) // //
+        ("Update" (cmd #t src-dir dest-dir #t))))))
+
+(tm-define (open-website-builder)
+  (:interactive #t)
+  (let ((src (get-preference "website:src-dir"))
+        (dest (get-preference "website:dest-dir")))
+    (dialogue-window (website-widget src dest)
+                     (lambda (flag? src dest update?)
+                       (when flag?
+                         (set-preference "website:src-dir" src)
+                         (set-preference "website:dest-dir" dest)
+                         (if update? 
+                             (tmweb-update-dir src dest)
+                             (tmweb-convert-dir src dest))))
+                     "Create web site")))

@@ -17,8 +17,10 @@
 ;; Memory
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define (show-memory-information s)
-  (string-append s "#[" (number->string (texmacs-memory)) "#bytes]"))
+(define (show-memory-information t)
+  (let* ((s (tree->stree t))
+         (a `(concat ,s " [" ,(number->string (texmacs-memory)) " bytes]")))
+    (stree->tree a)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Guile
@@ -44,9 +46,22 @@
 ;; Memory
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(menu-bind provoke-error-menu
+  (xxx))
+
 (menu-bind debug-menu
   (-> "Guile"
       ("Backtrace errors" (debug-toggle-backtrace-errors)))
+  (-> "Execute"
+      ("Execute system command" (interactive system))
+      ("Evaluate scheme expression" (interactive footer-eval)))
+  (-> "Consoles"
+      ("Debugging console" (open-debug-console))
+      ("Error messages" (open-error-messages))
+      ---
+      (group "Automatic")
+      ("Open on errors" (toggle-preference "open console on errors"))
+      ("Open on warnings" (toggle-preference "open console on warnings")))
   (-> "Status"
       ("Tree" (show-tree))
       ("Path" (show-path))
@@ -70,9 +85,11 @@
         ("Error status report" (math-status-print))
         ("Reset error counters" (math-status-reset))))
   (-> "Miscellaneous"
+      ("Test routine" (edit-test))
       ("Provoke scheme error" (oops))
       ("Provoke C++ error" (cpp-error))
-      ("Test routine" (edit-test)))
+      (-> "Provoke menu error"
+          (link provoke-error-menu)))
   ---
   ("auto" (debug-toggle "auto"))
   ("verbose" (debug-toggle "verbose"))
@@ -86,4 +103,7 @@
   ("keyboard" (debug-toggle "keyboard"))
   ("packrat" (debug-toggle "packrat"))
   ("flatten" (debug-toggle "flatten"))
-  ("correct" (debug-toggle "correct")))
+  ("parser" (debug-toggle "parser"))
+  ("correct" (debug-toggle "correct"))
+  ("convert" (debug-toggle "convert"))
+  ("remote" (debug-toggle "remote")))

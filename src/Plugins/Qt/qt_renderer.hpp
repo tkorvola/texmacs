@@ -22,7 +22,7 @@
 // if QTMPIXMAPS is defined we use QPixmap for characters
 // otherwise we use QImage (which support alpha also under X11)
 
-#ifdef Q_WS_MAC
+#ifdef Q_OS_MAC
 #define QTMPIXMAPS
 #else
 #undef QTMPIXMAPS
@@ -43,6 +43,8 @@ public:
   qt_renderer_rep (QPainter *_painter, int w = 0, int h = 0);
   ~qt_renderer_rep ();
   void* get_handle ();
+
+  void set_zoom_factor (double zoom);
 
   void begin (void* handle);
   void end ();
@@ -83,7 +85,7 @@ public:
 };
 
 qt_renderer_rep* the_qt_renderer();
-QImage* get_image (url u, int w, int h);
+QImage* get_image (url u, int w, int h, tree eff, SI pixel);
 
 class qt_shadow_renderer_rep: public qt_renderer_rep {
 public:

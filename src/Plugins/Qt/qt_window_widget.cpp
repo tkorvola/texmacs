@@ -57,6 +57,14 @@ qt_window_widget_rep::qt_window_widget_rep (QWidget* _wid, string name,
   
   if (DEBUG_QT)
     debug_qt << "Creating qt_window_widget " << id << "\n";
+
+  if (tm_style_sheet == "") {
+    QPalette pal;
+    QColor winbg= pal.color (QPalette::Background);
+    if (winbg.red() + winbg.green() + winbg.blue () < 255)
+      pal.setColor (QPalette::Background, QColor (240, 240, 240));
+    _wid->setPalette (pal);
+  }
 }
 
 /*!
@@ -67,7 +75,7 @@ qt_window_widget_rep::~qt_window_widget_rep ()
   if (!fake) nr_windows--;
   if (DEBUG_QT)
     debug_qt << "Deleting qt_window_widget " << id << "\n";
-  delete qwid;
+  if (qwid) qwid->deleteLater();
 }
 
 widget
@@ -154,11 +162,13 @@ qt_window_widget_rep::send (slot s, blackbox val) {
       bool flag = open_box<bool> (val);
       if (qwid) {
         if (flag) {
+          //QWidget* master = QApplication::activeWindow ();
           qwid->show();
-          // wid->activateWindow();
+          //qwid->activateWindow();
           //WEIRD: in Ubuntu uncommenting the above line causes the main window 
           //to be opened in the background.
           qwid->raise();
+          //QApplication::setActiveWindow (master);
         }
         else qwid->hide();
       }
@@ -281,8 +291,8 @@ qt_popup_widget_rep::qt_popup_widget_rep (widget wid, command _quit)
 /*!
  WARNING! This should be the only place were QWidgets are destroyed!
  */
-qt_popup_widget_rep::~qt_popup_widget_rep () {  
-  qwid->deleteLater();
+qt_popup_widget_rep::~qt_popup_widget_rep () {
+  if (qwid) qwid->deleteLater();
 }
 
 widget
@@ -291,6 +301,16 @@ qt_popup_widget_rep::popup_window_widget(string s) {
 
   return this;
 }
+
+widget
+qt_popup_widget_rep::tooltip_window_widget (string s) {
+  qwid->setWindowTitle (to_qstring (s));
+  qwid->setWindowModality (Qt::NonModal);
+  qwid->setWindowFlags (Qt::ToolTip);
+  return this;
+}
+
+
 
 void
 qt_popup_widget_rep::send (slot s, blackbox val) {

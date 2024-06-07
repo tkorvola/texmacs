@@ -46,18 +46,20 @@ class qt_tm_widget_rep: public qt_window_widget_rep {
    focus_toolbar_visibility =  8,
    user_toolbar_visibility  = 16,
    footer_visibility        = 32,
-   side_tools_0_visibility  = 64
+   side_tools_0_visibility  = 64,
+   bottom_tools_visibility  = 128
    } visibility_t;
    */
-  QLabel*     rightLabel;
-  QLabel*      leftLabel;
-  QToolBar*  mainToolBar;
-  QToolBar*  modeToolBar;
-  QToolBar* focusToolBar;
-  QToolBar*  userToolBar;
-  QDockWidget*  sideDock;
+  QLabel*       rightLabel;
+  QLabel*        leftLabel;
+  QToolBar*    mainToolBar;
+  QToolBar*    modeToolBar;
+  QToolBar*   focusToolBar;
+  QToolBar*    userToolBar;
+  QDockWidget*   sideTools;
+  QDockWidget* bottomTools;
 
-#ifdef Q_WS_MAC
+#ifdef Q_OS_MAC
   QToolBar*      dumbToolBar;
   QAction* modeToolBarAction;
   QAction* mainToolBarAction;
@@ -69,24 +71,26 @@ class qt_tm_widget_rep: public qt_window_widget_rep {
   qt_widget int_prompt;
   qt_widget int_input;
   
-  bool visibility[7];
+  bool visibility[8];
   bool full_screen;
   
-  widget main_widget;
-  widget main_menu_widget;
-  widget main_icons_widget;
-  widget mode_icons_widget;
-  widget focus_icons_widget;
-  widget user_icons_widget;
-  widget side_tools_widget;
-  widget dock_window_widget;   // trick to return correct widget position
-  widget waiting_main_menu_widget;
+  qt_widget main_widget;
+  qt_widget main_menu_widget;
+  qt_widget waiting_main_menu_widget;
+  qt_widget main_icons_widget;
+  qt_widget mode_icons_widget;
+  qt_widget focus_icons_widget;
+  qt_widget user_icons_widget;
+  qt_widget side_tools_widget;
+  qt_widget bottom_tools_widget;
+  qt_widget dock_window_widget;   // trick to return correct widget position
+
   
 public:
   qt_tm_widget_rep (int mask, command _quit);
   ~qt_tm_widget_rep ();
   
-  virtual widget plain_window_widget (string name, command quit);
+  virtual widget plain_window_widget (string name, command quit, int b);
 
   virtual void      send (slot s, blackbox val);
   virtual blackbox query (slot s, int type_id);
@@ -96,6 +100,7 @@ public:
   void set_full_screen (bool flag);
   void update_visibility();
   void install_main_menu ();
+  static void tweak_iconbar_size (QSize& sz);
 
   friend class QTMInteractiveInputHelper;
   
@@ -110,10 +115,10 @@ protected:
     return mainwindow()->centralWidget();
   }
   QTMScrollView* scrollarea () {
-    return qobject_cast<QTMScrollView*> (concrete(main_widget)->qwid);
+    return qobject_cast<QTMScrollView*> (main_widget->qwid);
   }
   QTMWidget* canvas () {
-    return qobject_cast<QTMWidget*> (concrete(main_widget)->qwid);
+    return qobject_cast<QTMWidget*> (main_widget->qwid);
   }
 };
 

@@ -29,10 +29,6 @@
 (tm-define (clipboard-export-preference-menu)
   (clipboard-preference-menu converters-from-special clipboard-set-export))
 
-(tm-menu (tools-selections-menu)
-  (-> "Import" (link clipboard-import-preference-menu))
-  (-> "Export" (link clipboard-export-preference-menu)))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; The Tools menu
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -40,20 +36,19 @@
 (menu-bind tools-menu
   (-> "Macros"
       (link source-macros-menu))
-  (-> "Execute"
-      ("Execute system command" (interactive system))
-      ("Evaluate scheme expression" (interactive footer-eval)))
-  (-> "Consoles"
-      ("Debugging console" (open-debug-console))
-      ("Error messages" (open-error-messages)))
-  (-> "Selections"
-      (link tools-selections-menu))
+  (-> "Keyboard"
+      ("Edit keyboard shortcuts" (open-shortcuts-editor "" "")))
+  ---
   (-> "Update"
-      ("Styles" (style-clear-cache))
-      ("Inclusions" (inclusions-gc)))
-  (-> "Web"
-      ("Create web site" (tmweb-interactive-build))
-      ("Update web site" (tmweb-interactive-update)))
+      ("Inclusions" (inclusions-gc))
+      ("Pictures" (picture-gc))
+      ("Plugins" (reinit-plugin-cache))
+      ("Styles" (style-clear-cache)))
+  (if (url-exists-in-path? "pdflatex")
+      (-> "LaTeX"
+          (link tmtex-menu)))
+  (-> "References"
+      (link ref-menu))
   (if supports-email?
       (-> "Email"
           ("Open mailbox" (email-open-mailbox))
@@ -66,25 +61,32 @@
       ("Count characters" (show-character-count))
       ("Count words" (show-word-count))
       ("Count lines" (show-line-count)))
+  ---
+  ("Create web site" (open-website-builder))
+  ;;(-> "Web"
+  ;;    ("Create web site" (tmweb-interactive-build))
+  ;;    ("Update web site" (tmweb-interactive-update)))
+  (-> "Fonts"
+      ("Look for more fonts"
+       (system-wait "Full search for more fonts on your system"
+                    "(can be long)")
+       (font-database-build-local))
+      ("Clear font cache" (clear-font-cache)))
   (-> "Miscellaneous"
-      ("Clear undo history" (clear-undo-history)))
-  (-> "Experimental"
-      ("Fast environments" (toggle-preference "fast environments"))
-      ("Alpha transparency" (toggle-preference "experimental alpha"))
-      ("New style fonts" (toggle-preference "new style fonts")))
+      ("Clear undo history" (clear-undo-history))
+      ("Save auxiliary data" (toggle-save-aux))
+      ("Show key presses" (toggle-show-kbd))
+      ---
+      (-> "Import selections as"
+          (link clipboard-import-preference-menu))
+      (-> "Export selections as"
+          (link clipboard-export-preference-menu)))
   ---
-  (-> "Server"
-      (link server-menu))
-  (-> "Client"
-      (link client-menu))
-  (-> "Remote plug-ins"
-      ("Add remote ssh connection" (interactive detect-remote-plugins))
-      ("Update remote ssh connection" (interactive update-remote-plugins))
-      ("Remove remote ssh connection" (interactive remove-remote-plugins)))
-  ---
+  ("Database tool" (toggle-preference "database tool"))
   ("Debugging tool" (toggle-preference "debugging tool"))
   ("Developer tool" (toggle-preference "developer tool"))
   ("Linking tool" (toggle-preference "linking tool"))
   ("Presentation tool" (toggle-preference "presentation tool"))
+  ("Remote tool" (toggle-preference "remote tool"))
   ("Source macros tool" (toggle-preference "source tool"))
   ("Versioning tool" (toggle-preference "versioning tool")))

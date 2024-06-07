@@ -12,6 +12,7 @@
 #include "env.hpp"
 #include "convert.hpp"
 #include "file.hpp"
+#include "locale.hpp"
 #include "image_files.hpp"
 #include "scheme.hpp"
 #include "page_type.hpp"
@@ -20,6 +21,8 @@
 #include "dictionary.hpp"
 
 extern int script_status;
+extern tree with_package_definitions (string package, tree body);
+static tree filter_style (tree t);
 
 /******************************************************************************
 * Subroutines
@@ -75,14 +78,15 @@ edit_env_rep::rewrite (tree t) {
       tree v= macro_arg->item [t[2]->label];
       if (is_atomic (v))
 	return tree (ERROR, "map arguments " * t[2]->label);
+      int start= 0, end= N(v);
+      if (N(t)>=4) start= as_int (exec (t[3]));
+      if (N(t)>=5) end  = as_int (exec (t[4]));
+
       list<hashmap<string,tree> > old_var= macro_arg;
       list<hashmap<string,path> > old_src= macro_src;
       if (!is_nil (macro_arg)) macro_arg= macro_arg->next;
       if (!is_nil (macro_src)) macro_src= macro_src->next;
 
-      int start= 0, end= N(v);
-      if (N(t)>=4) start= as_int (exec (t[3]));
-      if (N(t)>=5) end  = as_int (exec (t[4]));
       int i, n= max (0, end-start);
       tree r (make_tree_label (t[1]->label), n);
       if (t[0]->label == "identity")
@@ -93,15 +97,26 @@ edit_env_rep::rewrite (tree t) {
 	  r[i]= tree (make_tree_label (t[0]->label),
 		      tree (ARG, copy (t[2]), as_string (start+i)),
 		      as_string (start+i));
+
       macro_arg= old_var;
       macro_src= old_src;
       return r;
     }
-  case INCLUDE:
+  case VAR_INCLUDE:
     {
       if (N(t) == 0) return tree (ERROR, "invalid include");
-      url file_name= url_system (exec_string (t[0]));
-      return load_inclusion (relative (base_file_name, file_name));
+      url file_name= url_unix (exec_string (t[0]));
+      url file_rel = relative (base_file_name, file_name);
+      if (file_rel == base_file_name)
+        return tree (ERROR, "invalid self include");
+      //cout << "file_name= " << as_tree (file_name) << LF;
+      return load_inclusion (file_rel);
+    }
+  case WITH_PACKAGE:
+    {
+      if (N(t) != 2) return tree (ERROR, "invalid with-package");
+      string file_name= exec_string (t[0]);
+      return with_package_definitions (file_name, t[1]);
     }
   case REWRITE_INACTIVE:
     {
@@ -173,6 +188,16 @@ edit_env_rep::exec (tree t) {
   // cout << "Execute: " << t << "\n";
   if (is_atomic (t)) return t;
   switch (L(t)) {
+  case MOVE:
+  case SHIFT:
+  case RESIZE:
+  case CLIPPED: {
+    int i, n= N(t);
+    tree r (t, n);
+    r[0]= exec (t[0]);
+    for (i=1; i<n; i++) r[i]= t[i];
+    return r;
+  }
   case DATOMS:
     return exec_formatting (t, ATOM_DECORATIONS);
   case DLINES:
@@ -185,6 +210,8 @@ edit_env_rep::exec (tree t) {
     return exec_table (t);
   case ASSIGN:
     return exec_assign (t);
+  case PROVIDE:
+    return exec_provide (t);
   case WITH:
     return exec_with (t);
   case PROVIDES:
@@ -193,6 +220,8 @@ edit_env_rep::exec (tree t) {
     return exec_value (t);
   case QUOTE_VALUE:
     return exec_quote_value (t);
+  case OR_VALUE:
+    return exec_or_value (t);
   case MACRO:
     return copy (t);
   case DRD_PROPS:
@@ -213,6 +242,14 @@ edit_env_rep::exec (tree t) {
     return exec_rewrite (t);
   case EVAL_ARGS:
     return exec_eval_args (t);
+  case NEW_THEME:
+    return exec_new_theme (t);
+  case COPY_THEME:
+    return exec_copy_theme (t);
+  case APPLY_THEME:
+    return exec_apply_theme (t);
+  case SELECT_THEME:
+    return exec_select_theme (t);
   case MARK:
     if (N(t) < 2)
       return tree (ERROR, "invalid mark");
@@ -260,7 +297,9 @@ edit_env_rep::exec (tree t) {
     return exec_for_each (t);
   case EXTERN:
     return exec_rewrite (t);
-  case INCLUDE:
+  case VAR_INCLUDE:
+    return exec_rewrite (t);
+  case WITH_PACKAGE:
     return exec_rewrite (t);
   case USE_PACKAGE:
     return exec_use_package (t);
@@ -318,10 +357,14 @@ edit_env_rep::exec (tree t) {
     return exec_change_case (t);
   case FIND_FILE:
     return exec_find_file (t);
+  case FIND_FILE_UPWARDS:
+    return exec_find_file_upwards (t);
   case IS_TUPLE:
     return exec_is_tuple (t);
   case LOOK_UP:
     return exec_lookup (t);
+  case OCCURS_INSIDE:
+    return exec_occurs_inside (t);
   case EQUAL:
     return exec_equal (t);
   case UNEQUAL:
@@ -334,6 +377,12 @@ edit_env_rep::exec (tree t) {
     return exec_greater (t);
   case GREATEREQ:
     return exec_greatereq (t);
+  case BLEND:
+    return exec_blend (t);
+  case RGB_COLOR:
+    return exec_rgb_color (t);
+  case RGB_ACCESS:
+    return exec_rgb_access (t);
 
   case CM_LENGTH:
     return exec_cm_length ();
@@ -381,6 +430,8 @@ edit_env_rep::exec (tree t) {
     return exec_xspc_length ();
   case PAR_LENGTH:
     return exec_par_length ();
+  case PAW_LENGTH:
+    return exec_paw_length ();
   case PAG_LENGTH:
     return exec_pag_length ();
   case GW_LENGTH:
@@ -393,6 +444,20 @@ edit_env_rep::exec (tree t) {
     return exec_tmpt_length ();
   case PX_LENGTH:
     return exec_px_length ();
+  case GUIPX_LENGTH:
+    return exec_guipx_length ();
+  case LCORNER_LENGTH:
+    return exec_lcorner_length ();
+  case BCORNER_LENGTH:
+    return exec_bcorner_length ();
+  case RCORNER_LENGTH:
+    return exec_rcorner_length ();
+  case TCORNER_LENGTH:
+    return exec_tcorner_length ();
+  case MS_LENGTH:
+    return exec_ms_length ();
+  case S_LENGTH:
+    return exec_s_length ();
   case MSEC_LENGTH:
     return exec_msec_length ();
   case SEC_LENGTH:
@@ -402,6 +467,8 @@ edit_env_rep::exec (tree t) {
   case HR_LENGTH:
     return exec_hr_length ();
 
+  case FILTER_STYLE:
+    return exec (filter_style (exec (t[0])));
   case STYLE_WITH:
   case VAR_STYLE_WITH:
     if (N(t) < 1)
@@ -424,23 +491,52 @@ edit_env_rep::exec (tree t) {
   case FIND_ACCESSIBLE:
     return exec_find_accessible (t);
   case HLINK:
-  case ACTION:
     return exec_compound (t);
+  case ACTION:
+    if (N(t) < 3) return exec_compound (t);
+    else return exec_compound (tree (ACTION, t[0], t[1]));
   case SET_BINDING:
     return exec_set_binding (t);
   case GET_BINDING:
     return exec_get_binding (t);
+  case HAS_BINDING:
+    return exec_has_binding (t);
+  case GET_ATTACHMENT:
+    return exec_get_attachment (t);
 
   case PATTERN:
     return exec_pattern (t);
+
+  case ANIM_STATIC:
+    return exec_anim_static (t);
+  case ANIM_DYNAMIC:
+    return exec_anim_dynamic (t);
+  case MORPH:
+    return exec_morph (t);
+  case ANIM_TIME:
+    return exec_anim_time ();
+  case ANIM_PORTION:
+    return exec_anim_portion ();
 
   case _POINT:
     return exec_point (t);
 
   case EFF_MOVE:
     return exec_eff_move (t);
+  case EFF_MAGNIFY:
+    return exec_eff_magnify (t);
   case EFF_BUBBLE:
     return exec_eff_bubble (t);
+  case EFF_CROP:
+    return exec_eff_crop (t);
+  case EFF_TURBULENCE:
+    return exec_eff_turbulence (t);
+  case EFF_FRACTAL_NOISE:
+    return exec_eff_fractal_noise (t);
+  case EFF_HATCH:
+    return exec_eff_hatch (t);
+  case EFF_DOTS:
+    return exec_eff_dots (t);
   case EFF_GAUSSIAN:
     return exec_eff_gaussian (t);
   case EFF_OVAL:
@@ -449,6 +545,12 @@ edit_env_rep::exec (tree t) {
     return exec_eff_rectangular (t);
   case EFF_MOTION:
     return exec_eff_motion (t);
+  case EFF_DEGRADE:
+    return exec_eff_degrade (t);
+  case EFF_DISTORT:
+    return exec_eff_distort (t);
+  case EFF_GNAW:
+    return exec_eff_gnaw (t);
 
   case BOX_INFO:
     return exec_box_info (t);
@@ -473,8 +575,8 @@ edit_env_rep::exec (tree t) {
 tree
 edit_env_rep::exec_formatting (tree t, string v) {
   int i, n= N(t);
-  if (n < 1)
-    return tree (ERROR, "bad formatting");
+  if (is_func (t, TFORMAT, 0)) return t;
+  if (n < 1) return tree (ERROR, "bad formatting");
   tree r (t, n);
   for (i=0; i<n-1; i++) r[i]= exec (t[i]);
   tree oldv= read (v);
@@ -505,7 +607,23 @@ edit_env_rep::exec_assign (tree t) {
   tree r= exec (t[0]);
   if (is_compound (r)) return tree (ERROR, "bad assign");
   assign (r->label, copy (t[1]));
-  return tree (ASSIGN, r, tree (QUOTE, read (r->label)));
+  tree v= read (r->label);
+  if (is_atomic (v) || is_func (v, MACRO));
+  else v= tree (QUOTE, v);
+  return tree (ASSIGN, r, v);
+}
+
+tree
+edit_env_rep::exec_provide (tree t) {
+  if (N(t)!=2) return tree (ERROR, "bad provide");
+  tree r= exec (t[0]);
+  if (is_compound (r)) return tree (ERROR, "bad provide");
+  if (provides (t->label)) return "";
+  assign (r->label, copy (t[1]));
+  tree v= read (r->label);
+  if (is_atomic (v) || is_func (v, MACRO));
+  else v= tree (QUOTE, v);
+  return tree (ASSIGN, r, v);
 }
 
 tree
@@ -665,8 +783,8 @@ edit_env_rep::exec_drd_props (tree t) {
 	  }
 	}
       else if (prop == "normal-writability" ||
-	  prop == "disable-writability" ||
-	  prop == "enable-writability")
+               prop == "disable-writability" ||
+               prop == "enable-writability")
 	{
 	  int prop_code= WRITABILITY_NORMAL;
 	  if (prop == "disable-writability") prop_code= WRITABILITY_DISABLE;
@@ -743,6 +861,19 @@ edit_env_rep::exec_quote_value (tree t) {
   tree r= exec (t[0]);
   if (is_compound (r)) return tree (ERROR, "bad quote-value");
   return read (r->label);
+}
+
+tree
+edit_env_rep::exec_or_value (tree t) {
+  for (int i=0; i<N(t); i++) {
+    tree r= exec (t[i]);
+    if (is_compound (r)) return tree (ERROR, "bad value");
+    string name= r->label;
+    if (provides (name))
+      if (i == N(t)-1 || L(read (name)) != UNINIT)
+        return exec (read (r->label));
+  }
+  return "";
 }
 
 tree
@@ -840,6 +971,135 @@ edit_env_rep::exec_eval_args (tree t) {
   macro_arg= old_var;
   macro_src= old_src;
   return r;
+}
+
+tree
+edit_env_rep::exec_new_theme (tree t) {
+  if (N(t)<1 || !is_atomic (t[0]))
+    return tree (ERROR, "bad new-theme");
+  string theme= t[0]->label;
+  array<string> attrs, inhs;
+  for (int i=1; i<N(t); i++) {
+    tree x= exec (t[i]);
+    if (!is_atomic (x)) return tree (ERROR, "bad variable in new-theme");
+    string var= x->label;
+    if (provides ("with-" * var)) inhs << var;
+    else attrs << var;
+  }
+  tree val (WITH), cc (CONCAT);
+  for (int i=0; i<N(attrs); i++) {
+    string oldv= attrs[i];
+    string newv= theme * "-" * attrs[i];
+    cc << tree (ASSIGN, newv, tree (VALUE, oldv));
+    val << tree (oldv) << tree (VALUE, newv);
+  }
+  val << tree (ARG, "body");
+  for (int i=N(inhs)-1; i>=0; i--) {
+    string winh= "with-" * inhs[i];
+    val= compound (winh, val);
+  }
+  val= tree (MACRO, "body", val);
+  cc << tree (ASSIGN, "with-" * theme, val);
+  return exec (cc);
+}
+
+tree
+edit_env_rep::exec_copy_theme (tree t) {
+  if (N(t)<1 || !is_atomic (t[0]))
+    return tree (ERROR, "bad copy-theme");
+  string new_theme= t[0]->label;
+  tree rew (NEW_THEME, new_theme);
+  array<tree> a;
+  for (int k=1; k<N(t); k++) {
+    string old_theme= t[k]->label;
+    if (!provides ("with-" * old_theme))
+      return tree (ERROR, "missing theme '" * old_theme * "'");
+    tree val= read ("with-" * old_theme);
+    if (is_func (val, MACRO, 2)) val= val[1];
+    while (is_compound (val, 1) && !is_func (val, WITH)) {
+      string lab= as_string (L(val));
+      if (starts (lab, "with-")) rew << tree (lab (5, N(lab)));
+      val= val[N(val)-1];
+    }
+  }
+  for (int k=1; k<N(t); k++) {
+    string old_theme= t[k]->label;
+    tree val= read ("with-" * old_theme);
+    if (is_func (val, MACRO, 2)) val= val[1];
+    while (is_compound (val, 1) && !is_func (val, WITH))
+      val= val[N(val)-1];
+    if (is_func (val, WITH))
+      for (int i=0; i+2<N(val); i+=2)
+        if (is_atomic (val[i])) {
+          rew << val[i];
+          string var= new_theme * "-" * val[i]->label;
+          a << tree (ASSIGN, var, val[i+1]);
+        }
+  }
+  rew= tree (CONCAT, rew);
+  rew << a;
+  return exec (rew);
+}
+
+tree
+edit_env_rep::exec_apply_theme_sub (string var) {
+  tree val= read (var);
+  if (!is_func (val, MACRO, 2)) return "";
+  val= val[1];
+  tree r (CONCAT);
+  while (is_compound (val, 1) && !is_func (val, WITH)) {
+    string lab= as_string (L(val));
+    r << exec_apply_theme_sub (lab);
+  }
+  if (is_func (val, WITH))
+    for (int i=0; i+2<N(val); i+=2)
+      r << exec (tree (ASSIGN, val[i], val[i+1]));
+  if (N(r) == 0) return "";
+  else if (N(r) == 1) return r[0];
+  else return r;
+}
+
+tree
+edit_env_rep::exec_apply_theme (tree t) {
+  if (N(t) != 1 || !is_atomic (t[0]))
+    return tree (ERROR, "bad apply-theme");
+  string theme= t[0]->label;
+  if (!provides ("with-" * theme))
+    return tree (ERROR, "missing theme '" * theme * "'");
+  return exec_apply_theme_sub ("with-" * theme);
+}
+
+tree
+edit_env_rep::exec_select_theme_sub (string theme, string from) {
+  tree r (CONCAT);
+  tree val= read ("with-" * from);
+  if (is_func (val, MACRO, 2)) val= val[1];
+  while (is_compound (val, 1) && !is_func (val, WITH)) {
+    string lab= as_string (L(val));
+    if (starts (lab, "with-"))
+      r << A(exec_select_theme_sub (theme, lab (5, N(lab))));
+    val= val[N(val)-1];
+  }
+  if (is_func (val, WITH))
+    for (int i=0; i+2<N(val); i+=2)
+      if (is_atomic (val[i]))
+        r << tree (ASSIGN, theme * "-" * val[i]->label, val[i+1]);
+  return r;
+}
+
+tree
+edit_env_rep::exec_select_theme (tree t) {
+  if (N(t)<1 || !is_atomic (t[0]))
+    return tree (ERROR, "bad copy-theme");
+  string theme= t[0]->label;
+  tree r (CONCAT);
+  for (int k=1; k<N(t); k++) {
+    string from= t[k]->label;
+    if (!provides ("with-" * from))
+      return tree (ERROR, "missing theme '" * from * "'");
+    r << A(exec_select_theme_sub (theme, from));
+  }
+  return exec (r);
 }
 
 tree
@@ -954,8 +1214,9 @@ edit_env_rep::exec_use_package (tree t) {
     //cout << "Package " << as_string (t[i]) << "\n";
     url name= url_none ();
     url styp= "$TEXMACS_STYLE_PATH";
-    //if (is_rooted_web (base_file_name)) styp= styp | head (base_file_name);
-    //else styp= ::expand (head (base_file_name) * url_ancestor ()) | styp;
+    if (is_rooted (base_file_name, "default"))
+      styp= styp | ::expand (head (base_file_name) * url_ancestor ());
+    else styp= styp | head (base_file_name);
     if (ends (as_string (t[i]), ".ts")) name= as_string (t[i]);
     else name= styp * (as_string (t[i]) * string (".ts"));
     name= resolve (name);
@@ -984,19 +1245,17 @@ edit_env_rep::exec_use_module (tree t) {
 
 tree
 edit_env_rep::exec_or (tree t) {
-  if (N(t)<2) return tree (ERROR, "bad or");
+  if (N(t) < 2) return tree (ERROR, "bad or");
   for (int i=0; i<N(t); i++) {
     tree ti= exec (t[i]);
-    if (is_compound (ti)) return tree (ERROR, "bad or");
-    if (! is_bool (ti->label)) return tree (ERROR, "bad or");
-    if (as_bool (ti->label)) return as_string_bool (true);
+    if (ti != "false") return ti;
   }
   return as_string_bool (false);
 }
 
 tree
 edit_env_rep::exec_xor (tree t) {
-  if (N(t)!=2) return tree (ERROR, "bad xor");
+  if (N(t) != 2) return tree (ERROR, "bad xor");
   tree t1= exec (t[0]);
   tree t2= exec (t[1]);
   if (is_compound (t1) || is_compound (t2)) return tree (ERROR, "bad xor");
@@ -1007,23 +1266,20 @@ edit_env_rep::exec_xor (tree t) {
 
 tree
 edit_env_rep::exec_and (tree t) {
-  if (N(t)<2) return tree (ERROR, "bad and");
-  for (int i=0; i<N(t); i++) {
+  if (N(t) < 2) return tree (ERROR, "bad and");
+  for (int i=0; i<N(t)-1; i++) {
     tree ti= exec (t[i]);
-    if (is_compound (ti)) return tree (ERROR, "bad and");
-    if (! is_bool (ti->label)) return tree (ERROR, "bad and");
-    if (! as_bool (ti->label)) return as_string_bool (false);
+    if (ti == "false") return ti;
   }
-  return as_string_bool (true);
+  return exec (t[N(t)-1]);
 }
 
 tree
 edit_env_rep::exec_not (tree t) {
-  if (N(t)!=1) return tree (ERROR, "bad not");
-  tree tt= exec(t[0]);
-  if (is_compound (tt)) return tree (ERROR, "bad not");
-  if (! is_bool (tt->label)) return tree (ERROR, "bad not");
-  return as_string_bool (! as_bool (tt->label));
+  if (N(t) != 1) return tree (ERROR, "bad not");
+  tree tt= exec (t[0]);
+  if (tt == "false") return "true";
+  else return "false";
 }
 
 tree
@@ -1373,14 +1629,20 @@ edit_env_rep::exec_translate (tree t) {
   tree t1= exec (t[0]);
   tree t2= exec (t[1]);
   tree t3= exec (t[2]);
-  if (is_compound (t1) || is_compound (t2) || is_compound (t3))
-    return tree (ERROR, "bad translate");
+  if (is_compound (t1) || is_compound (t2) || is_compound (t3)) return t1;
   return translate (t1->label, t2->label, t3->label);
 }
 
 tree
 edit_env_rep::exec_change_case (tree t, tree nc, bool exec_flag, bool first) {
-  if (is_atomic (t)) {
+  if (is_atomic (t) && nc == "first") {
+    string s= t->label;
+    if (s == "") return s;
+    int pos= 0;
+    tm_char_forwards (s, pos);
+    return s (0, pos);
+  }
+  else if (is_atomic (t)) {
     string s= t->label;
     tree   r= copy (s);
     int i, n= N(s);
@@ -1394,8 +1656,8 @@ edit_env_rep::exec_change_case (tree t, tree nc, bool exec_flag, bool first) {
 
     for (i=0; i<n; tm_char_forwards (s, i))
       if (is_iso_alpha (s[i]) && (all || (first && (i==0)))) {
-	if (up && is_locase (s[i])) r->label[i]= upcase (s[i]);
-	if (lo && is_upcase (s[i])) r->label[i]= locase (s[i]);
+	if (up && is_iso_locase (s[i])) r->label[i]= upcase (s[i]);
+	if (lo && is_iso_upcase (s[i])) r->label[i]= locase (s[i]);
       }
     r->obs= list_observer (ip_observer (obtain_ip (t)), r->obs);
     return r;
@@ -1432,13 +1694,41 @@ edit_env_rep::exec_find_file (tree t) {
   for (i=0; i<(n-1); i++) {
     url u= resolve (url (r[i]->label, r[n-1]->label));
     if (!is_none (u)) {
+      url d= delta (base_file_name, u);
+      if (!is_rooted (d) && !(is_concat (d) && is_parent (d[1])))
+        return as_string (d);
       if (is_rooted (u, "default")) u= reroot (u, "file");
       return as_string (u);
     }
   }
   url u= resolve (base_file_name * url_parent () * r[n-1]->label);
   if (!is_none (u)) {
+    url d= delta (base_file_name, u);
+    if (!is_rooted (d) && !(is_concat (d) && is_parent (d[1])))
+      return as_string (d);
     if (is_rooted (u, "default")) u= reroot (u, "file");
+    return as_string (u);
+  }
+  return "false";
+}
+
+tree
+edit_env_rep::exec_find_file_upwards (tree t) {
+  if (N(t) < 1) return tree (ERROR, "bad find file upwards");
+  tree name= exec (t[0]);
+  array<string> roots;
+  for (int i=1; i<N(t); i++) {
+    tree root= exec (t[i]);
+    if (!is_atomic (name) || !is_atomic (root))
+      return tree (ERROR, "bad find file upwards");
+    roots << root->label;
+  }
+  url u= search_file_upwards (base_file_name, name->label, roots);
+  if (!is_none (u)) {
+    url d= delta (base_file_name, u);
+    if (!is_rooted (d))
+      return as_string (d);
+    //if (is_rooted (u, "default")) u= reroot (u, "file");
     return as_string (u);
   }
   return "false";
@@ -1459,6 +1749,43 @@ edit_env_rep::exec_lookup (tree t) {
   int i= as_int (t2);
   if (i<0 || i>=N(t1)) return tree (ERROR, "index out of range in look up");
   return t1[i];
+}
+
+static bool
+occurs_inside (tree w, tree t) {
+  if (t == w) return true;
+  if (is_atomic (t)) return false;
+  for (int i=0; i<N(t); i++)
+    if (occurs_inside (w, t[i])) return true;
+  return false;
+}
+
+tree
+edit_env_rep::exec_arg_recursive (tree t) {
+  if (N(t)<1) return tree (ERROR, "bad arg");
+  tree r= t[0];
+  if (is_compound (r))
+    return tree (ERROR, "bad arg");
+  if (is_nil (macro_arg) || (!macro_arg->item->contains (r->label)))
+    return tree (ERROR, "arg " * r->label);
+  r= macro_arg->item [r->label];
+  list<hashmap<string,tree> > old_var= macro_arg;
+  list<hashmap<string,path> > old_src= macro_src;
+  if (!is_nil (macro_arg)) macro_arg= macro_arg->next;
+  if (!is_nil (macro_src)) macro_src= macro_src->next;
+  if (is_func (r, ARG, 1)) r= exec_arg_recursive (r);
+  macro_arg= old_var;
+  macro_src= old_src;
+  return r;
+}
+
+tree
+edit_env_rep::exec_occurs_inside (tree t) {
+  if (N(t)!=2) return tree (ERROR, "bad look up");
+  tree t1= exec (t[0]);
+  tree t2= exec_arg_recursive (tree (ARG, t[1]));
+  if (occurs_inside (t1, t2)) return "true";
+  else return "false";
 }
 
 tree
@@ -1545,6 +1872,54 @@ edit_env_rep::exec_greatereq (tree t) {
   if (is_length (s1) && is_length (s2))
     return as_string_bool (as_length (s1) >= as_length (s2));
   return tree (ERROR, "bad greater or equal");
+}
+
+tree
+edit_env_rep::exec_blend (tree t) {
+  if (N(t)!=2) return tree (ERROR, "bad blend");
+  tree t1= exec (t[0]);
+  tree t2= exec (t[1]);
+  if (is_compound (t1) || is_compound (t2))
+    return tree (ERROR, "bad blend");
+  string s1= t1->label;
+  string s2= t2->label;
+  if (is_color_name (s1) && (is_color_name (s2))) {
+    color c1= named_color (s1);
+    color c2= named_color (s2);
+    return get_hex_color (blend_colors (c1, c2));
+  }
+  return tree (ERROR, "bad blend");
+}
+
+tree
+edit_env_rep::exec_rgb_color (tree t) {
+  if (N(t)!=3 && N(t)!=4) return tree (ERROR, "bad rgb-color");
+  tree t1= exec (t[0]);
+  tree t2= exec (t[1]);
+  tree t3= exec (t[2]);
+  tree t4= (N(t)==4? tree ("255"): exec (t[3]));
+  if (!(is_int (t1) && is_int (t2) && is_int (t3) && is_int (t4)))
+    return tree (ERROR, "bad rgb-color");
+  color c= rgb_color (as_int (t1), as_int (t2), as_int (t3), as_int (t4));
+  return get_hex_color (c);
+}
+
+tree
+edit_env_rep::exec_rgb_access (tree t) {
+  if (N(t)!=2) return tree (ERROR, "bad rgb-access");
+  tree t1= exec (t[0]);
+  tree t2= exec (t[1]);
+  if (is_compound (t1) || is_compound (t2)) return tree (ERROR, "bad rgb-access");
+  string s1= t1->label;
+  if (!(is_color_name (s1))) return tree (ERROR, "bad rgb-access");
+  color c= named_color (s1);
+  int r, g, b, a;
+  get_rgb_color (c, r, g, b, a);
+  if (starts (t2->label, "r") || t2->label == "0") return as_string (r);
+  if (starts (t2->label, "g") || t2->label == "1") return as_string (g);
+  if (starts (t2->label, "b") || t2->label == "2") return as_string (b);
+  if (starts (t2->label, "a") || t2->label == "3") return as_string (a);
+  return tree (ERROR, "bad rgb-access");
 }
 
 tree
@@ -1635,6 +2010,7 @@ edit_env_rep::exec_set_binding (tree t) {
 	extra << "#" << part (1, N(part));
       local_ref (key) << extra;
     }
+    touched (key)= true;
     if (complete && is_tuple (old_value) && N(old_value) >= 1) {
       string old_s= tree_as_string (old_value[0]);
       string new_s= tree_as_string (value);
@@ -1645,7 +2021,7 @@ edit_env_rep::exec_set_binding (tree t) {
       }
     }
   }
-  return tree (HIDDEN, keys);
+  return tree (HIDDEN_BINDING, keys, value);
 }
 
 tree
@@ -1657,22 +2033,42 @@ edit_env_rep::exec_get_binding (tree t) {
   if (type != 0 && type != 1) type= 0;
   if (is_func (value, TUPLE) && (N(value) >= 2)) value= value[type];
   else if (type == 1) value= tree (UNINIT);
-  if (complete && value == tree (UNINIT)) {
-    missing (key)= tree (GET_BINDING, key);
-    //typeset_warning << "Undefined reference " << key << LF;
-  }
+  if (complete && value == tree (UNINIT))
+    if (get_bool (WARN_MISSING)) {
+      missing (key)= tree (GET_BINDING, key);
+      //typeset_warning << "Undefined reference " << key << LF;
+    }
   //cout << t << ": " << key << " -> " << value << "\n";
+  return value;
+}
+
+tree
+edit_env_rep::exec_has_binding (tree t) {
+  if (N(t) != 1 && N(t) != 2) return tree (ERROR, "bad get binding");
+  string key= exec_string (t[0]);
+  tree value= local_ref->contains (key)? local_ref [key]: global_ref [key];
+  int type= (N(t) == 1? 0: as_int (exec_string (t[1])));
+  if (type != 0 && type != 1) type= 0;
+  if (is_func (value, TUPLE) && (N(value) >= 2)) value= value[type];
+  else if (type == 1) value= tree (UNINIT);
+  if (value == tree (UNINIT)) return "false";
+  else return "true";
+}
+
+tree
+edit_env_rep::exec_get_attachment (tree t) {
+  if (N(t) != 1) return tree (ERROR, "bad get attachment");
+  string key= exec_string (t[0]);
+  tree value= local_att->contains (key)? local_att [key]: global_att [key];
   return value;
 }
 
 tree
 edit_env_rep::exec_pattern (tree t) {
   if (N(t)<1) return tree (ERROR, "bad pattern");
-  if (no_patterns && N(t) == 4) return exec (t[3]);
-  url im= exec_string (t[0]);
-  url image= resolve (relative (base_file_name, im));
-  if (is_none (image))
-    image= resolve (url ("$TEXMACS_PATTERN_PATH") * im);
+  if (no_patterns && N(t) == 4 && is_atomic (t[3])) return exec (t[3]);
+  url im= url_system (exec_string (t[0]));
+  url image= resolve_pattern (relative (base_file_name, im));
   if (is_none (image)) return "white";
   int imw_pt, imh_pt;
   image_size (image, imw_pt, imh_pt);
@@ -1729,56 +2125,155 @@ tree
 edit_env_rep::exec_eff_move (tree t) {
   if (N(t) < 3) return tree (ERROR, "bad eff-move");
   tree body= exec (t[0]);
-  tree dx  = as_tree (as_length (exec (t[1])));
-  tree dy  = as_tree (as_length (exec (t[2])));
+  tree dx  = as_tree (as_eff_length (exec (t[1])));
+  tree dy  = as_tree (as_eff_length (exec (t[2])));
   return tree (EFF_MOVE, body, dx, dy);
+}
+
+tree
+edit_env_rep::exec_eff_magnify (tree t) {
+  if (N(t) < 3) return tree (ERROR, "bad eff-magnify");
+  tree body= exec (t[0]);
+  tree sx  = as_tree (as_double (exec (t[1])));
+  tree sy  = as_tree (as_double (exec (t[2])));
+  return tree (EFF_MAGNIFY, body, sx, sy);
 }
 
 tree
 edit_env_rep::exec_eff_bubble (tree t) {
   if (N(t) < 3) return tree (ERROR, "bad eff-bubble");
   tree body= exec (t[0]);
-  tree r   = as_tree (as_length (exec (t[1])));
+  tree r   = as_tree (as_eff_length (exec (t[1])));
   tree a   = exec (t[2]);
   return tree (EFF_BUBBLE, body, r, a);
 }
 
 tree
+edit_env_rep::exec_eff_crop (tree t) {
+  if (N(t) < 5) return tree (ERROR, "bad eff-crop");
+  tree body= exec (t[0]);
+  tree cx1 = as_tree (as_double (exec (t[1])));
+  tree cy1 = as_tree (as_double (exec (t[2])));
+  tree cx2 = as_tree (as_double (exec (t[3])));
+  tree cy2 = as_tree (as_double (exec (t[4])));
+  return tree (EFF_CROP, body, cx1, cy1, cx2, cy2);
+}
+
+tree
+edit_env_rep::exec_eff_turbulence (tree t) {
+  if (N(t) != 5) return tree (ERROR, "bad eff-turbulence");
+  tree body= exec (t[0]);
+  tree s   = exec (t[1]);
+  tree w   = as_tree (as_eff_length (exec (t[2])));
+  tree h   = as_tree (as_eff_length (exec (t[3])));
+  tree o   = exec (t[4]);
+  return tree (EFF_TURBULENCE, body, s, w, h, o);
+}
+
+tree
+edit_env_rep::exec_eff_fractal_noise (tree t) {
+  if (N(t) != 5) return tree (ERROR, "bad eff-fractal-noise");
+  tree body= exec (t[0]);
+  tree s   = exec (t[1]);
+  tree w   = as_tree (as_eff_length (exec (t[2])));
+  tree h   = as_tree (as_eff_length (exec (t[3])));
+  tree o   = exec (t[4]);
+  return tree (EFF_FRACTAL_NOISE, body, s, w, h, o);
+}
+
+tree
+edit_env_rep::exec_eff_hatch (tree t) {
+  if (N(t) < 5) return tree (ERROR, "bad eff-hatch");
+  tree body= exec (t[0]);
+  tree sx = as_tree (as_int (exec (t[1])));
+  tree sy = as_tree (as_int (exec (t[2])));
+  tree fp = as_tree (as_double (exec (t[3])));
+  tree de = as_tree (as_double (exec (t[4])));
+  return tree (EFF_HATCH, body, sx, sy, fp, de);
+}
+
+tree
+edit_env_rep::exec_eff_dots (tree t) {
+  if (N(t) < 7) return tree (ERROR, "bad eff-dots");
+  tree body= exec (t[0]);
+  tree a  = as_tree (as_int (exec (t[1])));
+  tree b  = as_tree (as_int (exec (t[2])));
+  tree c  = as_tree (as_int (exec (t[3])));
+  tree d  = as_tree (as_int (exec (t[4])));
+  tree fp = as_tree (as_double (exec (t[5])));
+  tree de = as_tree (as_double (exec (t[6])));
+  return tree (EFF_DOTS, body, a, b, c, d, fp, de);
+}
+
+tree
 edit_env_rep::exec_eff_gaussian (tree t) {
   if (N(t) < 1) return tree (ERROR, "bad eff-gaussian");
-  tree rx= as_tree (as_length (exec (t[0])));
+  tree rx= as_tree (as_eff_length (exec (t[0])));
   if (N(t) == 1) return tree (EFF_GAUSSIAN, as_tree (rx));
   if (N(t) < 3) return tree (ERROR, "bad eff-gaussian");
-  tree ry= as_tree (as_length (exec (t[1])));
+  tree ry= as_tree (as_eff_length (exec (t[1])));
   return tree (EFF_GAUSSIAN, rx, ry, exec (t[2]));
 }
 
 tree
 edit_env_rep::exec_eff_oval (tree t) {
   if (N(t) < 1) return tree (ERROR, "bad eff-oval");
-  tree rx= as_tree (as_length (exec (t[0])));
+  tree rx= as_tree (as_eff_length (exec (t[0])));
   if (N(t) == 1) return tree (EFF_OVAL, as_tree (rx));
   if (N(t) < 3) return tree (ERROR, "bad eff-oval");
-  tree ry= as_tree (as_length (exec (t[1])));
+  tree ry= as_tree (as_eff_length (exec (t[1])));
   return tree (EFF_OVAL, rx, ry, exec (t[2]));
 }
 
 tree
 edit_env_rep::exec_eff_rectangular (tree t) {
   if (N(t) < 1) return tree (ERROR, "bad eff-rectangular");
-  tree rx= as_tree (as_length (exec (t[0])));
+  tree rx= as_tree (as_eff_length (exec (t[0])));
   if (N(t) == 1) return tree (EFF_RECTANGULAR, as_tree (rx));
   if (N(t) < 3) return tree (ERROR, "bad eff-rectangular");
-  tree ry= as_tree (as_length (exec (t[1])));
+  tree ry= as_tree (as_eff_length (exec (t[1])));
   return tree (EFF_RECTANGULAR, rx, ry, exec (t[2]));
 }
 
 tree
 edit_env_rep::exec_eff_motion (tree t) {
   if (N(t) < 2) return tree (ERROR, "bad eff-motion");
-  tree dx= as_tree (as_length (exec (t[0])));
-  tree dy= as_tree (as_length (exec (t[1])));
+  tree dx= as_tree (as_eff_length (exec (t[0])));
+  tree dy= as_tree (as_eff_length (exec (t[1])));
   return tree (EFF_MOTION, dx, dy);
+}
+
+tree
+edit_env_rep::exec_eff_degrade (tree t) {
+  if (N(t) < 4) return tree (ERROR, "bad eff-degrade");
+  tree b = exec (t[0]);
+  tree wx= as_tree (as_eff_length (exec (t[1])));
+  tree wy= as_tree (as_eff_length (exec (t[2])));
+  tree th= as_tree (as_double (exec (t[3])));
+  tree sh= as_tree (as_double (exec (t[4])));
+  return tree (EFF_DEGRADE, b, wx, wy, th, sh);
+}
+
+tree
+edit_env_rep::exec_eff_distort (tree t) {
+  if (N(t) < 5) return tree (ERROR, "bad eff-distort");
+  tree b = exec (t[0]);
+  tree wx= as_tree (as_eff_length (exec (t[1])));
+  tree wy= as_tree (as_eff_length (exec (t[2])));
+  tree rx= as_tree (as_eff_length (exec (t[3])));
+  tree ry= as_tree (as_eff_length (exec (t[4])));
+  return tree (EFF_DISTORT, b, wx, wy, rx, ry);
+}
+
+tree
+edit_env_rep::exec_eff_gnaw (tree t) {
+  if (N(t) < 5) return tree (ERROR, "bad eff-gnaw");
+  tree b = exec (t[0]);
+  tree wx= as_tree (as_eff_length (exec (t[1])));
+  tree wy= as_tree (as_eff_length (exec (t[2])));
+  tree rx= as_tree (as_eff_length (exec (t[3])));
+  tree ry= as_tree (as_eff_length (exec (t[4])));
+  return tree (EFF_GNAW, b, wx, wy, rx, ry);
 }
 
 tree
@@ -1989,6 +2484,7 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
   case TABLE:
     return exec_until_table (t, p, var, level);
   case ASSIGN:
+  case PROVIDE:
     (void) exec (t);
     return false;
   case WITH:
@@ -2012,6 +2508,9 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
   case QUOTE_VALUE:
     (void) exec (t);
     return false;
+  case OR_VALUE:
+    (void) exec (t);
+    return false;
   case MACRO:
   case DRD_PROPS:
     (void) exec (t);
@@ -2031,6 +2530,12 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
   case MAP_ARGS:
   case EVAL_ARGS:
     return exec_until_rewrite (t, p, var, level);
+  case NEW_THEME:
+  case COPY_THEME:
+  case APPLY_THEME:
+  case SELECT_THEME:
+    (void) exec (t);
+    return false;
   case MARK:
     return exec_until_mark (t, p, var, level);
   case EVAL:
@@ -2056,7 +2561,8 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
     (void) exec (t);
     return false;
   case EXTERN:
-  case INCLUDE:
+  case VAR_INCLUDE:
+  case WITH_PACKAGE:
     return exec_until_rewrite (t, p, var, level);
   case USE_PACKAGE:
   case USE_MODULE:
@@ -2077,14 +2583,19 @@ edit_env_rep::exec_until (tree t, path p, string var, int level) {
   case _DATE:
   case TRANSLATE:
   case FIND_FILE:
+  case FIND_FILE_UPWARDS:
   case IS_TUPLE:
   case LOOK_UP:
+  case OCCURS_INSIDE:
   case EQUAL:
   case UNEQUAL:
   case LESS:
   case LESSEQ:
   case GREATER:
   case GREATEREQ:
+  case BLEND:
+  case RGB_COLOR:
+  case RGB_ACCESS:
     (void) exec (t);
     return false;
   case STYLE_WITH:
@@ -2413,7 +2924,7 @@ edit_env_rep::depends (tree t, string s, int level) {
 	   is_func (t, EVAL_ARGS))
     {
       // FIXME: this does not handle more complex dependencies,
-      // like those encountered after rewritings (INCLUDE, EXTERN, etc.)
+      // like those encountered after rewritings (VAR_INCLUDE, EXTERN, etc.)
       tree v= (L(t) == MAP_ARGS? t[2]: t[0]);
       if (is_compound (v)) return false;
       if (!macro_arg->item->contains (v->label)) return false;

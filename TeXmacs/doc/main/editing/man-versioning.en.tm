@@ -1,6 +1,6 @@
-<TeXmacs|1.0.7.15>
+<TeXmacs|1.99.10>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing>>
 
 <\body>
   <tmdoc-title|Versioning tools>
@@ -8,10 +8,9 @@
   When writing documents in collaboration with other authors, it frequently
   arises that one wants to go through changes made by the other authors, and
   either accept, discard or further correct them. After enabling the
-  versioning tool through <menu|Edit|Preferences|Utilities|Versioning tool>,
-  a<nbsp>special menu <menu|Version> appears in the main menu bar, which
-  makes this process automatic. Below, we will describe in more detail how
-  this tool works.
+  versioning tool through <menu|Tools|Versioning tool>, a special menu
+  <menu|Version> appears in the main menu bar, which makes this process
+  automatic. Below, we will describe in more detail how this tool works.
 
   In addition, there exist many stand-alone programs for maintaining several
   versions of a same file, such as <hlink|<name|Subversion>|http://subversion.tigris.org/>,
@@ -19,8 +18,8 @@
   <hlink|<name|Darcs>|http://darcs.net/>, <hlink|<name|GNU
   Arch>|http://www.gnu.org/software/gnu-arch/>, just to mention a few of
   them. <TeXmacs> currently provides a rudimentary support for
-  <name|Subversion>, but interfaces for the other systems could easily be
-  added.
+  <name|Subversion> and <name|Git>, but interfaces for the other systems
+  could easily be added.
 
   <paragraph*|Comparing two versions>
 
@@ -31,16 +30,17 @@
   still be named <verbatim|new.tm>, and the changes between both versions
   will be indicated by special markup. If there are any changes, then the
   cursor will be positioned at the first difference. In a similar way, you
-  may compare the current buffer to a<nbsp>newer version on disk using
+  may compare the current buffer with a<nbsp>newer version on disk using
   <menu|Version|Compare|With newer version>.
 
   It is possible to go through all the differences between the old and new
   versions either from the items in the submenu <menu|Version|Move>, or using
   the keyboard shortcuts <shortcut|(version-previous-difference)> and
   <shortcut|(version-next-difference)>. One may also use the more general
-  structured navigation shortcuts <shortcut|(traverse-first)>,
-  <shortcut|(traverse-last)>, <shortcut|(traverse-previous)> and
-  <shortcut|(traverse-next)>.
+  structured navigation shortcuts <shortcut|(kbd-select-if-active
+  traverse-first)>, <shortcut|(kbd-select-if-active traverse-last)>,
+  <shortcut|(kbd-select-if-active traverse-previous)> and
+  <shortcut|(kbd-select-if-active traverse-next)>.
 
   <paragraph*|Visualization of the differences>
 
@@ -68,11 +68,11 @@
   difference, this can be done from entries in the submenu
   <menu|Version|Retain>. Alternatively, one may use the shortcuts
   <shortcut|(version-retain 0)>, <shortcut|(version-retain 1)> and
-  <shortcut|(version-retain 'current)> to retain the old, new and currently
+  <shortcut|(kbd-control-return)> to retain the old, new and currently
   displayed version, respectively. If both versions are displayed, then
-  <shortcut|(version-retain 'current)> retains the new version. After
-  retaining one of the versions, we automatically jump to the next
-  difference, which can then be processed.
+  <shortcut|(kbd-control-return)> retains the new version. After retaining
+  one of the versions, we automatically jump to the next difference, which
+  can then be processed.
 
   If you selected some text, then any of the above action will retain the
   appropriate version for each of the differences in the selection. This
@@ -102,7 +102,7 @@
   applied on the entire buffer. Similarly, if you change the grain inside a
   difference, then the difference will be recomputed using the new grain.
 
-  Notice that you may also ``change'' the grain to the current grain. This
+  Notice that you may also \Pchange\Q the grain to the current grain. This
   has the effect of reactualizing the differences of a selected portion or of
   the current difference at the cursor position. This may be useful, if you
   made some changes to one of the versions. For instance, assume that the old
@@ -113,13 +113,13 @@
   a lemma. Nevertheless, if we want to compare the inside texts, we may turn
   the old theorem into a lemma and then reactualize.
 
-  <paragraph*|Using external programs for version control such as
-  <name|Subversion>>
+  <paragraph*|Using external programs such as <name|Subversion> for version
+  control>
 
-  If the file you are editing belongs to a directory which is under version
-  control (only <name|Subversion> is currently supported, although other
-  systems might follow), then the first part of the <menu|Version> menu will
-  contain some clickable entries.
+  If the file you are editing belongs to a directory that is under version
+  control (only <name|Subversion> and <name|Git> is currently supported,
+  although other systems might follow), then the first part of the
+  <menu|Version> menu will contain some clickable entries.
 
   First of all, if the current buffer is under version control, then you may
   take a look at its history using <menu|Version|History>. The history
@@ -133,9 +133,9 @@
   repository. Using<nbsp><menu|Version|Commit>, the current user's version
   can be committed to the repository. When doing so, you will be prompted for
   a small explanatory message about the changes that you have made. A file
-  which is not yet under version control can be added to the version control
+  that is not yet under version control can be added to the version control
   system using <menu|Version|Register>. Registering a file does <em|not>
-  commit it to the repository; you still have to use <menu|Version|Commit> in
+  commit it to the repository: you still have to use <menu|Version|Commit> in
   order to do so.
 
   If, while you were editing, changes to the file were made in the
@@ -143,7 +143,7 @@
   <menu|Version|Update>. At the moment, no conflict resolution has been
   implemented yet, although this is planned for the future.
 
-  <tmdoc-copyright|2010|Joris van der Hoeven>
+  <tmdoc-copyright|2010\U2019|Joris van der Hoeven|Darcy Shen>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -153,8 +153,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

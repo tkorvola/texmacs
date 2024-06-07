@@ -37,9 +37,11 @@ public:
   // we have |p' - p| < delta => |f(p') - f(p)| < eps.
 
   inline double direct_scalar (double x) {
-    return norm (direct_transform (point (x, 0))); }
+    return norm (direct_transform (point (x, 0.0)) -
+                 direct_transform (point (0.0, 0.0))); }
   inline double inverse_scalar (double x) {
-    return norm (inverse_transform (point (x, 0))); }
+    return norm (inverse_transform (point (x, 0.0)) -
+                 inverse_transform (point (0.0, 0.0))); }
   // FIXME: used for grids, but error-prone. What is the idea?
 };
 
@@ -49,6 +51,9 @@ class frame {
   operator tree () { return (tree) *rep; }
   inline point operator () (point p) { return rep->direct_transform (p); }
   inline point operator [] (point p) { return rep->inverse_transform (p); }
+  void enclose (double& x1, double& y1, double& x2, double& y2,
+                point p1, point p2, bool direct);
+  rectangle enclose (rectangle r, bool direct);
   rectangle operator () (rectangle r);
   rectangle operator [] (rectangle r);
   inline bool operator == (frame f) { return rep == f.rep; }
@@ -60,9 +65,12 @@ ABSTRACT_NULL_CODE(frame);
 
 // Transformations
 template<typename T> class matrix;
+frame shift_2D (point d);
 frame scaling (double magnify, point shift);
 frame scaling (point magnify, point shift);
 frame rotation_2D (point center, double angle);
+frame slanting (point center, double slant);
+frame linear_2D (matrix<double> m);
 frame affine_2D (matrix<double> m);
 
 // Operations on transformations

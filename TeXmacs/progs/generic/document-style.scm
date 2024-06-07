@@ -60,7 +60,10 @@
         ((list-find (cdr l) (cut style-overrides? <> (car l)))
          (normalize-style-list* (cdr l)))
         ((list-find (cdr l) (cut style-precedes? <> (car l)))
-         (normalize-style-list* (cons (cadr l) (cons (car l) (cddr l)))))
+         (let* ((el (cut style-precedes? <> (car l)))
+                (rem (list-delete (cdr l) el))
+                (norm (normalize-style-list* rem)))
+           (cons (car norm) (normalize-style-list* (cons (car l) (cdr norm))))))
         (else (cons (car l) (normalize-style-list* (cdr l))))))
 
 (define (normalize-style-list** l before)
@@ -78,7 +81,9 @@
                                       (list (car l)))))))
 
 (tm-define (set-style-list l)
-  (set-style-tree (tm->tree `(tuple ,@(normalize-style-list l)))))
+  (set! l (normalize-style-list l))
+  (when (!= l (get-style-list))
+    (set-style-tree (tm->tree `(tuple ,@l)))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; High level routines for style and style package management
@@ -95,6 +100,9 @@
   (with l (get-style-list)
     (and (nnull? l) (== (car l) style))))
 
+(tm-define (notify-new-style style)
+  (noop))
+
 (tm-define (set-main-style style)
   (:argument style "Main document style")
   (:default  style "generic")
@@ -102,12 +110,18 @@
   (:balloon style-get-documentation)
   (let* ((old (get-style-list))
          (new (if (null? old) (list style) (cons style (cdr old)))))
-    (set-style-list new)))
+    (set-style-list new))
+  (delayed
+    (:idle 1)
+    (notify-new-style style)))
 
 (tm-define (has-style-package? pack)
   (or (in? pack (get-style-list))
       (and (list-find (get-style-list) (cut style-includes? <> pack))
            (not (list-find (get-style-list) (cut style-overrides? <> pack))))))
+
+(tm-define (not-has-style-package? pack)
+  (not (has-style-package? pack)))
 
 (tm-define (add-style-package pack)
   (:argument pack "Add package")
@@ -121,6 +135,11 @@
   (:balloon style-get-documentation)
   (set-style-list (list-difference (get-style-list) (list pack))))
 
+(tm-define (remove-style-package* pack)
+  (:argument pack "Remove package")
+  (:check-mark "v" not-has-style-package?)
+  (remove-style-package pack))
+
 (tm-define (toggle-style-package pack)
   (:argument pack "Toggle package")
   (:check-mark "v" has-style-package?)
@@ -129,6 +148,33 @@
       (remove-style-package pack)
       (add-style-package pack)))
 
+(define (url-resolve-package name)
+  (let* ((style-name  (string-append name ".ts"))
+         (style-url   (url-append "$TEXMACS_STYLE_PATH" style-name))
+         (style-local (url-relative (current-buffer) style-name)))
+    (url-resolve (url-or style-url style-local) "r")))
+
+(tm-define (edit-package-source name)
+  (with file-name (url-resolve-package name)
+    (cursor-history-add (cursor-path))
+    (load-document file-name)
+    (cursor-history-add (cursor-path))))
+
+(tm-define (edit-style-source)
+  (with l (get-style-list)
+    (when (and (nnull? l) (string? (car l)))
+      (edit-package-source (car l)))))
+
+(tm-define (make* l name)
+  (if (or (has-style-package? name)
+	  (style-has? (string-append name "-package")))
+      (make l)
+      (begin
+	(add-style-package name)
+	(delayed
+	  (:idle 1)
+	  (make l)))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Table with menu names for style packages which are used as style options
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -136,20 +182,37 @@
 (define-table style-menu-name
   ("framed-title"         "Framed titles")
   ("title-bar"            "Title bars")
+  ("math-ss"              "Sans serif formulas")
+  ("shadowed-frames"      "Frames with shadows")
+  ("shadowed-titles"      "Titles with shadows")
 
   ("framed-session"       "Framed input fields")
   ("ring-session"         "Ring binder notebook style")
+  ("large-formulas"       "Do not break up large formulas")
 
   ("centered-program"     "Centered programs")
   ("framed-program"       "Framed programs")
   ("compact-list"         "Compact lists")
+  ("triangle-list"        "Triangular list items")
+  ("prefix-enumerations"  "Prefix nested numbers")
   ("math-brackets"        "Color according to nesting level")
   ("math-check"           "Highlight errors")
   ("framed-theorems"      "Framed theorems")
   ("hanging-theorems"     "Hanging theorems")
   ("number-europe"        "European numbering style")
   ("number-us"            "US numbering style")
-  ("number-long-article"  "Prefix by section number"))
+  ("number-long-article"  "Prefix by section number")
+  ("captions-above"       "Captions above")
+
+  ("normal-spacing"       "Default spacing")
+  ("old-spacing"          "Old style spacing")
+  ("wide-spacing"         "Wide spacing")
+  ("invisible-multiply"   "Invisible multiplications")
+  ("narrow-multiply"      "Narrow multiplications")
+  ("regular-multiply"     "Regular multiplications")
+  ("invisible-apply"      "Invisible function applications")
+  ("narrow-apply"         "Narrow function applications")
+  ("regular-apply"        "Regular function applications"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Table with brief descriptions for common styles and style packages
@@ -162,11 +225,18 @@
   ("browser"        "Style for using TeXmacs as a web browser")
   ("generic"        "Default document style")
   ("letter"         "Default style for writing letters")
+  ("poster"         "Style for posters")
   ("seminar"        "Style for presentations using an overhead projector")
   ("source"         "Style for editing style files and packages")
 
   ("acmconf"        "ACM conference style")
+  ("acmsmall"       "Small ACM journal style")
+  ("acmlarge"       "Large ACM journal style")
+  ("acmtog"         "Two column ACM journal style")
   ("sig-alternate"  "Alternate ACM conference style")
+  ("sigconf"        "ACM SIGSAM conference style")
+  ("sigchi"         "ACM SIGSAM abstract style")
+  ("sigplan"        "ACM SIGSAM proceedings style")
   ("amsart"         "AMS article style")
   ("elsart"         "Elsevier article style")
   ("elsarticle"     "Elsevier article style")
@@ -207,6 +277,7 @@
   ("framed-envs"        "Display various environments inside wide frames")
   ("ornaments"          "Tags for various fancy ornaments")
   ("presentation"       "Base package for laptop presentations")
+  ("blackboard"         "Blackboard beamer theme")
   ("bluish"             "Bluish beamer theme")
   ("ice"                "Ice beamer theme")
   ("metal"              "Metallic beamer theme")
@@ -214,9 +285,21 @@
   ("ridged-paper"       "Ridged paper beamer theme")
   ("framed-title"       "Put titles of slides in wide frames")
   ("title-bar"          "Put titles of slides in bar at extreme top of screen")
-
+  ("math-ss"            "Use sans serif font for mathematical formulas")
+  ("shadowed-frames"    "Display frames with a shadow")
+  ("shadowed-titles"    "Display titles with a shadow")
+  
+  ("a0-poster"          "A0 page size for posters")
+  ("a1-poster"          "A1 page size for posters")
+  ("a2-poster"          "A2 page size for posters")
+  ("a3-poster"          "A3 page size for posters")
+  ("a4-poster"          "A4 page size for posters")
+  ("landscape-poster"   "Landscape orientation for posters")
+  ("portrait-poster"    "Portrait orientation for posters")
+  
   ("framed-session"     "Render session inputs in frames")
   ("ring-session"       "Ring binder notebook style")
+  ("large-formulas"     "Do not break up large fractions and matrices")
 
   ("centered-program"   "Use a centered rendering style for algorithms")
   ("framed-program"     "Display algorithms inside frames and center")
@@ -224,6 +307,8 @@
   ("cite-sort"          "Package for sorting lists of citations")
   ("two-columns"        "Markup and adjustments for two column documents")
   ("compact-list"       "Less indentation and vertical spacing for lists")
+  ("triangle-list"      "Use triangular lists items")
+  ("prefix-enumerations" "Prefix numbers of nested enumerations")
   ("math-brackets"      "Indicate bracket nesting level using colors")
   ("math-check"         "Highlight mathematical formulas with syntax errors")
   ("framed-theorems"    "Display enunciations inside wide frames")
@@ -231,6 +316,7 @@
   ("number-europe"      "Individual counters for theorems, propositions, etc.")
   ("number-long-article" "Prefix numbered environments by section number")
   ("number-us"          "Shared counter for theorems, propositions, etc.")
+  ("captions-above"     "Place captions above figures and tables")
 
   ("doc"                "Rich collection of markup for writing documentation")
   ("doxygen"            "Package for mixing TeXmacs and doxygen documentation")
@@ -242,4 +328,14 @@
 
   ("graphical-macros"   "Collection of extra primitives for graphical mode")
   ("structured-list"    "Making item bodies part of item tags")
-  ("structured-section" "Making section bodies part of section tags"))
+  ("structured-section" "Making section bodies part of section tags")
+
+  ("normal-spacing"     "Default spacing")
+  ("old-spacing"        "Old style spacing")
+  ("wide-spacing"       "Wide spacing")
+  ("invisible-multiply" "Use invisible space for multiplications")
+  ("narrow-multiply"    "Use narrow space for multiplications")
+  ("regular-multiply"   "Use regular space for multiplications")
+  ("invisible-apply"    "Use invisible space for function applications")
+  ("narrow-apply"       "Use narrow space for function applications")
+  ("regular-apply"      "Use regular space for function applications"))

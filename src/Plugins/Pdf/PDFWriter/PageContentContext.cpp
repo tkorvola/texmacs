@@ -23,11 +23,13 @@
 #include "ObjectsContext.h"
 #include "PDFStream.h"
 #include "Trace.h"
+#include "IPageEndWritingTask.h"
+#include "DocumentContext.h"
 
 using namespace PDFHummus;
 
 
-PageContentContext::PageContentContext(PDFPage* inPageOfContext,ObjectsContext* inObjectsContext)
+PageContentContext::PageContentContext(PDFHummus::DocumentContext* inDocumentContext,PDFPage* inPageOfContext,ObjectsContext* inObjectsContext):AbstractContentContext(inDocumentContext)
 {
 	mPageOfContext = inPageOfContext;
 	mObjectsContext = inObjectsContext;
@@ -90,4 +92,35 @@ PDFStream* PageContentContext::GetCurrentPageContentStream()
 void PageContentContext::RenewStreamConnection()
 {
 	StartAStreamIfRequired();
+}
+
+class PageImageWritingTask : public IPageEndWritingTask
+{
+public:
+    PageImageWritingTask(const std::string& inImagePath,unsigned long inImageIndex,ObjectIDType inObjectID,const PDFParsingOptions& inPDFParsingOptions)
+    {mImagePath = inImagePath;mImageIndex = inImageIndex;mObjectID = inObjectID;mPDFParsingOptions = inPDFParsingOptions;}
+    
+    virtual ~PageImageWritingTask(){}
+    
+    virtual PDFHummus::EStatusCode Write(PDFPage* inPageObject,
+                                         ObjectsContext* inObjectsContext,
+                                         PDFHummus::DocumentContext* inDocumentContext)
+    {
+        (void) inPageObject;
+        (void) inObjectsContext;
+        return inDocumentContext->WriteFormForImage(mImagePath,mImageIndex,mObjectID,mPDFParsingOptions);
+    }
+    
+private:
+    std::string mImagePath;
+    unsigned long mImageIndex;
+    ObjectIDType mObjectID;
+	PDFParsingOptions mPDFParsingOptions;
+};
+
+void PageContentContext::ScheduleImageWrite(const std::string& inImagePath,unsigned long inImageIndex,ObjectIDType inObjectID, const PDFParsingOptions& inParsingOptions)
+{
+    mDocumentContext->RegisterPageEndWritingTask(GetAssociatedPage(),
+                                                 new PageImageWritingTask(inImagePath,inImageIndex,inObjectID,inParsingOptions));
+
 }

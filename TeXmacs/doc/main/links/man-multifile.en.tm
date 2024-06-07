@@ -1,6 +1,6 @@
-<TeXmacs|1.0.3.5>
+<TeXmacs|1.99.21>
 
-<style|tmdoc>
+<style|<tuple|tmdoc|english|old-spacing|old-dots|old-lengths>>
 
 <\body>
   <tmdoc-title|Books and multifile documents>
@@ -22,13 +22,13 @@
 
   In order to see cross references to other chapters when editing a
   particular chapter <verbatim|ci.tm>, one may specify <verbatim|book.tm> as
-  a ``master file'' for the files <verbatim|c1.tm> to <verbatim|cn.tm> using
-  <menu|Document|Master|Attach>. Currently, the chapter numbers themselves
-  are not dealt with by this mechanism, so you may want to manually assign
-  the environment variable <src-var|chapter-nr> at the start of each chapter
-  file in order to get the numbering right when editing.
+  a \Pmaster file\Q for the files <verbatim|c1.tm> to <verbatim|cn.tm> using
+  <menu|Tools|Project|Attach master>. Currently, the chapter numbers
+  themselves are not dealt with by this mechanism, so you may want to
+  manually assign the environment variable <src-var|chapter-nr> at the start
+  of each chapter file in order to get the numbering right when editing.
 
-  <tmdoc-copyright|1998--2002|Joris van der Hoeven>
+  <tmdoc-copyright|1998\U2002|Joris van der Hoeven>
 
   <tmdoc-license|Permission is granted to copy, distribute and/or modify this
   document under the terms of the GNU Free Documentation License, Version 1.1
@@ -38,20 +38,5 @@
   Documentation License".>
 </body>
 
-<\initial>
-  <\collection>
-    <associate|language|english>
-    <associate|page-bot|30mm>
-    <associate|page-even|30mm>
-    <associate|page-odd|30mm>
-    <associate|page-reduce-bot|15mm>
-    <associate|page-reduce-left|25mm>
-    <associate|page-reduce-right|25mm>
-    <associate|page-reduce-top|15mm>
-    <associate|page-right|30mm>
-    <associate|page-top|30mm>
-    <associate|page-type|a4>
-    <associate|par-width|150mm>
-    <associate|sfactor|4>
-  </collection>
-</initial>
+<initial|<\collection>
+</collection>>

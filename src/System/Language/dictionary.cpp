@@ -13,6 +13,7 @@
 #include "file.hpp"
 #include "convert.hpp"
 #include "converter.hpp"
+#include "universal.hpp"
 #include "drd_std.hpp"
 #include "scheme.hpp"
 
@@ -46,9 +47,10 @@ dictionary_rep::load (url u) {
     {
       string l= t[i][0]->label; if (is_quoted (l)) l= scm_unquote (l);
       string r= t[i][1]->label; if (is_quoted (r)) r= scm_unquote (r);
-      if (to == "chinese" ||  to == "japanese"  || to == "german" ||
+      if (to == "chinese" ||  to == "japanese"  ||
           to == "korean"  ||  to == "taiwanese" ||
-          to == "russian" ||  to == "ukrainian" || to == "bulgarian")
+          to == "russian" ||  to == "ukrainian" || to == "bulgarian" ||
+          to == "german" || to == "greek" || to == "slovak")
         r= utf8_to_cork (r);
       table (l)= r;
     }
@@ -57,7 +59,7 @@ dictionary_rep::load (url u) {
 void
 dictionary_rep::load (string fname) {
   fname= fname * ".scm";
-  if (DEBUG_VERBOSE) debug_convert << "Loading " << fname << "\n";
+  if (DEBUG_CONVERT) debug_convert << "Loading " << fname << "\n";
   url u= url ("$TEXMACS_DIC_PATH") * url_wildcard ("*" * fname);
   load (expand (complete (u)));
 }
@@ -78,7 +80,13 @@ load_dictionary (string from, string to) {
 
 string
 dictionary_rep::translate (string s, bool guess) {
-  if (s == "" || from == to) return s;
+  if (s == "") return s;
+  if (from == to) {
+    int pos= search_forwards ("::", s);
+    if (pos >= 0) return s (0, pos);
+    return s;
+  }
+  
   //cout << "Translate <" << s << ">\n";
   // Is s in dictionary?
   if (table->contains (s) && table[s] != "")
@@ -87,7 +95,11 @@ dictionary_rep::translate (string s, bool guess) {
   // Is lowercase version of s in dictionary?
   string ls= locase_first (s);
   if (table->contains (ls) && table[ls] != "")
-    return upcase_first (table[ls]);
+    return uni_upcase_first (table[ls]);
+
+  // Search for :: disambiguation patterns
+  int pos= search_forwards ("::", s);
+  if (pos >= 0) return translate (s (0, pos), guess);
   
   // Attempt to split the string and translate its parts?
   if (!guess) return s;

@@ -51,12 +51,15 @@ public:
   void menu_main (string menu);
   void menu_icons (int which, string menu);
   void side_tools (int which, string tools);
+  void bottom_tools (int which, string tools);
   void set_header_flag (bool flag);
   void set_icon_bar_flag (int which, bool flag);
   void set_side_tools_flag (int which, bool flag);
+  void set_bottom_tools_flag (int which, bool flag);
   bool get_header_flag ();
   bool get_icon_bar_flag (int which);
   bool get_side_tools_flag (int which);
+  bool get_bottom_tools_flag (int which);
 
   double get_window_zoom_factor ();
   void set_window_zoom_factor (double zoom);
@@ -93,10 +96,14 @@ typedef tm_window_rep* tm_window;
 
 widget texmacs_output_widget (tree doc, tree style);
 widget texmacs_input_widget (tree doc, tree style, url wname);
+bool is_embedded_buffer (url name);
+array<SI> get_texmacs_widget_size (widget wid);
 
 int window_handle ();
-void window_create (int win, widget wid, string name, bool plain);
 void window_create (int win, widget wid, string name, command quit);
+void window_create_plain (int win, widget wid, string name);
+void window_create_popup (int win, widget wid, string name);
+void window_create_tooltip  (int win, widget wid, string name);
 void window_delete (int win);
 void window_show (int win);
 void window_hide (int win);
@@ -106,5 +113,6 @@ scheme_tree window_get_position (int win);
 void window_set_position (int win, int x, int y);
 void windows_delayed_refresh (int ms);
 void windows_refresh (string kind= "auto");
+path window_search (url name);
 
 #endif // defined TM_WINDOW_H

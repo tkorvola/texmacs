@@ -37,10 +37,10 @@ CFFDescendentFontWriter::~CFFDescendentFontWriter(void)
 {
 }
 
-static bool sEncodedGlypsSort(const UIntAndGlyphEncodingInfo& inLeft, const UIntAndGlyphEncodingInfo& inRight)
+/*static bool sEncodedGlypsSort(const UIntAndGlyphEncodingInfo& inLeft, const UIntAndGlyphEncodingInfo& inRight)
 {
 	return inLeft.first < inRight.first;
-}
+}*/
 
 static const std::string scCIDFontType0C = "CIDFontType0C";
 static const char* scType1 = "Type 1";
@@ -48,7 +48,8 @@ EStatusCode CFFDescendentFontWriter::WriteFont(	ObjectIDType inDecendentObjectID
 														const std::string& inFontName,
 														FreeTypeFaceWrapper& inFontInfo,
 														const UIntAndGlyphEncodingInfoVector& inEncodedGlyphs,
-														ObjectsContext* inObjectsContext)
+														ObjectsContext* inObjectsContext,
+														bool inEmbedFont)
 {
 	// reset embedded font object ID (and flag...to whether it was actually embedded or not, which may 
 	// happen due to font embedding restrictions)
@@ -61,33 +62,41 @@ EStatusCode CFFDescendentFontWriter::WriteFont(	ObjectIDType inDecendentObjectID
 	const char* fontType = inFontInfo.GetTypeString();
 	if(strcmp(scType1,fontType) == 0)
 	{
-		TRACE_LOG1("CFFDescendentFontWriter::WriteFont, Exception. identified type1 font when writing CFF CID font, font name - %s. type 1 CIDs are not supported.",inFontName.c_str());
+		TRACE_LOG1("CFFDescendentFontWriter::WriteFont, Exception. identified type1 font when writing CFF CID font, font name - %s. type 1 CIDs are not supported.",inFontName.substr(0, MAX_TRACE_SIZE - 200).c_str());
 		return PDFHummus::eFailure;
 	}
 
-	CFFEmbeddedFontWriter embeddedFontWriter;
-	UIntAndGlyphEncodingInfoVector encodedGlyphs = inEncodedGlyphs;
-	UIntVector orderedGlyphs;
-	UShortVector cidMapping;
-	
-	sort(encodedGlyphs.begin(),encodedGlyphs.end(),sEncodedGlypsSort);	
-
-	for(UIntAndGlyphEncodingInfoVector::const_iterator it = encodedGlyphs.begin(); 
-		it != encodedGlyphs.end(); 
-		++it)
+	if (inEmbedFont)
 	{
-		orderedGlyphs.push_back(it->first);
-		cidMapping.push_back(it->second.mEncodedCharacter);
+		CFFEmbeddedFontWriter embeddedFontWriter;
+		UIntAndGlyphEncodingInfoVector encodedGlyphs = inEncodedGlyphs;
+		UIntVector orderedGlyphs;
+		UShortVector cidMapping;
+
+		// Gal: the following sort completely ruins everything.
+		// the order of the glyphs should be maintained per the ENCODED characthers
+		// which is how the input is recieved. IMPORTANT - the order is critical
+		// for the success of the embedding, as the order determines the order of the glyphs
+		// in the subset font and so their GID which MUST match the encoded char.
+		//sort(encodedGlyphs.begin(), encodedGlyphs.end(), sEncodedGlypsSort);
+
+		for (UIntAndGlyphEncodingInfoVector::const_iterator it = encodedGlyphs.begin();
+			it != encodedGlyphs.end();
+			++it)
+		{
+			orderedGlyphs.push_back(it->first);
+			cidMapping.push_back(it->second.mEncodedCharacter);
+		}
+		EStatusCode status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
+			orderedGlyphs,
+			scCIDFontType0C,
+			inFontName,
+			inObjectsContext,
+			&cidMapping,
+			mEmbeddedFontFileObjectID);
+		if (status != PDFHummus::eSuccess)
+			return status;
 	}
-	EStatusCode status = embeddedFontWriter.WriteEmbeddedFont(inFontInfo,
-												orderedGlyphs,
-												scCIDFontType0C,
-												inFontName,
-												inObjectsContext,
-												&cidMapping,
-												mEmbeddedFontFileObjectID);
-	if(status != PDFHummus::eSuccess)
-		return status;
 
 	DescendentFontWriter descendentFontWriter;
 
@@ -103,6 +112,7 @@ void CFFDescendentFontWriter::WriteSubTypeValue(DictionaryContext* inDescendentF
 
 void CFFDescendentFontWriter::WriteAdditionalKeys(DictionaryContext* inDescendentFontContext)
 {
+	(void) inDescendentFontContext;
 	// do nothing
 }
 
@@ -110,6 +120,7 @@ static const std::string scFontFile3 = "FontFile3";
 void CFFDescendentFontWriter::WriteFontFileReference(DictionaryContext* inDescriptorContext,
 													ObjectsContext* inObjectsContext)
 {
+	(void) inObjectsContext;
 	// write font reference only if there's what to write....
 	if(mEmbeddedFontFileObjectID != 0)
 	{

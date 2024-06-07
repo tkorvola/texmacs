@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.21>
+<TeXmacs|1.99.18>
 
 <style|<tuple|source|std>>
 
@@ -44,6 +44,10 @@
     </src-comment>
   </active*>
 
+  <assign|unfold-button|<macro|body|x|<action|<arg|body>|mouse-unfold|<arg|x>>>>
+
+  <assign|fold-button|<macro|body|x|<action|<arg|body>|mouse-fold|<arg|x>>>>
+
   <assign|render-folded-std|<\macro|button|body>
     <with|par-left|<plus|<value|par-left>|1.5fn>|<style-with|src-compact|none|<\surround|<with|par-first|-1.5fn|<yes-indent>><arg|button>|<hflush>>
       <arg|body>
@@ -74,16 +78,20 @@
     </surround>
   </macro>>
 
-  <assign|render-folded-documentation|<\macro|button|body>
-    <\surround||<right-flush><vspace|0.5fn>>
-      <arg|body> <arg|button>
+  <assign|render-folded-documentation|<\macro|button|body1|body2>
+    <\surround|<vspace*|1fn>|<right-flush><arg|button><vspace|0.25fn>>
+      <arg|body1>
     </surround>
+
+    <hidden|<arg|body2>>
   </macro>>
 
-  <assign|render-unfolded-documentation|<\macro|button|body>
-    <\surround||<right-flush><arg|button><vspace|0.5fn>>
-      <arg|body>
+  <assign|render-unfolded-documentation|<\macro|button|body1|body2>
+    <\surround|<vspace*|1fn>|<right-flush><arg|button><vspace|0.25fn>>
+      <arg|body1>
     </surround>
+
+    <arg|body2>
   </macro>>
 
   <assign|render-folded-grouped|<\macro|button|body>
@@ -120,7 +128,7 @@
   </macro>>
 
   <assign|folded-std|<\macro|x|y>
-    <\render-folded-std|<action|<resize|<active*|<with|mode|math|<op|\<circ\>>>>|||<maximum|1r|1.5fn>|>|mouse-unfold|<arg|x>>>
+    <\render-folded-std|<unfold-button|<resize|<active*|<with|mode|math|<op|\<circ\>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
 
       <hidden|<arg|y>>
@@ -128,15 +136,33 @@
   </macro>>
 
   <assign|unfolded-std|<\macro|x|y>
-    <\render-folded-std|<action|<resize|<active*|<with|mode|math|\<bullet\>>>|||<maximum|1r|1.5fn>|>|mouse-fold|<arg|x>>>
+    <\render-folded-std|<fold-button|<resize|<active*|<with|mode|math|\<bullet\>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
 
       <arg|y>
     </render-folded-std>
   </macro>>
 
+  <assign|folded-reverse|<\macro|x|y>
+    <hidden|<arg|x>>
+
+    <\render-folded-std|<unfold-button|<resize|<active*|<with|mode|math|<op|\<circ\>>>>|||<maximum|1r|1.5fn>|>|<arg|y>>>
+      <arg|y>
+    </render-folded-std>
+  </macro>>
+
+  <assign|unfolded-reverse|<\macro|x|y>
+    <\render-folded-std|<resize||||1.5fn|>>
+      <arg|x>
+    </render-folded-std>
+
+    <\render-folded-std|<fold-button|<resize|<active*|<with|mode|math|\<bullet\>>>|||<maximum|1r|1.5fn>|>|<arg|y>>>
+      <arg|y>
+    </render-folded-std>
+  </macro>>
+
   <assign|folded-env|<\macro|x|y>
-    <\render-folded-env|<action|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|mouse-unfold|<arg|x>>>
+    <\render-folded-env|<unfold-button|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
 
       <hidden|<arg|y>>
@@ -144,7 +170,7 @@
   </macro>>
 
   <assign|unfolded-env|<\macro|x|y>
-    <\render-folded-env|<action|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|mouse-fold|<arg|x>>>
+    <\render-folded-env|<fold-button|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
 
       <arg|y>
@@ -164,17 +190,17 @@
   </macro>>
 
   <assign|folded-documentation|<\macro|x|y>
-    <\render-folded-documentation|<action|<with|color|#336666|<strong|<large|<math|<op|\<ldots\>>>>>>|mouse-unfold|<arg|x>>>
-      <strong|<large|<arg|x>>><hidden|<arg|y>>
+    <\render-folded-documentation|<unfold-button|<with|color|#336666|<strong|<large|<math|<op|\<Downarrow\>>>>>>|<arg|x>>>
+      <strong|<large|<arg|x>>>
+    <|render-folded-documentation>
+      <hidden|<arg|y>>
     </render-folded-documentation>
   </macro>>
 
   <assign|unfolded-documentation|<\macro|x|y>
-    <\render-unfolded-documentation|<action|<with|color|#336666|<strong|<math|<op|\<Leftarrow\>>>>>|mouse-fold|<arg|x>>>
+    <\render-unfolded-documentation|<fold-button|<with|color|#336666|<strong|<math|<op|\<Uparrow\>>>>>|<arg|x>>>
       <strong|<large|<arg|x>>>
-
-      <arg|y>
-    </render-unfolded-documentation>
+    </render-unfolded-documentation|<arg|y>>
   </macro>>
 
   <assign|picture-mixed|<\macro|x|y>
@@ -188,7 +214,7 @@
   </macro>>
 
   <assign|folded-grouped|<\macro|x|y>
-    <\render-folded-grouped|<action| |mouse-unfold|<arg|x>>>
+    <\render-folded-grouped|<unfold-button| |<arg|x>>>
       <arg|x>
 
       <hidden|<arg|y>>
@@ -196,7 +222,7 @@
   </macro>>
 
   <assign|unfolded-grouped|<\macro|x|y>
-    <\render-folded-grouped|<action| |mouse-fold|<arg|x>>>
+    <\render-folded-grouped|<fold-button| |<arg|x>>>
       <arg|x>
 
       <arg|y>
@@ -216,6 +242,8 @@
   <drd-props|folded-plain|arity|2|accessible|0|hidden|1>
 
   <drd-props|folded-std|arity|2|accessible|0|hidden|1>
+
+  <drd-props|folded-reverse|arity|2|hidden|0|accessible|1>
 
   <drd-props|folded-env|arity|2|accessible|0|hidden|1>
 
@@ -250,51 +278,51 @@
   </macro>>
 
   <assign|summarized-std|<\macro|x|y>
-    <\render-folded-std|<action|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|mouse-unfold|<arg|x>>>
+    <\render-folded-std|<unfold-button|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
     </render-folded-std>
   </macro>>
 
   <assign|detailed-std|<\macro|x|y>
-    <\render-folded-std|<action|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|mouse-fold|<arg|x>>>
+    <\render-folded-std|<fold-button|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|y>
     </render-folded-std>
   </macro>>
 
   <assign|summarized-env|<\macro|x|y>
-    <\render-folded-env|<action|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|mouse-unfold|<arg|x>>>
+    <\render-folded-env|<unfold-button|<resize|<specific|screen|<active*|<with|mode|math|<op|\<circ\>>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|x>
     </render-folded-env>
   </macro>>
 
   <assign|detailed-env|<\macro|x|y>
-    <\render-folded-env|<action|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|mouse-fold|<arg|x>>>
+    <\render-folded-env|<fold-button|<resize|<specific|screen|<active*|<with|mode|math|\<bullet\>>>>|||<maximum|1r|1.5fn>|>|<arg|x>>>
       <arg|y>
     </render-folded-env>
   </macro>>
 
   <assign|summarized-grouped|<\macro|x|y>
-    <\render-folded-grouped|<action| |mouse-unfold|<arg|x>>>
+    <\render-folded-grouped|<unfold-button| |<arg|x>>>
       <arg|x>
     </render-folded-grouped>
   </macro>>
 
   <assign|detailed-grouped|<\macro|x|y>
-    <\render-folded-grouped|<action| |mouse-fold|<arg|x>>>
+    <\render-folded-grouped|<fold-button| |<arg|x>>>
       <arg|y>
     </render-folded-grouped>
   </macro>>
 
   <assign|summarized-documentation|<\macro|x|y>
-    <\render-folded-documentation|<action|<with|color|#336666|<strong|<large|<math|<op|\<ldots\>>>>>>|mouse-unfold|<arg|x>>>
+    <\render-folded-documentation|<unfold-button|<with|color|#336666|<strong|<large|<math|<op|\<ldots\>>>>>>|<arg|x>>>
       <strong|<large|<arg|x>>>
     </render-folded-documentation>
   </macro>>
 
   <assign|detailed-documentation|<\macro|x|y>
-    <\render-unfolded-documentation|<action|<with|color|#336666|<strong|<math|<op|\<Leftarrow\>>>>>|mouse-fold|<arg|x>>>
+    <\render-folded-documentation|<fold-button|<with|color|#336666|<strong|<math|<op|\<Leftarrow\>>>>>|<arg|x>>>
       <arg|y>
-    </render-unfolded-documentation>
+    </render-folded-documentation>
   </macro>>
 
   <assign|summarized-raw|<macro|x|y|<arg|x>>>
@@ -399,16 +427,20 @@
     </src-comment>
   </active*>
 
-  <assign|document-block|<\xmacro|switch-args>
+  <assign|deprecated-document-block|<\xmacro|switch-args>
     <surround||<right-flush>|<\quasi>
       <unquote*|<quote-arg|switch-args>>
     </quasi>>
   </xmacro>>
 
+  <assign|document-block|<\xmacro|switch-args>
+    <surround||<right-flush>|<map-args|identity|document|switch-args>>
+  </xmacro>>
+
   <assign|tiny-block|<xmacro|switch-args|<map-args|identity|concat|switch-args>>>
 
   <assign|slide|<\macro|body>
-    <\surround||<right-flush><new-page>>
+    <\surround||<if|<quasi|<tm-last?|<unquote|<quote-arg|body>>|up>>||<new-page>>>
       <arg|body>
     </surround>
   </macro>>
@@ -418,6 +450,10 @@
       <unquote*|<map|slide|<quote-arg|switch-args>>>
     </quasi>>
   </xmacro>>
+
+  <assign|slideshow|<\macro|body>
+    <arg|body>
+  </macro>>
 
   \;
 
@@ -442,6 +478,10 @@
   <drd-props|expanded|arity|<tuple|repeat|1|1>|accessible|all>
 
   <drd-props|slides|arity|<tuple|repeat|1|1>|accessible|all>
+
+  <drd-props|slide|arity|1|accessible|all|border|no>
+
+  <drd-props|slideshow|arity|1|accessible|all|border|no>
 
   \;
 
@@ -489,6 +529,18 @@
 
   \;
 
+  <assign|show-always|<macro|here|true>>
+
+  <assign|show-from|<macro|start|<greatereq|<value|overlay-nr>|<arg|start>>>>
+
+  <assign|show-until|<macro|end|<lesseq|<value|overlay-nr>|<arg|end>>>>
+
+  <assign|show-this|<macro|here|<equal|<value|overlay-nr>|<arg|here>>>>
+
+  <assign|show-other|<macro|avoid|<unequal|<value|overlay-nr>|<arg|avoid>>>>
+
+  \;
+
   <assign|overlay-cond|<macro|cond|body|<compound|<if|<arg|cond>|shown*|hidden*>|<arg|body>>>>
 
   <assign|overlay-from|<macro|start|body|<overlay-cond|<greatereq|<value|overlay-nr>|<arg|start>>|<arg|body>>>>
@@ -519,21 +571,47 @@
 
   <\active*>
     <\src-comment>
+      Special macros for graphical slideshows.
+    </src-comment>
+  </active*>
+
+  <assign|gpag-length|<macro|1pag>>
+
+  <assign|gpar-length|<macro|1par>>
+
+  <assign|gr-screen|<macro|body|<arg|body><assign|gpag-length|<macro|1pag>>>>
+
+  <assign|gr-overlays|<macro|current|total|body|<with|overlay-nr|<arg|current>|<\surround||<right-flush>>
+    <arg|body>
+  </surround>>>>
+
+  <drd-props|gr-screen|arity|1|accessible|all|border|outer>
+
+  <drd-props|gr-overlays|arity|3|accessible|2|hidden|0|hidden|1|border|outer>
+
+  <\active*>
+    <\src-comment>
       Help balloons.
     </src-comment>
   </active*>
 
   <assign|on-event|<xmacro|args|<style-with|src-compact|none|<locus|<id|<hard-id|<arg|args|1>>>|<link|<arg|args|0>|<id|<hard-id|<arg|args|1>>>|<map-args|identity|script|args|2>>|<arg|args|1>>>>>
 
-  <assign|mouse-over-balloon|<macro|x|y|halign|valign|<on-event|mouse-over|<arg|x>|display-balloon|<arg|x>|<arg|y>|<arg|halign>|<arg|valign>|<box-info|<arg|y>|wh>>>>
+  <assign|mouse-over-balloon|<macro|x|y|halign|valign|<on-event|mouse-over|<arg|x>|display-balloon|<quote-arg|x>|<arg|y>|<arg|halign>|<arg|valign>|default>>>
 
-  <assign|mouse-over-balloon*|<macro|x|y|halign|valign|<on-event|mouse-over|<arg|x>|display-balloon*|<arg|x>|<arg|y>|<arg|halign>|<arg|valign>|<box-info|<arg|y>|wh>>>>
+  <assign|mouse-over-balloon*|<macro|x|y|halign|valign|<on-event|mouse-over|<arg|x>|display-balloon|<quote-arg|x>|<arg|y>|<arg|halign>|<arg|valign>|mouse>>>
 
-  <assign|focus-balloon|<macro|x|y|halign|valign|<on-event|focus|<arg|x>|display-balloon|<arg|x>|<arg|y>|<arg|halign>|<arg|valign>|<box-info|<arg|y>|wh>>>>
+  <assign|focus-balloon|<macro|x|y|halign|valign|<on-event|focus|<arg|x>|display-balloon|<quote-arg|x>|<arg|y>|<arg|halign>|<arg|valign>|keyboard>>>
 
   <assign|help-balloon-color|pastel yellow>
 
   <assign|help-balloon|<macro|x|y|halign|valign|<mouse-over-balloon*|<arg|x>|<colored-frame|<value|help-balloon-color>|<arg|y>>|<arg|halign>|<arg|valign>>>>
+
+  <assign|preview-bg-color|#edc>
+
+  <assign|preview-balloon|<macro|body|<tabular|<tformat|<cwith|1|1|1|1|cell-hyphen|t>|<cwith|1|1|1|1|cell-background|<value|preview-bg-color>>|<twith|table-width|40em>|<twith|table-hmode|min>|<cwith|1|1|1|1|cell-lsep|1spc>|<cwith|1|1|1|1|cell-rsep|1spc>|<cwith|1|1|1|1|cell-bsep|1spc>|<cwith|1|1|1|1|cell-tsep|1spc>|<table|<row|<\cell>
+    <arg|body>
+  </cell>>>>>>>
 
   <\active*>
     <\src-comment>
@@ -546,7 +624,7 @@
   </macro>>
 
   <assign|hide-preamble|<\macro|body>
-    <hidden|<arg|body>>
+    <hidden|<filter-style|<quote-arg|body>>>
   </macro>>
 
   <assign|show-part|<\macro|id|active|inactive>
@@ -557,6 +635,12 @@
     <hidden|<set-part|<arg|id>|<if|<sectional-short-style>|<arg|active>|<arg|inactive>>>>
   </macro>>
 
+  <assign|hide-para|<\macro|body>
+    <hidden|<arg|body>>
+  </macro>>
+
+  <assign|blank-line|<macro|>>
+
   <drd-props|show-preamble|border|no>
 
   <drd-props|hide-preamble|border|no>
@@ -564,6 +648,8 @@
   <drd-props|show-part|border|no>
 
   <drd-props|hide-part|border|no|arity|3|hidden|1>
+
+  <drd-props|hide-para|border|no>
 
   <\active*>
     <\src-comment>

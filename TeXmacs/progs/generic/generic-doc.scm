@@ -45,7 +45,8 @@
 	    ($if (== s "body")
 		 "The main body of the macro."
 		 ($begin
-		   "An argument of type ``" (tree-child-type t i) "''."))))))))
+		   "An argument of type \x10"
+                   (tree-child-type t i) "\x11."))))))))
 
 (tm-generate (focus-doc-usage t)
   ($let* ((lab (tree-label t))
@@ -74,7 +75,7 @@
   ($let* ((lab (tree-label t))
           (l (focus-variants-of t)))
     ($para
-      "The " ($markup lab) " tag admits various "
+      "The " ($markup lab) " tag has several "
       ($tmdoc-link "main/editing/man-structured-variants"
         "structured variants")
       ": " ($markup (car l))
@@ -97,7 +98,7 @@
       ($when (not (numbered-numbered? t))
         "For most style files, the " ($markup lab)
         " environment is unnumbered. "
-        "The environment admits an numbered variant " ($markup lab*) ". ")
+        "The environment admits a numbered variant " ($markup lab*) ". ")
       "You may toggle the numbering using the keyboard shortcut "
       ($shortcut (numbered-toggle (focus-tree))) ", the menu entry "
       ($menu "Focus" "Numbered") ", or by pressing the "
@@ -108,16 +109,16 @@
           (lab* (symbol-toggle-alternate lab)))
     ($para
       ($when (alternate-first? t)
-        "The " ($markup lab) " environment is ``folded'' "
-        "and admits an unfolded variant  " ($markup lab*) ". "
+        "The " ($markup lab) " environment is \x10folded\x11 "
+        "and has an unfolded variant  " ($markup lab*) ". "
         "You may unfold the environment using the keyboard shortcut "
         ($shortcut (alternate-toggle (focus-tree))) ", the menu entry "
         ($menu "Focus" "Folded") ", or by pressing the "
         ($tmdoc-icon "tm_alternate_first.xpm")
         " icon on the focus toolbar. ")
       ($when (alternate-second? t)
-        "The " ($markup lab) " environment is ``unfolded'' "
-        "and admits a folded variant " ($markup lab*) ". "
+        "The " ($markup lab) " environment is \x10unfolded\x11 "
+        "and has a folded variant " ($markup lab*) ". "
         "You may fold the environment using the keyboard shortcut "
         ($shortcut (alternate-toggle (focus-tree))) ", the menu entry "
         ($menu "Focus" (alternate-second-name t)) ", or by pressing the "
@@ -166,7 +167,8 @@
   ($let* ((lab (tree-label t))
           (opts (search-tag-options t))
           (pars (list-filter (search-tag-parameters t)
-                             parameter-show-in-menu?)))
+                             parameter-show-in-menu?))
+          (ths (search-tag-themes t)))
     ($block
       ($para
         "The rendering of the " ($markup lab)
@@ -178,7 +180,7 @@
         "You may also directly edit the macro in the style file or package "
         "where it was defined, using " ($menu "Edit source") ".")
     
-      ($when (nnull? (append opts pars))
+      ($when (nnull? (append opts pars ths))
         ($para
           "Still using the " ($menu "Focus" "Preferences") " menu, "
           "you may also specify "
@@ -188,11 +190,18 @@
             "style parameters")
           ($when (and (nnull? opts) (nnull? pars))
             "style options and parameters")
-          " which apply to the " ($markup lab) " tag. "
+          " that apply to the " ($markup lab) " tag. "
           "These settings are global, so they will apply to all other "
           ($markup lab) " tags in your document, and generally also to "
           "other similar tags."))
 
+      ($when (nnull? ths)
+        ($para
+          "The " ($markup lab) " tag uses themes for its rendering. "
+          "These themes come with their own style parameters that "
+          "can be customized via "
+          ($menu "Focus" "Preferences" "Theme parameters") "."))
+      
       ($when (nnull? opts)
         ($folded ($strong "Style options")
           ($for (opt opts)
@@ -201,7 +210,12 @@
       ($when (nnull? pars)
         ($folded ($strong "Style parameters")
           ($for (par pars)
-            (focus-doc-parameter par)))))))
+            (focus-doc-parameter par))))
+      
+      ($for (th ths)
+        ($folded ($strong "Parameters for the " th " theme")
+          ($for (mem (theme->members th))
+            (focus-doc-parameter mem)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Document structured editing operations
@@ -224,22 +238,22 @@
       "menu entries, or icons on the focus toolbar: ")
     ($description-long
       ($describe-item
-          ($inline ($shortcut (traverse-first)) ", "
+          ($inline ($shortcut (kbd-select-if-active traverse-first)) ", "
                    ($menu "Focus" "First similar") ", "
                    ($tmdoc-icon "tm_similar_first.xpm"))
         "Jump to the first " (focus-doc-similar t) ".")
       ($describe-item
-          ($inline ($shortcut (traverse-previous)) ", "
+          ($inline ($shortcut (kbd-select-if-active traverse-previous)) ", "
                    ($menu "Focus" "Previous similar") ", "
                    ($tmdoc-icon "tm_similar_previous.xpm"))
         "Jump to the previous " (focus-doc-similar t) ".")
       ($describe-item
-          ($inline ($shortcut (traverse-next)) ", "
+          ($inline ($shortcut (kbd-select-if-active traverse-next)) ", "
                    ($menu "Focus" "Next similar") ", "
                    ($tmdoc-icon "tm_similar_next.xpm"))
         "Jump to the next " (focus-doc-similar t) ".")
       ($describe-item
-          ($inline ($shortcut (traverse-last)) ", "
+          ($inline ($shortcut (kbd-select-if-active traverse-last)) ", "
                    ($menu "Focus" "Last similar") ", "
                    ($tmdoc-icon "tm_similar_last.xpm"))
         "Jump to the last " (focus-doc-similar t) "."))
@@ -266,12 +280,12 @@
             ($inline ($shortcut (structured-insert-left)) ", "
                      ($menu "Focus" "Insert left") ", "
                      ($tmdoc-icon "tm_insert_left.xpm"))
-          "Insert a new argument on the left-hand side of the cursor.")
+          "Insert a new argument at the left-hand side of the cursor.")
         ($describe-item
             ($inline ($shortcut (structured-insert-right)) ", "
                      ($menu "Focus" "Insert right") ", "
                      ($tmdoc-icon "tm_insert_right.xpm"))
-          "Insert a new argument on the right-hand side of the cursor."))
+          "Insert a new argument at the right-hand side of the cursor."))
       ($when (structured-vertical? t)
         ($describe-item
             ($inline ($shortcut (structured-insert-up)) ", "
@@ -291,7 +305,7 @@
             ($inline ($shortcut (structured-remove-left)) ", "
                      ($menu "Focus" "Remove left") ", "
                      ($tmdoc-icon "tm_delete_left.xpm"))
-          "Remove the argument on the left-hand side of the cursor.")
+          "Remove the argument at the left-hand side of the cursor.")
         ($describe-item
             ($inline ($shortcut (structured-remove-right)) ", "
                      ($menu "Focus" "Remove right") ", "
@@ -346,8 +360,8 @@
 
 (tm-define (focus-doc t)
   ($tmdoc
-    ($tmdoc-title "Contextual help on the ``"
-                  (symbol->string (tree-label t)) "'' tag")
+    ($tmdoc-title "Contextual help on the \x10"
+                  (symbol->string (tree-label t)) "\x11 tag")
     ($when #t
       ($unfolded-documentation "Usage"
 	(focus-doc-usage t)))
@@ -390,7 +404,12 @@
 ;; Public interface
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (focus-help)
+(tm-define (old-focus-help)
   (lazy-initialize-force)
   (cursor-history-add (cursor-path))
   (open-auxiliary "Contextual help" (focus-doc (focus-tree))))
+
+(tm-define (focus-help)
+  (if (tree-is-buffer? (focus-tree))
+      (auto-load-help "Contextual help" "top-help")
+      (auto-load-help "Contextual help" "tag-help")))

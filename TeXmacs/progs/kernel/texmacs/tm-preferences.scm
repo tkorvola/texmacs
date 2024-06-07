@@ -80,7 +80,7 @@
          (r (cpp-get-preference which (if s? def (object->string def)))))
     (if s? r (string->object r))))
 
-(define (preference-on? which)
+(tm-define (preference-on? which)
   (test-preference? which "on"))
 
 (tm-define (toggle-preference which)
@@ -149,6 +149,8 @@
   ;;(display* "Check look and feel " t "\n")
   (cond ((list? t) (list-or (map test-look-and-feel t)))
         ((symbol? t) (test-look-and-feel (symbol->string t)))
+        ((and (string? t) (string-starts? t "no-"))
+         (not (test-look-and-feel (substring t 3 (string-length t)))))
         (else
           (with s (look-and-feel)
             (or (== t s) (and (== t "std") (!= s "emacs")))))))
@@ -158,6 +160,9 @@
 
 (define-public (use-menus?)
   (== (get-preference "complex actions") "menus"))
+
+(define-public (use-print-dialog?)
+  (and (qt-gui?) (== (get-preference "gui:print dialogue") "on")))
 
 (set! has-look-and-feel? test-look-and-feel)
 

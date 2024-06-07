@@ -12,7 +12,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (texmacs-module (source source-edit)
-  (:use (generic document-style)))
+  (:use (generic document-style)
+        (source source-drd)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Editing command tags
@@ -87,6 +88,12 @@
   (:require (and (tree-is? t 'symbol) (tree-is? t :up 'inactive)))
   (activate-symbol))
 
+(tm-define (remove-unary-document)
+  (with-innermost doc 'document
+    (when (and (== (tree-arity doc) 1)
+               (> (length (tree->path doc)) 1))
+      (tree-remove-node! doc 0))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Extracting a style file or package from the current file
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -145,7 +152,8 @@
 	     (tree-in? body 0 '(show-preamble hide-preamble))
 	     (tree-is? body 0 0 'document))
 	(cons (source-comment "Macro definitions.")
-	      (tree-children (tree-ref body 0 0))))))
+	      (tree-children (tree-ref body 0 0)))
+	(list))))
 
 (tm-define (extract-style-file style?)
   (let* ((tit (extract-source-title style?))

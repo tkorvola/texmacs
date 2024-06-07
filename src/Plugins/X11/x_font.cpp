@@ -144,7 +144,7 @@ x_gui_rep::default_font_sub (bool tt, bool mini, bool bold) {
   string series= (bold? string ("bold"): string ("medium"));
   if (s == "") s= "ecrm11@300";
   int i, j, n= N(s);
-  for (j=0; j<n; j++) if ((s[j] >= '0') && (s[j] <= '9')) break;
+  for (j=0; j<n; j++) if (is_digit (s[j])) break;
   string fam= s (0, j);
   if (mini && fam == "ecrm") fam= "ecss";
   if (bold && fam == "ecrm") fam= "ecbx";
@@ -173,6 +173,8 @@ x_gui_rep::default_font_sub (bool tt, bool mini, bool bold) {
     }
     if (out_lan == "chinese" || out_lan == "taiwanese")
       return unicode_font ("fireflysung", sz, dpi);
+    if (out_lan == "greek")
+      return unicode_font ("Stix", sz, dpi);
     //if (out_lan == "japanese")
     //return unicode_font ("ipagui", sz, dpi);
     //if (out_lan == "korean")
@@ -340,6 +342,7 @@ x_font_rep::x_font_rep (string name, string family2, int size2, int dpi2):
 
   // compute other widths
   wpt          = (dpi*PIXEL)/72;
+  hpt          = (dpi*PIXEL)/72;
   wfn          = (wpt*design_size) >> 8;
   wline        = wfn/20;
 
@@ -351,6 +354,7 @@ x_font_rep::x_font_rep (string name, string family2, int size2, int dpi2):
   get_extents (" ", ex);
   spc  = space ((3*(ex->x2-ex->x1))>>2, ex->x2-ex->x1, (ex->x2-ex->x1)<<1);
   extra= spc;
+  mspc = spc;
   sep  = wfn/10;
 
   // get_italic space
@@ -400,10 +404,10 @@ x_font_rep::get_extents (string s, metric& ex) {
 
 void
 x_font_rep::get_xpositions (string s, SI* xpos) {
-  register int i, n= N(s);
+  int i, n= N(s);
   if (n == 0) return;
   
-  register SI x= 0;
+  SI x= 0;
   for (i=0; i<N(s); i++) {
     metric_struct* next= fnm->get ((QN) s[i]);
     x += next->x2;
@@ -425,8 +429,9 @@ x_font_rep::draw_fixed (renderer ren, string s, SI x, SI y) {
 }
 
 font
-x_font_rep::magnify (double zoom) {
-  return x_font (family, size, (int) tm_round (dpi * zoom));
+x_font_rep::magnify (double zoomx, double zoomy) {
+  if (zoomx != zoomy) return poor_magnify (zoomx, zoomy);
+  return x_font (family, size, (int) tm_round (dpi * zoomx));
 }
 
 glyph
@@ -436,6 +441,17 @@ x_font_rep::get_glyph (string s) {
   glyph gl= fng->get (c);
   if (is_nil (gl)) return font_rep::get_glyph (s);
   return gl;
+}
+
+int
+x_font_rep::index_glyph (string s, font_metric& rm, font_glyphs& rg) {
+  if (N(s)!=1) return font_rep::index_glyph (s, rm, rg);
+  int c= ((QN) s[0]);
+  glyph gl= fng->get (c);
+  if (is_nil (gl)) return font_rep::index_glyph (s, rm, rg);
+  rm= fnm;
+  rg= fng;
+  return c;
 }
 
 /******************************************************************************

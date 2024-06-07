@@ -36,6 +36,7 @@ tree  as_tree (point p);
 
 double inner (point p1, point p2);
 point  rotate_2D (point p, point o, double angle);
+point  slanted (point p, double slant);
 
 double norm (point p);
 double arg (point p);
@@ -48,6 +49,7 @@ typedef struct { point p0, p1; } axis;
 point  proj         (axis a, point p);
 double dist         (axis a, point p);
 double seg_dist     (axis a, point p);
+double seg_dist     (point p1, point p2, point p);
 axis   midperp      (point p1, point p2, point p3);
 point  intersection (axis A, axis B);
 

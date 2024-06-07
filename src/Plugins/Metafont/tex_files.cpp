@@ -16,7 +16,7 @@
 #include "path.hpp"
 #include "hashmap.hpp"
 #include "analyze.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "data_cache.hpp"
 
 static url the_tfm_path= url_none ();
@@ -37,16 +37,20 @@ kpsewhich (string name) {
 
 static url
 resolve_tfm (url name) {
+  url r= resolve (the_tfm_path * name);
+  if (!is_none (r)) return r;
   if (get_setting ("KPSEWHICH") == "true") {
     string which= kpsewhich (as_string (name));
     if ((which!="") && exists (url_system (which))) return url_system (which);
     // cout << "Missed " << name << "\n";
   }
-  return resolve (the_tfm_path * name);
+  return r;
 }
 
 static url
 resolve_pk (url name) {
+  url r= resolve (the_pk_path * name);
+  if (!is_none (r)) return r;
 #ifndef OS_WIN32 // The kpsewhich from MikTeX is bugged for pk fonts
   if (get_setting ("KPSEWHICH") == "true") {
     string which= kpsewhich (as_string (name));
@@ -54,11 +58,13 @@ resolve_pk (url name) {
     // cout << "Missed " << name << "\n";
   }
 #endif
-  return resolve (the_pk_path * name);
+  return r;
 }
 
 static url
 resolve_pfb (url name) {
+  url r= resolve (the_pfb_path * name);
+  if (!is_none (r)) return r;
 #ifndef OS_WIN32 // The kpsewhich from MikTeX is bugged for pfb fonts
   if (get_setting ("KPSEWHICH") == "true") {
     string which= kpsewhich (as_string (name));
@@ -66,7 +72,7 @@ resolve_pfb (url name) {
     // cout << "Missed " << name << "\n";
   }
 #endif
-  return resolve (the_pfb_path * name);
+  return r;
 }
 
 url
@@ -207,15 +213,9 @@ get_kpsepath (string s) {
     while ((end>start) && (r[end-1]=='/')) end--;
     string dir= r (start, end);
     if (dir == ".") continue;
-    p= expand (complete (dir * url_wildcard (), "dr")) | p;
+    p= search_sub_dirs (dir) | p;
   }
   return p;
-}
-
-static url
-search_sub_dirs (url root) {
-  url dirs= complete (root * url_wildcard (), "dr");
-  return expand (dirs);
 }
 
 void
@@ -227,7 +227,7 @@ reset_tfm_path (bool rehash) { (void) rehash;
     search_sub_dirs ("$TEXMACS_HOME_PATH/fonts/tfm") |
     search_sub_dirs ("$TEXMACS_PATH/fonts/tfm") |
     "$TEX_TFM_PATH" |
-    (tfm == ""? url_none (): tfm);
+    ((tfm == "" || tfm == "{}") ? url_none () : tfm);
   if ((get_setting ("MAKETFM") != "false") ||
       (get_setting ("TEXHASH") == "true"))
     if (get_setting ("KPSEWHICH") != "true")

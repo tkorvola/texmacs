@@ -24,7 +24,8 @@ protected:
   hashmap<string,tree> stydef;            // environment after styles
   hashmap<string,tree> pre;               // environment after styles and init
   hashmap<string,tree> init;              // environment changes w.r.t. style
-  hashmap<string,tree> fin ;              // environment changes w.r.t. doc
+  hashmap<string,tree> fin;               // environment changes w.r.t. doc
+  hashmap<string,tree> grefs;             // global references
   edit_env env;                           // the environment for typesetting
   typesetter ttt;                         // the (not) yet typesetted document
 
@@ -34,10 +35,14 @@ protected:
   void                 set_style (tree t);
   hashmap<string,tree> get_init ();
   hashmap<string,tree> get_fin ();
+  hashmap<string,tree> get_ref ();
+  hashmap<string,tree> get_aux ();
   hashmap<string,tree> get_att ();
   void                 set_init (hashmap<string,tree> init= tree ("?"));
   void                 add_init (hashmap<string,tree> init);
   void                 set_fin (hashmap<string,tree> fin);
+  void                 set_ref (hashmap<string,tree> ref);
+  void                 set_aux (hashmap<string,tree> aux);
   void                 set_att (hashmap<string,tree> att);
 
 public:
@@ -49,10 +54,14 @@ public:
 
   SI       as_length (string l);
   string   add_lengths (string l1, string l2);
+  string   sub_lengths (string l1, string l2);
+  string   max_lengths (string l1, string l2);
+  string   min_lengths (string l1, string l2);
   string   multiply_length (double x, string l);
   bool     is_length (string s);
   double   divide_lengths (string l1, string l2);
 
+  void     init_update ();
   void     drd_update ();
 #ifdef EXPERIMENTAL
   void     environment_update ();
@@ -71,8 +80,12 @@ public:
   double   get_env_double (string var_name);
   double   get_init_double (string var_name);
   language get_env_language ();
-  SI       get_page_width ();
-  SI       get_page_height ();
+  int      get_page_count ();
+  SI       get_page_width (bool deco);
+  SI       get_pages_width (bool deco);
+  SI       get_page_height (bool deco);
+  SI       get_total_width (bool deco);
+  SI       get_total_height (bool deco);
 
   tree     exec (tree t, hashmap<string,tree> env, bool expand_refs= true);
   tree     exec_texmacs (tree t, path p);
@@ -84,6 +97,10 @@ public:
   tree     exec_latex (tree t, path p);
   tree     exec_latex (tree t);
   tree     texmacs_exec (tree t);
+  tree     var_texmacs_exec (tree t);
+
+  tree     checkout_animation (tree t);
+  tree     commit_animation (tree t);
 
   void     change_style (tree style);
   tree     get_init_all ();
@@ -91,6 +108,19 @@ public:
   void     init_default (string var);
   void     init_style ();
   void     init_style (string style);
+  tree     get_ref (string key);
+  tree     get_aux (string key);
+  tree     get_att (string key);
+  void     set_ref (string key, tree im);
+  void     set_aux (string key, tree im);
+  void     set_att (string key, tree im);
+  void     reset_ref (string key);
+  void     reset_aux (string key);
+  void     reset_att (string key);
+  array<string> find_refs (string val, bool global);
+  array<string> list_refs (bool global);
+  array<string> list_auxs (bool global);
+  array<string> list_atts (bool global);
 
   void     typeset_style_use_cache (tree style);
   void     typeset_preamble ();
@@ -99,8 +129,10 @@ public:
   void     typeset_exec_until (path p);
   void     typeset_invalidate (path p);
   void     typeset_invalidate_all ();
+  void     typeset_invalidate_players (path p, bool reattach);
   void     typeset_sub (SI& x1, SI& y1, SI& x2, SI& y2);
   void     typeset (SI& x1, SI& y1, SI& x2, SI& y2);
+  void     typeset_forced ();
 
   friend class tm_window_rep;
   friend class tm_server_rep;

@@ -22,6 +22,7 @@
 #define PIXEL          256
 #define PLUS_INFINITY  ((SI) 0x3fffffff)
 #define MINUS_INFINITY ((SI) 0xc0000000)
+#define PICTURE_ZOOM   1.0
 
 /******************************************************************************
 * The abstract renderer class
@@ -44,6 +45,7 @@ public:
   double zoomf;             // zoom factor
   int shrinkf;              // shrinking factor
   int pixel;                // size of a pixel on the screen
+  int retina_pixel;         // size of a pixel on a retina screen
   int brushpx;              // (hack) -1 or size of a pixel for patterns
   int thicken;              // extra thinkening when anti-aliasing characters
   renderer master;          // master renderer in case of shadow renderers
@@ -53,13 +55,14 @@ public:
 public:
   renderer_rep (bool screen_flag);
   virtual ~renderer_rep ();
+  virtual bool is_started ();
   virtual void* get_handle ();
   virtual void* get_data_handle ();
 
   /* coordinate system */
   void set_origin (SI x, SI y);
   void move_origin (SI dx, SI dy);
-  void set_zoom_factor (double zoom);
+  virtual void set_zoom_factor (double zoom);
   void reset_zoom_factor ();
   void set_shrinking_factor (int sf);
   virtual void set_transformation (frame fr);
@@ -99,6 +102,8 @@ public:
   virtual void line (SI x1, SI y1, SI x2, SI y2) = 0;
   virtual void lines (array<SI> x, array<SI> y) = 0;
   virtual void clear (SI x1, SI y1, SI x2, SI y2) = 0;
+  virtual void clear_pattern (SI mx1, SI my1, SI mx2, SI my2,
+                              SI x1, SI y1, SI x2, SI y2);
   virtual void clear_pattern (SI x1, SI y1, SI x2, SI y2);
   virtual void fill (SI x1, SI y1, SI x2, SI y2) = 0;
   virtual void arc (SI x1, SI y1, SI x2, SI y2, int alpha, int delta) = 0;
@@ -124,7 +129,7 @@ public:
   virtual void draw_scalable (scalable im , SI x, SI y, int alpha= 255);
 
   /* special routines for printers */
-  virtual bool is_printer (); // FIXME: redundant wrt is_screen?
+  virtual bool is_printer ();
   virtual void get_extents (int& w, int& h);
   virtual void set_page_nr (int nr);
   virtual void next_page ();
@@ -147,5 +152,20 @@ void abs_outer_round (SI& x1, SI& y1, SI& x2, SI& y2);
 
 extern bool reverse_colors;
 void reverse (int& r, int& g, int& b);
-    
+
+extern bool   retina_manual;
+extern bool   retina_iman;
+extern int    retina_factor;
+extern int    retina_zoom;
+extern int    retina_icons;
+extern double retina_scale;
+int    get_retina_factor ();   // MacOS style
+int    get_retina_zoom ();     // GNU/Linux and Windows style
+int    get_retina_icons ();
+double get_retina_scale ();
+void   set_retina_factor (int f);
+void   set_retina_zoom (int z);
+void   set_retina_icons (int i);
+void   set_retina_scale (double s);
+
 #endif // defined RENDERER_H

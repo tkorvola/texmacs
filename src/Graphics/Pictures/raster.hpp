@@ -96,6 +96,19 @@ subraster (raster<C> r, int x1, int y1, int x2, int y2) {
 }
 
 template<typename C> raster<C>
+crop (raster<C> r, double cx1, double cy1, double cx2, double cy2) {
+  cx1= max (cx1, 0.0); cy1= max (cy1, 0.0);
+  cx2= min (cx2, 1.0); cy2= min (cy2, 1.0);
+  int x1= (int) round (-r->ox + cx1 * r->w);
+  int y1= (int) round (-r->oy + cy1 * r->h);
+  int x2= (int) round (-r->ox + cx2 * r->w);
+  int y2= (int) round (-r->oy + cy2 * r->h);
+  raster<C> ret= subraster (r, x1, y1, x2, y2);
+  ret->ox= ret->oy= 0;
+  return ret;
+}
+
+template<typename C> raster<C>
 change_extents (raster<C> r, int w, int h, int ox, int oy) {
   raster<C> ret (w, h, ox, oy);
   for (int y=0; y<h; y++)
@@ -106,7 +119,7 @@ change_extents (raster<C> r, int w, int h, int ox, int oy) {
 
 template<typename C> raster<C>
 trim_border (raster<C> r, int lb, int bb, int rb, int tb) {
-  int x1= lb - r->ox, y1= lb - r->oy;
+  int x1= lb - r->ox, y1= bb - r->oy;
   int x2= r->w - rb - r->ox, y2= r->h - tb - r->oy;
   return subraster (r, x1, y1, x2, y2);
 }
@@ -114,6 +127,17 @@ trim_border (raster<C> r, int lb, int bb, int rb, int tb) {
 template<typename C> raster<C>
 trim_border (raster<C> r, int b) {
   return trim_border (r, b, b, b, b);
+}
+
+template<typename C> raster<C>
+extend_border (raster<C> r, int lb, int bb, int rb, int tb) {
+  return change_extents (r, r->w + lb + rb, r->h + bb + tb,
+                         r->ox + lb, r->oy + bb);
+}
+
+template<typename C> raster<C>
+extend_border (raster<C> r, int b) {
+  return extend_border (r, b, b, b, b);
 }
 
 /******************************************************************************
@@ -213,6 +237,15 @@ operator * (const S& sc, const raster<C>& r) {
 template<typename C, typename S> inline raster<C>
 operator / (const raster<C>& r, const S& sc) {
   return map_scalar<div_op> (r, sc); }
+template<typename C, typename S> inline raster<C>
+copy_alpha (const raster<C>& r1, const raster<S>& r2) {
+  return map<copy_alpha_op> (r1, r2); }
+template<typename C, typename S> inline raster<C>
+copy_alpha (const raster<C>& r, const S& a) {
+  return map_scalar<copy_alpha_op> (r, a); }
+template<typename C, typename S> inline raster<C>
+apply_alpha (const raster<C>& r1, const raster<S>& r2) {
+  return map<apply_alpha_op> (r1, r2); }
 
 template<typename C> inline raster<C>
 hypot (const raster<C>& r1, const raster<C>& r2) {
@@ -633,7 +666,7 @@ motion_pen (double dx, double dy) {
 }
 
 /******************************************************************************
-* Special convolution kernels
+* Sum and average
 ******************************************************************************/
 
 template<typename C> C
@@ -645,6 +678,26 @@ sum (raster<C> ras) {
     ret += ras->a[i];
   return ret;
 }
+
+template<typename C> C
+average (raster<C> ras) {
+  typedef typename C::scalar_type R;
+  C num;
+  R den;
+  clear (num);
+  clear (den);
+  int n= ras->w * ras->h;
+  for (int i=0; i<n; i++) {
+    num += get_alpha (ras->a[i]) * ras->a[i];
+    den += get_alpha (ras->a[i]);
+  }
+  if (den <= R(0)) return R(0) * num;
+  return num / den;
+}
+
+/******************************************************************************
+* Special convolution kernels
+******************************************************************************/
 
 struct gaussian_distribution {
   double xx, xy, yx, yy;
@@ -688,9 +741,67 @@ convolute (raster<C> s1, raster<S> s2) {
   return div_alpha (d);
 }
 
+template<typename C> bool
+can_be_factored (raster<C> s) {
+  raster<C> xs (s->w, 1, s->ox, 0);
+  raster<C> ys (1, s->h, 0, s->oy);
+  clear (xs);
+  clear (ys);
+  for (int x=0; x<s->w; x++)
+    for (int y=0; y<s->h; y++) {
+      int o= y * s->w;
+      xs->a[x] += s->a[o+x];
+      ys->a[y] += s->a[o+x];
+    }
+  for (int x=0; x<s->w; x++)
+    for (int y=0; y<s->h; y++) {
+      int o= y * s->w;
+      if (fabs (s->a[o+x] - xs->a[x] * ys->a[y]) > 0.005) return false;
+    }
+  return true;
+}
+
+template<typename C, typename S> raster<C>
+factored_convolute (raster<C> s1, raster<S> s2) {
+  if (s1->w * s1->h == 0) return s1;
+  ASSERT (s2->w * s2->h != 0, "empty convolution argument");
+  int s1w= s1->w, s1h= s1->h, s2w= s2->w, s2h= s2->h;
+  raster<S> xs (s2w, 1, s2->ox, 0);
+  raster<S> ys (1, s2h, 0, s2->oy);
+  clear (xs);
+  clear (ys);
+  for (int x2=0; x2<s2w; x2++)
+    for (int y2=0; y2<s2h; y2++) {
+      int o2= y2 * s2w;
+      xs->a[x2] += s2->a[o2+x2];
+      ys->a[y2] += s2->a[o2+x2];
+    }
+  int dw= s1w + s2w - 1, dh= s1h + s2h - 1;
+  raster<C> temp= mul_alpha (s1);
+  raster<C> aux (dw, s1h, s1->ox + s2->ox, s1->oy);
+  clear (aux);
+  for (int y1=0; y1<s1h; y1++) {
+    int o1= y1 * s1w, o= y1 * dw;
+    for (int x1=0; x1<s1w; x1++)
+      for (int x2=0; x2<s2w; x2++)
+        aux->a[o+x1+x2] += temp->a[o1+x1] * xs->a[x2];
+  }
+  raster<C> d (dw, dh, s1->ox + s2->ox, s1->oy + s2->oy);
+  clear (d);
+  for (int y1=0; y1<s1h; y1++)
+    for (int y2=0; y2<s2h; y2++) {
+      int o1= y1 * dw, o= (y1 + y2) * dw;
+      for (int x1=0; x1<dw; x1++)
+        d->a[o+x1] += aux->a[o1+x1] * ys->a[y2];
+    }
+  return div_alpha (d);
+}
+
 template<typename C> raster<C>
 blur (raster<C> ras, raster<double> pen) {
-  return convolute (ras, pen / sum (pen));
+  raster<double> npen= pen / sum (pen);
+  if (can_be_factored (npen)) return factored_convolute (ras, npen);
+  else return convolute (ras, npen);
 }
 
 template<typename C> raster<C>
@@ -961,6 +1072,150 @@ br_distances (raster<C> r) {
       else ret->a[y*w+x]= min (px, py) + a;
     }
   return ret;
+}
+
+/******************************************************************************
+* Random Perlin noise
+******************************************************************************/
+
+class true_color;
+
+raster<double>
+turbulence (int w, int h, int ox, int oy, long seed,
+            double wavelen_x, double wavelen_y, 
+            int nNumOctaves, bool bFractalSum);
+
+raster<double>
+turbulence (raster<double> ras, long seed,
+            double wavelen_x, double wavelen_y, 
+            int nNumOctaves, bool bFractalSum);
+
+raster<true_color>
+turbulence (raster<true_color> ras, long seed,
+            double wavelen_x, double wavelen_y,
+            int nNumOctaves, bool bFractalSum);
+
+/******************************************************************************
+* Degrading
+******************************************************************************/
+
+template<typename C> raster<C>
+degrade (raster<C> r, double wlx, double wly, double th, double sh) {
+  th= min (max (th, 1.0e-6), 1.0 - 1.0e-6);
+  double delta= 1.0 / (1.0 + max (10.0 * sh, 0.0));
+  double a1= max (th - delta, 0.0);
+  double a2= min (th + delta, 1.0);
+  raster<double> a= turbulence (r->w, r->h, r->ox, r->oy, 12321,
+                                wlx, wly, 3, true);
+  int n= r->w * r->h;
+  for (int i=0; i<n; i++) {
+    double v= a->a[i];
+    if (v <= a1) a->a[i]= 1.0;
+    else if (v >= a2) a->a[i]= 0.0;
+    else a->a[i]= (a2 - v) / (a2 - a1);
+  }
+  return apply_alpha (r, a);
+}
+
+/******************************************************************************
+* Translations
+******************************************************************************/
+
+template<typename C> raster<C>
+translate (raster<C> r, raster<double> rdx, raster<double> rdy,
+           double rx, double ry, bool tiled= false) {
+  ASSERT (rdx->w == r->w && rdx->h == r->h, "incompatible dx dimensions");
+  ASSERT (rdy->w == r->w && rdy->h == r->h, "incompatible dy dimensions");
+  int w= r->w, h= r->h;
+  raster<C> ret (w, h, r->ox, r->oy);
+  for (int y=0; y<h; y++)
+    for (int x=0; x<w; x++) {
+      double dx= rx * (rdx->a[y*w+x] - 0.5);
+      double dy= ry * (rdy->a[y*w+x] - 0.5);
+      double idx= floor (dx);
+      double idy= floor (dy);
+      double fdx= dx - idx;
+      double fdy= dy - idy;
+      int xx= x + (int) idx;
+      int yy= y + (int) idy;
+      C v00, v01, v10, v11;
+      if (xx >= 0 && xx+1 < w && yy >= 0 && yy+1 < h) {
+        v00= r->a[yy*w+xx];
+        v10= r->a[yy*w+xx+1];
+        v01= r->a[yy*w+xx+w];
+        v11= r->a[yy*w+xx+w+1];
+      }
+      else if (tiled) {
+        while (xx < 0) xx += w;
+        if (xx >= w) xx= xx % w;
+        while (yy < 0) yy += h;
+        if (yy >= h) yy= yy % h;
+        int xx1= (xx+1<w? xx+1: 0);
+        int yy1= (yy+1<h? yy+1: 0);
+        v00= r->a[yy  * w + xx ];
+        v10= r->a[yy  * w + xx1];
+        v01= r->a[yy1 * w + xx ];
+        v11= r->a[yy1 * w + xx1];
+      }
+      else {
+        if (xx >= 0 && xx < w && yy >= 0 && yy < h) v00= r->a[yy*w+xx];
+        else clear (v00);
+        if (xx >= -1 && xx+1 < w && yy >= 0 && yy < h) v10= r->a[yy*w+xx+1];
+        else clear (v10);
+        if (xx >= 0 && xx < w && yy >= -1 && yy+1 < h) v10= r->a[yy*w+xx+w];
+        else clear (v01);
+        if (xx >= -1 && xx+1<w && yy >= -1 && yy+1<h) v10= r->a[yy*w+xx+w+1];
+        else clear (v11);
+      }
+      C v0= mix (v00, 1.0-fdx, v01, fdx);
+      C v1= mix (v10, 1.0-fdx, v11, fdx);
+      C v = mix (v0, 1.0-fdy, v1, fdy);
+      ret->a[y*w+x]= v;
+      /*
+      int xx= x + (int) floor (dx + 0.5);
+      int yy= y + (int) floor (dy + 0.5);
+      // FIXME: we might wish to interpolate using the fractional parts
+      if (xx >= 0 && xx < w && yy >= 0 && yy < h)
+        ret->a[y*w+x]= r->a[yy*w+xx];
+      else
+        clear (ret->a[y*w+x]);
+      */
+    }
+  return ret;
+}
+
+template<typename C> raster<C>
+distort (raster<C> r, double wlx, double wly, double rx, double ry) {
+  int Rx= (int) ceil (fabs (rx));
+  int Ry= (int) ceil (fabs (ry));
+  r= extend_border (r, Rx, Ry, Rx, Ry);
+  raster<double> rdx= turbulence (r->w, r->h, r->ox, r->oy, 12345,
+                                  wlx, wly, 3, true);
+  raster<double> rdy= turbulence (r->w, r->h, r->ox, r->oy, 54321,
+                                  wlx, wly, 3, true);
+  return translate (r, rdx, rdy, rx, ry);
+}
+
+template<typename C> raster<C>
+tiled_distort (raster<C> r, double rx, double ry) {
+  raster<double> rdx= turbulence (r->w, r->h, r->ox, r->oy, -12345,
+                                  r->w, r->h, 3, true);
+  raster<double> rdy= turbulence (r->w, r->h, r->ox, r->oy, -54321,
+                                  r->w, r->h, 3, true);
+  return translate (r, rdx, rdy, rx, ry, true);
+}
+
+template<typename C> raster<C>
+gnaw (raster<C> r, double wlx, double wly, double rx, double ry) {
+  int Rx= (int) ceil (fabs (rx));
+  int Ry= (int) ceil (fabs (ry));
+  r= extend_border (r, Rx, Ry, Rx, Ry);
+  raster<double> rdx= turbulence (r->w, r->h, r->ox, r->oy, 12345,
+                                  wlx, wly, 3, true);
+  raster<double> rdy= turbulence (r->w, r->h, r->ox, r->oy, 54321,
+                                  wlx, wly, 3, true);
+  raster<C> ret= translate (r, rdx, rdy, rx, ry);
+  return apply_alpha (ret, get_alpha (r));
 }
 
 #endif // defined RASTER_H

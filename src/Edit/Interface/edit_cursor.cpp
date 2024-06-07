@@ -34,6 +34,9 @@ cursor& edit_cursor_rep::the_ghost_cursor () { return mv; }
 
 static bool searching_forwards;
 
+//#define old_cursor_accessible
+
+#ifdef old_cursor_accessible
 path
 edit_cursor_rep::make_cursor_accessible (path p, bool forwards) {
   //time_t t1= texmacs_time ();
@@ -61,6 +64,52 @@ edit_cursor_rep::make_cursor_accessible (path p, bool forwards) {
   //if (t2-t1 >= 1) cout << "made_cursor_accessible took " << t2-t1 << "ms\n";
   return p;
 }
+#else
+path
+edit_cursor_rep::make_cursor_accessible (path p, bool forwards) {
+  //time_t t1= texmacs_time ();
+  path start_p= p;
+  bool inverse= false;
+  int old_mode= get_access_mode ();
+  if (get_init_string (MODE) == "src")
+    set_access_mode (DRD_ACCESS_SOURCE);
+  while (!is_accessible_cursor (et, p) && !in_source ()) {
+    ASSERT (rp <= p, "path outside document");
+    tree st = subtree (et, rp);
+    path sp = p / rp;
+    path pp = sp;
+    int  dir= (forwards ^ inverse)? 1: -1;
+    path cp = closest_accessible_inside (st, sp, dir);
+    if (cp != sp) {
+      /*
+      if (( forwards && path_less (cp, sp)) ||
+          (!forwards && path_less (sp, cp)))
+        cout << "Warning: " << sp << LF
+             << "  ->   : " << cp << LF
+             << "Tree   : " << subtree (st, path_up (sp)) << LF
+             << "  ->   : " << subtree (st, path_up (cp)) << LF;
+      */
+      sp= cp;
+    }
+    else {
+      if (dir > 0) sp= next_valid (st, cp);
+      else sp= previous_valid (st, cp);
+    }
+    if ((dir > 0 && !path_less (pp, sp)) ||
+        (dir < 0 && !path_less (sp, pp))) {
+      if (inverse) {
+        p= rp * closest_accessible_inside (st, sp, forwards? 1: -1); break; }
+      else {
+        p= start_p; inverse= true; }
+    }
+    else p= rp * sp;
+  }
+  set_access_mode (old_mode);
+  //time_t t2= texmacs_time ();
+  //if (t2-t1 >= 1) cout << "made_cursor_accessible took " << t2-t1 << "ms\n";
+  return p;
+}
+#endif
 
 path
 edit_cursor_rep::tree_path (path sp, SI x, SI y, SI delta) {
@@ -77,19 +126,28 @@ edit_cursor_rep::cursor_move_sub (SI& x0, SI& y0, SI& d0, SI dx, SI dy) {
   int i,d;
   path ref_p= tree_path (sp, x0, y0, d0);
   if (ref_p != tp) {
+#ifdef old_cursor_accessible
     tp= ref_p;
     return true;
+#else
+    if (!searching_forwards && path_less (tp, ref_p));
+    else if (searching_forwards && path_less (ref_p, tp));
+    else {
+      tp= ref_p;
+      return true;
+    }
+#endif
   }
   
   // cout << "ref_p = " << ref_p << "\n";
   if (ref_p == tree_path (sp, x0, y0, d0+ dx*DELTA)) {
     for (i=1; i<DELTA; i=i<<1)
       if (ref_p != tree_path (sp, x0+ dx*i, y0+ dy*i, d0+ dx*DELTA))
-	break;
+        break;
     if (i>=DELTA) return false;
     for (d=i>>2; d>=1; d=d>>1)
       if (ref_p != tree_path (sp, x0+ dx*(i-d), y0+ dy*(i-d), d0+ dx*DELTA))
-	i-=d;
+        i-=d;
 
     x0 += dx*i;
     y0 += dy*i;
@@ -99,29 +157,29 @@ edit_cursor_rep::cursor_move_sub (SI& x0, SI& y0, SI& d0, SI dx, SI dy) {
   if (dx!=0) {
     if (ref_p == tree_path (sp, x0, y0, d0)) {
       for (i=1; i<DELTA; i=i<<1)
-	if (ref_p != tree_path (sp, x0, y0, d0+ dx*i)) break;
+        if (ref_p != tree_path (sp, x0, y0, d0+ dx*i)) break;
       if (i>=DELTA)
-	FAILED ("inconsistent cursor handling");
+        FAILED ("inconsistent cursor handling");
       for (d=i>>2; d>=1; d=d>>1)
-	if (ref_p != tree_path (sp, x0, y0, d0+ dx*(i-d))) i-=d;
+        if (ref_p != tree_path (sp, x0, y0, d0+ dx*(i-d))) i-=d;
       d0 += dx*i;
     }
     else {
       for (i=1; i<DELTA; i=i<<1)
-	if (ref_p == tree_path (sp, x0, y0, d0- dx*i)) break;
+        if (ref_p == tree_path (sp, x0, y0, d0- dx*i)) break;
       if (i<DELTA) {
-	for (d=i>>2; d>=1; d=d>>1)
-	  if (ref_p == tree_path (sp, x0, y0, d0- dx*(i-d))) i-=d;
-	i--;
-	d0 -= dx*i;
+        for (d=i>>2; d>=1; d=d>>1)
+          if (ref_p == tree_path (sp, x0, y0, d0- dx*(i-d))) i-=d;
+        i--;
+        d0 -= dx*i;
       }
       else {  // exceptional case
-	ref_p= tree_path (sp, x0, y0, d0- dx*DELTA);
-	for (i=1; i<DELTA; i=i<<1)
-	  if (ref_p == tree_path (sp, x0, y0, d0- dx*i)) break;
-	for (d=i>>2; d>=1; d=d>>1)
-	  if (ref_p == tree_path (sp, x0, y0, d0- dx*(i-d))) i-=d;
-	d0 -= dx*i;
+        ref_p= tree_path (sp, x0, y0, d0- dx*DELTA);
+        for (i=1; i<DELTA; i=i<<1)
+          if (ref_p == tree_path (sp, x0, y0, d0- dx*i)) break;
+        for (d=i>>2; d>=1; d=d>>1)
+          if (ref_p == tree_path (sp, x0, y0, d0- dx*(i-d))) i-=d;
+        d0 -= dx*i;
       }
     }
   }
@@ -150,8 +208,10 @@ edit_cursor_rep::adjust_ghost_cursor (int status) {
       mv->ox   = cu->ox;
       mv->delta= cu->delta;
     }
-    if (status!=VERTICAL)
-      mv->oy= cu->oy;
+    if (status!=VERTICAL) {
+      SI dy= (cu->y1 + cu->y2) >> 1;
+      mv->oy= cu->oy + dy;
+    }
   }
 }
 
@@ -160,6 +220,7 @@ edit_cursor_rep::notify_cursor_moved (int status) {
   mv_status= status;
   cu= eb->find_check_cursor (tp);
   notify_change (THE_CURSOR);
+  if (cu->valid) call ("notify-cursor-moved", object (status));
 }
 
 void
@@ -257,7 +318,7 @@ edit_cursor_rep::go_left () {
   if (has_changed (THE_TREE+THE_ENVIRONMENT)) return;
   path old_tp= copy (tp);
   go_left_physical ();
-  if (tp != old_tp && inside_same (et, old_tp, tp, DOCUMENT)) return;
+  if (tp != old_tp && inside_contiguous_document (et, old_tp, tp)) return;
   path p= previous_valid (et, old_tp);
   if (rp < p) go_to (p);
   select_from_cursor_if_active ();
@@ -268,7 +329,7 @@ edit_cursor_rep::go_right () {
   if (has_changed (THE_TREE+THE_ENVIRONMENT)) return;
   path old_tp= copy (tp);
   go_right_physical ();
-  if (tp != old_tp && inside_same (et, old_tp, tp, DOCUMENT)) return;
+  if (tp != old_tp && inside_contiguous_document (et, old_tp, tp)) return;
   path p= next_valid (et, old_tp);
   if (rp < p) go_to (p);
   select_from_cursor_if_active ();
@@ -277,12 +338,16 @@ edit_cursor_rep::go_right () {
 void
 edit_cursor_rep::go_start_line () {
   if (has_changed (THE_TREE+THE_ENVIRONMENT)) return;
+  bool first_pass= true;
+  path orig_tp= copy (tp);
   while (true) {
     cursor old_cu= copy (cu);
     cursor old_mv= copy (mv);
     path   old_tp= copy (tp);
-    go_left_physical ();
-    if (tp == old_tp || !more_inside (et, tp, old_tp, DOCUMENT)) {
+    adjust_ghost_cursor (VERTICAL);
+    cursor_move (-1, 0);
+    if (first_pass) notify_cursor_moved (HORIZONTAL);
+    if (tp == old_tp || !inside_same_or_more (et, tp, orig_tp, DOCUMENT)) {
       notify_cursor_moved (HORIZONTAL);
       cu= old_cu;
       mv= old_mv;
@@ -290,18 +355,23 @@ edit_cursor_rep::go_start_line () {
       select_from_cursor_if_active ();
       return;
     }
+    first_pass= false;
   }
 }
 
 void
 edit_cursor_rep::go_end_line () {
   if (has_changed (THE_TREE+THE_ENVIRONMENT)) return;
+  bool first_pass= true;
+  path orig_tp= copy (tp);
   while (true) {
     cursor old_cu= copy (cu);
     cursor old_mv= copy (mv);
     path   old_tp= copy (tp);
-    go_right_physical ();
-    if (tp == old_tp || !more_inside (et, tp, old_tp, DOCUMENT)) {
+    adjust_ghost_cursor (VERTICAL);
+    cursor_move (1, 0);
+    if (first_pass) notify_cursor_moved (HORIZONTAL);
+    if (tp == old_tp || !inside_same_or_more (et, tp, orig_tp, DOCUMENT)) {
       notify_cursor_moved (HORIZONTAL);
       cu= old_cu;
       mv= old_mv;
@@ -309,6 +379,7 @@ edit_cursor_rep::go_end_line () {
       select_from_cursor_if_active ();
       return;
     }
+    first_pass= false;
   }
 }
 
@@ -331,17 +402,17 @@ edit_cursor_rep::adjust_cursor () {
       if (p == tp) eps= (mv->ox < cu->ox? 1: -1);
       if (p == tp && mv->ox == cu->ox) eps= (mv->delta < cu->delta? 1: -1);
       if (dx > 0) {
-	if (p != tp ||
-	    tree_path (sp, mv->ox + eps * dx, mv->oy, mv->delta) == tp)
-	  mv->ox += eps * dx;
-	dx >>= 1;
-	if (dx == 0) ddelta= DELTA;
+        if (p != tp ||
+            tree_path (sp, mv->ox + eps * dx, mv->oy, mv->delta) == tp)
+          mv->ox += eps * dx;
+        dx >>= 1;
+        if (dx == 0) ddelta= DELTA;
       }
       else if (ddelta > 0) {
-	if (p != tp ||
-	    tree_path (sp, mv->ox, mv->oy, mv->delta + eps * ddelta) == tp)
-	  mv->delta += eps * ddelta;
-	ddelta >>= 1;
+        if (p != tp ||
+            tree_path (sp, mv->ox, mv->oy, mv->delta + eps * ddelta) == tp)
+          mv->delta += eps * ddelta;
+        ddelta >>= 1;
       }
     }
   }
@@ -360,8 +431,16 @@ edit_cursor_rep::go_to_here () {
     cu= eb->find_check_cursor (tp);
   }
   if (cu->valid) adjust_cursor ();
-  if (mv_status == DIRECT) mv= copy (cu);
+  if (mv_status == DIRECT) {
+    mv= copy (cu);
+    if (mv->slope > 0 &&
+        is_atomic (subtree (et, path_up (tp)))) {
+      mv->ox += (SI) round (mv->slope * min (mv->y1, -PIXEL));
+      mv->delta = 0;
+    }
+  }
   notify_change (THE_CURSOR);
+  if (cu->valid) call ("notify-cursor-moved", object (DIRECT));
 }
 
 void
@@ -374,8 +453,14 @@ edit_cursor_rep::go_to (path p) {
       cu= eb->find_check_cursor (tp);
       if (cu->valid) adjust_cursor ();
       mv= copy (cu);
+      if (mv->slope > 0 &&
+          is_atomic (subtree (et, path_up (tp)))) {
+        mv->ox += (SI) round (mv->slope * min (mv->y1, -PIXEL));
+        mv->delta = 0;
+      }
     }
     notify_change (THE_CURSOR);
+    if (cu->valid) call ("notify-cursor-moved", object (DIRECT));
   }
 }
 
@@ -487,6 +572,11 @@ search_label (tree t, string which) {
   }
 }
 
+bool
+edit_cursor_rep::cursor_is_accessible () {
+  return is_accessible_cursor (et, tp);
+}
+
 void
 edit_cursor_rep::show_cursor_if_hidden () {
   if (!is_accessible_cursor (et, tp) && !in_source ()) {
@@ -495,21 +585,39 @@ edit_cursor_rep::show_cursor_if_hidden () {
   }
 }
 
+path
+edit_cursor_rep::search_label (string s, bool local) {
+  path p= ::search_label (subtree (et, rp), s);
+  if (!is_nil (p)) return (rp * p);
+  if (!is_nil (eb)) {
+    p= eb->find_tag (s);
+    if (!is_nil (p) &&
+        !is_func (subtree (et, path_up (p)), INCLUDE))
+      return p;
+  }
+  tree val= (buf->prj == NULL? buf->data->ref[s]: buf->prj->data->ref[s]);
+  url u;
+  if (is_func (val, TUPLE, 3) && is_atomic (val[2]) &&
+      !starts (val[2]->label, "#"))
+    u= relative (buf->buf->name, url (val[2]->label));
+  else if (buf->prj != NULL)
+    u= buf->prj->buf->name;
+  if (local || is_none (u)) return path ();
+  if (u != buf->buf->name) {
+    url vw= get_passive_view (u);
+    if (is_none (vw)) return path ();
+    return view_to_editor (vw) -> search_label (s, true);
+  }
+  return path ();
+}
+
 void
 edit_cursor_rep::go_to_label (string s) {
-  path p= search_label (et, s);
+  path p= search_label (s, true);
   if (!is_nil (p)) {
     go_to (p);
     show_cursor_if_hidden ();
     return;
-  }
-  if (!is_nil (eb)) {
-    p= eb->find_tag (s);
-    if (!is_nil (p)) {
-      go_to (p);
-      show_cursor_if_hidden ();
-      return;
-    }
   }
   tree val= (buf->prj==NULL? buf->data->ref[s]: buf->prj->data->ref[s]);
   if (is_func (val, TUPLE, 3) && is_atomic (val[2])) {
@@ -525,10 +633,10 @@ edit_cursor_rep::go_to_label (string s) {
     else {
       url u= relative (buf->buf->name, url (extra));
       if (u != buf->buf->name) {
-	string new_buf = scm_quote (as_string (u));
-	string load_buf= "(load-buffer (system->url " * new_buf * "))";
-	string jump_to = "(go-to-label " * scm_quote (s) * ")";
-	exec_delayed (scheme_cmd ("(begin " * load_buf * " " * jump_to * ")"));
+        string new_buf = scm_quote (as_string (u));
+        string load_buf= "(load-buffer (system->url " * new_buf * "))";
+        string jump_to = "(go-to-label " * scm_quote (s) * ")";
+        exec_delayed (scheme_cmd ("(begin " * load_buf * " " * jump_to * ")"));
       }
     }
   }

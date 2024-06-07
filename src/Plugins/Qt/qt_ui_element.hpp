@@ -21,24 +21,18 @@
 #include "qt_widget.hpp"
 #include "QTMMenuHelper.hpp"
 
-#include <QMenu>
-#include <QAction>
-#include <QWidgetAction>
-#include <QLineEdit>
-#include <QComboBox>
-#include <QListView>
-#include <QLayout>
-#include <QLayoutItem>
-#include <QToolButton>
 #include <QPointer>
-#include <QPixmap>
+#include <QWidgetItem>
+
+class QMenu;
+class QAction;
 
 
 /*! Construction of UI elements / widgets.
 
  Most of the items in the UI are constructed by this class, although in fact,
- the actual QWidgets and layout items aren't instantiated until one of
- as_qwidget(), as_qaction(), get_qmenu() or as_qlayoutmenu() is called.
+ the actual QWidgets and layout items aren't instantiated ("compiled") until
+ one of as_qwidget(), as_qaction(), get_qmenu() or as_qlayoutmenu() is called.
  
  A UI element is first created using the factory methods create(), these store
  the parameters for the widget until they are needed upon creation. as_*()
@@ -49,17 +43,18 @@
  See the documentation of qt_widget_rep for the rationale behind the four
  methods as_qaction(), get_qmenu(), as_qlayoutmenu(), as_qwidget()
  
- NOTE: although it might seem wasteful to instantiate the QObjects "on demand",
- caching makes no sense given the current infrastructure, because TeXmacs always
- discards the scheme-created widgets as soon as they exist.
+ NOTE: although we store the QWidgets in qt_widget_rep::qwid after creating 
+ them, this caching achieves nothing for the current infrastructure, because
+ TeXmacs always discards widgets which are not menus or toolbars.
 */
 class qt_ui_element_rep: public qt_widget_rep {
   
     // NOTE: automatic deletion of the blackbox upon destruction will trigger
     // deletion of all the nested widgets within.
-  blackbox         load;  
-  QAction* cachedAction;
-  
+  blackbox                  load;
+  QPointer<QAction> cachedAction;
+  QList<QAction*>* cachedActionList;
+    
 public:  
   qt_ui_element_rep (types _type, blackbox _load);
   virtual ~qt_ui_element_rep(); 
@@ -68,9 +63,9 @@ public:
   
   virtual QAction*         as_qaction ();
   virtual QWidget*         as_qwidget ();
-  virtual QLayoutItem* as_qlayoutitem ();
-  virtual QMenu*            get_qmenu ();
-  
+  virtual QLayoutItem*     as_qlayoutitem ();
+  virtual QList<QAction*>* get_qactionlist();
+
   operator tree ();
 
   template<class X1> static qt_widget create (types _type, X1 x1) {
@@ -100,6 +95,9 @@ public:
     typedef quintuple<X1,X2,X3,X4,X5> T;
     return tm_new <qt_ui_element_rep> (_type, close_box<T> (T (x1,x2,x3,x4,x5)));
   }
+  
+protected:
+  static blackbox get_payload (qt_widget qtw, types check_type = none);
 };
 
 
@@ -131,7 +129,6 @@ public:
     add_child (tmwid);
   }
   QWidget* as_qwidget () { return concrete(tmwid)->as_qwidget(); }
-  QLayoutItem* as_qlayoutitem () { return new QWidgetItem (as_qwidget()); }
   void send (slot s, blackbox val) {
     switch (s) {
       case SLOT_DESTROY:
@@ -139,59 +136,14 @@ public:
         quit = command();
         break;
       default:
-        qt_widget_rep::send (s, val);
         return;
     }
+    qt_widget_rep::send (s, val);
     if (DEBUG_QT_WIDGETS)
       cout << "qt_wrapped_widget_rep: sent " << slot_name (s)
            << "\t\tto widget\t" << type_as_string() << LF;
   }
 
-};
-
-/*!
- We use this class to properly initialize style options for our QWidgets
- which have to blend into QMenus
-    see #QTBUG-1993.
-    see #QTBUG-7707.
- */
-class QTMAuxMenu: public QMenu {
-public:
-  QTMAuxMenu (): QMenu() {}
-  
-  void myInitStyleOption (QStyleOptionMenuItem *option) const {
-    QAction action (NULL);
-    initStyleOption(option,&action);
-  }
-};
-
-
-/*! QTMMenuButton is a custom button appropriate for menus
- 
- We need to subclass QToolButton for two reasons
- 1) custom appearence
- 2) if used in QWidgetAction the menu does not disappear upon triggering the
- button. See QTBUG-10427.
- */
-class QTMMenuButton: public QToolButton {
-  QStyleOptionMenuItem option;
-  
-public:
-  QTMMenuButton (QWidget* parent = NULL);
-  void mouseReleaseEvent (QMouseEvent *event);
-  void mousePressEvent (QMouseEvent *event);
-  void paintEvent (QPaintEvent *event);
-};
-
-
-/*!
- */
-class QTMMenuWidget: public QWidget {
-  QStyleOptionMenuItem option;
-  
-public:
-  QTMMenuWidget (QWidget* parent = NULL);
-  void paintEvent(QPaintEvent *event);
 };
 
 /*! Ad-hoc command to be used with choice widgets.

@@ -123,8 +123,15 @@
     `(lambda ,(cdadr decl) ,(car opt))
     decl))
 
-(hash-set! define-option-table :mode define-option-mode)
-(hash-set! define-option-table :require define-option-require)
+(define (define-option-applicable opt decl)
+  (with prop `(',(ca*adr decl) :applicable (list (lambda args ,@opt)))
+    (set! cur-props (cons prop cur-props))
+    ;;(define-option-require opt decl)
+    decl))
+
+(ahash-set! define-option-table :mode define-option-mode)
+(ahash-set! define-option-table :require define-option-require)
+(ahash-set! define-option-table :applicable define-option-applicable)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Properties of overloaded functions
@@ -187,17 +194,17 @@
     (set! cur-props (cons `(',var ',arg (lambda () ,@(cdr opt))) cur-props))
     decl))
 
-(hash-set! define-option-table :type (define-property :type))
-(hash-set! define-option-table :synopsis (define-property :synopsis))
-(hash-set! define-option-table :returns (define-property :returns))
-(hash-set! define-option-table :note (define-property :note))
-(hash-set! define-option-table :argument define-option-argument)
-(hash-set! define-option-table :default define-option-default)
-(hash-set! define-option-table :proposals define-option-proposals)
-(hash-set! define-option-table :secure (define-property* :secure))
-(hash-set! define-option-table :check-mark (define-property* :check-mark))
-(hash-set! define-option-table :interactive (define-property* :interactive))
-(hash-set! define-option-table :balloon (define-property* :balloon))
+(ahash-set! define-option-table :type (define-property :type))
+(ahash-set! define-option-table :synopsis (define-property :synopsis))
+(ahash-set! define-option-table :returns (define-property :returns))
+(ahash-set! define-option-table :note (define-property :note))
+(ahash-set! define-option-table :argument define-option-argument)
+(ahash-set! define-option-table :default define-option-default)
+(ahash-set! define-option-table :proposals define-option-proposals)
+(ahash-set! define-option-table :secure (define-property* :secure))
+(ahash-set! define-option-table :check-mark (define-property* :check-mark))
+(ahash-set! define-option-table :interactive (define-property* :interactive))
+(ahash-set! define-option-table :balloon (define-property* :balloon))
 
 (define-public (procedure-sources about)
   (or (and (procedure? about)
@@ -257,21 +264,24 @@
            ;;(display* "Defined " ',var "\n")
            ;;(if (nnull? cur-conds) (display* "   " ',nval "\n"))
            (set! temp-module ,(current-module))
-           (set! temp-value ,nval)
+           (set! temp-value
+                 (if (null? cur-conds) ,nval
+                     ,(list 'let '((former (lambda args (noop)))) nval)))
            (set-current-module texmacs-user)
            (define-public ,var temp-value)
            (set-current-module temp-module)
            (ahash-set! tm-defined-table ',var (list ',nval))
            (ahash-set! tm-defined-name ,var ',var)
-	   (ahash-set! tm-defined-module ',var (list (module-name temp-module)))
+	   (ahash-set! tm-defined-module ',var
+                       (list (module-name temp-module)))
            ,@(map property-rewrite cur-props)))))
 
 (define-public (tm-define-sub head body)
   (if (and (pair? (car body)) (keyword? (caar body)))
       (let ((decl (tm-define-sub head (cdr body))))
-	(if (not (hash-ref define-option-table (caar body)))
+	(if (not (ahash-ref define-option-table (caar body)))
 	    (texmacs-error "tm-define-sub" "unknown option ~S" (caar body)))
-	((hash-ref define-option-table (caar body)) (cdar body) decl))
+	((ahash-ref define-option-table (caar body)) (cdar body) decl))
       (cons 'tm-define-overloaded (cons head body))))
 
 (define-public-macro (tm-define head . body)
@@ -310,7 +320,7 @@
   (if (null? body)
       (cons 'tm-property-overloaded (cons head body))
       (let ((decl (tm-property-sub head (cdr body))))
-	((hash-ref define-option-table (caar body)) (cdar body) decl))))
+	((ahash-ref define-option-table (caar body)) (cdar body) decl))))
 
 (define-public-macro (tm-property head . body)
   (set! cur-conds '())

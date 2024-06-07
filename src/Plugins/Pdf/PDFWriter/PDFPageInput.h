@@ -58,6 +58,7 @@ public:
  
     bool operator!();
     
+    int GetRotate();
     PDFRectangle GetMediaBox();
     PDFRectangle GetCropBox();
     PDFRectangle GetTrimBox();

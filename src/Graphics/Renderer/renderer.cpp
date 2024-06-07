@@ -15,7 +15,22 @@
 #include "image_files.hpp"
 #include "frame.hpp"
 
-int std_shrinkf= 5;
+int    std_shrinkf  = 5;
+bool   retina_manual= false;
+bool   retina_iman  = false;
+int    retina_factor= 1;
+int    retina_zoom  = 1;
+int    retina_icons = 1;
+double retina_scale = 1.0;
+
+int    get_retina_factor () { return retina_factor; }
+int    get_retina_zoom () { return retina_zoom; }
+int    get_retina_icons () { return retina_icons; }
+double get_retina_scale () { return retina_scale; }
+void   set_retina_factor (int f) { retina_factor= f; }
+void   set_retina_zoom (int z) { retina_zoom= z; }
+void   set_retina_icons (int i) { retina_icons= i; }
+void   set_retina_scale (double s) { retina_scale= s; }
 
 /******************************************************************************
 * Constructors and handles
@@ -24,10 +39,17 @@ int std_shrinkf= 5;
 renderer_rep::renderer_rep (bool screen_flag):
   ox (0), oy (0), cx1 (0), cy1 (0), cx2 (0), cy2 (0),
   is_screen (screen_flag),
-  zoomf (std_shrinkf), shrinkf (1), pixel (PIXEL), brushpx (-1), thicken (0),
+  zoomf (std_shrinkf), shrinkf (1),
+  pixel (PIXEL), retina_pixel (PIXEL),
+  brushpx (-1), thicken (0),
   master (NULL), cur_page (0) {}
 
 renderer_rep::~renderer_rep () {}
+
+bool
+renderer_rep::is_started () {
+  return true;
+}
 
 void*
 renderer_rep::get_handle () {
@@ -125,8 +147,9 @@ renderer_rep::set_zoom_factor (double zoom) {
   cy2= (SI) tm_round (cy2 * zoomf);
   zoomf  = zoom;
   shrinkf= (int) tm_round (std_shrinkf / zoomf);
-  pixel  = (SI)  tm_round ((std_shrinkf * PIXEL) / zoomf);
   thicken= (shrinkf >> 1) * PIXEL;
+  pixel       = (SI) tm_round ((std_shrinkf * PIXEL) / zoomf);
+  retina_pixel= pixel;
   ox = (SI) tm_round (ox  / zoomf);
   oy = (SI) tm_round (oy  / zoomf);
   //cx1= (SI) ::floor (cx1 / zoomf);
@@ -236,7 +259,7 @@ renderer_rep::decode (SI x, SI y, double& rx, double& ry) {
   ry= -(((double) (y + oy)) / pixel - 0.5);
 }
 
-#define RND(x) (((x)>=0)?(((x)/pixel)*pixel):((((x)-pixel+1)/pixel)*pixel))
+#define RND(x) (((x)>=0)?(((x)/retina_pixel)*retina_pixel):((((x)-retina_pixel+1)/retina_pixel)*retina_pixel))
 
 void
 renderer_rep::round (SI& x, SI& y) {
@@ -323,7 +346,8 @@ bool is_percentage (tree t, string s= "%");
 double as_percentage (tree t);
 
 void
-renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
+renderer_rep::clear_pattern (SI mx1, SI my1, SI mx2, SI my2,
+                             SI x1, SI y1, SI x2, SI y2) {
   brush b= get_background ();
   brush_kind kind= b->get_type ();
   if (kind == brush_none);
@@ -339,44 +363,57 @@ renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
     get_clipping (cx1, cy1, cx2, cy2);
     extra_clipping (x1, y1, x2, y2);
 
-    url u= as_string (pattern[0]);
+    url u= b->get_pattern_url ();
     int imw_pt, imh_pt;
     image_size (u, imw_pt, imh_pt);
     double pt= ((double) 600*PIXEL) / 72.0;
     SI imw= (SI) (((double) imw_pt) * pt);
     SI imh= (SI) (((double) imh_pt) * pt);
+    double ratio= ((double) max (imw_pt, 1)) / ((double) max (imh_pt, 1));
 
-    SI w= x2 - x1, h= y2 - y1;
+    bool flag= false;
+    SI w= mx2 - mx1, h= my2 - my1;
     if (pattern[1] == "") w= imw;
     else if (is_int (pattern[1])) w= as_int (pattern[1]);
     else if (is_percentage (pattern[1]))
       w= (SI) (as_percentage (pattern[1]) * ((double) w));
-    else if (is_percentage (pattern[1], "@"))
-      w= (SI) (as_percentage (pattern[1]) * ((double) h));
+    else flag= true;
     if (pattern[1] == "") h= imh;
     else if (is_int (pattern[2])) h= as_int (pattern[2]);
     else if (is_percentage (pattern[2]))
       h= (SI) (as_percentage (pattern[2]) * ((double) h));
     else if (is_percentage (pattern[2], "@"))
-      h= (SI) (as_percentage (pattern[2]) * ((double) w));
+      h= (SI) (as_percentage (pattern[2]) * ((double) w) / ratio);
+    if (flag && is_percentage (pattern[1], "@"))
+      w= (SI) (as_percentage (pattern[1]) * ((double) h) * ratio);
     w= ((w + pixel - 1) / pixel) * pixel;
     h= ((h + pixel - 1) / pixel) * pixel;
 
-    SI sx= 0; //is_percentage (pattern[1])? 0: ox;
-    SI sy= 0; //is_percentage (pattern[2])? 0: oy;
-    if (is_percentage (pattern[1]) || is_percentage (pattern[1], "@")) sx= -x1;
-    if (is_percentage (pattern[2]) || is_percentage (pattern[2], "@")) sy= -y1;
-    scalable im= load_scalable_image (u, w, h, pixel);
+    // NOTE: alternative correction of rounding errors for background images
+    SI dw= 0; if (pattern[1] == "100%") dw= pixel;
+    SI dh= 0; if (pattern[2] == "100%") dh= pixel;
+
+    SI sx= -mx1;
+    SI sy= -my2;
+    tree eff= "";
+    if (N(pattern) == 4 && is_compound (pattern[3])) eff= pattern[3];
+    scalable im= load_scalable_image (u, w+dw, h+dh, eff, pixel);
     for (int i= ((x1+sx)/w) - 1; i <= ((x2+sx)/w) + 1; i++)
       for (int j= ((y1+sy)/h) - 1; j <= ((y2+sy)/h) + 1; j++) {
 	SI X1= i*w     - sx, Y1= j*h     - sy;
 	SI X2= (i+1)*w - sx, Y2= (j+1)*h - sy;
-	if (X1 < x2 && X2 > x1 && Y1 < y2 && Y2 > y1)
-          draw_scalable (im, X1, Y1, pattern_alpha);
+	if (X1+dw < x2 && X2-dw > x1 && Y1+dh < y2 && Y2-dh > y1)
+          if (X1 < cx2 && X2 > cx1 && Y1 < cy2 && Y2 > cy1)
+            draw_scalable (im, X1, Y1, pattern_alpha);
       }
     set_clipping (cx1, cy1, cx2, cy2, true);
   }
   else clear (x1, y1, x2, y2);
+}
+
+void
+renderer_rep::clear_pattern (SI x1, SI y1, SI x2, SI y2) {
+  clear_pattern (x1, y1, x2, y2, x1, y1, x2, y2);
 }
 
 #undef RND
@@ -414,35 +451,13 @@ renderer_rep::draw_selection (rectangles rs) {
 }
 
 /******************************************************************************
-* Reversed colors
-******************************************************************************/
-
-void
-reverse (int& r, int& g, int& b) {
-  int m= min (r, min (g, b));
-  int M= max (r, max (g, b));
-  int t= (r + g + b) / 3;
-  int tt= 255 - t;
-  double mu= 1.0;
-  // tt= 6 * tt / 7;
-  if (M != m) {
-    double lambda1= max (((double) (t - m)) / t,
-			 ((double) (M - t)) / (255 - t));
-    double lambda2= max (((double) (t - m)) / tt,
-			 ((double) (M - t)) / (255 - tt));
-    mu= lambda1 / lambda2;
-  }
-  r= (int) (tt + mu * (r - t) + 0.5);
-  g= (int) (tt + mu * (g - t) + 0.5);
-  b= (int) (tt + mu * (b - t) + 0.5);
-}
-
-/******************************************************************************
 * Images
 ******************************************************************************/
 
 renderer
 renderer_rep::shadow (picture& pic, SI x1, SI y1, SI x2, SI y2) {
+  //cout << "Shadow " << x1/PIXEL << ", " << y1/PIXEL
+  //     << "; " << x2/PIXEL << ", " << y2/PIXEL << "\n";
   SI x0= 0, y0= 0;
   decode (x0, y0);
   outer_round (x1, y1, x2, y2);
@@ -463,6 +478,7 @@ renderer_rep::shadow (picture& pic, SI x1, SI y1, SI x2, SI y2) {
   ren->zoomf= zoomf;
   ren->shrinkf= shrinkf;
   ren->pixel= pixel;
+  ren->retina_pixel= retina_pixel;
   ren->brushpx= brushpx;
   ren->thicken= thicken;
   
@@ -481,6 +497,7 @@ renderer
 renderer_rep::shadow (scalable& im , SI x1, SI y1, SI x2, SI y2) {
   (void) im; (void) x1; (void) y1; (void) x2; (void) y2;
   FAILED ("shadowing is not supported");
+  return NULL;
 }
 
 void
@@ -519,8 +536,8 @@ picture_renderer (picture p, double zoomf) {
 }
 
 picture
-load_picture (url u, int w, int h) {
-  (void) u; (void) w; (void) h;
+load_picture (url u, int w, int h, tree eff, int pixel) {
+  (void) u; (void) w; (void) h; (void) eff; (void) pixel;
   FAILED ("not yet implemented");
   return picture ();
 }
@@ -529,6 +546,12 @@ picture
 as_native_picture (picture pict) {
   FAILED ("not yet implemented");
   return pict;
+}
+
+void
+save_picture (url dest, picture p) {
+  (void) dest; (void) p;
+  FAILED ("not yet implemented");
 }
 
 #endif

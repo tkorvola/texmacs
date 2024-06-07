@@ -34,34 +34,42 @@ struct math_font_rep: font_rep {
   array<font>  font_table;
   array<tree>  rubber_name;
   array<font>  rubber_table;
-  double       zf;
+  double       hzf;
+  double       vzf;
 
-  math_font_rep (string name, scheme_tree t, font base, font error, double zf);
-  void init_font (int fn_nr, font& fn);
-  void search_font (string& s, font& fn);
-  bool supports (string c);
-  void get_extents (string s, metric& ex);
-  void get_xpositions (string s, SI* xpos);
-  void draw_fixed (renderer ren, string s, SI x, SI y);
-  void draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
-  font magnify (double zoom);
-  glyph get_glyph (string s);
-
+  math_font_rep (string name, scheme_tree t, font base, font error,
+                 double hzf, double vzf);
+  void   init_font (int fn_nr, font& fn);
+  void   search_font (string& s, font& fn);
+  bool   supports (string c);
+  void   get_extents (string s, metric& ex);
+  void   get_xpositions (string s, SI* xpos);
+  void   draw_fixed (renderer ren, string s, SI x, SI y);
+  void   draw_fixed (renderer ren, string s, SI x, SI y, SI xk);
+  font   magnify (double zoomx, double zoomy);
+  void   advance_glyph (string s, int& pos, bool ligf);
+  glyph  get_glyph (string s);
+  int    index_glyph (string s, font_metric& fnm, font_glyphs& fng);
   double get_left_slope  (string s);
   double get_right_slope (string s);
   SI     get_left_correction  (string s);
   SI     get_right_correction (string s);
+  SI     get_lsub_correction  (string s);
+  SI     get_lsup_correction  (string s);
+  SI     get_rsub_correction  (string s);
+  SI     get_rsup_correction  (string s);
+  SI     get_wide_correction  (string s, int mode);
 };
 
 math_font_rep::math_font_rep (
-  string name, scheme_tree t, font base, font error, double zf2):
+  string name, scheme_tree t, font base, font error, double hzf2, double vzf2):
     font_rep (name, base), def (t), base_fn (base), error_fn (error),
     math (load_translator (as_string (t[1][0]))),
     rubber (load_translator (as_string (t[2][0]))),
     italic (load_translator ("italic")),
     font_name (N(t[1])-1), font_table (N(t[1])-1),
     rubber_name (N(t[2])-1), rubber_table (N(t[2])-1),
-    zf (zf2)
+    hzf (hzf2), vzf (vzf2)
 {
   int i;
   for (i=1; i<N(t[1]); i++)
@@ -79,9 +87,10 @@ math_font_rep::init_font (int fn_nr, font& fn) {
   tree t= font_name [fn_nr];
   if (is_tuple (t, "virtual", 3))
     fn= virtual_font (this, as_string (t[1]), as_int (t[2]),
-		      (int) tm_round (as_int (t[3]) * zf));
+		      (int) tm_round (as_int (t[3]) * hzf),
+                      (int) tm_round (as_int (t[3]) * vzf), false);
   else
-    fn= find_magnified_font (t, zf);
+    fn= find_magnified_font (t, hzf, vzf);
   ASSERT (!is_nil (fn), "font not found");
   fn->copy_math_pars (base_fn);
   font_table [fn_nr]= fn;
@@ -90,23 +99,25 @@ math_font_rep::init_font (int fn_nr, font& fn) {
 void
 math_font_rep::search_font (string& s, font& fn) {
   // FIXME: the commented code is not efficient enough
-  //if (s == "<noplus>" || s == "<nocomma>" || s == "<nospace>" ||
-  //    s == "<nobracket>" || s == "<nosymbol>")
-  //  s = "";
-  if ((N(s)>=9) && (s[N(s)-2]>='0') && (s[N(s)-2]<='9')) {
+  //if (N(s) >= 4 && s[0] == '<' && s[1] == 'n' && s[2] == 'o')
+  //  if (s == "<noplus>" || s == "<nocomma>" || s == "<nospace>" ||
+  //      s == "<nobracket>" || s == "<nosymbol>")
+  //    s = "";
+  if ((N(s)>=9) && is_digit (s[N(s)-2])) {
     int i;
     for (i=N(s)-1; i>0; i--)
       if (s[i]=='-') break;
+    if (i>0 && s[i-1] == '-') i--;
     if (i>0) {
       string root= s(0,i) * ">";
       int c= rubber->dict [root];
       if ((c!=-1) && (s (N(s)-3, N(s)) != "-0>")) {
         int fn_nr= c/256;
         if (is_nil (rubber_table [fn_nr])) {
-          fn= find_magnified_font (rubber_name [fn_nr], zf);
+          fn= find_magnified_font (rubber_name [fn_nr], hzf, vzf);
           ASSERT (!is_nil (fn), "font not found");
           fn->yfrac= base_fn->yfrac;
-	  // fn->copy_math_pars (base_fn);
+          // fn->copy_math_pars (base_fn);
           rubber_table [fn_nr]= fn;
         }
         else fn= rubber_table [fn_nr];
@@ -133,9 +144,8 @@ math_font_rep::search_font (string& s, font& fn) {
   else {
     int i, n= N(s);
     for (i=0; i<n; i++)
-      if (((s[i]<'0') || (s[i]>'9')) &&
-          ((s[i]<'a') || (s[i]>'z')) &&
-          ((s[i]<'A') || (s[i]>'Z')) &&
+      if ((!is_digit (s[i])) &&
+          (!is_alpha (s[i])) &&
           (s[i] != '.') && (s[i] != '\\') && (s[i] != '_'))
       {
         fn= error_fn;
@@ -193,9 +203,21 @@ math_font_rep::draw_fixed (renderer ren, string s, SI x, SI y, SI xk) {
 }
 
 font
-math_font_rep::magnify (double zoom) {
-  return math_font (def, base_fn->magnify (zoom), error_fn->magnify (zoom),
-		    zf * zoom);
+math_font_rep::magnify (double zoomx, double zoomy) {
+  return math_font (def, base_fn->magnify (zoomx, zoomy),
+                    error_fn->magnify (zoomx, zoomy),
+                    hzf * zoomx, vzf * zoomy);
+}
+
+void
+math_font_rep::advance_glyph (string s, int& pos, bool ligf) {
+  if (pos >= N(s)) return;
+  int i= pos;
+  tm_char_forwards (s, i);
+  string ss= s (pos, i);
+  font fn;
+  search_font (ss, fn);
+  return fn->advance_glyph (s, pos, ligf);
 }
 
 glyph
@@ -203,6 +225,13 @@ math_font_rep::get_glyph (string s) {
   font fn;
   search_font (s, fn);
   return fn->get_glyph (s);
+}
+
+int
+math_font_rep::index_glyph (string s, font_metric& fnm, font_glyphs& fng) {
+  font fn;
+  search_font (s, fn);
+  return fn->index_glyph (s, fnm, fng);
 }
 
 /******************************************************************************
@@ -243,14 +272,53 @@ math_font_rep::get_right_correction (string s) {
   return fn->get_right_correction (s);
 }
 
+SI
+math_font_rep::get_lsub_correction  (string s) {
+  font fn;
+  search_font (s, fn);
+  return fn->get_lsub_correction (s);
+}
+
+SI
+math_font_rep::get_lsup_correction  (string s) {
+  font fn;
+  search_font (s, fn);
+  return fn->get_lsup_correction (s);
+}
+
+SI
+math_font_rep::get_rsub_correction (string s) {
+  font fn;
+  search_font (s, fn);
+  return fn->get_rsub_correction (s);
+}
+
+SI
+math_font_rep::get_rsup_correction (string s) {
+  font fn;
+  search_font (s, fn);
+  return fn->get_rsup_correction (s);
+}
+
+SI
+math_font_rep::get_wide_correction (string s, int mode) {
+  font fn;
+  search_font (s, fn);
+  return fn->get_wide_correction (s, mode);
+}
+
 /******************************************************************************
 * User interface
 ******************************************************************************/
 
 font
-math_font (scheme_tree t, font base_fn, font error_fn, double zf) {
+math_font (scheme_tree t, font base_fn, font error_fn,
+           double hzf, double vzf)
+{
   string full_name= "compound-" * scheme_tree_to_string (t);
-  if (zf != 1.0) full_name= full_name * "-zoom=" * as_string (zf);
+  if (hzf != 1.0) full_name= full_name * "-hzoom=" * as_string (hzf);
+  if (vzf != hzf) full_name= full_name * "-vzoom=" * as_string (vzf);
   return make (font, full_name,
-	       tm_new<math_font_rep> (full_name, t, base_fn, error_fn, zf));
+	       tm_new<math_font_rep> (full_name, t, base_fn, error_fn,
+                                      hzf, vzf));
 }

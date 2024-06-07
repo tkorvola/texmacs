@@ -14,11 +14,28 @@
 #include "gui.hpp" // for gui_interrupted
 
 extern int nr_painted;
-extern void clear_pattern_rectangles (renderer ren, rectangles l);
+extern void clear_pattern_rectangles (renderer ren, rectangle m, rectangles l);
+extern bool animated_flag;
 
 /******************************************************************************
 * repainting the window
 ******************************************************************************/
+
+void
+edit_interface_rep::draw_background (renderer ren,
+                                     SI x1, SI y1, SI x2, SI y2) {
+  tree bg= get_init_value (BG_COLOR);
+  ren->set_background (bg);
+  if (get_init_value (PAGE_MEDIUM) == "paper")
+    eb->clear (ren, x1, y1, x2, y2);
+  else {
+    rectangle m (eb->x1, eb->y1, eb->x2, eb->y2);
+    rectangle r (x1, y1, x2, y2);
+    rectangle tm= translate (m, ren->ox, ren->oy);
+    rectangle tr= translate (r, ren->ox, ren->oy);
+    clear_pattern_rectangles (ren, tm, tr);
+  }
+}
 
 void
 edit_interface_rep::draw_text (renderer ren, rectangles& l) {
@@ -26,11 +43,13 @@ edit_interface_rep::draw_text (renderer ren, rectangles& l) {
   bool tp_found= false;
   tree bg= get_init_value (BG_COLOR);
   ren->set_background (bg);
-  refresh_needed= do_animate;
-  refresh_next  = next_animate;
+  animated_flag= (texmacs_time () >= anim_next);
+  if (animated_flag) anim_next= 1.0e12;
   eb->redraw (ren, eb->find_box_path (tp, tp_found), l);
-  do_animate  = refresh_needed;
-  next_animate= refresh_next;
+  if (animated_flag) {
+    double t= max (((double) texmacs_time ()) + 25.0, eb->anim_next ());
+    anim_next= min (anim_next, t);
+  }
 }
 
 void
@@ -56,10 +75,13 @@ edit_interface_rep::draw_env (renderer ren) {
 
 void
 edit_interface_rep::draw_cursor (renderer ren) {
-  if (!temp_invalid_cursor && (got_focus || full_screen)) {
+  if (get_preference ("draw cursor") == "on" &&
+      !temp_invalid_cursor && (got_focus || full_screen)) {
     cursor cu= get_cursor();
     if (!inside_active_graphics ()) {
-      cu->y1 -= 2*pixel; cu->y2 += 2*pixel;
+      SI dw= 0;
+      if (tremble_count > 3) dw= min (tremble_count - 3, 25) * pixel;
+      cu->y1 -= 2*pixel + dw; cu->y2 += 2*pixel + dw;
       SI x1= cu->ox + ((SI) (cu->y1 * cu->slope)), y1= cu->oy + cu->y1;
       SI x2= cu->ox + ((SI) (cu->y2 * cu->slope)), y2= cu->oy + cu->y2;
       string mode= get_env_string (MODE);
@@ -67,34 +89,35 @@ edit_interface_rep::draw_cursor (renderer ren) {
       color cuc= red;
       if (!cu->valid) cuc= green;
       else if (mode == "math") cuc= rgb_color (192, 0, 255);
-      ren->set_pencil (pencil (cuc, pixel));
+      ren->set_pencil (pencil (cuc, pixel + dw));
       if ((mode == "text") || (mode == "src")) {
-	family= get_env_string (FONT_FAMILY);
-	series= get_env_string (FONT_SERIES);
+        family= get_env_string (FONT_FAMILY);
+        series= get_env_string (FONT_SERIES);
       }
       else if (mode == "math") {
-	family= get_env_string (MATH_FONT_FAMILY);
-	series= get_env_string (MATH_FONT_SERIES);
+        family= get_env_string (MATH_FONT_FAMILY);
+        series= get_env_string (MATH_FONT_SERIES);
       }
       else if (mode == "prog") {
-	family= get_env_string (PROG_FONT_FAMILY);
-	series= get_env_string (PROG_FONT_SERIES);
+        family= get_env_string (PROG_FONT_FAMILY);
+        series= get_env_string (PROG_FONT_SERIES);
       }
-      SI lserif= (series=="bold"? 2*pixel: pixel), rserif= pixel;
+      SI lserif= (series=="bold"? 2*pixel: pixel) + dw;
+      SI rserif= pixel + dw;
       if (family == "ss") lserif= rserif= 0;
       ren->line (x1-lserif, y1, x1+rserif, y1);
       if (y1<=y2-pixel) {
-	ren->line (x1, y1, x2, y2-pixel);
-	if (series == "bold") ren->line (x1-pixel, y1, x2-pixel, y2-pixel);
-	ren->line (x2-lserif, y2-pixel, x2+rserif, y2-pixel);
+        ren->line (x1, y1, x2, y2-pixel);
+        if (series == "bold") ren->line (x1-pixel, y1, x2-pixel, y2-pixel);
+        ren->line (x2-lserif, y2-pixel, x2+rserif, y2-pixel);
       }
     }
   }
 }
 
 void
-edit_interface_rep::draw_surround (renderer ren, rectangle r) { 	 
-  ren->set_background (light_grey);
+edit_interface_rep::draw_surround (renderer ren, rectangle r) {          
+  ren->set_background (tm_background);
   string medium= get_init_string (PAGE_MEDIUM);
   if (medium == "automatic") return;
   if (medium == "beamer" && full_screen) return;
@@ -107,13 +130,6 @@ edit_interface_rep::draw_surround (renderer ren, rectangle r) {
 
 void
 edit_interface_rep::draw_context (renderer ren, rectangle r) {
-  int i;
-  ren->set_pencil (pencil (light_grey, pixel));
-  for (i=1; i<N(eb[0]); i++) {
-    SI y= eb->sy(0)+ eb[0]->sy2(i);
-    if ((y >= r->y1) && (y < r->y2))
-      ren->line (r->x1, y, r->x2, y);
-  }
   draw_surround (ren, r);
 }
 
@@ -152,24 +168,24 @@ edit_interface_rep::draw_graphics (renderer ren) {
       draw_graphical_object (ren);
       string tm_curs= as_string (eval ("graphics-texmacs-pointer"));
       if (tm_curs != "none") {
-	if (tm_curs == "graphics-cross") {
-	  ren->set_pencil (pencil (red, pixel));
-	  ren->line (cu->ox, cu->oy-5*pixel, cu->ox, cu->oy+5*pixel);
-	  ren->line (cu->ox-5*pixel, cu->oy, cu->ox+5*pixel, cu->oy);
+        if (tm_curs == "graphics-cross") {
+          ren->set_pencil (pencil (red, pixel));
+          ren->line (cu->ox, cu->oy-5*pixel, cu->ox, cu->oy+5*pixel);
+          ren->line (cu->ox-5*pixel, cu->oy, cu->ox+5*pixel, cu->oy);
         }
-	else if (tm_curs == "graphics-cross-arrows") {
-	  static int s= 6*pixel, a= 2*pixel;
-	  ren->set_pencil (pencil (red, pixel));
-	  ren->line (cu->ox, cu->oy-s, cu->ox, cu->oy+s);
-	  ren->line (cu->ox-s, cu->oy, cu->ox+s, cu->oy);
-	  ren->line (cu->ox, cu->oy-s,cu->ox-a, cu->oy-s+a);
-	  ren->line (cu->ox, cu->oy-s, cu->ox+a, cu->oy-s+a);
-	  ren->line (cu->ox, cu->oy+s, cu->ox-a, cu->oy+s-a);
-	  ren->line (cu->ox, cu->oy+s, cu->ox+a, cu->oy+s-a);
-	  ren->line (cu->ox-s, cu->oy, cu->ox-s+a, cu->oy+a);
-	  ren->line (cu->ox-s, cu->oy, cu->ox-s+a, cu->oy-a);
-	  ren->line (cu->ox+s, cu->oy, cu->ox+s-a, cu->oy+a);
-	  ren->line (cu->ox+s, cu->oy, cu->ox+s-a, cu->oy-a);
+        else if (tm_curs == "graphics-cross-arrows") {
+          static int s= 6*pixel, a= 2*pixel;
+          ren->set_pencil (pencil (red, pixel));
+          ren->line (cu->ox, cu->oy-s, cu->ox, cu->oy+s);
+          ren->line (cu->ox-s, cu->oy, cu->ox+s, cu->oy);
+          ren->line (cu->ox, cu->oy-s,cu->ox-a, cu->oy-s+a);
+          ren->line (cu->ox, cu->oy-s, cu->ox+a, cu->oy-s+a);
+          ren->line (cu->ox, cu->oy+s, cu->ox-a, cu->oy+s-a);
+          ren->line (cu->ox, cu->oy+s, cu->ox+a, cu->oy+s-a);
+          ren->line (cu->ox-s, cu->oy, cu->ox-s+a, cu->oy+a);
+          ren->line (cu->ox-s, cu->oy, cu->ox-s+a, cu->oy-a);
+          ren->line (cu->ox+s, cu->oy, cu->ox+s-a, cu->oy+a);
+          ren->line (cu->ox+s, cu->oy, cu->ox+s-a, cu->oy-a);
         }
       }
     }
@@ -178,11 +194,57 @@ edit_interface_rep::draw_graphics (renderer ren) {
 }
 
 void
+edit_interface_rep::draw_keys (renderer ren) {
+  if (kbd_show_keys && got_focus && N(kbd_shown_keys) > 0 &&
+      !is_nil (keys_rects) &&
+      vy2 - vy1 > 3 * (keys_rects->item->y2 - keys_rects->item->y1)) {
+    string s;
+    for (int i=0; i<N(kbd_shown_keys); i++) {
+      if (i>0) s << " ";
+      s << kbd_shown_keys[i];
+    }
+    tree rew= get_server () -> kbd_system_rewrite (s);
+    if (!is_concat (rew)) rew= tree (CONCAT, rew);
+    string ns;
+    for (int i=0; i<N(rew); i++) {
+      tree t= rew[i];
+      while (is_compound (t, "render-key") || is_func (t, WITH))
+        t= t[N(t)-1];
+      if (is_atomic (t)) {
+        if (N(ns) != 0) ns << "  ";
+        ns << t->label;
+      }
+    }
+    ren->set_background (rgb_color (240, 224, 208));
+    rectangle r= keys_rects->item;
+    ren->clear (r->x1, r->y1, r->x2, r->y2);
+    font fn;
+    if (use_macos_fonts ()) {
+      tree t= tuple ("apple-lucida", "ss", "medium", "right");
+      t << tree ("14") << tree ("600");
+      fn= find_font (t);
+    }
+    else {
+      tree t= tuple ("pagella", "rm", "medium", "right");
+      t << tree ("14") << tree ("600");
+      fn= find_font (t);
+    }
+    metric ex;
+    fn->get_extents (ns, ex);
+    SI dx= (r->x2 - r->x1 + ex->x1 - ex->x2) >> 1;
+    SI dy= (r->y2 - r->y1) / 3;
+    SI dp= 25 * pixel;
+    if ((ex->x2 - ex->x1 + dp) > (r->x2 - r->x1))
+      dx= r->x2 - r->x1 + ex->x1 - ex->x2 - dp;
+    ren->set_pencil (pencil (rgb_color (0, 0, 64)));
+    fn->draw (ren, ns, r->x1 + dx, r->y1 + dy);
+  }
+}
+
+void
 edit_interface_rep::draw_pre (renderer win, renderer ren, rectangle r) {
   // draw surroundings
-  tree bg= get_init_value (BG_COLOR);
-  ren->set_background (bg);
-  clear_pattern_rectangles (ren, rectangles (translate (r, ren->ox, ren->oy)));
+  draw_background (ren, r->x1, r->y1, r->x2, r->y2);
   draw_surround (ren, r);
 
   // predraw cursor
@@ -204,6 +266,7 @@ edit_interface_rep::draw_post (renderer win, renderer ren, rectangle r) {
   draw_selection (ren, r);
   draw_graphics (ren);
   draw_cursor (ren); // the text cursor must be drawn over the graphical object
+  draw_keys (ren);
   ren->reset_zoom_factor ();
   win->reset_zoom_factor ();
 }
@@ -254,10 +317,10 @@ edit_interface_rep::draw_with_stored (renderer win, rectangle r) {
   /* Verify whether the backing store is still valid */
   if (!is_nil (stored_rects)) {
     SI w1, h1, w2, h2;
-    win   -> get_extents (w1, h1);
+    win    -> get_extents (w1, h1);
     stored -> get_extents (w2, h2);
     if (stored->ox != win->ox || stored->oy != win->oy ||
-	w1 != w2 || h1 != h2) {
+        w1 != w2 || h1 != h2) {
       // cout << "x"; cout.flush ();
       stored_rects= rectangles ();
     }
@@ -278,12 +341,12 @@ edit_interface_rep::draw_with_stored (renderer win, rectangle r) {
     draw_with_shadow (win, r);
     if (!gui_interrupted ()) {
       if (inside_active_graphics ()) {
-	shadow->new_shadow (stored);
-	shadow->get_shadow (stored, sr->x1, sr->y1, sr->x2, sr->y2);
-	//stored_rects= /*stored_rects |*/ rectangles (r);
-	stored_rects= simplify (rectangles (r, stored_rects));
-	//cout << "Stored: " << stored_rects << "\n";
-	//cout << "M"; cout.flush ();
+        shadow->new_shadow (stored);
+        shadow->get_shadow (stored, sr->x1, sr->y1, sr->x2, sr->y2);
+        //stored_rects= /*stored_rects |*/ rectangles (r);
+        stored_rects= simplify (rectangles (r, stored_rects));
+        //cout << "Stored: " << stored_rects << "\n";
+        //cout << "M"; cout.flush ();
       }
       draw_post (win, shadow, r);
       win->put_shadow (shadow, sr->x1, sr->y1, sr->x2, sr->y2);
@@ -301,10 +364,8 @@ edit_interface_rep::handle_clear (renderer win, SI x1, SI y1, SI x2, SI y2) {
   x1= (SI) (x1 / magf); y1= (SI) (y1 / magf);
   x2= (SI) (x2 / magf); y2= (SI) (y2 / magf);
   win->set_zoom_factor (zoomf);
-  tree bg= get_init_value (BG_COLOR);
-  win->set_background (bg);
-  win->clear_pattern (max (eb->x1, x1), max (eb->y1, y1),
-		      min (eb->x2, x2), min (eb->y2, y2));
+  draw_background (win, max (eb->x1, x1), max (eb->y1, y1),
+                        min (eb->x2, x2), min (eb->y2, y2));
   draw_surround (win, rectangle (x1, y1, x2, y2));
   win->reset_zoom_factor ();
 }

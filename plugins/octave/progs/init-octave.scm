@@ -11,12 +11,42 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define octave-launcher (if (os-mingw?) "tm_octave.bat" "tm_octave"))
+(define (octave-serialize lan t)
+    (with u (pre-serialize lan t)
+      (with s (texmacs->code (stree->tree u) "SourceCode")
+        (string-append s "\n<EOF>\n"))))
+
+(define (octave-entry)
+  (if (url-exists? "$TEXMACS_HOME_PATH/plugins/octave")
+      (system-url->string "$TEXMACS_HOME_PATH/plugins/octave/octave/tmstart.m")
+      (system-url->string "$TEXMACS_PATH/plugins/octave/octave/tmstart.m")))
+
+(define (octave-launcher)
+  (with boot (octave-entry)
+    (if (os-mingw?)
+      (string-append "octave-cli -qi " boot)
+      (if (url-exists-in-path? "octave")
+        (string-append "octave --no-gui -qi " boot)
+        (string-append "octave-octave-app -qi " boot)))))
+
+; when using `:macpath`, the (octave-launcher) uses `octave-octave-app`
+; that's why we are using `plugin-add-macos-path` here
+(plugin-add-macos-path "Octave*/Contents/Resources/usr/Cellar/octave-octave-app@*/*" "bin" #t)
 
 (plugin-configure octave
+  (:winpath "GNU Octave/Octave*/mingw64" "bin") ; For Octave 6.2.x
+  (:winpath "Octave*" ".")
   (:winpath "Octave*" "bin")
-  (:require (url-exists-in-path? "octave"))
-  (:launch ,octave-launcher)
+  (:winpath "Octave*" "mingw64/bin")
+  (:winpath "Octave/Octave*" ".")
+  (:winpath "Octave/Octave*" "bin")
+  (:winpath "Octave/Octave*" "mingw64/bin")
+  (:macpath "Octave*" "Contents/Resources/usr/bin")
+  (:require (or (url-exists-in-path? "octave")
+                (url-exists-in-path? "octave-octave-app")))
+  (:serializer ,octave-serialize)
+  (:launch ,(octave-launcher))
+  (:tab-completion #t)
   (:session "Octave"))
 
 (when (supports-octave?)

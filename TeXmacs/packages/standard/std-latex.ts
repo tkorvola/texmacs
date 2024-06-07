@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.19>
+<TeXmacs|1.99.13>
 
 <style|<tuple|source|std>>
 
@@ -20,13 +20,7 @@
     </src-license>
   </src-title>>
 
-  <assign|par-hyphen|professional>
-
-  <active*|<\src-comment>
-    TeX-like lengths.
-  </src-comment>>
-
-  <assign|tex-len|<macro|default|increase|decrease|<style-with|src-compact|none|<tmlen|<minus|<arg|default>|<arg|decrease>>|<arg|default>|<plus|<arg|default>|<arg|increase>>>>>>
+  <use-package|std-latex-base>
 
   <active*|<\src-comment>
     Default values of TeX page layout parameters.
@@ -147,24 +141,22 @@
   <assign|eqn-ver-sep|<macro|<style-with|src-compact|none|<over|<style-with|src-compact|none|<minus|<tex-above-display-skip>|<tex-below-display-skip>|<plus|<tex-above-display-short-skip>|<tex-below-display-short-skip>>>>|2>>>>
 
   <active*|<\src-comment>
-    TeX style lists.
+    Font modifiers which are sometimes poorly imported.
   </src-comment>>
 
-  <assign|itemize-reduce|<macro|nr|<minimum|<arg|nr>|4>>>
+  <assign|mathcal|<macro|x|<with|font|cal|font-shape|right|math-font-shape|right|<arg|x>>>>
 
-  <assign|enumerate-reduce|<macro|nr|<minimum|<arg|nr>|4>>>
+  <assign|mathfrak|<macro|x|<with|font|Euler|font-shape|right|math-font-shape|right|<arg|x>>>>
+
+  <assign|mathbb|<macro|x|<with|font|Bbb*|font-shape|right|math-font-shape|right|<arg|x>>>>
 
   <active*|<\src-comment>
-    LaTeX boxes.
+    A few symbols for personal use.
   </src-comment>>
 
-  <assign|minipage|<macro|pos|width|body|<tabular|<tformat|<cwith|1|1|1|1|cell-width|<arg|width>>|<cwith|1|1|1|1|cell-hmode|exact>|<cwith|1|1|1|1|cell-hyphen|t>|<twith|table-valign|<arg|pos>>|<table|<row|<cell|<arg|body>>>>>>>>
+  <assign|der|<macro|x|<with|font|pagella|\<partial\>>>>
 
-  <active*|<\src-comment>
-    <LaTeX> preview
-  </src-comment>>
-
-  <assign|latex_preview|<macro|pic|src|<verbatim|<arg|src>>>>
+  <assign|smallo|<macro|x|<with|magnification|<times|0.7|<value|magnification>>|\<cal-O\>>>>
 </body>
 
 <\initial>

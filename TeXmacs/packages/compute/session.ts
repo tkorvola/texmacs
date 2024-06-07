@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.21>
+<TeXmacs|1.99.19>
 
 <style|source>
 
@@ -36,6 +36,10 @@
 
   <assign|scheme-input-color|black>
 
+  <assign|session-frac-limit|0.8par>
+
+  <assign|session-table-limit|0.8par>
+
   <\active*>
     <\src-comment>
       Englobing sessions.
@@ -62,7 +66,7 @@
     </src-comment>
   </active*>
 
-  <assign|input|<macro|prompt|body|<with|mode|prog|font-family|rm|<style-with|src-compact|none|<compound|<style-with|src-compact|none|<if|<provides|<merge|<value|prog-language>|-input>>|<merge|<value|prog-language>|-input>|generic-input>>|<arg|prompt>|<arg|body>>>>>>
+  <assign|input|<macro|prompt|body|<with|font-family|rm|<style-with|src-compact|none|<compound|<style-with|src-compact|none|<if|<provides|<merge|<value|prog-language>|-input>>|<merge|<value|prog-language>|-input>|generic-input>>|<with|mode|prog|<arg|prompt>>|<with|mode|prog|<arg|body>>>>>>>
 
   <assign|input-math|<\macro|prompt|in>
     <input|<arg|prompt>|<math|<arg|in>>>
@@ -90,7 +94,7 @@
 
   <assign|output|<macro|body|<with|mode|prog|<style-with|src-compact|none|<compound|<style-with|src-compact|none|<if|<provides|<merge|<value|prog-language>|-output>>|<merge|<value|prog-language>|-output>|generic-output>>|<arg|body>>>>>>
 
-  <assign|generic-output*|<macro|body|<with|par-mode|justify|par-flexibility|2.0|par-hyphen|normal|math-display|true|<arg|body>>>>
+  <assign|generic-output*|<macro|body|<with|par-mode|justify|par-flexibility|2.0|par-hyphen|normal|math-display|true|par-swell|1ex|math-frac-limit|<value|session-frac-limit>|math-table-limit|<value|session-table-limit>|<arg|body>>>>
 
   <assign|generic-output|<\macro|body>
     <\padded>
@@ -100,7 +104,7 @@
     </padded>
   </macro>>
 
-  <assign|errput|<macro|body|<style-with|src-compact|none|<compound|<style-with|src-compact|none|<if|<provides|<merge|<value|prog-language>|-errput>>|<merge|<value|prog-language>|-textput>|generic-errput>>|<arg|body>>>>>
+  <assign|errput|<macro|body|<style-with|src-compact|none|<compound|<style-with|src-compact|none|<if|<provides|<merge|<value|prog-language>|-errput>>|<merge|<value|prog-language>|-errput>|generic-errput>>|<arg|body>>>>>
 
   <assign|generic-errput|<\macro|body>
     <\wide-normal>
@@ -108,7 +112,7 @@
     </wide-normal>
   </macro>>
 
-  <assign|timing|<macro|time|<compound|small|<htab|5mm><with|color|dark
+  <assign|timing|<macro|time|<small|<htab|5mm><with|color|dark
   grey|<arg|time>>>>>
 
   <\active*>
@@ -131,11 +135,17 @@
     </src-comment>
   </active*>
 
+  <assign|unfold-button*|<macro|body|x|<action|<arg|body>|mouse-unfold|<arg|x>>>>
+
+  <assign|fold-button*|<macro|body|x|<action|<arg|body>|mouse-fold|<arg|x>>>>
+
   <assign|unfolded-io|<\macro|prompt|in|out>
     <\surround||<right-flush>>
-      <\input|<with|locus-color|preserve|<action|<arg|prompt>|mouse-fold|<arg|in>>>>
-        <arg|in>
-      </input>
+      <\surround||<no-break-here>>
+        <\input|<with|locus-color|preserve|<fold-button*|<arg|prompt>|<arg|in>>>>
+          <arg|in>
+        </input>
+      </surround>
 
       <\output>
         <arg|out>
@@ -144,7 +154,7 @@
   </macro>>
 
   <assign|folded-io|<\macro|prompt|in|out>
-    <\input|<with|locus-color|preserve|<action|<arg|prompt>|mouse-unfold|<arg|in>>>>
+    <\input|<with|locus-color|preserve|<unfold-button*|<arg|prompt>|<arg|in>>>>
       <arg|in>
     </input>
   </macro>>

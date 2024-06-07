@@ -49,12 +49,7 @@
           *)
     (enum ("Printer dpi" "printer dpi")
           "150" "200" "300" "400" "600" "800" "1200"
-          *)
-    (enum ("Font type" "font type")
-          ("Metafont bitmaps only" "Metafont only")
-          ("Metafont and available type 1" "Metafont + Type 1")
-          ("Type 1 with metafont fallback" "Type 1 + Metafont")
-          ("Type 1 only" "Type 1 only"))))
+          *)))
 
 (tm-define preferences-tree
   `((enum ("Look and feel" "look and feel")
@@ -78,6 +73,9 @@
     (enum ("Details in menus" "detailed menus")
           ("Simplified menus" "simple")
           ("Detailed menus" "detailed"))
+    (enum ("Buffer management" "buffer management")
+          ("Documents in separate windows" "separate")
+          ("Multiple documents share window" "shared"))
     ---
     (enum ("Language" "language")
           ,@(map (lambda (lan) (list (upcase-first lan) lan))
@@ -95,9 +93,19 @@
         (enum ("Cyrillic input method" "cyrillic input method")
               ("Translit" "translit")
               ("Jcuken" "jcuken")
-              ("Yawerty" "yawerty")
-              ("Koi8-r" "koi8-r")
-              ("Cp1251" "cp1251"))
+              ("Yawerty" "yawerty"))
+        (enum ("Spacebar in text mode" "text spacebar")
+              ("Default" "default")
+              ---
+              ("Allow multiple spaces" "allow multiple spaces")
+              ("Glue multiple spaces" "glue multiple spaces")
+              ("No multiple spaces" "no multiple spaces"))
+        (enum ("Spacebar in math mode" "math spacebar")
+              ("Default" "default")
+              ---
+              ("Allow spurious spaces" "allow spurious spaces")
+              ("Avoid spurious spaces" "avoid spurious spaces")
+              ("No spurious spaces" "no spurious spaces"))
         (enum ("Automatic quotes" "automatic quotes")
               ("Default" "default")
               ---
@@ -120,16 +128,20 @@
     (-> "Converters"
         (-> "TeXmacs -> Html"
 ;           (toggle ("Use CSS" "texmacs->html:css"))
+            (toggle ("Use MathJax" "texmacs->html:mathjax"))
             (toggle ("Use MathML" "texmacs->html:mathml"))
             (toggle ("Export formulas as images" "texmacs->html:images")))
         (-> "LaTeX -> TeXmacs"
             (toggle ("Import sophisticated objects as pictures"
                      "latex->texmacs:fallback-on-pictures"))
-            (toggle ("Keep track of the LaTeX source code"
-                     "latex->texmacs:preserve-source"))
-            (when (== (get-preference "latex->texmacs:preserve-source") "on")
-              (toggle ("Ensure transparent tracking"
-                       "latex->texmacs:secure-tracking"))))
+            ---
+            (toggle ("Keep track of source code"
+                     "latex->texmacs:source-tracking"))
+            (toggle ("Only convert changes with respect to tracked version"
+                     "latex->texmacs:conservative"))
+            (when (== (get-preference "latex->texmacs:source-tracking") "on")
+              (toggle ("Guarantee transparent source tracking"
+                       "latex->texmacs:transparent-source-tracking"))))
         (-> "TeXmacs -> LaTeX"
             (toggle ("Replace unrecognized styles"
                      "texmacs->latex:replace-style"))
@@ -144,7 +156,17 @@
             (enum ("Encoding" "texmacs->latex:encoding")
                   ("Strict Ascii" "ascii")
                   ("Cork charset with TeX catcode definition in preamble" "cork")
-                  ("Utf-8 with inputenc LaTeX package" "utf-8")))
+                  ("Utf-8 with inputenc LaTeX package" "utf-8"))
+            ---
+            (toggle ("Keep track of source code"
+                     "texmacs->latex:source-tracking"))
+            (toggle ("Only convert changes with respect to tracked version"
+                     "texmacs->latex:conservative"))
+            (when (== (get-preference "texmacs->latex:source-tracking") "on")
+              (toggle ("Guarantee transparent source tracking"
+                       "texmacs->latex:transparent-source-tracking"))
+              (toggle ("Store tracking information in LaTeX files"
+                       "texmacs->latex:attach-tracking-info"))))
         (-> "TeXmacs -> Verbatim"
             (toggle ("Wrap lines"
                      "texmacs->verbatim:wrap"))
@@ -169,7 +191,16 @@
         (when (and (supports-native-pdf?) (supports-ghostscript?))
           (-> "TeXmacs -> Pdf/Postscript"
               (toggle ("Produce native Pdf" "native pdf"))
-              (toggle ("Produce native Postscript" "native postscript")))))
+              (toggle ("Produce native Postscript" "native postscript"))
+              (toggle ("Expand beamer slides" "texmacs->pdf:expand slides"))
+	      (toggle ("Distill encapsulated Pdf files" "texmacs->pdf:distill inclusion"))
+	      (toggle ("Check exported files" "texmacs->pdf:check"))
+	      (enum ("Pdf version" "texmacs->pdf:version")
+		    ("Default" "default")
+		    ("1.4" "1.4")
+		    ("1.5" "1.5")
+		    ("1.6" "1.6")
+		    ("1.7" "1.7")))))
     (-> "Mathematics"
         (-> "Keyboard"
             (item ("Enforce brackets to match" (toggle-matching-brackets)))
@@ -197,8 +228,10 @@
         ---
         (link scripts-preferences-menu))
     (-> "Tools"
+        (toggle ("Database tool" "database tool"))
         (toggle ("Debugging tool" "debugging tool"))
         (toggle ("Linking tool" "linking tool"))
+        (toggle ("Remote tool" "remote tool"))
         (toggle ("Source macros tool" "source tool"))
         (toggle ("Versioning tool" "versioning tool")))
     ---
@@ -210,7 +243,7 @@
           ---
           ("Disable" "0"))
     (enum ("Bibtex command" "bibtex command")
-          "bibtex" "rubibtex" *)))
+          "bibtex" "biber" "biblatex" "rubibtex" *)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Computation of the preference menu

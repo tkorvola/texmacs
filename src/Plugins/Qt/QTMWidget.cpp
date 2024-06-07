@@ -10,54 +10,42 @@
 ******************************************************************************/
 
 #include "QTMWidget.hpp"
-#include "qt_widget.hpp"
-#include "qt_renderer.hpp"
 #include "qt_gui.hpp"
 #include "qt_utilities.hpp"
 #include "qt_simple_widget.hpp"
 #include "converter.hpp"
+#include "boot.hpp"
+#include "scheme.hpp"
 
 #include "config.h"
-#include "message.hpp" 
 
-#ifdef USE_CAIRO
-#include "Cairo/cairo_renderer.hpp"
-#include "Cairo/tm_cairo.hpp"
-
-#if defined (Q_WS_X11)
-#include <QX11Info>
-extern Drawable qt_x11Handle (const QPaintDevice *pd);
-extern const QX11Info *qt_x11Info (const QPaintDevice *pd);
-#undef KeyPress  // conflict between QEvent::KeyPress and X11 defintion
-#endif // Q_WS_X11
-
-#endif // USE_CAIRO
-
+#include <QDebug>
 #include <QEvent>
-#include <QSet>
 #include <QResizeEvent>
 #include <QKeyEvent>
 #include <QPaintEvent>
 #include <QMouseEvent>
 #include <QFocusEvent>
+#include <QPainter>
+#include <QApplication>
 
-#define PIXEL 256
-
-QSet<QTMWidget*> QTMWidget::all_widgets;
+#include <QBuffer>
+#include <QMimeData>
+#include <QByteArray>
+#include <QImage>
+#include <QUrl>
+#include <QFileInfo>
 
 
 hashmap<int,string> qtkeymap (0);
 hashmap<int,string> qtdeadmap (0);
-
-inline void
-scale (QPoint& point) {
-  point.rx() *= PIXEL; point.ry() *= -PIXEL;
-}
+hashmap<int,string> qtcomposemap (0);
 
 inline void
 map (int code, string name) {
   qtkeymap (code) = name;
 }
+
 inline void
 deadmap (int code, string name) {
   qtdeadmap (code) = name;
@@ -65,10 +53,14 @@ deadmap (int code, string name) {
 
 void
 initkeymap () {
+  static bool fInit= false;
+  if (fInit) return;
+  fInit= true;
+  if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "Initializing keymap\n";
   map (Qt::Key_Space     , "space");
-  map (Qt::Key_Return    , "return");
   map (Qt::Key_Tab       , "tab");
-  map (Qt::Key_Backspace , "backspace");
+  map (Qt::Key_Backtab   , "tab");
+  map (Qt::Key_Return    , "return");
   map (Qt::Key_Enter     , "enter");
   map (Qt::Key_Escape    , "escape");
   map (Qt::Key_Backspace , "backspace");
@@ -126,6 +118,7 @@ initkeymap () {
   map (Qt::Key_Select    , "select" );
   map (Qt::Key_Execute   , "execute" );
   map (Qt::Key_Help      , "help" );
+  map (Qt::Key_section   , "section" );
 
   deadmap (Qt::Key_Dead_Acute     , "acute");
   deadmap (Qt::Key_Dead_Grave     , "grave");
@@ -153,7 +146,22 @@ initkeymap () {
   // map (Qt::Key_Find        , "find" );
   // map (Qt::Key_ModeSwitchFunctionKey, "modeswitch" );
 }
-
+#ifdef OS_MINGW
+enum WindowsNativeModifiers {
+    ShiftLeft            = 0x00000001,
+    ControlLeft          = 0x00000002,
+    AltLeft              = 0x00000004,
+    MetaLeft             = 0x00000008,
+    ShiftRight           = 0x00000010,
+    ControlRight         = 0x00000020,
+    AltRight             = 0x00000040,
+    MetaRight            = 0x00000080,
+    CapsLock             = 0x00000100,
+    NumLock              = 0x00000200,
+    ScrollLock           = 0x00000400,
+    ExtendedKey          = 0x01000000,
+};
+#endif
 static long int QTMWcounter = 0; // debugging hack
 
 /*! Constructor.
@@ -161,30 +169,32 @@ static long int QTMWcounter = 0; // debugging hack
   \param _parent The parent QWidget.
   \param _tmwid the TeXmacs widget who owns this object.
  */
-QTMWidget::QTMWidget (QWidget* _parent, qt_simple_widget_rep* _tmwid) 
-: QTMScrollView (_parent), tmwid (_tmwid), backingPixmap (1,1), imwidget (NULL),
-  id (QTMWcounter++)
+QTMWidget::QTMWidget (QWidget* _parent, qt_widget _tmwid)
+: QTMScrollView (_parent), tmwid (_tmwid),  imwidget (NULL),
+  preediting (false)
 {
-  setObjectName (to_qstring ("QTMWidget" * as_string (id)));// What is this for?
+  setObjectName (to_qstring ("QTMWidget" * as_string (QTMWcounter++)));// What is this for? (maybe only debugging?)
   setFocusPolicy (Qt::StrongFocus);
   setAttribute (Qt::WA_InputMethodEnabled);
-  all_widgets.insert (this);
+  surface ()->setMouseTracking (true);
+  surface ()->setAcceptDrops (true);
 
-  backing_pos = origin ();
-  surface()->setMouseTracking (true);
-  
+#if (QT_VERSION >= QT_VERSION_CHECK(5,9,0))
+  surface ()->setTabletTracking (true);
+  for (QWidget *parent = surface()->parentWidget();
+       parent != nullptr; parent = parent->parentWidget())
+    parent->setTabletTracking(true);
+#endif
+
   if (DEBUG_QT)
-    debug_qt << "Creating QTMWidget " << as_string (id) << " of widget "
+    debug_qt << "Creating " << from_qstring(objectName()) << " of widget "
              << (tm_widget() ? tm_widget()->type_as_string() : "NULL") << LF;
 }
 
 QTMWidget::~QTMWidget () {
-  if (DEBUG_QT) 
-    debug_qt << "Destroying QTMWidget " << as_string (id) << " of widget "
+  if (DEBUG_QT)
+    debug_qt << "Destroying " << from_qstring(objectName()) << " of widget "
              << (tm_widget() ? tm_widget()->type_as_string() : "NULL") << LF;
-  
-    // remove ourselves from the list of QWidgets to be repainted.
-  all_widgets.remove (this);
 }
 
 qt_simple_widget_rep*
@@ -193,208 +203,10 @@ QTMWidget::tm_widget () const {
 }
 
 void 
-QTMWidget::invalidate_rect (int x1, int y1, int x2, int y2) {
-#ifdef Q_WS_MAC
-  //HACK: for unknown reasons we need to enlarge the invalid rect to prevent
-  //artifacts while moving the cursor (for example at the end of a formula like
-  // $a+f$. These artifacts seems present only on 64 bit Macs. 
-  rectangle r = rectangle (x1-10, y1-10, x2+10, y2+10);
-#else
-  rectangle r = rectangle (x1, y1, x2, y2);
-#endif
-  // cout << "invalidating " << r << LF;
-  invalid_regions = invalid_regions | rectangles (r);
-}
-
-void 
-QTMWidget::invalidate_all () {
-  QSize sz = surface()->size();
- // QPoint pt = QAbstractScrollArea::viewport()->pos();
-   //cout << "invalidate all " << LF;
-  invalid_regions = rectangles();
-  invalidate_rect (0, 0, sz.width(), sz.height());
-}
-
-bool
-QTMWidget::is_invalid () {
-  return !is_nil (invalid_regions);
-}
-
-basic_renderer_rep* 
-QTMWidget::getRenderer() {
-#ifdef USE_CAIRO
-  cairo_renderer_rep *ren = the_cairo_renderer ();
-  cairo_surface_t *surf;
-#ifdef Q_WS_X11
-  //const QX11Info & info = x11Info();//qt_x11Info (this);
-  //    Display *dpy = x11Info().display();
-  //backingPixmap = QPixmap (width(),height());
-  //cout << backingPixmap.width() << LF;
-  Display *dpy = QX11Info::display();
-  Drawable drawable = backingPixmap.handle();
-  Visual *visual = (Visual*)(backingPixmap.x11Info().visual());
-  surf = tm_cairo_xlib_surface_create (dpy, drawable, visual, 
-                            backingPixmap.width (), backingPixmap.height ());
-#elif defined (Q_WS_MAC)
-  surf = tm_cairo_quartz_surface_create_for_cg_context (
-                    (CGContextRef)(this->macCGHandle()), width(), height());
-#endif
-  cairo_t *ct = tm_cairo_create (surf);
-  ren->begin (ct);
-  tm_cairo_surface_destroy (surf);
-  tm_cairo_destroy (ct);
-#else
-  qt_renderer_rep * ren = the_qt_renderer();
-  ren->begin (&backingPixmap);
-#endif
-  return ren;
-}
-
-/*
- This function is called by the qt_gui::update method to keep the backing
- store in sync and propagate the changes to the surface on screen.
- First we check that the backing store geometry is right and then we
- request to the texmacs canvas widget to repaint the regions which were
- marked invalid. Subsequently, for each succesfully repainted region, we
- propagate its contents from the backing store to the onscreen surface.
- If repaint has been interrupted we do not propagate the changes and proceed
- to mark the region invalid again.
-*/
-void
-QTMWidget::repaint_invalid_regions () {
-
-  QRegion qrgn; 
-  // qrgn is to keep track of the area on the screen which needs to be updated 
-
-  // update backing store origin wrt. TeXmacs document
-  if (backing_pos != origin()) {
-
-    int dx =  origin().x() - backing_pos.x();
-    int dy =  origin().y() - backing_pos.y();
-    backing_pos = origin();
-    
-    QPixmap newBackingPixmap (backingPixmap.size());
-    QPainter p (&newBackingPixmap);
-    //newBackingPixmap.fill (Qt::black);
-    p.drawPixmap (-dx,-dy,backingPixmap);
-    p.end();
-    backingPixmap = newBackingPixmap;
-    //cout << "SCROLL CONTENTS BY " << dx << " " << dy << LF;
-    
-    QSize sz = backingPixmap.size();
-    
-    rectangles invalid;
-    while (!is_nil (invalid_regions)) {
-      rectangle r = invalid_regions->item ;
-      //      rectangle q = rectangle (r->x1+dx,r->y1-dy,r->x2+dx,r->y2-dy);
-      rectangle q = rectangle (r->x1-dx,r->y1-dy,r->x2-dx,r->y2-dy);
-      invalid = rectangles (q, invalid);
-      //cout << r << " ---> " << q << LF;
-      invalid_regions = invalid_regions->next;
-    }
-    invalid_regions= invalid & rectangles (rectangle (0,0,
-                                                    sz.width(),sz.height()));
-    
-    if (dy<0) 
-      invalidate_rect (0,0,sz.width(),min (sz.height(),-dy));
-    else if (dy>0)
-      invalidate_rect (0,max (0,sz.height()-dy),sz.width(),sz.height());
-    
-    if (dx<0) 
-      invalidate_rect (0,0,min (-dx,sz.width()),sz.height());
-    else if (dx>0)
-      invalidate_rect (max (0,sz.width()-dx),0,sz.width(),sz.height());
-    
-    // we call update now to allow repainting of invalid regions
-    // this cannot be done directly since interpose_handler needs
-    // to be run at least once in some situations
-    // (for example when scrolling is initiated by TeXmacs itself)
-    //the_gui->update();
-    //  QAbstractScrollArea::viewport()->scroll (-dx,-dy);
-   // QAbstractScrollArea::viewport()->update();
-    qrgn += QRect (QPoint (0,0),sz);
-  }
-  
-    //cout << "   repaint QPixmap of size " << backingPixmap.width() << " x " 
-    // << backingPixmap.height() << LF;
-  // update backing store size
-  {
-    QSize _oldSize = backingPixmap.size();
-    QSize _newSize = surface()->size();
-    
-      //cout << "      surface size of " << _newSize.width() << " x " 
-      // << _newSize.height() << LF;
-    
-    
-    if (_newSize != _oldSize) {
-      // cout << "RESIZING BITMAP"<< LF;
-      QPixmap newBackingPixmap (_newSize);
-      QPainter p (&newBackingPixmap);
-      p.drawPixmap (0,0,backingPixmap);
-      //p.fillRect (0, 0, _newSize.width(), _newSize.height(), Qt::red);
-      if (_newSize.width() >= _oldSize.width()) {
-        invalidate_rect (_oldSize.width(), 0, _newSize.width(), _newSize.height());
-        p.fillRect (QRect (_oldSize.width(), 0, _newSize.width()-_oldSize.width(), _newSize.height()), Qt::gray);
-      }
-      if (_newSize.height() >= _oldSize.height()) {
-        invalidate_rect (0,_oldSize.height(), _newSize.width(), _newSize.height());
-        p.fillRect (QRect (0,_oldSize.height(), _newSize.width(), _newSize.height()-_oldSize.height()), Qt::gray);
-      }
-      p.end();
-      backingPixmap = newBackingPixmap;
-    }
-  }
-  
-  // repaint invalid rectangles
-  {
-    rectangles new_regions;
-    if (!is_nil (invalid_regions)) {
-      rectangle lub= least_upper_bound (invalid_regions);
-      if (area (lub) < 1.2 * area (invalid_regions))
-        invalid_regions= rectangles (lub);
-      
-      basic_renderer_rep* ren = getRenderer();
-      
-      SI ox = -backing_pos.x()*PIXEL;  // Warning: this is NOT from_qpoint()
-      SI oy = backing_pos.y()*PIXEL;
-      
-      rectangles rects = invalid_regions;
-      invalid_regions = rectangles();
-
-      while (!is_nil (rects)) {
-        rectangle r = copy (rects->item);
-        rectangle r0 = rects->item;
-        QRect qr = QRect (r0->x1, r0->y1, r0->x2 - r0->x1, r0->y2 - r0->y1);
-        //cout << "repainting " << r0 << "\n";
-        ren->set_origin (ox, oy); 
-        ren->encode (r->x1, r->y1);
-        ren->encode (r->x2, r->y2);
-        ren->set_clipping (r->x1, r->y2, r->x2, r->y1);
-        tm_widget()->handle_repaint (ren, r->x1, r->y2, r->x2, r->y1);
-        if (gui_interrupted ()) {
-          //cout << "interrupted repainting of  " << r0 << "\n";
-          //ren->set_pencil (green);
-          //ren->line (r->x1, r->y1, r->x2, r->y2);
-          //ren->line (r->x1, r->y2, r->x2, r->y1);
-          invalidate_rect (r0->x1, r0->y1, r0->x2, r0->y2);
-        } 
-        qrgn += qr;
-        rects = rects->next;
-      }
-      
-      ren->end();
-    } // !is_nil (invalid_regions)
-  }
-
-  // propagate immediately the changes to the screen
-  surface()->repaint (qrgn);
-}
-
-void 
 QTMWidget::scrollContentsBy (int dx, int dy) {
   QTMScrollView::scrollContentsBy (dx,dy);
 
-  force_update();
+  the_gui->force_update();
   // we force an update of the internal state to be in sync with the moving
   // scrollbars
 }
@@ -406,7 +218,7 @@ QTMWidget::resizeEvent (QResizeEvent* event) {
   //coord2 s = from_qsize (event->size());
   //the_gui -> process_resize (tm_widget(), s.x1, s.x2);
 
-  // force_update();
+  // the_gui->force_update();
 
   //FIXME: I would like to have a force_update here but this causes a failed
   //assertion in TeXmacs since the at the boot not every internal structure is
@@ -437,30 +249,51 @@ QTMWidget::paintEvent (QPaintEvent* event) {
   QVector<QRect> rects = event->region().rects();
   for (int i = 0; i < rects.count(); ++i) {
     QRect qr = rects.at (i);
-    p.drawPixmap (qr, backingPixmap, qr);
+    p.drawPixmap (QRect (qr.x(), qr.y(), qr.width(), qr.height()),
+                  tm_widget()->backingPixmap,
+                  QRect (retina_factor * qr.x(),
+                         retina_factor * qr.y(),
+                         retina_factor * qr.width(),
+                         retina_factor * qr.height()));
   }
+}
+
+void
+set_shift_preference (int key_code, char shifted) {
+  set_user_preference ("shift-" * as_string (key_code), string (shifted));
+}
+
+bool
+has_shift_preference (int key_code) {
+  return has_user_preference ("shift-" * as_string (key_code));
+}
+
+string
+get_shift_preference (char key_code) {
+  return get_user_preference ("shift-" * as_string (key_code));
 }
 
 void
 QTMWidget::keyPressEvent (QKeyEvent* event) {
   if (is_nil (tmwid)) return;
-  static bool fInit = false;
-  if (!fInit) {
-    if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "Initializing keymap\n";
-    initkeymap();
-    fInit= true;
-  }
+  initkeymap();
 
   if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "keypressed\n";
-
   {
     int key = event->key();
     Qt::KeyboardModifiers mods = event->modifiers();
 
     if (DEBUG_QT && DEBUG_KEYBOARD) {
       debug_qt << "key  : " << key << LF;
-      debug_qt << "text : " << event->text().toAscii().data() << LF;
+      debug_qt << "text : " << event->text().toLatin1().data() << LF;
       debug_qt << "count: " << event->text().count() << LF;
+      debug_qt << "unic : " << event->text().data()[0].unicode() << LF;
+
+#ifdef OS_MINGW
+      debug_qt << "nativeScanCode: " << event->nativeScanCode() << LF; 
+      debug_qt << "nativeVirtualKey: " << event->nativeVirtualKey() << LF;
+      debug_qt << "nativeModifiers: " << event->nativeModifiers() << LF;
+#endif
       if (mods & Qt::ShiftModifier) debug_qt << "shift\n";
       if (mods & Qt::MetaModifier) debug_qt << "meta\n";
       if (mods & Qt::ControlModifier) debug_qt << "control\n";
@@ -469,22 +302,21 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
     }
 
     string r;
-#ifdef __MINGW32__
-    // denis begin
-    if (event->text().count() == 1) {
-      QChar c= event->text()[0];
-      if (c.isPrint() && event->modifiers() != Qt::MetaModifier) {
-        // not a control character or dead key or modifier
-        char ac=c.toAscii();
-        if (ac && ac != ' ') { // a true ascii printable
-          r= ac;
-          if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "ascii key= " <<r << "\n";	
-          the_gui->process_keypress (tm_widget(), r, texmacs_time());
-          return;
-        }
-      }
+#ifdef OS_MINGW 
+/* "Qt::Key_AltGr On Windows, when the KeyDown event for this key is sent,
+* the Ctrl+Alt modifiers are also set." (excerpt from Qt doc)
+* However the AltGr key is used to obtain many symbols 
+* which should not be regarded as C-A- shortcuts.
+* (e.g. \ or @ on a French keyboard) 
+* 
+* Hence, when "native modifiers" are (ControlLeft | AltRight) 
+* we clear Qt's Ctrl+Alt modifiers
+*/
+    if ((event->nativeModifiers() & (ControlLeft | AltRight)) == (ControlLeft | AltRight)) {
+      if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "assuming it's an AltGr key code"<<LF;
+      mods &= ~Qt::AltModifier;
+      mods &= ~Qt::ControlModifier;
     }
-    // denis end
 #endif
     if (qtkeymap->contains (key)) {
       r = qtkeymap[key];
@@ -494,20 +326,60 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
       r = qtdeadmap[key];
     }
     else {
+        // We need to use text(): Alt-{5,6,7,8,9} are []|{} under MacOS, etc.
       QString nss = event->text();
+      unsigned int   kc  = event->nativeVirtualKey();
       unsigned short unic= nss.data()[0].unicode();
-      if (unic < 32 && key < 128 && key > 0) {
-        if (((char) key) >= 'A' && ((char) key) <= 'Z') {
+      /*
+      debug_qt << "key  : " << key << LF;
+      debug_qt << "text : " << event->text().toLatin1().data() << LF;
+      debug_qt << "count: " << event->text().count() << LF;
+      if (mods & Qt::ShiftModifier) debug_qt << "shift\n";
+      if (mods & Qt::MetaModifier) debug_qt << "meta\n";
+      if (mods & Qt::ControlModifier) debug_qt << "control\n";
+      if (mods & Qt::KeypadModifier) debug_qt << "keypad\n";
+      if (mods & Qt::AltModifier) debug_qt << "alt\n";
+      cout << kc << ", " << ((mods & Qt::ShiftModifier) != 0)
+           << " -> " << unic << LF;
+      */
+      if (unic > 32 && unic < 255 &&
+          (mods & Qt::ShiftModifier) != 0 &&
+          (mods & Qt::ControlModifier) == 0 &&
+          (mods & Qt::AltModifier) == 0 &&
+          (mods & Qt::MetaModifier) == 0)
+        set_shift_preference (kc, (char) unic);
+#ifdef Q_OS_WIN
+      if ((unic > 0 && unic < 32 && key > 0 && key < 128) ||
+          (unic > 0 && unic < 255 && key > 32 &&
+           (mods & Qt::ShiftModifier) != 0 &&
+           (mods & Qt::ControlModifier) != 0)) {
+#else
+      if (unic < 32 && key > 0 && key < 128) {
+#endif
+        // NOTE: For some reason, the 'shift' modifier key is not applied
+        // to 'key' when 'control' is pressed as well.  We perform some
+        // dirty hacking to figure out the right shifted variant of a key
+        // by ourselves...
+        if (is_upcase ((char) key)) {
           if ((mods & Qt::ShiftModifier) == 0)
-            key= (int) (key + ((int) 'a') - ((int) 'A'));
+            key= (int) locase ((char) key);
+        }
+        else if (has_shift_preference (kc) &&
+                 (mods & Qt::ShiftModifier) != 0 &&
+                 (mods & Qt::ControlModifier) != 0) {
+          string pref= get_shift_preference (kc);
+          if (N(pref) > 0) key= (int) (unsigned char) pref [0];
+          if (DEBUG_QT && DEBUG_KEYBOARD)
+            debug_qt << "Control+Shift " << kc << " -> " << key << LF;
         }
         mods &=~ Qt::ShiftModifier;
         r= string ((char) key);
-      } else {
+      }
+      else {
         switch (unic) {
           case 96:   r= "`"; 
             // unicode to cork conversion not appropriate for this case...
-#ifdef Q_WS_MAC
+#ifdef Q_OS_MAC
             // CHECKME: are these two MAC exceptions really needed?
             if (mods & Qt::AltModifier) r= "grave";
 #endif
@@ -522,7 +394,7 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
           case 0x33e: r= "tilde"; break;
           default:
             QByteArray buf= nss.toUtf8();
-            string rr (buf.constData(), buf.count());
+            string rr (buf.constData(), buf.size());
             string tstr= utf8_to_cork (rr);
             // HACK! The encodings defined in langs/encoding and which
             // utf8_to_cork uses (via the converters loaded in
@@ -535,39 +407,41 @@ QTMWidget::keyPressEvent (QKeyEvent* event) {
             else
               r= tstr;
             if (r == "less") r= "<";
-            else if (r == "gtr")r= ">";
-
+            else if (r == "gtr") r= ">";
         }
-#ifdef Q_WS_MAC
-        // CHECKME: are these two MAC exceptions really needed?
-        mods &=~ Qt::AltModifier;
+#ifdef Q_OS_MAC
+        if (mods & Qt::AltModifier) {
+          // Alt produces many symbols in Mac keyboards: []|{} etc.
+          if ((N(r) != 1 ||
+               ((int) (unsigned char) r[0]) < 32 ||
+               ((int) (unsigned char) r[0]) >= 128) &&
+              key >= 32 && key < 128 &&
+              ((mods & (Qt::MetaModifier + Qt::ControlModifier)) == 0)) {
+            if ((mods & Qt::ShiftModifier) == 0 && key >= 65 && key <= 90)
+              key += 32;
+            qtcomposemap (key)= r;
+            r= string ((char) key);
+          }
+          else mods &= ~Qt::AltModifier; //unset Alt
+        }
 #endif
-        mods &=~ Qt::ShiftModifier;
+        mods &= ~Qt::ShiftModifier;
       }
     }
-    
     if (r == "") return;
-
-#ifdef Q_WS_MAC
     if (mods & Qt::ShiftModifier) r= "S-" * r;
+    if (mods & Qt::AltModifier) r= "A-" * r;
+    //if (mods & Qt::KeypadModifier) r= "K-" * r;
+#ifdef Q_OS_MAC
     if (mods & Qt::MetaModifier) r= "C-" * r;        // The "Control" key
-    if (mods & Qt::AltModifier) r= "A-" * r;
     if (mods & Qt::ControlModifier) r= "M-" * r;  // The "Command" key
-    //if (mods & Qt::KeypadModifier) r= "K-" * r;
 #else
-    if (mods & Qt::ShiftModifier) r= "S-" * r;
     if (mods & Qt::ControlModifier) r= "C-" * r;
-    if (mods & Qt::AltModifier) r= "A-" * r;
     if (mods & Qt::MetaModifier) r= "M-" * r;     // The "Windows" key
-    //if (mods & Qt::KeypadModifier) r= "K-" * r;
 #endif
 
     if (DEBUG_QT && DEBUG_KEYBOARD) debug_qt << "key press: " << r << LF;
     the_gui->process_keypress (tm_widget(), r, texmacs_time());
-    //the_gui->update (); // FIXME: remove this line when
-                        // edit_typeset_rep::get_env_value will be faster
-    
-    //needs_update();
   }
 }
 
@@ -583,7 +457,7 @@ mouse_state (QMouseEvent* event, bool flag) {
   if ((bstate & Qt::RightButton    ) != 0) i += 4;
   if ((bstate & Qt::XButton1       ) != 0) i += 8;
   if ((bstate & Qt::XButton2       ) != 0) i += 16;
-#ifdef Q_WS_MAC
+#ifdef Q_OS_MAC
     // We emulate right and middle clicks with ctrl and option, but we pass the
     // modifiers anyway: old code continues to work and new one can use them.
   if ((kstate & Qt::MetaModifier   ) != 0) i = 1024+4; // control key
@@ -610,110 +484,12 @@ mouse_decode (unsigned int mstate) {
   return "unknown";
 }
 
-#if 0 // NOT USED
-static void setRoundedMask (QWidget *widget)
-{
-  QPixmap pixmap (widget->size());
-  QPainter painter (&pixmap);
-  painter.fillRect (pixmap.rect(), Qt::white);
-  painter.setBrush (Qt::black);
-#if (QT_VERSION >= 0x040400)
-  painter.drawRoundedRect (pixmap.rect(),8,8, Qt::AbsoluteSize);
-#else
-  painter.drawRect (pixmap.rect());
-#endif
-  widget->setMask (pixmap.createMaskFromColor (Qt::white));
-}
-#endif
-
-
-#if 0 
-// OLD INPUT METHOD PREVIEW
 void
-QTMWidget::inputMethodEvent (QInputMethodEvent* event) {
-  if (! imwidget) {   
-    imwidget = new QLabel (this);
-    imwidget->setWindowFlags (Qt::Tool | Qt::FramelessWindowHint);
-  //  imwidget->setAttribute (Qt::WA_TranslucentBackground);
-//    imwidget->setAutoFillBackground (false);
-       imwidget->setAutoFillBackground (true);
-    imwidget->setWindowOpacity (0.5);
-    imwidget->setFocusPolicy (Qt::NoFocus);
-    QPalette pal = imwidget->palette();
-//    pal.setColor (QPalette::Window, QColor (0,0,255,80));
-    pal.setColor (QPalette::Window, QColor (0,0,255,255));
-    pal.setColor (QPalette::WindowText, Qt::white);
-    imwidget->setPalette (pal);
-    QFont f = imwidget->font();
-    f.setPointSize (30);
-    imwidget->setFont (f);
-    imwidget->setMargin (5);
-  }
-
-  QString const & preedit_string = event->preeditString();
-  QString const & commit_string = event->commitString();
-
-  if (preedit_string.isEmpty()) {
-    imwidget->hide();
-  } else {
-    if (DEBUG_QT)
-      debug_qt << "IM preediting :" << preedit_string.toUtf8().data() << LF;
-    imwidget->setText (preedit_string);
-    imwidget->adjustSize();
-    QSize sz = size();
-    QRect g = imwidget->geometry();
-    QPoint c = mapToGlobal (cursor_pos);
-    c += QPoint (5,5);
-    // g.moveCenter (QPoint (sz.width()/2,sz.height()/2));
-    g.moveTopLeft (c);
-    if (DEBUG_QT)
-      debug_qt << "IM hotspot: " << cursor_pos.x() << "," << cursor_pos.y() << LF;
-    imwidget->setGeometry (g);
-    // setRoundedMask (imwidget);
-    imwidget->show();
-#ifdef QT_MAC_USE_COCOA
-    // HACK: we unexplicably loose the focus even when showing the small window,
-    // so we need to restore it manually.....
-    // The following fixes the problem (but I do not really understand why it 
-    // happens)
-    // Maybe this is a Qt/Cocoa bug.
-    this->window()->activateWindow();
-#endif    
-  }
-  
-  if (!commit_string.isEmpty()) {
-    if (DEBUG_QT)
-      debug_qt << "IM committing :" << commit_string.toUtf8().data() << LF;
-
-    int key = 0;
-#if 1
-    for (int i = 0; i < commit_string.size(); ++i) {
-      QKeyEvent ev (QEvent::KeyPress, key, Qt::NoModifier, commit_string[i]);
-      keyPressEvent (&ev);
-    }
-#else
-    QKeyEvent ev (QEvent::KeyPress, key, Qt::NoModifier, commit_string);
-    keyPressEvent (&ev);
-#endif
-  }
-  
-  event->accept();
-
-}  
-
-QVariant 
-QTMWidget::inputMethodQuery (Qt::InputMethodQuery query) const {
-  switch (query) {
-    case Qt::ImMicroFocus :
-      return QVariant (QRect (cursor_pos + QPoint (10,10),QSize (20,40)));
-    default:
-      return QVariant();
-  }
+QTMWidget::kbdEvent (int key, Qt::KeyboardModifiers mods, const QString& s) {
+  QKeyEvent ev (QEvent::KeyPress, key, mods, s);
+  keyPressEvent (&ev);
 }
 
-#else
-
-// NEW INPUT METHOD PREVIEW
 void
 QTMWidget::inputMethodEvent (QInputMethodEvent* event) {
   
@@ -721,19 +497,43 @@ QTMWidget::inputMethodEvent (QInputMethodEvent* event) {
   QString const & commit_string = event->commitString();
   
   if (!commit_string.isEmpty()) {
-    if (DEBUG_QT)
-      debug_qt << "IM committing :" << commit_string.toUtf8().data() << LF;
+    bool done= false;
+#ifdef OS_MACOS
+#if (QT_VERSION < 0x050000)
+    // NOTE: this hack is only needed for Qt4 under MacOS,
+    // but it only works for standard US keyboards
+    done= true;
+    string s= from_qstring (commit_string);
+    Qt::KeyboardModifiers SA= Qt::ShiftModifier | Qt::AltModifier;
+    if (s == "\17") kbdEvent (36, Qt::AltModifier, commit_string);
+    else if (s == "<ddagger>") kbdEvent (38, Qt::AltModifier, commit_string);
+    else if (s == "<leq>") kbdEvent (44, Qt::AltModifier, commit_string);
+    else if (s == "<geq>") kbdEvent (46, Qt::AltModifier, commit_string);
+    else if (s == "<trademark>") kbdEvent (50, Qt::AltModifier, commit_string);
+    else if (s == "<infty>") kbdEvent (53, Qt::AltModifier, commit_string);
+    else if (s == "<ldots>") kbdEvent (59, Qt::AltModifier, commit_string);
+    else if (s == "<#20AC>") kbdEvent (64, Qt::AltModifier, commit_string);
+    else if (s == "<partial>") kbdEvent (68, Qt::AltModifier, commit_string);
+    else if (s == "<#192>") kbdEvent (70, Qt::AltModifier, commit_string);
+    else if (s == "<dagger>") kbdEvent (84, Qt::AltModifier, commit_string);
+    else if (s == "<sqrt>") kbdEvent (86, Qt::AltModifier, commit_string);
+    else if (s == "\35") kbdEvent (94, Qt::AltModifier, commit_string);
+    else if (s == "\31") kbdEvent (66, SA, commit_string);
+    else if (s == "<lozenge>") kbdEvent (89, SA, commit_string);
+    else done= false;
+#endif
+#endif
     
-    int key = 0;
+    if (!done) {
+      if (DEBUG_QT)
+        debug_qt << "IM committing: " << commit_string.toUtf8().data() << LF;
 #if 1
-    for (int i = 0; i < commit_string.size(); ++i) {
-      QKeyEvent ev (QEvent::KeyPress, key, Qt::NoModifier, commit_string[i]);
-      keyPressEvent (&ev);
-    }
+      for (int i = 0; i < commit_string.size(); ++i)
+        kbdEvent (0, Qt::NoModifier, commit_string[i]);
 #else
-    QKeyEvent ev (QEvent::KeyPress, key, Qt::NoModifier, commit_string);
-    keyPressEvent (&ev);
+      kbdEvent (0, Qt::NoModifier, commit_string);
 #endif
+    }
   }
   
   if (DEBUG_QT)
@@ -774,31 +574,35 @@ QTMWidget::inputMethodEvent (QInputMethodEvent* event) {
     
     r = r * as_string (pos) * ":" * from_qstring (preedit_string);
   }
-  if (!is_nil (tmwid))
+  
+  if (!is_nil (tmwid)) {
+    preediting = !preedit_string.isEmpty();
     the_gui->process_keypress (tm_widget(), r, texmacs_time());
+  }
+  
   event->accept();
 }  
 
 QVariant 
 QTMWidget::inputMethodQuery (Qt::InputMethodQuery query) const {
   switch (query) {
-    case Qt::ImMicroFocus :
-      return QVariant (QRect (cursor_pos, QSize (5,5)));
+    case Qt::ImMicroFocus : {
+      const QPoint &topleft= cursor_pos - tm_widget()->backing_pos + surface()->geometry().topLeft();
+      return QVariant (QRect (topleft, QSize (5, 5)));
+    }
     default:
       return QWidget::inputMethodQuery (query);
   }
 }
 
-#endif // input method variants
-
 void
 QTMWidget::mousePressEvent (QMouseEvent* event) {
   if (is_nil (tmwid)) return;
   QPoint point = event->pos() + origin();
-  scale (point);
+  coord2 pt = from_qpoint(point);
   unsigned int mstate= mouse_state (event, false);
   string s= "press-" * mouse_decode (mstate);
-  the_gui -> process_mouse (tm_widget(), s, point.x (), point.y (), 
+  the_gui -> process_mouse (tm_widget(), s, pt.x1, pt.x2,  
                             mstate, texmacs_time ());
   event->accept();
 }
@@ -807,10 +611,10 @@ void
 QTMWidget::mouseReleaseEvent (QMouseEvent* event) {
   if (is_nil (tmwid)) return;
   QPoint point = event->pos() + origin();
-  scale (point);
+  coord2 pt = from_qpoint(point);
   unsigned int mstate = mouse_state (event, true);
   string s = "release-" * mouse_decode (mstate);
-  the_gui->process_mouse (tm_widget(), s, point.x(), point.y(),
+  the_gui->process_mouse (tm_widget(), s, pt.x1, pt.x2,
                             mstate, texmacs_time());
   event->accept();
 }
@@ -819,22 +623,85 @@ void
 QTMWidget::mouseMoveEvent (QMouseEvent* event) {
   if (is_nil (tmwid)) return;
   QPoint point = event->pos() + origin();
-  scale (point);
+  coord2 pt = from_qpoint(point);
   unsigned int mstate = mouse_state (event, false);
   string s = "move";
-  the_gui->process_mouse (tm_widget(), s, point.x(), point.y(),
+  the_gui->process_mouse (tm_widget(), s, pt.x1, pt.x2, 
                           mstate, texmacs_time ());
   event->accept();
 }
 
+#if (QT_VERSION >= 0x050000)
+static unsigned int
+tablet_state (QTabletEvent* event, bool flag) {
+  unsigned int i= 0;
+  Qt::MouseButtons bstate= event->buttons ();
+  Qt::MouseButton  tstate= event->button ();
+  if (flag) bstate= bstate | tstate;
+  if ((bstate & Qt::LeftButton     ) != 0) i += 1;
+  if ((bstate & Qt::MidButton      ) != 0) i += 2;
+  if ((bstate & Qt::RightButton    ) != 0) i += 4;
+  if ((bstate & Qt::XButton1       ) != 0) i += 8;
+  if ((bstate & Qt::XButton2       ) != 0) i += 16;
+  return i;
+}
+
+void
+QTMWidget::tabletEvent (QTabletEvent* event) {
+  if (is_nil (tmwid)) return; 
+  unsigned int mstate = tablet_state (event, true);
+  string s= "move";
+  if (event->button() != 0) {
+    if (event->pressure () == 0) s= "release-" * mouse_decode (mstate);
+    else s= "press-" * mouse_decode (mstate);
+  }
+  if ((mstate & 4) == 0 || s == "press-right") {
+    QPoint point = event->pos() + origin() - surface()->pos();
+    double x= point.x() + event->hiResGlobalX() - event->globalX();
+    double y= point.y() + event->hiResGlobalY() - event->globalY();
+    coord2 pt= coord2 ((SI) (x * PIXEL), (SI) (-y * PIXEL));
+    the_gui->process_mouse (tm_widget(), s, pt.x1, pt.x2, 
+                            mstate, texmacs_time ());
+  }
+  /*
+  cout << HRULE << LF;
+  cout << "button= " << event->button() << LF;
+  cout << "globalX= " << event->globalX() << LF;
+  cout << "globalY= " << event->globalY() << LF;
+  cout << "hiResGlobalX= " << event->hiResGlobalX() << LF;
+  cout << "hiResGlobalY= " << event->hiResGlobalY() << LF;
+  cout << "globalX= " << event->globalX() << LF;
+  cout << "globalY= " << event->globalY() << LF;
+  cout << "x= " << event->x() << LF;
+  cout << "y= " << event->y() << LF;
+  cout << "z= " << event->z() << LF;
+  cout << "xTilt= " << event->xTilt() << LF;
+  cout << "yTilt= " << event->yTilt() << LF;
+  cout << "pressure= " << event->pressure() << LF;
+  cout << "rotation= " << event->rotation() << LF;
+  cout << "tangentialPressure= " << event->tangentialPressure() << LF;
+  cout << "pointerType= " << event->pointerType() << LF;
+  cout << "uniqueId= " << event->uniqueId() << LF;
+  */
+  event->accept();
+}
+#endif
 
 bool
 QTMWidget::event (QEvent* event) {
+    // Catch Keypresses to avoid default handling of (Shift+)Tab keys
   if (event->type() == QEvent::KeyPress) {
     QKeyEvent *ke = static_cast<QKeyEvent*> (event);
     keyPressEvent (ke);
     return true;
   } 
+  /* NOTE: we catch ShortcutOverride in order to disable the QKeySequences we
+   assigned to QActions while building menus, etc. In doing this, we keep the
+   shortcut text in the menus while relaying all keypresses through the editor*/
+  if (event->type() == QEvent::ShortcutOverride) {
+    event->accept();
+    return true;
+  }
   return QTMScrollView::event (event);
 }
 
@@ -861,4 +728,122 @@ QTMWidget::sizeHint () const {
   SI w = 0, h = 0;
   if (!is_nil (tmwid)) tm_widget()->handle_get_size_hint (w, h);
   return to_qsize (w, h);
+}
+
+void 
+QTMWidget::dragEnterEvent (QDragEnterEvent *event)
+{
+  if (is_nil (tmwid)) return;
+  const QMimeData *md = event->mimeData();
+
+  if (md->hasText() ||
+      md->hasUrls() ||
+      md->hasImage() ||
+      md->hasFormat("application/pdf") ||
+      md->hasFormat("application/postscript"))
+      event->acceptProposedAction();
+}
+
+
+// cache to transfer drop data to the editor
+// via standard mouse events, see dropEvent below
+
+int drop_payload_serial  =0;
+hashmap<int, tree> payloads;
+ 
+void
+QTMWidget::dropEvent (QDropEvent *event) {
+  if (is_nil (tmwid)) return;
+  
+  QPoint point = event->pos () + origin ();
+  coord2 pt= from_qpoint (point);
+
+  tree doc (CONCAT);
+  const QMimeData *md= event->mimeData ();
+  QByteArray buf;
+
+  if (md->hasUrls ()) {
+    QList<QUrl> l= md->urls ();
+    for (int i=0; i<l.size (); i++) {
+      string name;
+#ifdef OS_MACOS
+      name= from_qstring (fromNSUrl (l[i]));
+#else
+      name= from_qstring (l[i].toLocalFile ());
+#endif
+      string orig_name= name;
+#ifdef OS_MINGW
+      if (N(name) >=2 && is_alpha (name[0]) && name[1] == ':')
+        name= "/" * locase_all (name (0, 1)) * name (2, N(name));
+#endif
+      string extension = suffix (name);
+      if ((extension == "eps") || (extension == "ps")   ||
+#if (QT_VERSION >= 0x050000)
+          (extension == "svg") ||
+#endif
+          (extension == "pdf") || (extension == "png")  ||
+          (extension == "jpg") || (extension == "jpeg")) {
+        string w, h;
+        qt_pretty_image_size (url_system (orig_name), w, h);
+        tree im (IMAGE, name, w, h, "", "");
+        doc << im;
+      } else {
+        doc << name;
+      }
+    }
+  } else if (md->hasImage ()) {
+    QBuffer qbuf (&buf);
+    QImage image= qvariant_cast<QImage> (md->imageData());
+    QSize size= image.size ();
+    qbuf.open (QIODevice::WriteOnly);
+    image.save (&qbuf, "PNG");
+    int ww= size.width (), hh= size.height ();
+    string w, h;
+    qt_pretty_image_size (ww, hh, w, h);
+    tree t (IMAGE, tree (RAW_DATA, string (buf.constData (), buf.size()), "png"),
+            w, h, "", "");
+    doc << t;
+  } else if (md->hasFormat("application/postscript")) {
+    buf= md->data("application/postscript");
+    tree t (IMAGE, tree (RAW_DATA, string (buf.constData (), buf.size ()), "ps"),
+                   "", "", "", "");
+    doc << t;
+  } else if (md->hasFormat("application/pdf")) {
+    buf= md->data("application/pdf");
+    tree t (IMAGE, tree (RAW_DATA, string (buf.constData (), buf.size ()), "pdf"),
+                   "", "", "", "");
+    doc << t;
+  } else if (md->hasText ()) {
+    buf= md->text ().toUtf8 ();
+    doc << string (buf.constData (), buf.size ());
+  }
+
+  if (N(doc)>0) {
+    if (N(doc) == 1)
+      doc= doc[0];
+    else {
+      tree sec (CONCAT, doc[0]);
+      for (int i=1; i<N(doc); i++)
+        sec << " " << doc[i];
+      doc= sec;
+    }
+    int ticket= drop_payload_serial++;
+    payloads (ticket)= doc;
+    the_gui->process_mouse (tm_widget(), "drop", pt.x1, pt.x2,
+                            ticket, texmacs_time ());
+    event->acceptProposedAction();
+  }
+}
+
+void
+QTMWidget::wheelEvent(QWheelEvent *event) {
+  if (QApplication::keyboardModifiers() == Qt::ControlModifier) {
+    if (event->delta() > 0) {
+      call ("zoom-in", object (sqrt (sqrt (2.0))));
+    } else {
+      call ("zoom-out", object (sqrt (sqrt (2.0))));
+    }
+  } else {
+    QAbstractScrollArea::wheelEvent(event);
+  }
 }

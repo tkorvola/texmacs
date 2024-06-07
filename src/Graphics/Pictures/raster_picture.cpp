@@ -90,6 +90,26 @@ bubble (picture pic, double r, double a) {
   return raster_picture (bubble (ras, r, a));
 }
 
+picture
+crop (picture pic, double cx1, double cy1, double cx2, double cy2) {
+  cx1= max (cx1, 0.0); cy1= max (cy1, 0.0);
+  cx2= min (cx2, 1.0); cy2= min (cy2, 1.0);
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (crop (ras, cx1, cy1, cx2, cy2));
+}
+
+picture
+turbulence (picture pic, long seed, double w, double h, int oct) {
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (turbulence (ras, seed, w, h, oct, false));  
+}
+
+picture
+fractal_noise (picture pic, long seed, double w, double h, int oct) {
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (turbulence (ras, seed, w, h, oct, true));
+}
+
 /******************************************************************************
 * Special effects
 ******************************************************************************/
@@ -145,7 +165,7 @@ blur (picture pic, picture pen) {
 }
 
 picture
-outline (picture pic, picture pen) {
+outlines (picture pic, picture pen) {
   raster<true_color> ras= as_raster<true_color> (pic);
   raster<double> alpha= get_alpha (as_raster<true_color> (pen));
   return raster_picture (variation (ras, alpha));
@@ -166,6 +186,28 @@ erode (picture pic, picture pen) {
 }
 
 /******************************************************************************
+* Effects that involve randomization
+******************************************************************************/
+
+picture
+degrade (picture pic, double wx, double wy, double th, double sh) {
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (degrade (ras, wx, wy, th, sh));
+}
+
+picture
+distort (picture pic, double wx, double wy, double rx, double ry) {
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (distort (ras, wx, wy, rx, ry));
+}
+
+picture
+gnaw (picture pic, double wx, double wy, double rx, double ry) {
+  raster<true_color> ras= as_raster<true_color> (pic);
+  return raster_picture (gnaw (ras, wx, wy, rx, ry));
+}
+
+/******************************************************************************
 * Color effects
 ******************************************************************************/
 
@@ -182,10 +224,10 @@ color_matrix (picture pic, array<double> m) {
 }
 
 picture
-make_transparent (picture pic, color bgc) {
+make_transparent (picture pic, color bgc, double t) {
   raster<true_color> ras= as_raster<true_color> (pic);
   true_color tbgc (bgc);
-  return raster_picture (map (make_transparent_function (tbgc), ras));
+  return raster_picture (map (make_transparent_function (tbgc, t), ras));
 }
 
 picture
@@ -193,6 +235,39 @@ make_opaque (picture pic, color bgc) {
   raster<true_color> ras= as_raster<true_color> (pic);
   true_color tbgc (bgc);
   return raster_picture (map (make_opaque_function (tbgc), ras));
+}
+
+color
+average_color (picture pic) {
+  raster<true_color> tra= as_raster<true_color> (pic);
+  return average (tra);
+}
+
+picture
+copy_alpha (picture pic, picture alf) {
+  raster<true_color> rpic= as_raster<true_color> (pic);
+  raster<true_color> ralf= as_raster<true_color> (alf);
+  return raster_picture (copy_alpha<true_color> (rpic, ralf));
+}
+
+picture
+copy_alpha (picture pic, double a) {
+  raster<true_color> rpic= as_raster<true_color> (pic);
+  return raster_picture (copy_alpha<true_color> (rpic, a));
+}
+
+picture
+recolor (picture pic, color col) {
+  color bg= average_color (pic);
+  picture opa= make_opaque (pic, bg);
+  picture tra= make_transparent (opa, bg);
+  picture res= make_opaque (tra, col);
+  return copy_alpha (res, pic);
+}
+
+picture
+apply_skin (picture pic, color col) {
+  return compose (pic, col, compose_towards_source);
 }
 
 /******************************************************************************
@@ -251,4 +326,76 @@ engrave (picture pic, double a0, color tlc, color brc, double tlw, double brw) {
       ret->a[y*w+x]= true_color (mc.r, mc.g, mc.b, c0.a * mc.a);
     }
   return raster_picture (ret);
+}
+
+/******************************************************************************
+* Hatches
+******************************************************************************/
+
+raster<true_color>
+hatch (int w, int h, int sx, int sy, double fill_prop, double deform) {
+  raster<true_color> ret (w, h, 0, 0);
+  for (int y=0; y<h; y++)
+    for (int x=0; x<w; x++) {
+      double t= ((double) (sx * y)) / ((double) h) -
+                ((double) (sy * x)) / ((double) w);
+      t += 0.5;
+      double d= t - floor (t);
+      double v= (min (d, 1.0-d) < fill_prop / 2.0 ? 1.0: 0.0);
+      ret->a[y*w+x]= true_color (0.0, 0.0, 0.0, v);
+    }
+  return ret;
+}
+
+picture
+hatch (picture pic, int sx, int sy, double fp, double deform) {
+  double f= (deform > 0.0? 4.0: 8.0);
+  raster<true_color> ras= as_raster<true_color> (pic);
+  raster<true_color> hat= hatch (f*ras->w, f*ras->h, sx, sy, fp, deform);
+  if (deform > 0.0) {
+    double rx= hat->w * deform;
+    double ry= hat->h * deform;
+    hat= tiled_distort (hat, rx, ry);
+  }
+  return raster_picture (magnify (hat, 1.0/f, 1.0/f));
+}
+
+raster<true_color>
+dots (int w, int h, int a, int b, int c, int d, double fp, double deform) {
+  raster<true_color> ret (w, h, 0, 0);
+  double det= a*d - b*c;
+  double A= d/det, B= -b/det, C= -c/det, D= a/det;
+  for (int y=0; y<h; y++)
+    for (int x=0; x<w; x++) {
+      double X = ((double) x) / w, Y = ((double) y) / h;
+      double px= a*X + b*Y, py= c*X + d*Y;
+      double fx= floor (px), fy= floor (py);
+      double cx= ceil  (px), cy= ceil  (py);
+      double x1= A*fx + B*fy, y1= C*fx + D*fy;
+      double x2= A*fx + B*cy, y2= C*fx + D*cy;
+      double x3= A*cx + B*fy, y3= C*cx + D*fy;
+      double x4= A*cx + B*cy, y4= C*cx + D*cy;
+      double d1= sqrt ((x1-X)*(x1-X) + (y1-Y)*(y1-Y));
+      double d2= sqrt ((x2-X)*(x2-X) + (y2-Y)*(y2-Y));
+      double d3= sqrt ((x3-X)*(x3-X) + (y3-Y)*(y3-Y));
+      double d4= sqrt ((x4-X)*(x4-X) + (y4-Y)*(y4-Y));
+      double d = min (min (d1, d2), min (d3, d4));
+      double nd= d * sqrt (fabs (det));
+      double v= (nd < fp ? 1.0: 0.0);
+      ret->a[y*w+x]= true_color (0.0, 0.0, 0.0, v);
+    }
+  return ret;
+}
+
+picture
+dots (picture pic, int a, int b, int c, int d, double fp, double deform) {
+  double f= 4.0;
+  raster<true_color> ras= as_raster<true_color> (pic);
+  raster<true_color> hat= dots (f*ras->w, f*ras->h, a, b, c, d, fp, deform);
+  if (deform > 0.0) {
+    double rx= hat->w * deform;
+    double ry= hat->h * deform;
+    hat= tiled_distort (hat, rx, ry);
+  }
+  return raster_picture (magnify (hat, 1.0/f, 1.0/f));
 }

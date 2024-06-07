@@ -9,12 +9,13 @@
 * in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
 ******************************************************************************/
 
+#include <climits>
 #include "edit_typeset.hpp"
 #include "tm_buffer.hpp"
 #include "convert.hpp"
 #include "file.hpp"
 #include "analyze.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "Bridge/impl_typesetter.hpp"
 #include "new_style.hpp"
 #include "iterator.hpp"
@@ -31,13 +32,18 @@ bool enable_fastenv= false;
 ******************************************************************************/
 
 edit_typeset_rep::edit_typeset_rep ():
+  editor_rep (), // NOTE: ignored by the compiler, but suppresses warning
   the_style (TUPLE),
   cur (hashmap<string,tree> (UNINIT)),
-  stydef (UNINIT), pre (UNINIT), init (UNINIT), fin (UNINIT),
+  stydef (UNINIT), pre (UNINIT), init (UNINIT), fin (UNINIT), grefs (UNINIT),
   env (drd, buf->buf->master,
-       buf->data->ref, (buf->prj==NULL? buf->data->ref: buf->prj->data->ref),
-       buf->data->aux, (buf->prj==NULL? buf->data->aux: buf->prj->data->aux)),
-  ttt (new_typesetter (env, subtree (et, rp), reverse (rp))) {}
+       buf->data->ref, (buf->prj==NULL? grefs: buf->prj->data->ref),
+       buf->data->aux, (buf->prj==NULL? buf->data->aux: buf->prj->data->aux),
+       buf->data->att, (buf->prj==NULL? buf->data->att: buf->prj->data->att)),
+  ttt (new_typesetter (env, subtree (et, rp), reverse (rp))) {
+    init_update ();
+}
+
 edit_typeset_rep::~edit_typeset_rep () { delete_typesetter (ttt); }
 
 void
@@ -45,11 +51,19 @@ edit_typeset_rep::set_data (new_data data) {
   set_style (data->style);
   set_init  (data->init);
   set_fin   (data->fin);
+  set_ref   (data->ref);
+  set_aux   (data->aux);
   set_att   (data->att);
   notify_page_change ();
   add_init (data->init);
   notify_change (THE_DECORATIONS);
   typeset_invalidate_env ();
+  iterator<string> it = iterate (data->att);
+  while (it->busy()) {
+    string key= it->next ();
+    (void) call (string ("notify-set-attachment"),
+                 buf->buf->name, key, data->att [key]);
+  }
 }
 
 void
@@ -57,6 +71,8 @@ edit_typeset_rep::get_data (new_data& data) {
   data->style= get_style ();
   data->init = get_init ();
   data->fin  = get_fin ();
+  data->ref  = get_ref ();
+  data->aux  = get_aux ();
   data->att  = get_att ();
 }
 
@@ -65,9 +81,119 @@ tree edit_typeset_rep::get_style () { return the_style; }
 void edit_typeset_rep::set_style (tree t) { the_style= copy (t); }
 hashmap<string,tree> edit_typeset_rep::get_init () { return init; }
 hashmap<string,tree> edit_typeset_rep::get_fin () { return fin; }
+hashmap<string,tree> edit_typeset_rep::get_ref () { return buf->data->ref; }
+hashmap<string,tree> edit_typeset_rep::get_aux () { return buf->data->aux; }
 hashmap<string,tree> edit_typeset_rep::get_att () { return buf->data->att; }
 void edit_typeset_rep::set_fin (hashmap<string,tree> H) { fin= H; }
+void edit_typeset_rep::set_ref (hashmap<string,tree> H) { buf->data->ref= H; }
+void edit_typeset_rep::set_aux (hashmap<string,tree> H) { buf->data->aux= H; }
 void edit_typeset_rep::set_att (hashmap<string,tree> H) { buf->data->att= H; }
+
+tree
+edit_typeset_rep::get_ref (string key) {
+  return buf->data->ref[key];
+}
+
+void
+edit_typeset_rep::set_ref (string key, tree im) {
+  buf->data->ref (key)= im;
+}
+
+void
+edit_typeset_rep::reset_ref (string key) {
+  buf->data->ref->reset (key);
+}
+
+static string
+concat_as_string (tree t) {
+  if (is_atomic (t)) return t->label;
+  else if (is_func (t, CONCAT)) {
+    string r;
+    for (int i=0; i<N(t); i++)
+      r << concat_as_string (t[i]);
+    return r;
+  }
+  else return "?";
+}
+
+array<string>
+edit_typeset_rep::find_refs (string val, bool global) {
+  tree a= (tree) buf->data->ref;
+  if (global && buf->prj != NULL) a= buf->prj->data->ref;
+  array<string> v;
+  int i, n= N(a);
+  for (i=0; i<n; i++)
+    if (N(a[i]) >= 2 && N(a[i][1]) >= 1 &&
+        concat_as_string (a[i][1][0]) == val)
+      v << a[i][0]->label;
+  return v;
+}
+
+array<string>
+edit_typeset_rep::list_refs (bool global) {
+  tree a= (tree) buf->data->ref;
+  if (global && buf->prj != NULL) a= buf->prj->data->ref;
+  array<string> v;
+  int i, n= N(a);
+  for (i=0; i<n; i++)
+    v << a[i][0]->label;
+  merge_sort (v);
+  return v;
+}
+
+tree
+edit_typeset_rep::get_aux (string key) {
+  return buf->data->aux[key];
+}
+
+void
+edit_typeset_rep::set_aux (string key, tree im) {
+  buf->data->aux (key)= im;
+}
+
+void
+edit_typeset_rep::reset_aux (string key) {
+  buf->data->aux->reset (key);
+}
+
+array<string>
+edit_typeset_rep::list_auxs (bool global) {
+  tree a= (tree) buf->data->aux;
+  if (global && buf->prj != NULL) a= buf->prj->data->aux;
+  array<string> v;
+  int i, n= N(a);
+  for (i=0; i<n; i++)
+    v << a[i][0]->label;
+  merge_sort (v);
+  return v;
+}
+
+tree
+edit_typeset_rep::get_att (string key) {
+  return buf->data->att[key];
+}
+
+void
+edit_typeset_rep::set_att (string key, tree im) {
+  buf->data->att (key)= im;
+}
+
+void
+edit_typeset_rep::reset_att (string key) {
+  buf->data->att->reset (key);
+}
+
+array<string>
+edit_typeset_rep::list_atts (bool global) {
+  tree a= (tree) buf->data->att;
+  if (global && buf->prj != NULL) a= buf->prj->data->att;
+  array<string> v;
+  int i, n= N(a);
+  for (i=0; i<n; i++)
+    v << a[i][0]->label;
+  merge_sort (v);
+  return v;
+}
 
 void
 edit_typeset_rep::set_init (hashmap<string,tree> H) {
@@ -86,7 +212,6 @@ void
 edit_typeset_rep::clear_local_info () {
   buf->data->ref= hashmap<string,tree> ();
   buf->data->aux= hashmap<string,tree> ();
-  buf->data->att= hashmap<string,tree> ();
 }
 
 /******************************************************************************
@@ -100,6 +225,18 @@ edit_typeset_rep::as_length (string l) {
 string
 edit_typeset_rep::add_lengths (string l1, string l2) {
   return env->add_lengths (l1, l2); }
+
+string
+edit_typeset_rep::sub_lengths (string l1, string l2) {
+  return env->sub_lengths (l1, l2); }
+
+string
+edit_typeset_rep::max_lengths (string l1, string l2) {
+  return env->max_lengths (l1, l2); }
+
+string
+edit_typeset_rep::min_lengths (string l1, string l2) {
+  return env->min_lengths (l1, l2); }
 
 string
 edit_typeset_rep::multiply_length (double x, string l) {
@@ -175,6 +312,37 @@ edit_typeset_rep::typeset_prepare () {
 }
 
 void
+edit_typeset_rep::init_update () {
+  if (buf->prj != NULL) {
+    string id= as_string (delta (buf->prj->buf->name, buf->buf->name));
+    string lab= "part:" * id;
+    hashmap<string,tree> aux= env->global_aux;
+    hashmap<string,tree> ref= env->global_ref;
+    if (aux->contains ("parts")) {
+      tree parts= aux ["parts"];
+      if (is_func (parts, DOCUMENT))
+        for (int i=0; i<N(parts); i++)
+          if (is_tuple (parts[i]) && N(parts[i]) >= 1)
+            if (parts[i][0] == id)
+              for (int j=1; j+1 < N(parts[i]); j+=2)
+                if (is_atomic (parts[i][j])) {
+                  buf->data->init (parts[i][j]->label)= copy (parts[i][j+1]);
+                  init (parts[i][j]->label)= copy (parts[i][j+1]);
+                }      
+    }
+    if (ref->contains (lab)) {
+      tree val= ref [lab];
+      if (is_tuple (val) && N(val) >= 2 && val[1] != tree (UNINIT)) {
+        buf->data->init (PAGE_FIRST)= copy (val[1]);
+        init (PAGE_FIRST)= copy (val[1]);
+      }
+    }
+  }
+  else if (buf->data->init ["part-flag"] == "true")
+    grefs= copy (buf->data->ref);
+}
+
+void
 edit_typeset_rep::drd_update () {
   typeset_exec_until (tp);
   drd->heuristic_init (cur[tp]);
@@ -212,10 +380,58 @@ restricted_exec (edit_env env, tree t, int end) {
   else if (is_compound (t, "hide-preamble", 1) ||
            is_compound (t, "show-preamble", 1))
     env->exec (t[0]);
+  else if (is_compound (t, "script-input", 4) && end == 2) {
+    if (env->read (MODE) == "text") {
+      env->write (MODE, "prog");
+      env->write (PROG_LANGUAGE, t[0]);
+    }
+  }
+}
+
+static tree
+filter_format (tree fm, int i, int n) {
+  array<tree> r;
+  for (int k=0; k<N(fm); k++)
+    if (is_func (fm[k], CWITH) && N(fm[k]) >= 4 &&
+        is_int (fm[k][0]) && is_int (fm[k][1])) {
+      int j1= as_int (fm[k][0]->label);
+      int j2= as_int (fm[k][1]->label);
+      if (j1 > 0) j1--; else j1 += n;
+      if (j2 > 0) j2--; else j2 += n;
+      if (i >= j1 && i <= j2) r << fm[k] (2, N(fm[k]));
+    }
+  return tree (TFORMAT, r);
+}
+
+static void
+table_descend (tree& t, path& p, tree& fm) {
+  while (!is_nil (p)) {
+    if (L(t) == TFORMAT && p->item == N(t) - 1) {
+      array<tree> r;
+      for (int k=0; k<N(t)-1; k++)
+        if (is_func (t[k], CWITH, 6) &&
+            is_atomic (t[k][4]) &&
+            !starts (t[k][4]->label, "cell-"))
+          r << t[k];
+      fm= tree (TFORMAT, r);
+      t= t[N(t)-1];
+      p= p->next;
+    }
+    else if ((L(t) == TABLE || L(t) == ROW) &&
+             p->item >= 0 && p->item < N(t)) {
+      fm= filter_format (fm, p->item, N(t));
+      t= t[p->item];
+      p= p->next;
+    }
+    else break;
+  }
 }
 
 void
 edit_typeset_rep::typeset_exec_until (path p) {
+  // FIXME: we should ensure that p is inside the document
+  // if (!(rp <= p)) p= correct_cursor (et, rp * 0);
+
   //time_t t1= texmacs_time ();
   if (has_changed (THE_TREE + THE_ENVIRONMENT))
     if (p != correct_cursor (et, rp * 0)) {
@@ -228,6 +444,7 @@ edit_typeset_rep::typeset_exec_until (path p) {
     p = tp;
   }
 
+  //cout << "Exec until " << p << LF;
   if (N(cur[p])!=0) return;
   if (N(cur)>=25) // avoids out of memory in weird cases
     typeset_invalidate_env ();
@@ -242,17 +459,30 @@ edit_typeset_rep::typeset_exec_until (path p) {
     while (!is_nil (q)) {
       int i= q->item;
       restricted_exec (env, t, i);
-      tree w= drd->get_env_child (t, i, tree (ATTR));
-      if (w == "") break;
-      //cout << "t= " << t << "\n";
-      //cout << "i= " << i << "\n";
-      //cout << "w= " << w << "\n";
-      for (int j=0; j<N(w); j+=2) {
-	//cout << w[j] << " := " << env->exec (w[j+1]) << "\n";
-	env->write (w[j]->label, env->exec (w[j+1]));
+      if (L(t) == TFORMAT && i == N(t) - 1) {
+        tree fm= tree (TFORMAT);
+        table_descend (t, q, fm);
+        if (!is_nil (q))
+          for (int k=0; k<N(fm); k++)
+            if (is_func (fm[k], CWITH, 2))
+              env->write (fm[k][0]->label, fm[k][1]);
       }
-      t= t[i];
-      q= q->next;
+      else {
+        tree w= drd->get_env_child (t, i, tree (ATTR));
+        if (w == "") break;
+        //cout << "t= " << t << "\n";
+        //cout << "i= " << i << "\n";
+        //cout << "w= " << w << "\n";
+        tree ww (w, N(w));
+        for (int j=0; j<N(w); j+=2) {
+          //cout << w[j] << " := " << env->exec (w[j+1]) << "\n";
+          ww[j+1]= env->exec (w[j+1]);
+        }
+        for (int j=0; j<N(w); j+=2)
+          env->write (w[j]->label, ww[j+1]);
+        t= t[i];
+        q= q->next;
+      }
     }
     if (env->read (PREAMBLE) == "true")
       env->write (MODE, "src");
@@ -313,10 +543,12 @@ tree
 edit_typeset_rep::get_init_value (string var) {
   if (init->contains (var)) {
     tree t= init [var];
+    if (var == BG_COLOR && is_func (t, PATTERN)) t= env->exec (t);
     return is_func (t, BACKUP, 2)? t[0]: t;
   }
   if (N(pre)==0) typeset_preamble ();
   tree t= pre [var];
+  if (var == BG_COLOR && is_func (t, PATTERN)) t= env->exec (t);
   return is_func (t, BACKUP, 2)? t[0]: t;
 }
 
@@ -360,18 +592,52 @@ edit_typeset_rep::get_env_language () {
   else return prog_language (get_env_string (PROG_LANGUAGE));
 }
 
-SI
-edit_typeset_rep::get_page_width () {
-  (void) get_env_string (PAGE_WIDTH);
-  return (env->page_user_width + env->page_odd_margin +
-          env->page_right_margin + std_shrinkf - 1) / std_shrinkf;
+int
+edit_typeset_rep::get_page_count () {
+  return N (eb[0]);
 }
 
 SI
-edit_typeset_rep::get_page_height () {
+edit_typeset_rep::get_page_width (bool deco) {
+  (void) get_env_string (PAGE_WIDTH);
+  return (env->get_page_width (deco) + std_shrinkf - 1) / std_shrinkf;
+}
+
+SI
+edit_typeset_rep::get_pages_width (bool deco) {
+  (void) get_env_string (PAGE_WIDTH);
+  return (env->get_pages_width (deco) + std_shrinkf - 1) / std_shrinkf;
+}
+
+SI
+edit_typeset_rep::get_page_height (bool deco) {
   (void) get_env_string (PAGE_HEIGHT);
-  return (env->page_user_height + env->page_top_margin +
-          env->page_bottom_margin + std_shrinkf - 1) / std_shrinkf;
+  return (env->get_page_height (deco) + std_shrinkf - 1) / std_shrinkf;
+}
+
+SI
+edit_typeset_rep::get_total_width (bool deco) {
+  SI w= eb->w();
+  if (!deco) {
+    SI w1= env->get_pages_width (false);
+    SI w2= env->get_pages_width (true);
+    w -= (w2 - w1);
+  }
+  return (w + std_shrinkf - 1) / std_shrinkf;
+}
+
+SI
+edit_typeset_rep::get_total_height (bool deco) {
+  SI h= eb->h();
+  if (!deco) {
+    SI h1= env->get_page_height (false);
+    SI h2= env->get_page_height (true);
+    int nr= get_page_count ();
+    int nx= env->page_packet;
+    int ny= ((nr + env->page_offset) + nx - 1) / nx;
+    h -= ny * (h2 - h1);
+  }
+  return (h + std_shrinkf - 1) / std_shrinkf;
 }
 
 /******************************************************************************
@@ -408,6 +674,19 @@ expand_references (tree t, hashmap<string,tree> h) {
   return r;  
 }
 
+static void
+prefix_specific (hashmap<string,tree>& H, string prefix) {
+  hashmap<string,tree> R;
+  iterator<string> it = iterate (H);
+  while (it->busy()) {
+    string key= it->next ();
+    string var= prefix * key;
+    if (H->contains (var)) R(key)= H[var];
+    else R(key)= H[key];
+  }
+  H= R;
+}
+
 tree
 edit_typeset_rep::exec (tree t, hashmap<string,tree> H, bool expand_refs) {
   hashmap<string,tree> H2;
@@ -435,6 +714,7 @@ edit_typeset_rep::exec_texmacs (tree t) {
 
 tree
 edit_typeset_rep::exec_verbatim (tree t, path p) {
+  t= convert_OTS1_symbols_to_universal_encoding (t);
   typeset_exec_until (p);
   hashmap<string,tree> H= copy (cur[p]);
   H ("TeXmacs")= tree (MACRO, "TeXmacs");
@@ -448,15 +728,33 @@ edit_typeset_rep::exec_verbatim (tree t) {
   return exec_verbatim (t, rp * 0);
 }
 
+static tree
+search_doc_title (tree t) {
+  if (is_atomic (t)) return "";
+  else if (is_compound (t, "doc-title", 1)) return t[0];
+  else {
+    for (int i=0; i<N(t); i++) {
+      tree r= search_doc_title (t[i]);
+      if (r != "") return r;
+    }
+    return "";
+  }
+}
+
 tree
 edit_typeset_rep::exec_html (tree t, path p) {
+  t= convert_OTS1_symbols_to_universal_encoding (t);
   if (p == (rp * 0)) typeset_preamble ();
   typeset_exec_until (p);
   hashmap<string,tree> H= copy (cur[p]);
   tree patch= as_tree (eval ("(stree->tree (tmhtml-env-patch))"));
   hashmap<string,tree> P (UNINIT, patch);
   H->join (P);
+  prefix_specific (H, "tmhtml-");
   tree w (WITH);
+  tree doc_title= search_doc_title (t);
+  if (doc_title != "")
+    w << string ("html-doc-title") << doc_title;
   if (H->contains ("html-title"))
     w << string ("html-title") << H["html-title"];
   if (H->contains ("html-css"))
@@ -465,6 +763,17 @@ edit_typeset_rep::exec_html (tree t, path p) {
     w << string ("html-head-javascript") << H["html-head-javascript"];
   if (H->contains ("html-head-javascript-src"))
     w << string ("html-head-javascript-src") << H["html-head-javascript-src"];
+  if (H->contains ("html-head-favicon"))
+    w << string ("html-head-favicon") << H["html-head-favicon"];
+  if (H->contains ("html-extra-css"))
+    w << string ("html-extra-css") << H["html-extra-css"];
+  if (H->contains ("html-extra-javascript-src"))
+    w << string ("html-extra-javascript-src")
+      << H["html-extra-javascript-src"];
+  if (H->contains ("html-extra-javascript"))
+    w << string ("html-extra-javascript") << H["html-extra-javascript"];
+  if (H->contains ("html-site-version"))
+    w << string ("html-site-version") << H["html-site-version"];
   if (N(w) == 0) return exec (t, H);
   else {
     w << t;
@@ -499,22 +808,36 @@ value_to_compound (tree t, hashmap<string,tree> h) {
 
 tree
 edit_typeset_rep::exec_latex (tree t, path p) {
-  string pref= "texmacs->latex:expand-macros";
-  if (as_string (call ("get-preference", pref)) != "on") return t;
+  t= convert_OTS1_symbols_to_universal_encoding (t);
+  bool expand_unknown_macros= "on" == as_string (
+      call ("get-preference", "texmacs->latex:expand-macros"));
+  bool expand_user_macro= "on" == as_string (
+      call ("get-preference", "texmacs->latex:expand-user-macros"));
+  if (!expand_unknown_macros && !expand_user_macro)
+    return t;
   if (p == (rp * 0)) typeset_preamble ();
   typeset_exec_until (p);
   hashmap<string,tree> H= copy (cur[p]);
-  tree patch= as_tree (call ("stree->tree", call ("tmtex-env-patch", t)));
+  object l= null_object ();
+  iterator<string> it= iterate (H);
+  while (it->busy ()) l= cons (object (it->next ()), l);
+  tree patch= as_tree (call ("stree->tree", call ("tmtex-env-patch", t, l)));
   hashmap<string,tree> P (UNINIT, patch);
   H->join (P);
-  if (is_document (t) && is_compound (t[0], "hide-preamble")) {
+  prefix_specific (H, "tmlatex-");
+
+  if (!expand_user_macro &&
+      is_document (t) && is_compound (t[0], "hide-preamble")) {
     tree r= copy (t);
     r[0]= "";
     r= exec (value_to_compound (r, P), H, false);
     r[0]= exec (t[0], H, false);
     return r;
   }
-  else return exec (value_to_compound (t, P), H, false);
+  else {
+    tree r= exec (value_to_compound (t, P), H, false);
+    return r;
+  }
 }
 
 tree
@@ -525,6 +848,42 @@ edit_typeset_rep::exec_latex (tree t) {
 tree
 edit_typeset_rep::texmacs_exec (tree t) {
   return ::texmacs_exec (env, t);
+}
+
+tree
+edit_typeset_rep::var_texmacs_exec (tree t) {
+  typeset_exec_until (tp);
+  env->write_env (cur[tp]);
+  env->update_frame ();
+  return texmacs_exec (t);
+}
+
+/******************************************************************************
+* Wrappers for editing animations
+******************************************************************************/
+
+tree
+edit_typeset_rep::checkout_animation (tree t) {
+  path p= search_upwards (ANIM_STATIC);
+  if (is_nil (p)) p= search_upwards (ANIM_DYNAMIC);
+  if (is_nil (p)) p= search_upwards ("anim-edit");
+  if (!is_nil (p)) {
+    typeset_exec_until (p);
+    env->write_env (cur[p]);
+  }
+  return env->checkout_animation (t);
+}
+
+tree
+edit_typeset_rep::commit_animation (tree t) {
+  path p= search_upwards ("anim-edit");
+  if (is_nil (p)) p= search_upwards (ANIM_STATIC);
+  if (is_nil (p)) p= search_upwards (ANIM_DYNAMIC);
+  if (!is_nil (p)) {
+    typeset_exec_until (p);
+    env->write_env (cur[p]);
+  }
+  return env->commit_animation (t);
 }
 
 /******************************************************************************
@@ -564,6 +923,7 @@ void
 edit_typeset_rep::init_env (string var, tree by) {
   if (init (var) == by) return;
   init (var)= by;
+  if (var == "full-screen-mode") return;
   if (var != PAGE_SCREEN_WIDTH &&
       var != PAGE_SCREEN_HEIGHT &&
       var != ZOOM_FACTOR)
@@ -615,10 +975,11 @@ edit_typeset_rep::typeset_sub (SI& x1, SI& y1, SI& x2, SI& y2) {
 static void
 report_missing (hashmap<string,tree> missing) {
   array<string> a;
-  for (iterator<string> it= iterate (missing); it->busy(); a << it->next ());
+  for (iterator<string> it= iterate (missing); it->busy(); a << it->next ()) {}
   merge_sort (a);
   for (int i=0; i<N(a); i++)
-    typeset_warning << "Undefined reference " << a[i] << LF;
+    if (!starts (a[i], "bib-"))
+      typeset_warning << "Undefined reference " << a[i] << LF;
 }
 
 static void
@@ -633,14 +994,30 @@ report_redefined (array<tree> redefined) {
   }
 }
 
+static void
+clean_unused (hashmap<string,tree>& refs, hashmap<string,bool> used) {
+  array<string> a;
+  for (iterator<string> it= iterate (refs); it->busy(); ) {
+    string key= it->next ();
+    if (!used->contains (key)) a << key;
+  }
+  for (int i=0; i<N(a); i++)
+    refs->reset (a[i]);
+}
+
 void
 edit_typeset_rep::typeset (SI& x1, SI& y1, SI& x2, SI& y2) {
-  int missing_nr= 1000000;
-  int redefined_nr= 1000000;
+  int missing_nr= INT_MAX;
+  int redefined_nr= INT_MAX;
+  x1= MAX_SI; y1= MAX_SI; x2= MIN_SI; y2= MIN_SI;
   while (true) {
-    typeset_sub (x1, y1, x2, y2);
+    SI sx1, sy1, sx2, sy2;
+    typeset_sub (sx1, sy1, sx2, sy2);
+    x1= min (x1, sx1); y1= min (y1, sy1);
+    x2= max (x2, sx2); y2= max (y2, sy2);
     if (!env->complete) break;
     env->complete= false;
+    clean_unused (env->local_ref, env->touched);
     if (N(env->missing) == 0 && N(env->redefined) == 0) break;
     if ((N(env->missing) == missing_nr && N(env->redefined) == redefined_nr) ||
         (N(env->missing) > missing_nr || N(env->redefined) > redefined_nr)) {
@@ -652,6 +1029,13 @@ edit_typeset_rep::typeset (SI& x1, SI& y1, SI& x2, SI& y2) {
     redefined_nr= N(env->redefined);
     ::notify_assign (ttt, path(), ttt->br->st);
   }
+}
+
+void
+edit_typeset_rep::typeset_forced () {
+  //cout << "Typeset forced\n";
+  SI x1, y1, x2, y2;
+  typeset (x1, y1, x2, y2);
 }
 
 void
@@ -669,4 +1053,22 @@ edit_typeset_rep::typeset_invalidate_all () {
   notify_change (THE_ENVIRONMENT);
   typeset_preamble ();
   ::notify_assign (ttt, path(), subtree (et, rp));
+}
+
+void
+edit_typeset_rep::typeset_invalidate_players (path p, bool reattach) {
+  if (rp <= p) {
+    tree t= subtree (et, p);
+    blackbox bb;
+    bool ok= t->obs->get_contents (ADDENDUM_PLAYER, bb);
+    if (ok) {
+      if (reattach) tree_addendum_delete (t, ADDENDUM_PLAYER);
+      typeset_invalidate (p);
+    }
+    if (is_compound (t)) {
+      int i, n= N(t);
+      for (i=0; i<n; i++)
+        typeset_invalidate_players (p * i, reattach);
+    }
+  }
 }

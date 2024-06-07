@@ -118,12 +118,14 @@ tree::operator () (int begin, int end) {
 
 bool
 operator == (tree t, tree u) {
+  if (strong_equal (t, u)) return true;
   return (L(t)==L(u)) &&
     (L(t)==STRING? (t->label==u->label): (A(t)==A(u)));
 }
 
 bool
 operator != (tree t, tree u) {
+  if (strong_equal (t, u)) return false;
   return (L(t)!=L(u)) ||
     (L(t)==STRING? (t->label!=u->label): (A(t)!=A(u)));
 }
@@ -207,7 +209,7 @@ print_tree (tree t, int tab) {
 
 int
 hash (array<tree> a) {
-  register int i, h=0, n=N(a);
+  int i, h=0, n=N(a);
   for (i=0; i<n; i++) {
     h=(h<<7) + (h>>25);
     h=h + hash(a[i]);
@@ -307,8 +309,10 @@ is_multi_paragraph (tree t) {
   case ACTIVE:
   case VAR_ACTIVE:
     return is_multi_paragraph (t[N(t)-1]);
-  case INCLUDE:
+  case VAR_INCLUDE:
     return true;
+  case WITH_PACKAGE:
+    return is_multi_paragraph (t[N(t)-1]);
   case LOCUS:
   case CANVAS:
     return is_multi_paragraph (t[N(t)-1]);
@@ -317,6 +321,10 @@ is_multi_paragraph (tree t) {
       static hashset<tree_label> inline_set; // FIXME: use drd
       if (N(inline_set) == 0) {
 	inline_set->insert (make_tree_label ("footnote"));
+	inline_set->insert (make_tree_label ("footnote-anchor"));
+	inline_set->insert (make_tree_label ("note-footnote"));
+	inline_set->insert (make_tree_label ("note-footnote*"));
+	inline_set->insert (make_tree_label ("folded-comment"));
 	inline_set->insert (make_tree_label ("script-input"));
 	inline_set->insert (make_tree_label ("converter-input"));
       }
@@ -360,6 +368,12 @@ is_prime (tree t) {
 }
 
 bool
+is_left_script_prime (tree t) {
+  return is_func (t, LSUB, 1) || is_func (t, LSUP, 1) ||
+         is_func (t, LPRIME, 1);
+}
+
+bool
 is_right_script_prime (tree t) {
   return is_func (t, RSUB, 1) || is_func (t, RSUP, 1) ||
          is_func (t, RPRIME, 1);
@@ -378,7 +392,10 @@ is_mod_active_once (tree t) {
 
 bool
 is_graphical_text (tree t) {
-  return is_func (t, TEXT_AT) || is_func (t, MATH_AT);
+  return
+    is_func (t, TEXT_AT) ||
+    is_func (t, MATH_AT) ||
+    is_func (t, DOCUMENT_AT);
 }
 
 bool
@@ -390,7 +407,20 @@ is_empty (tree t) {
       if (!is_empty (t[i])) return false;
     return is_concat (t) || (n<=1);
   }
-  return false;
+  return is_compound (t, "suppressed");
+}
+
+bool
+is_multi_line (tree t) {
+  if (is_atomic (t)) return false;
+  else if (is_func (t, DOCUMENT)) return true;
+  else if (is_func (t, CONCAT) || is_func (t, TABLE)) return false;
+  else {
+    int i, n= N(t);
+    for (i=0; i<n; i++)
+      if (is_multi_line (t[i])) return true;
+    return false;
+  }
 }
 
 /******************************************************************************
@@ -420,6 +450,16 @@ compound (string s, tree t1, tree t2, tree t3) {
 tree
 compound (string s, tree t1, tree t2, tree t3, tree t4) {
   return tree (make_tree_label (s), t1, t2, t3, t4);
+}
+
+tree
+compound (string s, tree t1, tree t2, tree t3, tree t4, tree t5) {
+  return tree (make_tree_label (s), t1, t2, t3, t4, t5);
+}
+
+tree
+compound (string s, tree t1, tree t2, tree t3, tree t4, tree t5, tree t6) {
+  return tree (make_tree_label (s), t1, t2, t3, t4, t5, t6);
 }
 
 tree
@@ -481,6 +521,22 @@ simplify_concat (tree t) {
   return r;
 }
 
+static void
+simplify_document (tree& r, tree t) {
+  int i, n= N(t);
+  for (i=0; i<n; i++)
+    if (is_document (t[i])) simplify_document (r, t[i]);
+    else r << t[i];
+}
+
+tree
+simplify_document (tree t) {
+  if (!is_document (t)) return t;
+  tree r (DOCUMENT);
+  simplify_document (r, t);
+  return r;
+}
+
 tree
 simplify_correct (tree t) {
   if (is_atomic (t)) return t;
@@ -490,5 +546,6 @@ simplify_correct (tree t) {
   for (i=0; i<n; i++)
     r[i]= simplify_correct (t[i]);
   if (is_concat (r)) r= simplify_concat (r);
+  if (is_document (r)) r= simplify_document (r);
   return r;
 }

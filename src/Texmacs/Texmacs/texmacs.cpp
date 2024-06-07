@@ -15,11 +15,15 @@
 #include <unistd.h>
 #include <locale.h> // for setlocale
 #include <signal.h>
+#ifdef STACK_SIZE
+#include <sys/resource.h>
+#endif
 
+#include "tm_ostream.hpp"
 #include "boot.hpp"
 #include "file.hpp"
 #include "server.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 #include "data_cache.hpp"
 #include "tm_window.hpp"
 #ifdef AQUATEXMACS
@@ -32,6 +36,10 @@ void mac_fix_paths ();
 #include <QDir>
 #endif
 
+#ifdef OS_MINGW
+#include "Windows/win-utf8-compat.hpp"
+#endif
+
 #ifdef MACOSX_EXTENSIONS
 #include "MacOS/mac_utilities.h"
 #endif
@@ -41,11 +49,11 @@ void mac_fix_paths ();
 #endif
 
 extern bool   char_clip;
-extern bool   reverse_colors;
 
 extern url    tm_init_file;
 extern url    tm_init_buffer_file;
 extern string my_init_cmds;
+extern string original_path;
 
 extern int geometry_w, geometry_h;
 extern int geometry_x, geometry_y;
@@ -54,9 +62,14 @@ extern tree the_et;
 extern bool texmacs_started;
 
 bool disable_error_recovery= false;
+bool start_server_flag= false;
+string extra_init_cmd;
+void server_start ();
 
-tm_ostream& cout= tm_ostream::cout;
-tm_ostream& cerr= tm_ostream::cerr;
+#ifdef QTTEXMACS
+// Qt application infrastructure
+static QTMApplication* qtmapp;
+#endif
 
 /******************************************************************************
 * For testing
@@ -77,6 +90,7 @@ test_routines () {
 
 void 
 clean_exit_on_segfault (int sig_num) {
+  (void) sig_num;
   FAILED ("segmentation fault");
 }
 
@@ -96,18 +110,20 @@ TeXmacs_init_paths (int& argc, char** argv) {
   }
 #endif
 
-#if (defined(QTTEXMACS) && defined(Q_WS_MAC)) 
+  string current_texmacs_path = get_env ("TEXMACS_PATH");
+
+#ifdef Q_OS_MAC 
   // the following line can inibith external plugin loading
   // QCoreApplication::setLibraryPaths(QStringList());
   // ideally we would like to control the external plugins
   // and add the most useful (gif, jpeg, svg converters)
   // to the bundle package. I still do not have a reliable solution
   // so just allow everything that is reachable.
-	
-  // plugins need to be installed in TeXmacs.app/Contents/Plugins	
-	QCoreApplication::addLibraryPath( QDir::cleanPath(QCoreApplication::applicationDirPath().append("/../Plugins")) );
+        
+  // plugins need to be installed in TeXmacs.app/Contents/Plugins        
+  QCoreApplication::addLibraryPath( QDir::cleanPath(QCoreApplication::applicationDirPath().append("/../Plugins")) );
   // cout << from_qstring ( QCoreApplication::libraryPaths () .join("\n") ) << LF;
-	{
+  {
     // ensure that private versions of the Qt frameworks have priority on
     // other instances.
     // in the event that we load qt plugins which could possibly link to
@@ -122,11 +138,11 @@ TeXmacs_init_paths (int& argc, char** argv) {
   }
 #endif
 
-#if defined(AQUATEXMACS) ||(defined(QTTEXMACS) && defined(Q_WS_MAC)) || (defined(X11TEXMACS) && defined (MACOSX_EXTENSIONS))
+#if defined(AQUATEXMACS) || defined(Q_OS_MAC) || (defined(X11TEXMACS) && defined (MACOSX_EXTENSIONS))
   // Mac bundle environment initialization
   // We set some environment variables when the executable
   // is in a .app bundle on MacOSX
-  if (get_env ("TEXMACS_PATH") == "")
+  if (is_empty (current_texmacs_path))
     set_env ("TEXMACS_PATH", as_string(exedir * "../Resources/share/TeXmacs"));
   //cout << get_env("PATH") * ":" * as_string(url("$PWD") * argv[0]
   // * "../../Resources/share/TeXmacs/bin") << LF;
@@ -141,17 +157,17 @@ TeXmacs_init_paths (int& argc, char** argv) {
   // system("set");
 #endif
 
-#ifdef __MINGW32__
+#ifdef OS_MINGW
   // Win bundle environment initialization
   // TEXMACS_PATH is set by assuming that the executable is in TeXmacs/bin/
   // HOME is set to USERPROFILE
   // PWD is set to HOME
   // if PWD is lacking, then the path resolution machinery may not work
   
-  if (get_env ("TEXMACS_PATH") == "")
+  if (is_empty (current_texmacs_path))
     set_env ("TEXMACS_PATH", as_string (exedir * ".."));
-  if (get_env ("HOME") == "")
-    set_env ("HOME", get_env("USERPROFILE"));
+  // if (get_env ("HOME") == "") //now set in immediate_options otherwise --setup option fails
+  //   set_env ("HOME", get_env("USERPROFILE"));
   // HACK
   // In WINE the variable PWD is already in the outer Unix environment 
   // so we need to override it to have a correct behaviour
@@ -161,6 +177,28 @@ TeXmacs_init_paths (int& argc, char** argv) {
   }
   // system("set");
 #endif
+
+#ifdef OS_HAIKU
+  // Initialization inside the Haiku package management environment
+  // TEXMACS_PATH is set relative to the executable which is in $prefix/app
+  // to $prefix/data/TeXmacs
+
+  if (is_empty (current_texmacs_path))
+    set_env ("TEXMACS_PATH", as_string (exedir * "../data/TeXmacs"));
+
+  set_env ("PATH", get_env("PATH") * ":" *
+           as_string (exedir * "/system/lib/TeXmacs/bin"));
+#endif
+
+  // check on the latest $TEXMACS_PATH
+  current_texmacs_path = get_env ("TEXMACS_PATH");
+  if (is_empty (current_texmacs_path) ||
+      !exists (url_system (current_texmacs_path))) {
+    cout << "The required TEXMACS_PATH("
+         << current_texmacs_path
+         << ") does not exists" << LF;
+    exit(1);
+  }
 }
 
 /******************************************************************************
@@ -175,7 +213,7 @@ TeXmacs_main (int argc, char** argv) {
   for (i=1; i<argc; i++)
     if (argv[i][0] == '\0') argc= i;
     else if (((argv[i][0] == '-') ||
-	      (argv[i][0] == '+')) && (argv[i][1] != '\0'))
+              (argv[i][0] == '+')) && (argv[i][1] != '\0'))
     {
       string s= argv[i];
       if ((N(s)>=2) && (s(0,2)=="--")) s= s (1, N(s));
@@ -192,7 +230,11 @@ TeXmacs_main (int argc, char** argv) {
       else if (s == "-debug-keyboard") debug (DEBUG_FLAG_KEYBOARD, true);
       else if (s == "-debug-packrat") debug (DEBUG_FLAG_PACKRAT, true);
       else if (s == "-debug-flatten") debug (DEBUG_FLAG_FLATTEN, true);
+      else if (s == "-debug-parser") debug (DEBUG_FLAG_PARSER, true);
       else if (s == "-debug-correct") debug (DEBUG_FLAG_CORRECT, true);
+      else if (s == "-debug-convert") debug (DEBUG_FLAG_CONVERT, true);
+      else if (s == "-debug-remote") debug (DEBUG_FLAG_REMOTE, true);
+      else if (s == "-debug-live") debug (DEBUG_FLAG_LIVE, true);
       else if (s == "-debug-all") {
         debug (DEBUG_FLAG_EVENTS, true);
         debug (DEBUG_FLAG_STD, true);
@@ -204,110 +246,197 @@ TeXmacs_main (int argc, char** argv) {
       }
       else if (s == "-disable-error-recovery") disable_error_recovery= true;
       else if ((s == "-fn") || (s == "-font")) {
-	i++;
-	if (i<argc) the_default_font= argv[i];
+        i++;
+        if (i<argc) the_default_font= argv[i];
       }
       else if ((s == "-g") || (s == "-geometry")) {
-	i++;
-	if (i<argc) {
-	  string g= argv[i];
-	  int j=0, j1, j2, j3;
-	  for (j=0; j<N(g); j++)
-	    if (g[j] == 'x') break;
-	  j1=j; if (j<N(g)) j++;
-	  for (; j<N(g); j++)
-	    if ((g[j] == '+') || (g[j] == '-')) break;
-	  j2=j; if (j<N(g)) j++;
-	  for (; j<N(g); j++)
-	    if ((g[j] == '+') || (g[j] == '-')) break;
-	  j3=j;
-	  if (j1<N(g)) {
-	    geometry_w= max (as_int (g (0, j1)), 320);
-	    geometry_h= max (as_int (g (j1+1, j2)), 200);
-	  }
-	  if (j3<N(g)) {
-	    if (g[j2] == '-') geometry_x= as_int (g (j2, j3)) - 1;
-	    else geometry_x= as_int (g (j2+1, j3));
-	    if (g[j3] == '-') geometry_y= as_int (g (j3, N(g))) - 1;
-	    else geometry_y= as_int (g (j3+1, N(g)));
-	  }
-	}
+        i++;
+        if (i<argc) {
+          string g= argv[i];
+          int j=0, j1, j2, j3;
+          for (j=0; j<N(g); j++)
+            if (g[j] == 'x') break;
+          j1=j; if (j<N(g)) j++;
+          for (; j<N(g); j++)
+            if ((g[j] == '+') || (g[j] == '-')) break;
+          j2=j; if (j<N(g)) j++;
+          for (; j<N(g); j++)
+            if ((g[j] == '+') || (g[j] == '-')) break;
+          j3=j;
+          if (j1<N(g)) {
+            geometry_w= max (as_int (g (0, j1)), 320);
+            geometry_h= max (as_int (g (j1+1, j2)), 200);
+          }
+          if (j3<N(g)) {
+            if (g[j2] == '-') geometry_x= as_int (g (j2, j3)) - 1;
+            else geometry_x= as_int (g (j2+1, j3));
+            if (g[j3] == '-') geometry_y= as_int (g (j3, N(g))) - 1;
+            else geometry_y= as_int (g (j3+1, N(g)));
+          }
+        }
       }
       else if ((s == "-b") || (s == "-initialize-buffer")) {
-	i++;
-	if (i<argc) tm_init_buffer_file= url_system (argv[i]);
+        i++;
+        if (i<argc) tm_init_buffer_file= url_system (argv[i]);
       }
       else if ((s == "-i") || (s == "-initialize")) {
-	i++;
-	if (i<argc) tm_init_file= url_system (argv[i]);
+        i++;
+        if (i<argc) tm_init_file= url_system (argv[i]);
       }
       else if ((s == "-v") || (s == "-version")) {
-	cout << "\n";
-	cout << "TeXmacs version " << TEXMACS_VERSION << "\n";
-	cout << TEXMACS_COPYRIGHT << "\n";
-	cout << "\n";
-	exit (0);
+        cout << "\n";
+        cout << "TeXmacs version " << TEXMACS_VERSION << "\n";
+        cout << "SVN version " << TEXMACS_REVISION << "\n";
+        cout << TEXMACS_COPYRIGHT << "\n";
+        cout << "\n";
+        exit (0);
       }
       else if ((s == "-p") || (s == "-path")) {
-	cout << get_env ("TEXMACS_PATH") << "\n";
-	exit (0);
+        cout << get_env ("TEXMACS_PATH") << "\n";
+        exit (0);
       }
       else if ((s == "-bp") || (s == "-binpath")) {
-	cout << get_env ("TEXMACS_BIN_PATH") << "\n";
-	exit (0);
+        cout << get_env ("TEXMACS_BIN_PATH") << "\n";
+        exit (0);
       }
       else if ((s == "-q") || (s == "-quit"))
-	my_init_cmds= my_init_cmds * " (quit-TeXmacs)";
+        my_init_cmds= my_init_cmds * " (quit-TeXmacs)";
       else if ((s == "-r") || (s == "-reverse"))
-	reverse_colors= true;
+        set_reverse_colors (true);
+      else if (s == "-no-retina") {
+        retina_manual= true;
+        retina_factor= 1;
+        retina_zoom  = 1;
+        retina_icons = 1;
+        retina_scale = 1.0;
+      }
+      else if ((s == "-R") || (s == "-retina")) {
+        retina_manual= true;
+#ifdef MACOSX_EXTENSIONS
+        retina_factor= 2;
+        retina_zoom  = 1;
+        retina_scale = 1.4;
+#else
+        retina_factor= 1;
+        retina_zoom  = 2;
+        retina_scale = (tm_style_sheet == ""? 1.0: 1.6666);
+#endif
+        retina_icons = 2;
+      }
+      else if (s == "-no-retina-icons") {
+        retina_iman  = true;
+        retina_icons = 1;
+      }
+      else if (s == "-retina-icons") {
+        retina_iman  = true;
+        retina_icons = 2;
+      }
       else if ((s == "-c") || (s == "-convert")) {
-	i+=2;
-	if (i<argc) {
-	  url in  ("$PWD", argv[i-1]);
-	  url out ("$PWD", argv[ i ]);
-	  my_init_cmds= my_init_cmds * " " *
-	    "(load-buffer " * scm_quote (as_string (in)) * " :strict) " *
-	    "(export-buffer " * scm_quote (as_string (out)) * ")";
-	}
+        i+=2;
+        if (i<argc) {
+          url in  ("$PWD", argv[i-1]);
+          url out ("$PWD", argv[ i ]);
+          my_init_cmds= my_init_cmds * " " *
+            "(load-buffer " * scm_quote (as_string (in)) * " :strict) " *
+            "(export-buffer " * scm_quote (as_string (out)) * ")";
+        }
       }
       else if ((s == "-x") || (s == "-execute")) {
-	i++;
-	if (i<argc) my_init_cmds= (my_init_cmds * " ") * argv[i];
+        i++;
+        if (i<argc) my_init_cmds= (my_init_cmds * " ") * argv[i];
       }
+      else if (s == "-server") start_server_flag= true;
       else if (s == "-log-file") i++;
       else if ((s == "-Oc") || (s == "-no-char-clipping")) char_clip= false;
       else if ((s == "+Oc") || (s == "-char-clipping")) char_clip= true;
       else if ((s == "-S") || (s == "-setup") ||
-	       (s == "-delete-cache") || (s == "-delete-font-cache") ||
-	       (s == "-delete-style-cache") || (s == "-delete-file-cache") ||
-	       (s == "-delete-doc-cache") || (s == "-delete-plugin-cache"));
+               (s == "-delete-cache") || (s == "-delete-font-cache") ||
+               (s == "-delete-style-cache") || (s == "-delete-file-cache") ||
+               (s == "-delete-doc-cache") || (s == "-delete-plugin-cache") ||
+               (s == "-delete-server-data") || (s == "-delete-databases"));
+      else if (s == "-build-manual") {
+        if ((++i)<argc)
+          extra_init_cmd << "(build-manual "
+                         << scm_quote (argv[i]) << " delayed-quit)";
+      }
+      else if (s == "-reference-suite") {
+        if ((++i)<argc)
+          extra_init_cmd << "(build-ref-suite "
+                         << scm_quote (argv[i]) << " delayed-quit)";
+      }
+      else if (s == "-test-suite") {
+        if ((++i)<argc)
+          extra_init_cmd << "(run-test-suite "
+                         << scm_quote (argv[i]) << "delayed-quit)";
+      }
       else if (starts (s, "-psn"));
       else {
-	cout << "\n";
-	cout << "Options for TeXmacs:\n\n";
-	cout << "  -b [file]  Specify scheme buffers initialization file\n";
-	cout << "  -c [i] [o] Convert file 'i' into file 'o'\n";
-	cout << "  -d         For debugging purposes\n";
-	cout << "  -fn [font] Set the default TeX font\n";
-	cout << "  -g [geom]  Set geometry of window in pixels\n";
-	cout << "  -h         Display this help message\n";
-	cout << "  -i [file]  Specify scheme initialization file\n";
-	cout << "  -p         Get the TeXmacs path\n";
-	cout << "  -q         Shortcut for -x \"(quit-TeXmacs)\"\n";
-	cout << "  -r         Reverse video mode\n";
-	cout << "  -s         Suppress information messages\n";
-	cout << "  -S         Rerun TeXmacs setup program before starting\n";
-	cout << "  -v         Display current TeXmacs version\n";
-	cout << "  -V         Show some informative messages\n";
-	cout << "  -x [cmd]   Execute scheme command\n";
-	cout << "  -Oc        TeX characters bitmap clipping off\n";
-	cout << "  +Oc        TeX characters bitmap clipping on (default)\n";
-	cout << "\nPlease report bugs to <bugs@texmacs.org>\n";
-	cout << "\n";
-	exit (0);
+        cout << "\n";
+        cout << "Options for TeXmacs:\n\n";
+        cout << "  -b [file]  Specify scheme buffers initialization file\n";
+        cout << "  -c [i] [o] Convert file 'i' into file 'o'\n";
+        cout << "  -d         For debugging purposes\n";
+        cout << "  -fn [font] Set the default TeX font\n";
+        cout << "  -g [geom]  Set geometry of window in pixels\n";
+        cout << "  -h         Display this help message\n";
+        cout << "  -i [file]  Specify scheme initialization file\n";
+        cout << "  -p         Get the TeXmacs path\n";
+        cout << "  -q         Shortcut for -x \"(quit-TeXmacs)\"\n";
+        cout << "  -r         Reverse video mode\n";
+        cout << "  -s         Suppress information messages\n";
+        cout << "  -S         Rerun TeXmacs setup program before starting\n";
+        cout << "  -v         Display current TeXmacs version\n";
+        cout << "  -V         Show some informative messages\n";
+        cout << "  -x [cmd]   Execute scheme command\n";
+        cout << "  -Oc        TeX characters bitmap clipping off\n";
+        cout << "  +Oc        TeX characters bitmap clipping on (default)\n";
+        cout << "\nPlease report bugs to <bugs@texmacs.org>\n";
+        cout << "\n";
+        exit (0);
       }
     }
   if (flag) debug (DEBUG_FLAG_AUTO, true);
+
+  // Further options via environment variables
+  if (get_env ("TEXMACS_RETINA") == "off") {
+    retina_manual= true;
+    retina_factor= 1;
+    retina_icons = 1;
+    retina_scale = 1.0;
+  }
+  if (get_env ("TEXMACS_RETINA") == "on") {
+    retina_manual= true;
+#ifdef MACOSX_EXTENSIONS
+    retina_factor= 2;
+    retina_zoom  = 1;
+    retina_scale = 1.4;
+#else
+    retina_factor= 1;
+    retina_zoom  = 2;
+    retina_scale = (tm_style_sheet == ""? 1.0: 1.6666);
+#endif
+    retina_icons = 2;
+  }
+  if (get_env ("TEXMACS_RETINA_ICONS") == "off") {
+    retina_iman  = true;
+    retina_icons = 1;
+  }
+  if (get_env ("TEXMACS_RETINA_ICONS") == "on") {
+    retina_iman  = true;
+    retina_icons = 2;
+  }
+  // End options via environment variables
+
+  // Further user preferences
+  string native= (gui_version () == "qt4"? string ("on"): string ("off"));
+  string unify = (gui_version () == "qt4"? string ("on"): string ("off"));
+  string mini  = (os_macos ()? string ("off"): string ("on"));
+  if (tm_style_sheet != "") mini= "off";
+  use_native_menubar = get_preference ("use native menubar", native) == "on";
+  use_unified_toolbar= get_preference ("use unified toolbar", unify) == "on";
+  use_mini_bars      = get_preference ("use minibars",         mini) == "on";
+  if (!use_native_menubar) use_unified_toolbar= false;
+  // End user preferences
 
   if (DEBUG_STD) debug_boot << "Installing internal plug-ins...\n";
   bench_start ("initialize plugins");
@@ -316,20 +445,14 @@ TeXmacs_main (int argc, char** argv) {
   if (DEBUG_STD) debug_boot << "Opening display...\n";
   
 #if defined(X11TEXMACS) && defined(MACOSX_EXTENSIONS)
-  init_mac_application ();
+ // init_mac_application ();
 #endif
-    
+
   gui_open (argc, argv);
   set_default_font (the_default_font);
   if (DEBUG_STD) debug_boot << "Starting server...\n";
   { // opening scope for server sv
   server sv;
-
-  // HACK:
-  // Qt and Guile want to change the locale. 
-  // We need to force it to C to parse correctly the configuration files
-  // (see as_double() in string.cpp)
-  setlocale(LC_NUMERIC, "C");    
     
   string where= "";
   for (i=1; i<argc; i++) {
@@ -351,14 +474,14 @@ TeXmacs_main (int argc, char** argv) {
              (s == "-i") || (s == "-initialize") ||
              (s == "-g") || (s == "-geometry") ||
              (s == "-x") || (s == "-execute") ||
-             (s == "-log-file")) i++;
+             (s == "-log-file") ||
+             (s == "-build-manual") ||
+             (s == "-reference-suite") || (s == "-test-suite")) {i++;}
   }
   if (install_status == 1) {
     if (DEBUG_STD) debug_boot << "Loading welcome message...\n";
-    url u= "tmfs://help/plain/tm/doc/about/welcome/first.en.tm";
-    string b= scm_quote (as_string (u));
-    string cmd= "(load-buffer " * b * " " * where * ")";
-    where= " :new-window";
+    string cmd= "(load-help-article \"about/welcome/new-welcome\")";
+    // FIXME: force to load welcome message into new window
     exec_delayed (scheme_cmd (cmd));
   }
   else if (install_status == 2) {
@@ -379,9 +502,16 @@ TeXmacs_main (int argc, char** argv) {
   bench_reset ("initialize plugins");
   bench_reset ("initialize scheme");
 
+#ifdef QTTEXMACS
+  init_style_sheet (qtmapp);
+#endif
+
   if (DEBUG_STD) debug_boot << "Starting event loop...\n";
   texmacs_started= true;
   if (!disable_error_recovery) signal (SIGSEGV, clean_exit_on_segfault);
+  if (start_server_flag) server_start ();
+  release_boot_lock ();
+  if (N(extra_init_cmd) > 0) exec_delayed (scheme_cmd (extra_init_cmd));
   gui_start_loop ();
 
   if (DEBUG_STD) debug_boot << "Stopping server...\n";
@@ -420,6 +550,17 @@ boot_hacks () {
   //getrlimit (RLIMIT_NOFILE, &lims);
   //printf ("cur: %i\n", lims.rlim_cur);
   //printf ("max: %i\n", lims.rlim_max);
+  mac_fix_yosemite_bug();
+
+#ifdef QTTEXMACS
+#if defined(MAC_OS_X_VERSION_10_9) || defined(MAC_OS_X_VERSION_10_10)
+#if QT_VERSION <= QT_VERSION_CHECK(4,8,5)
+  // Work around Qt bug: https://bugreports.qt-project.org/browse/QTBUG-32789
+  QFont::insertSubstitution (".Lucida Grande UI", "Lucida Grande");
+#endif
+#endif
+#endif
+
 #endif
 }
 
@@ -430,8 +571,14 @@ boot_hacks () {
 void
 immediate_options (int argc, char** argv) {
   if (get_env ("TEXMACS_HOME_PATH") == "")
-#ifdef __MINGW32__
+#ifdef OS_MINGW
+  {
+    if (get_env ("HOME") == "")
+        set_env ("HOME", get_env("USERPROFILE"));
     set_env ("TEXMACS_HOME_PATH", get_env ("APPDATA") * "\\TeXmacs");
+	}
+#elif defined(OS_HAIKU)
+    set_env ("TEXMACS_HOME_PATH", get_env ("HOME") * "/config/settings/TeXmacs");
 #else
     set_env ("TEXMACS_HOME_PATH", get_env ("HOME") * "/.TeXmacs");
 #endif
@@ -470,8 +617,13 @@ immediate_options (int argc, char** argv) {
       remove (url ("$TEXMACS_HOME_PATH/system/cache/dir_cache.scm"));
       remove (url ("$TEXMACS_HOME_PATH/system/cache/stat_cache.scm"));
     }
-    else if (s == "-delete-plugin-cache") {
+    else if (s == "-delete-plugin-cache")
       remove (url ("$TEXMACS_HOME_PATH/system/cache/plugin_cache.scm"));
+    else if (s == "-delete-server-data")
+      system ("rm -rf", url ("$TEXMACS_HOME_PATH/server"));
+    else if (s == "-delete-databases") {
+      system ("rm -rf", url ("$TEXMACS_HOME_PATH/system/database"));
+      system ("rm -rf", url ("$TEXMACS_HOME_PATH/users"));
     }
     else if (s == "-log-file" && i + 1 < argc) {
       i++;
@@ -489,10 +641,48 @@ immediate_options (int argc, char** argv) {
 
 int
 main (int argc, char** argv) {
+
+#ifdef STACK_SIZE
+  struct rlimit limit;
+
+  if (getrlimit(RLIMIT_STACK, &limit) == 0) {
+    if (limit.rlim_max < STACK_SIZE) {
+      cerr << "Max stack allowed value : " << limit.rlim_max << "\n";
+      limit.rlim_cur= limit.rlim_max;
+    } else limit.rlim_cur= STACK_SIZE;
+    if(setrlimit(RLIMIT_STACK, &limit)) cerr << "Cannot set stack value\n";
+  } else cerr << "Cannot get stack value\n";
+#endif
+
+#ifdef OS_MINGW
+	nowide::args a(argc,argv); // Fix arguments - make them UTF-8
+#endif
+
+
+  original_path= get_env ("PATH");
   boot_hacks ();
   windows_delayed_refresh (1000000000);
   immediate_options (argc, argv);
+  load_user_preferences ();
+  string theme= get_user_preference ("gui theme", "default");
+#if defined(OS_MACOS) && !defined(__arm64__)
+  if (theme == "default") theme= "";  
+#else
+  if (theme == "default") theme= "light";
+#endif
+  if (theme == "light")
+    tm_style_sheet= "$TEXMACS_PATH/misc/themes/standard-light.css";
+  else if (theme == "dark")
+    tm_style_sheet= "$TEXMACS_PATH/misc/themes/standard-dark.css";
+  else if (theme != "")
+    tm_style_sheet= theme;
+#ifndef OS_MINGW
   set_env ("LC_NUMERIC", "POSIX");
+#ifndef OS_MACOS
+  set_env ("QT_QPA_PLATFORM", "xcb");
+  set_env ("XDG_SESSION_TYPE", "x11");
+#endif
+#endif
 #ifdef MACOSX_EXTENSIONS
   // Reset TeXmacs if Alt is pressed during startup
   if (mac_alternate_startup()) {
@@ -505,13 +695,12 @@ main (int argc, char** argv) {
 #endif
 #ifdef QTTEXMACS
   // initialize the Qt application infrastructure
-#if defined(MAC_OS_X_VERSION_10_9) && (QT_VERSION <= QT_VERSION_CHECK(4,8,5))
-    // Work around Qt bug: https://bugreports.qt-project.org/browse/QTBUG-32789
-  QFont::insertSubstitution (".Lucida Grande UI", "Lucida Grande");
-#endif
-  new QTMApplication (argc, argv);
+  qtmapp= new QTMApplication (argc, argv);  
 #endif
   TeXmacs_init_paths (argc, argv);
+#ifdef QTTEXMACS
+  qtmapp->set_window_icon("/misc/images/texmacs-512.png");
+#endif
   //cout << "Bench  ] Started TeXmacs\n";
   the_et     = tuple ();
   the_et->obs= ip_observer (path ());
@@ -526,5 +715,8 @@ main (int argc, char** argv) {
 //  test_environments ();
 //#endif
   start_scheme (argc, argv, TeXmacs_main);
+#ifdef QTTEXMACS
+  delete qtmapp;
+#endif
   return 0;
 }

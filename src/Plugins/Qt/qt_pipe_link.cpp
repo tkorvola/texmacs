@@ -11,20 +11,21 @@
 
 #include "basic.hpp"
 
-#if defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__) || defined (QTPIPES))
+#if defined (QTTEXMACS) && (defined (OS_MINGW) || defined (QTPIPES))
 
 #include "tm_link.hpp"
 #include "QTMPipeLink.hpp"
 #include "hashset.hpp"
 #include "iterator.hpp"
-#include "timer.hpp"
+#include "tm_timer.hpp"
 
 #include <sys/types.h>
 #include <signal.h>
-#if defined(__MINGW__) || defined(__MINGW32__)
+#ifdef OS_MINGW
 #else
 #  include <sys/wait.h>
 #endif
+#include <errno.h>
 
 hashset<pointer> pipe_link_set;
 
@@ -84,7 +85,7 @@ qt_pipe_link_rep::write (string s, int channel) {
   if ((!alive) || (channel != LINK_IN)) return;
   if (-1 == PipeLink.writeStdin (s)) {
     io_error << "Error: cannot write to '" << PipeLink.cmd << "'\n";
-    PipeLink.killProcess ();
+    stop();
   }
 }
 
@@ -142,16 +143,25 @@ qt_pipe_link_rep::is_readable (int channel) {
 void
 qt_pipe_link_rep::interrupt () {
   if (!alive) return;
-#if defined(__MINGW__) || defined(__MINGW32__)
+#ifdef OS_MINGW
   // Not implemented
+  qt_error << "SIGINT not implemented on Windows\n";
 #else
-  ::killpg(PipeLink.pid (), SIGINT);
+  Q_PID pid = PipeLink.pid ();
+  
+  // REMARK: previously there were here below a call to ::killpg which does not seems to work on MacOS
+  // I (mgubi) replaced it with ::kill which does the job. But I do not undestand the difference.
+  
+  int ret =  ::kill (pid, SIGINT);
+  if (ret == -1) {
+    qt_error << "Interrupt not successful, pid: " << pid << " return code: " << errno << "\n";
+  }
 #endif
 }
 
 void
 qt_pipe_link_rep::stop () {
-  PipeLink.killProcess ();
+  PipeLink.killProcess (0);
   alive= false;
 }
 
@@ -186,4 +196,4 @@ process_all_pipes () {
   }
 }
 
-#endif // defined (QTTEXMACS) && (defined (__MINGW__) || defined (__MINGW32__))
+#endif // defined (QTTEXMACS) && defined (OS_MINGW)

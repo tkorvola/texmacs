@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.19>
+<TeXmacs|1.99.19>
 
 <style|source>
 
@@ -24,11 +24,13 @@
     </src-title>
   </active*>
 
-  <use-package|std|env-base|env-math|env-theorem|env-float|header-generic|section-book|title-generic|std-latex|cite-author-year|std-automatic|two-columns>
+  <use-package|std|env|header-generic|section-book|title-generic|std-latex|cite-author-year|std-automatic|two-columns|html-font-size>
 
   <active*|<\src-comment>
     Page layout.
   </src-comment>>
+
+  <assign|par-first|1em>
 
   <assign|parindent|<value|par-first>>
 
@@ -76,6 +78,8 @@
   <the-part><new-line><vspace*|<value|parindent>>><huge|<arg|name>><vspace|3ex><new-line>>>>>>>
 
   <assign|section-title|<macro|name|<style-with|src-compact|none|<sectional-centered-bold|<vspace*|<tex-len|0.8cm|1ex|0.2ex>><small|<change-case|<arg|name>|UPCASE>><vspace|0.5cm>>>>>
+
+  <assign|section-numbered-title|<macro|name|<section-title|<sectional-prefixed|<the-section><section-sep>|<change-case|<arg|name>|UPCASE><section-post-sep>>>>>
 
   <assign|subsection-title|<macro|name|<style-with|src-compact|none|<sectional-centered-bold|<vspace*|<tex-len|0.8cm|1ex|0.2ex>><small|<arg|name>><vspace|0.5cm>>>>>
 
@@ -168,19 +172,29 @@
 
   \;
 
-  <new-list|itemize-1|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<rigid|\<bullet\>>>>>>
+  <assign|item-1|<macro|<active*|<with|mode|math|\<bullet\>>>>>
 
-  <new-list|itemize-2|<value|aligned-item>|<macro|x|<active*|<math|->>>>
+  <assign|item-2|<macro|<active*|<with|mode|math|<rigid|->>>>>
 
-  <new-list|itemize-3|<value|aligned-item>|<macro|x|<active*|<math|\<ast\>>>>>
+  <assign|item-3|<macro|<active*|<math|\<ast\>>>>>
 
-  <new-list|itemize-4|<value|aligned-item>|<macro|x|<active*|<math|\<cdot\>>>>>
+  <assign|item-4|<macro|<active*|<math|\<cdot\>>>>>
+
+  <new-list|itemize-1|<value|aligned-item>|<macro|name|<item-tag>>>
+
+  <new-list|itemize-2|<value|aligned-item>|<macro|name|<item-tag>>>
+
+  <new-list|itemize-3|<value|aligned-item>|<macro|name|<item-tag>>>
+
+  <new-list|itemize-4|<value|aligned-item>|<macro|name|<item-tag>>>
 
   \;
 
   <assign|item-hsep|<macro|6pt>>
 
   \;
+
+  <assign|left-margin-0|24pt>
 
   <assign|left-margin-1|24pt>
 
@@ -196,6 +210,8 @@
 
   \;
 
+  <assign|top-sep-0|<tex-len|10pt|4pt|6pt>>
+
   <assign|top-sep-1|<tex-len|10pt|4pt|6pt>>
 
   <assign|top-sep-2|<tex-len|5pt|2.5pt|1pt>>
@@ -203,6 +219,8 @@
   <assign|top-sep-3|<tex-len|2.5pt|1pt|1pt>>
 
   \;
+
+  <assign|par-par-sep-0|<tex-len|5pt|2.5pt|1pt>>
 
   <assign|par-par-sep-1|<tex-len|5pt|2.5pt|1pt>>
 
@@ -214,13 +232,21 @@
 
   <assign|enumerate-level|0>
 
-  <new-list|enumerate-1|<value|aligned-dot-item>|<macro|name|<number|<arg|name>|arabic>>>
+  <assign|enum-1|<macro|name|<number|<arg|name>|arabic>>>
 
-  <new-list|enumerate-2|<value|aligned-item>|<macro|name|(<number|<arg|name>|alpha>)>>
+  <assign|enum-2|<macro|name|<number|<arg|name>|alpha>>>
 
-  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|name|<number|<arg|name>|roman>>>
+  <assign|enum-3|<macro|name|<number|<arg|name>|roman>>>
 
-  <new-list|enumerate-4|<value|aligned-dot-item>|<macro|name|<number|<arg|name>|Alpha>>>
+  <assign|enum-4|<macro|name|<number|<arg|name>|Alpha>>>
+
+  <new-list|enumerate-1|<value|aligned-dot-item>|<macro|name|<enum-tag|<arg|name>>>>
+
+  <new-list|enumerate-2|<value|aligned-item>|<macro|name|<enum-tag|<arg|name>>>>
+
+  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|name|<enum-tag|<arg|name>>>>
+
+  <new-list|enumerate-4|<value|aligned-dot-item>|<macro|name|<enum-tag|<arg|name>>>>
 
   <assign|enumerate-reduce|<macro|nr|<plus|<mod|<minus|<arg|nr>|1>|4>|1>>>
 
@@ -242,10 +268,10 @@
 
   <assign|ruled-tabular*|<macro|body|<with|par-columns|1|<tformat|<twith|table-width|1par>|<cwith|1|1|1|-1|cell-bborder|0.5pt>|<cwith|1|1|1|-1|cell-tborder|1pt>|<cwith|-1|-1|1|-1|cell-bborder|1pt>|<arg|body>>>>>
 
-  <assign|big-table-enlarge|<macro|body|<if|<greater|<times|2|<look-up|<box-info|<arg|body>|w>|0>>|<look-up|<box-info|<space|<tex-text-width>>|w>|0>>|<with|par-columns|1|<arg|body>>|<arg|body>>>>
+  <assign|big-table-enlarge|<macro|contents|body|<if|<greater|<times|2|<look-up|<box-info|<arg|contents>|w>|0>>|<look-up|<box-info|<space|<tex-text-width>>|w>|0>>|<with|par-columns|1|<arg|body>>|<arg|body>>>>
 
   <assign|big-table|<\macro|body|caption>
-    <\big-table-enlarge>
+    <\big-table-enlarge|<arg|body>>
       <\surround|<compound|next-table>|>
         <\render-big-table>
           table
@@ -302,20 +328,32 @@
     </src-comment>
   </active*>
 
+  <assign|bibitem-width|2em>
+
+  <assign|transform-bibitem|<macro|body|[<arg|body>] >>
+
   <assign|bib-list|<\macro|largest|body>
-    <\with|par-left|1em|par-first|-1em|font-size|1|bibitem-nr|0>
-      <arg|body>
-    </with>
+    <\small>
+      <\with|bibitem-width|<minimum|<box-info|<transform-bibitem|<arg|largest>>.|w.>|2em>|item-hsep|<value|bibitem-hsep>|bibitem-nr|0|par-flexibility|2.0>
+        <\description>
+          <arg|body>
+        </description>
+      </with>
+    </small>
   </macro>>
 
   <assign|bibliography-text|<macro|<rule|9cm|1pt>>>
 
   <assign|bibliography-text|<\macro>
-    <tabular|<tformat|<cwith|1|-1|1|-1|cell-width|0.04par>|<cwith|1|-1|1|-1|cell-hmode|exact>|<cwith|1|-1|1|-1|cell-height|0.1pt>|<cwith|1|-1|1|-1|cell-vmode|exact>|<cwith|1|1|4|6|cell-bborder|0.7pt>|<cwith|1|1|3|3|cell-bborder|0.5pt>|<cwith|1|1|7|7|cell-bborder|0.5pt>|<cwith|1|1|8|8|cell-bborder|0.4pt>|<cwith|1|1|2|2|cell-bborder|0.4pt>|<cwith|1|1|1|1|cell-bborder|0.3pt>|<cwith|1|1|9|9|cell-bborder|0.3pt>|<table|<row|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>>|<row|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>>>>>
+    <\with|par-columns|1>
+      <tabular|<tformat|<cwith|1|-1|1|-1|cell-width|0.04par>|<cwith|1|-1|1|-1|cell-hmode|exact>|<cwith|1|-1|1|-1|cell-height|0.1pt>|<cwith|1|-1|1|-1|cell-vmode|exact>|<cwith|1|1|4|6|cell-bborder|0.7pt>|<cwith|1|1|3|3|cell-bborder|0.5pt>|<cwith|1|1|7|7|cell-bborder|0.5pt>|<cwith|1|1|8|8|cell-bborder|0.4pt>|<cwith|1|1|2|2|cell-bborder|0.4pt>|<cwith|1|1|1|1|cell-bborder|0.3pt>|<cwith|1|1|9|9|cell-bborder|0.3pt>|<table|<row|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>>|<row|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>|<cell|>>>>>
+    </with>
   </macro>>
 
   <assign|render-bibliography|<\macro|name|body>
-    <section*|<arg|name>>
+    <\with|par-columns|1>
+      <center|<section*|<arg|name>>>
+    </with>
 
     <arg|body>
   </macro>>
@@ -361,7 +399,7 @@
     </with>
   </surround>>>
 
-  <assign|doc-data|<xmacro|args|<with|par-columns|1|<extern|doc-data|<quote-arg|args>>>>>
+  <assign|doc-data|<xmacro|args|<with|par-columns|1|<extern|doc-data|<quote-arg|args>|>>>>
 
   <active*|<\src-comment>
     Customization of other environments.

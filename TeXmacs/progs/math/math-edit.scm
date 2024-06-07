@@ -15,7 +15,9 @@
   (:use (utils library tree)
 	(utils library cursor)
 	(utils edit auto-close)
-	(math math-drd)))
+	(math math-drd)
+        (generic format-geometry-edit)
+        (convert tools tmconcat)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Some drd properties, which should go into table-drd.scm later on
@@ -25,17 +27,61 @@
 (define-group similar-tag (math-table-tag))
 
 (define-group math-table-tag
-  matrix det)
+  matrix det bmatrix)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Invisible operators
+;; Spaces
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(tm-define (insert-invisible s)
-  (:synopsis "insert an invisible mathematical symbol")
-  (cond ((in? (before-cursor) '(" " "*")) (noop))
-	((in? (after-cursor) '(" " "*")) (noop))
-	(else (insert s))))
+(tm-define (allow-space-after? b)
+  (and b (not (tm-func? b 'big))
+       (or (not (tm-atomic? b))
+           (let* ((s (tm->string b))
+                  (last (and (!= s "") (tmstring-reverse-ref s 0)))
+                  (type (and last (math-symbol-type last))))
+	     (nin? type (list "prefix" "infix" "separator" "prefix-infix"
+			      "opening-bracket" "middle-bracket"))))))
+
+(tm-define (skip-decorations-leftwards t)
+  (if (and (tree? t)
+           (tree-in? t '(rsub rsup rprime suppressed))
+           (tree-ref t :previous))
+      (skip-decorations-leftwards (tree-ref t :previous))
+      t))
+
+(tm-define (kbd-space-bar t shift?)
+  (:require (and (tree-is-buffer? t) (in-math?)))
+  (let* ((b (skip-decorations-leftwards (before-cursor)))
+	 (p (get-preference "math spacebar")))
+    (cond ((== p "allow spurious spaces")
+	   (insert " "))
+	  ((and (== b " ") (== p "no spurious spaces"))
+	   (noop))
+	  ((== b " ")
+	   (remove-text #f)
+	   (make-space "1em"))
+	  ((and (tree? b) (tree-func? b 'space 1))
+	   (if (and (tree-atomic? (tree-ref b 0))
+		    (string-ends? (tree->string (tree-ref b 0)) "em"))
+	       (make-space "1em")
+	       (geometry-horizontal b #t)))
+	  ((not (allow-space-after? b))
+	   (noop))
+	  (else
+	   (insert " ")))))
+
+(tm-define (kbd-insert s)
+  (:require (in-math?))
+  (when (== (before-cursor) " ")
+    (let* ((p (get-preference "math spacebar"))
+	   (type (if (string? s) (math-symbol-type s) "symbol")))
+      (when (in? type (list "postfix" "infix" "separator" "prefix-infix"
+			    "middle-bracket" "closing-bracket"))
+	(remove-text #f))))
+  (former s))
+
+(tm-define (math-insert t)
+  (insert t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Special customizations inside equation environments
@@ -109,7 +155,7 @@
       ""))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Switching between different types of formulas
+;; Switching between inlined and displayed equations
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (define-macro (concat-isolate! t)
@@ -192,6 +238,89 @@
       (math->equation* t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Switching between displayed equations and equation arrays
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (search-labels t)
+  (tree-search t (lambda (l) (tree-in? l (label-tag-list)))))
+
+(define (cut-all t w)
+  (cond ((tree-atomic? t) (noop))
+        ((tree-is? t w) (tree-cut t))
+        (else (for-each (cut cut-all <> w) (tree-children t)))))
+
+(define (check-border? l empty?)
+  (cond ((null? l) #t)
+        ((and (not empty?) (nnull? (car l)) (!= (caar l) "")) #f)
+        (else (check-border? (cdr l) (== (cAr (car l)) "")))))
+
+(define (convertible-eqnarray? t)
+  (let* ((rs (select (tm->stree t) '(:* row)))
+         (rcs (map (lambda (r) (select r '(:* cell 0))) rs)))
+    (check-border? rcs #t)))
+
+(tm-define (eqnarray->equation t)
+  (with labs (map tree-copy (search-labels t))
+    (when (and (<= (length labs) 1) (convertible-eqnarray? t))
+      (cut-all t 'label)
+      (cut-all t 'eq-number)
+      (let* ((l* (select t '(:* cell 0)))
+             (l (if (null? labs) l* (cons (car labs) l*)))
+             (c (apply tmconcat (map tree->stree l)))
+             (n (if (null? labs) `(equation* ,c) `(equation ,c))))
+        (tree-set! t n)
+        (tree-go-to t 0 :end)))))
+
+(define (binary-relations)
+  (append (or (get-packrat-definition "std-symbols" "Relation-nolim-symbol")
+              (list))
+          (or (get-packrat-definition "std-symbols" "Assign-symbol")
+              (list))))
+
+(define (binary-relation? t)
+  (in? (tm->stree t) (binary-relations)))
+
+(define (atom-decompose t)
+  (if (tree-atomic? t)
+      (tmstring->list (tree->string t))
+      (list t)))
+
+(define (concat-decompose t)
+  (cond ((tree-atomic? t) (atom-decompose t))
+        ((tree-is? t 'concat)
+         (apply append (map atom-decompose (tree-children t))))
+        (else (list t))))
+
+(define (make-eqn-row-sub l)
+  (list "" (car l) (apply tmconcat (cdr l))))
+
+(define (finalize-row l)
+  `(row (cell ,(car l)) (cell ,(cadr l)) (cell ,(caddr l))))
+
+(tm-define (equation->eqnarray t)
+  (let* ((labs (map tm->stree (search-labels t)))
+         (c* (tree-ref t 0))
+         (c  (if (tree-func? c* 'document 1) (tree-ref c* 0) c*))
+         (l0 (concat-decompose c))
+         (l1 (list-filter l0 (lambda (x) (not (tm-is? x 'label)))))
+         (l2 (list-scatter l1 binary-relation? #t)))
+    (when (>= (length l2) 2)
+      (cut-all t 'label)
+      (let* ((l3 (cons (list (apply tmconcat (car l2))
+                             (caadr l2)
+                             (apply tmconcat (cdadr l2)))
+                       (map make-eqn-row-sub (cddr l2))))
+             (l4 (if (null? labs) l3
+                     (rcons (cDr l3)
+                            (rcons (cDr (cAr l3))
+                                   (tmconcat (cAr (cAr l3))
+                                             '(eq-number) (car labs))))))
+             (l5 (map finalize-row l4))
+             (r `(eqnarray* (document (tformat (table ,@l5))))))
+        (tree-set! t r)
+        (tree-go-to t 0 0 0 :last :last 0 :end)))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Structured editing of roots
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -247,12 +376,21 @@
   '("~" "^" "<bar>" "<vect>" "<check>" "<breve>" "<invbreve>"))
 
 (define wide-list-2
-  '("<acute>" "<grave>" "<dot>" "<ddot>" "<abovering>"))
+  '("<acute>" "<grave>" "<dot>" "<ddot>" "<dddot>" "<ddddot>" "<abovering>"))
 
 (define wide-list-3
   '("<wide-overbrace>" "<wide-underbrace*>"
-    "<wide-sqoverbrace>" "<wide-squnderbrace*>"
-    "<wide-varrightarrow>" "<wide-varleftarrow>" "<wide-bar>"))
+    "<wide-poverbrace>" "<wide-punderbrace*>"
+    "<wide-sqoverbrace>" "<wide-squnderbrace*>"))
+
+(define wide-list-4
+  '("<wide-underbrace>" "<wide-overbrace*>"
+    "<wide-punderbrace>" "<wide-poverbrace*>"
+    "<wide-squnderbrace>" "<wide-sqoverbrace*>"))
+
+(define wide-list-5
+  '("<wide-varrightarrow>" "<wide-varleftarrow>"
+    "<wide-varleftrightarrow>" "<wide-bar>"))
 
 (tm-define (variant-circulate t forward?)
   (:require (tree-in? t '(wide wide*)))
@@ -266,7 +404,13 @@
           (tree-set t 1 (list-ref wide-list-2 j))))
       (and-with i (list-find-index wide-list-3 (lambda (x) (== x s)))
         (with j (modulo (+ i (if forward? 1 -1)) (length wide-list-3))
-          (tree-set t 1 (list-ref wide-list-3 j)))))))
+          (tree-set t 1 (list-ref wide-list-3 j))))
+      (and-with i (list-find-index wide-list-4 (lambda (x) (== x s)))
+        (with j (modulo (+ i (if forward? 1 -1)) (length wide-list-4))
+          (tree-set t 1 (list-ref wide-list-4 j))))
+      (and-with i (list-find-index wide-list-5 (lambda (x) (== x s)))
+        (with j (modulo (+ i (if forward? 1 -1)) (length wide-list-5))
+          (tree-set t 1 (list-ref wide-list-5 j)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Wide arrows
@@ -286,32 +430,37 @@
 ;; Modifying the shape of brackets
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(define brackets
-  '(("(" ")")
-    ("[" "]")
-    ("{" "}")
-    ("<langle>" "<rangle>")
-    ("|" "|")
-    ("<||>" "<||>")
-    ("<lfloor>" "<rfloor>")
-    ("<lceil>" "<rceil>")
-    ("<llbracket>" "<rrbracket>")))
+(define lbrackets
+  '("(" "[" "{" "<langle>" "|" "<||>" "<lfloor>" "<lceil>" "<llbracket>"))
+
+(define mbrackets
+  '("|" "<||>" "/" "\\"))
+
+(define rbrackets
+  '(")" "]" "}" "<rangle>" "|" "<||>" "<rfloor>" "<rceil>" "<rrbracket>"))
+
+(define (bracket-circulate t forward? brackets)
+  (cond ((and (tree-in? t '(around around*))
+              (== (tree-arity t) 3))
+         (bracket-circulate (tree-ref t 0) forward? lbrackets)
+         (bracket-circulate (tree-ref t 2) forward? rbrackets))
+        ((and (tree-is? t 'left) (> (tree-arity t) 1))
+         (bracket-circulate (tree-ref t 0) forward? lbrackets))
+        ((and (tree-is? t 'mid) (> (tree-arity t) 1))
+         (bracket-circulate (tree-ref t 0) forward? mbrackets))
+        ((and (tree-is? t 'right) (> (tree-arity t) 1))
+         (bracket-circulate (tree-ref t 0) forward? rbrackets))
+        ((and (tree-atomic? t)
+              (in? (tree->string t) brackets))
+         (let* ((s (tree->string t))
+                (i (list-find-index brackets (lambda (x) (== x s))))
+                (j (modulo (+ i (if forward? 1 -1)) (length brackets)))
+                (r (list-ref brackets j)))
+           (tree-assign t r)))))
 
 (tm-define (variant-circulate t forward?)
-  (:require (tree-in? t '(around around*)))
-  (when (and (== (tree-arity t) 3)
-             (tree-atomic? (tree-ref t 0))
-             (tree-atomic? (tree-ref t 2)))
-    (let* ((l (tree->string (tree-ref t 0)))
-           (r (tree->string (tree-ref t 2)))
-           (p (list l r)))
-      (when (in? p brackets)
-        (let* ((i (list-find-index brackets (lambda (x) (== x p))))
-               (j (modulo (+ i (if forward? 1 -1)) (length brackets)))
-               (nl (car (list-ref brackets j)))
-               (nr (cadr (list-ref brackets j))))
-          (tree-assign (tree-ref t 0) nl)
-          (tree-assign (tree-ref t 2) nr))))))
+  (:require (tree-in? t '(left mid right around around*)))
+  (bracket-circulate t forward? mbrackets))
 
 (define bigops
   '("<int>" "<intlim>" "<oint>" "<ointlim>"
@@ -332,6 +481,48 @@
                (j (modulo (+ i (if forward? 1 -1)) (length bigops)))
                (ns (list-ref bigops j)))
           (tree-assign (tree-ref t 0) ns))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Modifying the dimension of brackets
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (bracket-size-increase t by)
+  (cond ((and (tree-in? t '(left mid right))
+              (>= (tree-arity t) 2))
+         (bracket-size-increase (tree-ref t 1) by))
+        ((and (tree-in? t '(around around*))
+              (== (tree-arity t) 3))
+         (when (tree-atomic? (tree-ref t 0))
+           (tree-set t 0 `(left ,(tree-ref t 0) "0")))
+         (when (tree-atomic? (tree-ref t 2))
+           (tree-set t 2 `(right ,(tree-ref t 2) "0")))
+         (bracket-size-increase (tree-ref t 0) by)
+         (bracket-size-increase (tree-ref t 2) by)
+         (when (tm-equal? (tree-ref t 0 1) "0")
+           (tree-set t 0 (tree-ref t 0 0)))
+         (when (tm-equal? (tree-ref t 2 1) "0")
+           (tree-set t 2 (tree-ref t 2 0))))
+        ((tree-integer? t)
+         (let* ((old (tree->number t))
+                (new (+ old by)))
+           (tree-set t (number->string new))))
+        ((tm-length? t)
+         (length-increase t by))))
+
+(tm-define (geometry-vertical t down?)
+  (:require (tree-in? t '(left mid right around around*)))
+  (with inc (if down? -1 1)
+    (bracket-size-increase t inc)))
+
+(define (bracket-size-reset t)
+  (when (and (tree-in? t '(left mid right)) (>= (tree-arity t) 1))
+    (tree-set t (tree-ref t 0))))
+
+(tm-define (geometry-default t)
+  (:require (tree-in? t '(around around*)))
+  (when (== (tree-arity t) 3)
+    (bracket-size-reset (tree-ref t 0))
+    (bracket-size-reset (tree-ref t 2))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Not necessarily matching brackets
@@ -400,11 +591,11 @@
 (define (deleted? t i)
   (== (tm->stree (tree-ref t i)) "<nobracket>"))
 
-(define (make-small s)
-  (cond ((nstring? s) "<nobracket>")
-	((== s ".") "<nobracket>")
-	((<= (string-length s) 1) s)
-	(else (string-append "<" s ">"))))
+;;(define (make-small s)
+;;  (cond ((nstring? s) "<nobracket>")
+;;	  ((== s ".") "<nobracket>")
+;;	  ((<= (string-length s) 1) s)
+;;	  (else (string-append "<" s ">"))))
 
 (define (find-adjacent-around del?)
   (let* ((ret #f)
@@ -435,11 +626,6 @@
 	      (set! ret t))))))
     ret))
 
-(define (at-end? t)
-  (with p (cursor-path)
-    (or (== p (tree->path t 1 :end))
-        (== p (tree->path t :end)))))
-
 (tm-define (math-bracket-open lb rb large?)
   (when (== large? 'default)
     (set! large? (!= (get-preference "use large brackets") "off")))
@@ -456,7 +642,7 @@
                (u (find-adjacent-around #f)))
           (cond ((and t (deleted? t 2)
                       (or (not (deleted? t 0))
-                          (at-end? t)))
+                          (tree-at-end? t)))
                  (tree-set t 2 lb)
                  (tree-go-to t :end))
                 ((and t (deleted? t 0))
@@ -497,7 +683,7 @@
 	   (u (find-adjacent-around #f)))
       (cond ((and t (deleted? t 0)
                   (or (not (deleted? t 2))
-                      (not (at-end? t))))
+                      (not (tree-at-end? t))))
 	     (tree-set t 0 rb)
 	     (tree-go-to t 1 :start))
 	    ((and t (deleted? t 2))

@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.21>
+<TeXmacs|1.99.19>
 
 <style|<tuple|source|std-pattern>>
 
@@ -47,9 +47,16 @@
   <assign|arXiv-class-text|<macro|<localize|ArXiv subject classification>>>
 
   <assign|with-TeXmacs-text|<macro|This document has been written using the
-  GNU <TeXmacs> text editor (see <hlink|<with|font-family|tt|www.texmacs.org>|http://www.texmacs.org>).>>
+  GNU <TeXmacs> text editor (see <hlink|<with|font-family|tt|www.texmacs.org>|https://www.texmacs.org>).>>
 
   <assign|noteref-sep|<macro|>>
+
+  <assign|cite-website|<macro|<localize|This document has been written using>
+  GNU <TeXmacs><if|<equal|<value|language>|french>| ; |; ><localize|see>
+  <hlink|<with|font-family|tt|www.texmacs.org>|https://www.texmacs.org>.>>
+
+  <assign|cite-TeXmacs|<xmacro|keys|<localize|This document has been written
+  using> GNU <TeXmacs><nbsp><map-args|identity|cite|keys>.>>
 
   <\active*>
     <\src-comment>
@@ -87,6 +94,8 @@
 
   <drd-props|author-affiliation|border|no>
 
+  <drd-props|author-name-affiliation|border|no>
+
   <drd-props|author-email|border|no>
 
   <drd-props|author-homepage|border|no>
@@ -123,12 +132,22 @@
 
   <assign|doc-make-title|<macro|body|<surround||<vspace|2fn>|<doc-title-block|<arg|body>>>>>
 
+  <assign|doc-make-rich-title|<\macro|notes|body>
+    <\surround||<arg|notes>>
+      <\doc-make-title>
+        <arg|body>
+      </doc-make-title>
+    </surround>
+  </macro>>
+
+  <assign|doc-title-name|<macro|x|<strong|<arg|x>>>>
+
   <assign|doc-title|<macro|x|<\surround|<vspace*|0.5fn>|<vspace|0.5fn>>
-    <doc-title-block|<font-magnify|1.682|<with|math-font-series|bold|font-series|bold|<arg|x>>>>
+    <doc-title-block|<font-magnify|1.682|<doc-title-name|<arg|x>>>>
   </surround>>>
 
   <assign|doc-subtitle|<macro|x|<\surround|<vspace*|0.25fn>|<vspace|0.5fn>>
-    <doc-title-block|<font-magnify|1.297|<with|math-font-series|bold|font-series|bold|<arg|x>>>>
+    <doc-title-block|<font-magnify|1.297|<doc-title-name|<arg|x>>>>
   </surround>>>
 
   <assign|doc-date|<macro|body|<style-with|src-compact|none|<vspace*|0.5fn><doc-title-block|<with|font-shape|italic|<arg|body>>><vspace|0.5fn>>>>
@@ -149,7 +168,7 @@
 
   <assign|doc-footnote-text|<macro|sym|id|body|<custom-footnote-text|<arg|sym>|<arg|id>|<arg|body>>>>
 
-  <assign|doc-data|<xmacro|args|<extern|doc-data|<quote-arg|args>>>>
+  <assign|doc-data|<xmacro|args|<extern|doc-data|<quote-arg|args>|>>>
 
   <\active*>
     <\src-comment>
@@ -165,13 +184,18 @@
     </cell>>>>>>
   </macro>>
 
-  <assign|author-by|<macro|body|<by-text> <arg|body>>>
+  <assign|skip-by-text|<macro|<or|<equal|<value|language>|croatian>|<equal|<value|language>|slovene>>>>
+
+  <assign|author-by|<macro|body|<if|<skip-by-text>||<by-text> ><arg|body>>>
 
   <assign|author-name|<macro|author|<surround|<vspace*|0.5fn>|<vspace|0.5fn>|<doc-author-block|<name|<author-by|<arg|author>>>>>>>
 
   <assign|author-affiliation|<\macro|address>
     <surround|<vspace*|0.5fn>|<vspace|0.5fn>|<doc-author-block|<arg|address>>>
   </macro>>
+
+  <assign|author-name-affiliation|<macro|author|address|<surround|<vspace*|0.5fn>|<vspace|0.5fn>|<doc-author-block|<name|<arg|author>>,
+  <arg|address>>>>>
 
   <assign|author-affiliation-note|<\macro|sym|id|address>
     <author-affiliation|<\doc-note-text|<arg|sym>|<arg|id>>
@@ -180,16 +204,16 @@
   </macro>>
 
   <assign|author-email|<macro|email|<doc-author-block|<style-with|src-compact|none|<with|font-shape|italic|<email-text><localize|:>
-  ><with|font-family|tt|<arg|email>>>>>>
+  ><with|font-family|tt|language|verbatim|<arg|email>>>>>>
 
   <assign|author-email-note|<macro|sym|id|email|<doc-author-block|<doc-note-text|<arg|sym>|<arg|id>|<style-with|src-compact|none|<with|font-shape|italic|<email-text><localize|:>
-  ><with|font-family|tt|<arg|email>>>>>>>
+  ><with|font-family|tt|language|verbatim|<arg|email>>>>>>>
 
   <assign|author-homepage|<macro|homepage|<doc-author-block|<style-with|src-compact|none|<with|font-shape|italic|<homepage-text><localize|:>
-  ><with|font-family|tt|<arg|homepage>>>>>>
+  ><with|font-family|tt|language|verbatim|<arg|homepage>>>>>>
 
   <assign|author-homepage-note|<macro|sym|id|homepage|<doc-author-block|<doc-note-text|<arg|sym>|<arg|id>|<style-with|src-compact|none|<with|font-shape|italic|<homepage-text><localize|:>
-  ><with|font-family|tt|<arg|homepage>>>>>>>
+  ><with|font-family|tt|language|verbatim|<arg|homepage>>>>>>>
 
   <assign|author-misc|<\macro|body>
     <surround|<vspace*|0.5fn>|<vspace|0.5fn>|<doc-author-block|<arg|body>>>
@@ -261,28 +285,34 @@
     </padded-normal>
   </macro>>
 
-  <assign|abstract-keywords|<xmacro|args|<style-with|src-compact|none|<no-indent><theorem-name|<keywords-text><localize|:>
-  ><concat-tuple|<quote-arg|args>|, >>>>
+  <assign|render-classify|<macro|scheme|text|<style-with|src-compact|none|<no-indent><theorem-name|<arg|scheme><localize|:>
+  ><arg|text>>>>
+
+  <assign|abstract-keywords|<xmacro|args|<style-with|src-compact|none|<render-classify|<keywords-text>|<concat-tuple|<quote-arg|args>|,
+  >>>>>
 
   <assign|acm-ref|<value|identity>>
 
-  <assign|abstract-acm|<xmacro|args|<style-with|src-compact|none|<no-indent><theorem-name|<ACM-class-text><localize|:>
-  ><concat-tuple|<map|acm-ref|<quote-arg|args>>|, >>>>
+  <assign|abstract-acm|<xmacro|args|<style-with|src-compact|none|<render-classify|<ACM-class-text>|<concat-tuple|<map|acm-ref|<quote-arg|args>>|,
+  >>>>>
 
   <assign|arxiv-ref|<macro|cat-id|<style-with|src-compact|none|<hlink|<arg|cat-id>|<style-with|src-compact|none|<merge|http://arxiv.org/find/all/1/cat%3A+|<arg|cat-id>|/0/1/0/all/0/1>>>>>>
 
-  <assign|abstract-arxiv|<xmacro|args|<style-with|src-compact|none|<no-indent><theorem-name|<arXiv-class-text><localize|:>
-  ><concat-tuple|<map|arxiv-ref|<quote-arg|args>>|, >>>>
+  <assign|abstract-arxiv|<xmacro|args|<style-with|src-compact|none|<render-classify|<arXiv-class-text>|<concat-tuple|<map|arxiv-ref|<quote-arg|args>>|,
+  >>>>>
 
   <assign|pacs-ref|<value|identity>>
 
-  <assign|abstract-pacs|<xmacro|args|<style-with|src-compact|none|<no-indent><theorem-name|<PACS-class-text><localize|:>
-  ><concat-tuple|<map|pacs-ref|<quote-arg|args>>|, >>>>
+  <assign|abstract-pacs|<xmacro|args|<style-with|src-compact|none|<render-classify|<PACS-class-text>|<concat-tuple|<map|pacs-ref|<quote-arg|args>>|,
+  >>>>>
 
   <assign|msc-ref|<macro|msc-id|<style-with|src-compact|none|<hlink|<arg|msc-id>|<style-with|src-compact|none|<merge|http://www.ams.org/mathscinet/search/mscbrowse.html?sk=|<arg|msc-id>|&submit=Search>>>>>>
 
   <assign|abstract-msc|<xmacro|args|<style-with|src-compact|none|<no-indent><theorem-name|<AMS-class-text><localize|:>
   ><concat-tuple|<map|msc-ref|<quote-arg|args>>|, >>>>
+
+  <assign|abstract-msc|<xmacro|args|<style-with|src-compact|none|<render-classify|<AMS-class-text>|<concat-tuple|<map|msc-ref|<quote-arg|args>>|,
+  >>>>>
 
   <assign|abstract-data|<xmacro|args|<extern|abstract-data|<quote-arg|args>>>>
 
@@ -299,7 +329,9 @@
   </macro>>
 
   <assign|abstract|<\macro|body>
-    <render-abstract|<arg|body>>
+    <\render-abstract>
+      <arg|body>
+    </render-abstract>
   </macro>>
 
   <\active*>

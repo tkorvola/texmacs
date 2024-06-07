@@ -11,20 +11,20 @@
 prefix = /usr/local
 exec_prefix = ${prefix}
 includedir = ${prefix}/include
-libdir = ${exec_prefix}/lib
+libdir = ${exec_prefix}/lib64
 bindir = ${exec_prefix}/bin
 datarootdir = ${prefix}/share
 datadir = ${datarootdir}
 mandir = ${datarootdir}/man
 tmdir = TeXmacs
-tm_devel = TeXmacs-1.99.1
-tm_devel_release = TeXmacs-1.99.1-1
-tmorig = /home/vdhoeven/cvs/src
-tmsrc = /home/vdhoeven/cvs/src/TeXmacs
-tmbin = ${exec_prefix}/libexec/TeXmacs
+tm_devel = TeXmacs-2.1.2
+tm_devel_release = TeXmacs-2.1.2-1
+tmorig = /home/magix/DEV/texmacs
+tmsrc = /home/magix/DEV/texmacs/TeXmacs
+tmbin = ${exec_prefix}/lib/TeXmacs
 tmdata = ${datarootdir}/TeXmacs
 so = so
-os = i386-pc-linux-gnu
+os = x86_64-pc-linux-gnu
 
 MKDIR = mkdir -p
 RM = rm -f

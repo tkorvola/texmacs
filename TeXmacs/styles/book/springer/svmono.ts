@@ -1,4 +1,4 @@
-<TeXmacs|1.0.7.19>
+<TeXmacs|1.99.19>
 
 <style|source>
 
@@ -24,7 +24,7 @@
     </src-title>
   </active*>
 
-  <use-package|std|env-base|env-math|env-float|env-program|header-book|title-base|section-book|std-latex>
+  <use-package|std|env-base|env-math|env-enunciation|env-float|env-program|header-book|title-base|section-book|std-latex|html-font-size>
 
   <assign|env-theorem-dtd|1.0>
 
@@ -153,6 +153,8 @@
 
   <assign|chapter-number-title|<macro|num|title|<style-with|src-compact|none|<new-dpage*><no-indent><new-line><no-indent><wide-std-underlined|<chap-style|<chap-size|<arg|num>>>><vspace|10pt><new-line><no-indent><chap-style|<chap-size|<arg|title>>><vspace|106pt><no-page-break><no-indent*><right-flush>>>>
 
+  <assign|tmhtml-chapter-number-title|<macro|num|title|<chapter-title|<arg|num><space|0.5em><arg|title>>>>
+
   <assign|chapter-title|<macro|title|<chapter-number-title||<arg|title>>>>
 
   <assign|chapter-numbered-title|<macro|title|<chapter-number-title|<the-chapter>|<arg|title>>>>
@@ -179,6 +181,8 @@
   <assign|between-number-space|<macro|5pt>>
 
   <assign|sectional-sep|<macro|<space|<between-number-space>>>>
+
+  <assign|tmhtml-sectional-sep|<macro|<space|0.5em>>>
 
   <assign|*part-sep|<macro|<macro|7pt>>>
 
@@ -212,51 +216,30 @@
 
   <group-common-counter|theorem-env>
 
-  <assign|enunciation-name|<macro|name|<with|font-series|bold|<arg|name>>>>
+  <assign|env-number|<macro|num|<arg|num>>>
 
   <assign|enunciation-sep|<macro|. >>
 
-  <assign|theorem-name|<macro|name|<with|font-series|bold|<arg|name>>>>
-
-  <assign|theorem-sep|<macro|. >>
-
   <assign|remark-name|<macro|name|<with|font-shape|italic|<arg|name>>>>
 
-  <assign|remark-sep|<macro|. >>
-
-  <assign|exercise-name|<macro|name|<with|font-series|bold|<arg|name>>>>
-
-  <assign|exercise-sep|<macro|. >>
+  <assign|smart-qed|<macro|>>
 
   \;
 
-  <assign|render-remark|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<remark-name|<arg|which><theorem-sep>>||<arg|body>>>
-  </macro>>
-
-  <assign|render-theorem|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<theorem-name|<arg|which><theorem-sep>>||<with|font-shape|italic|<arg|body>>>>
+  <assign|render-enunciation|<\macro|which|body>
+    <padded-normal|1fn|1fn|<surround|<arg|which>||<arg|body>>>
   </macro>>
 
   <assign|render-exercise|<\macro|which|body>
-    <padded-normal|1fn|1fn|<surround|<exercise-name|<arg|which><theorem-sep>>||<arg|body>>>
+    <padded-normal|1fn|1fn|<surround|<exercise-name|<arg|which><exercise-sep>>||<arg|body>>>
   </macro>>
-
-  \;
-
-  <assign|proof-text|<macro|<localize|Proof>>>
-
-  <assign|dueto|<macro|name|<with|font-shape|right|<theorem-name|(<arg|name>)
-  >>>>
 
   <assign|render-proof|<\macro|which|body>
-    <\surround||<space|0.5fn><active*|<with|mode|math|\<box\>>>>
-      <render-remark|<arg|which>|<arg|body>>
+    <\surround||<smart-qed>>
+      <\render-remark|<arg|which>>
+        <arg|body>
+      </render-remark>
     </surround>
-  </macro>>
-
-  <assign|proof|<\macro|body>
-    <render-proof|<proof-text>|<arg|body>>
   </macro>>
 
   <active*|<\src-comment>
@@ -338,11 +321,17 @@
 
   \;
 
-  <new-list|itemize-1|<value|simple-item>|<macro|x|<active*|<with|mode|math|<rigid|\<bullet\>>>>>>
+  <assign|item-1|<macro|<active*|<with|mode|math|<rigid|\<bullet\>>>>>>
 
-  <new-list|itemize-2|<value|simple-item>|<macro|x|<active*|<with|mode|math|<rigid|->>>>>
+  <assign|item-2|<macro|<active*|<with|mode|math|<rigid|->>>>>
 
-  <new-list|itemize-3|<value|simple-item>|<macro|x|.>>
+  <assign|item-3|<macro|.>>
+
+  <new-list|itemize-1|<value|simple-item>|<macro|x|<item-tag>>>
+
+  <new-list|itemize-2|<value|simple-item>|<macro|x|<item-tag>>>
+
+  <new-list|itemize-3|<value|simple-item>|<macro|x|<item-tag>>>
 
   <new-list|itemize-minus|<value|simple-item>|<macro|x|<active*|<with|mode|math|<rigid|->>>>>
 
@@ -352,11 +341,17 @@
 
   \;
 
-  <new-list|enumerate-1|<value|aligned-dot-item>|<value|identity>>
+  <assign|enum-1|<macro|name|<arg|name>>>
 
-  <new-list|enumerate-2|<value|aligned-bracket-item>|<macro|x|<number|<arg|x>|alpha>>>
+  <assign|enum-2|<macro|name|<number|<arg|name>|alpha>>>
 
-  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|x|<number|<arg|x>|roman>>>
+  <assign|enum-3|<macro|name|<number|<arg|name>|roman>>>
+
+  <new-list|enumerate-1|<value|aligned-dot-item>|<macro|x|<enum-tag|<arg|x>>>>
+
+  <new-list|enumerate-2|<value|aligned-bracket-item>|<macro|x|<enum-tag|<arg|x>>>>
+
+  <new-list|enumerate-3|<value|aligned-dot-item>|<macro|x|<enum-tag|<arg|x>>>>
 
   \;
 
@@ -364,15 +359,15 @@
 
   <assign|long-compact-space-item|<macro|x|<item-long|<compact-space-item|<arg|x>>>>>
 
-  <new-list|description-compact|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-compact|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-aligned|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-aligned|<value|aligned-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-dash|<value|compact-dash-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-dash|<value|compact-dash-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description-long|<value|long-compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description-long|<value|long-compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
-  <new-list|description|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|math-font-series|bold|<rigid|\<ast\>>>>>>>
+  <new-list|description|<value|compact-space-item>|<macro|x|<active*|<with|mode|math|<with|font-series|bold|math-font-series|bold|<rigid|\<ast\>>>>>>>
 
   <\active*>
     <\src-comment>
@@ -428,8 +423,8 @@
 
   \;
 
-  <assign|toc-title|<macro|env|title|<style-with|src-compact|none|<if|<compound|<unquote|<merge|<arg|env>|-numbered>>>|<style-with|src-compact|none|<if|<equal|<arg|env>|part>|<style-with|src-compact|none|<part-text>
-  <compound|<unquote|<merge|the-|<arg|env>>>><space|7pt><arg|title>>|<style-with|src-compact|none|<style-with|src-compact|none|<resize|<compound|<unquote|<merge|the-|<arg|env>>>>|||<value|<unquote|<merge|<arg|env>|-toc-width>>>|>><arg|title>>>>|<arg|title>>>>>
+  <assign|toc-title|<macro|env|title|<style-with|src-compact|none|<quasi|<style-with|src-compact|none|<if|<compound|<unquote|<merge|<arg|env>|-numbered>>>|<style-with|src-compact|none|<if|<equal|<arg|env>|part>|<style-with|src-compact|none|<part-text>
+  <compound|<unquote|<merge|the-|<arg|env>>>><space|7pt><arg|title>>|<style-with|src-compact|none|<style-with|src-compact|none|<resize|<compound|<unquote|<merge|the-|<arg|env>>>>|||<value|<unquote|<merge|<arg|env>|-toc-width>>>|>><arg|title>>>>|<arg|title>>>>>>>
 
   \;
 

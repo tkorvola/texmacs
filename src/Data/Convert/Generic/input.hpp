@@ -38,6 +38,7 @@ struct texmacs_input_rep: concrete_struct {
 
   void flush (bool force= false);
   void verbatim_flush (bool force= false);
+  void utf8_flush (bool force= false);
   void scheme_flush (bool force= false);
   void latex_flush (bool force= false);
   void html_flush (bool force= false);
@@ -47,6 +48,10 @@ struct texmacs_input_rep: concrete_struct {
   void channel_flush (bool force= false);
   void command_flush (bool force= false);
   void xformat_flush (bool force= false);
+  void image_flush(string content, string type,
+                   string w_unit, string h_unit,
+                   double width, double height);
+  void file_flush (bool force= false);
 };
 
 class texmacs_input {

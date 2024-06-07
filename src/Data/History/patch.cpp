@@ -189,6 +189,35 @@ get_author () {
 * Common routines
 ******************************************************************************/
 
+bool
+operator == (patch p1, patch p2) {
+  if (get_type (p1) != get_type (p2)) return false;
+  switch (get_type (p1)) {
+  case PATCH_MODIFICATION:
+    return get_modification (p1) == get_modification (p2) &&
+           get_inverse (p1) == get_inverse (p2);
+  case PATCH_COMPOUND:
+  case PATCH_BRANCH:
+    if (N(p1) != N(p2)) return false;
+    for (int i=0; i<N(p1); i++)
+      if (p1[i] != p2[i]) return false;
+    return true;
+  case PATCH_BIRTH:
+    return get_birth (p1) == get_birth (p2) &&
+           get_author (p1) == get_author (p2);
+  case PATCH_AUTHOR:
+    return get_author (p1) == get_author (p2) && p1[0] == p2[0];
+  default:
+    FAILED ("unsupported patch type");
+  }
+  return false;
+}
+
+bool
+operator != (patch p1, patch p2) {
+  return !(p1 == p2);
+}
+
 tm_ostream&
 operator << (tm_ostream& out, patch p) {
   switch (get_type (p)) {
@@ -200,7 +229,7 @@ operator << (tm_ostream& out, patch p) {
     else {
       out << "Composite" << INDENT;
       for (int i=0; i<N(p); i++)
-	out << LF << p[i];
+        out << LF << p[i];
       out << UNINDENT;
     }
     break;
@@ -269,7 +298,7 @@ is_applicable (patch p, tree t) {
   case PATCH_AUTHOR:
     for (int i=0; i<N(p); i++)
       if (!is_applicable (p[i], t))
-	return false;
+        return false;
     return true;
   case PATCH_BIRTH:
     return true;
@@ -335,8 +364,8 @@ invert (patch p, tree t) {
       int i, n=N(p);
       array<patch> r(n);
       for (i=0; i<n; i++) {
-	r[n-1-i]= invert (p[i], t);
-	t= clean_apply (p[i], t);
+        r[n-1-i]= invert (p[i], t);
+        t= clean_apply (p[i], t);
       }
       return patch (get_type (p) == PATCH_BRANCH, r);
     }
@@ -468,19 +497,58 @@ swap (patch& p1, patch& p2, double a1, double a2) {
 
 bool
 swap (patch& p1, patch& p2) {
+  // Assuming that p1;p2 (the patch p1 followed by p2) is well-defined,
+  // determine patches p1* and p2* such that p2*;p1* is equivalent
+  // to p1;p2.  If such patches exist, then set p1 := p2* and
+  // p2 := p1* and return true.  Otherwise, return false
   return swap (p1, p2, 0, 0);
 }
 
 bool
 commute (patch p1, patch p2) {
+  // Assuming that p1;p2 (the patch p1 followed by p2) is well-defined,
+  // determine whether there exist patches p1* and p2* such that
+  // p2*;p1* is equivalent to p1;p2
   patch s1= p1;
   patch s2= p2;
   return swap (s1, s2);
 }
 
+bool
+can_pull (patch p1, patch p2) {
+  return commute (p2, p1);
+}
+
+patch
+pull (patch p1, patch p2) {
+  // Assuming that p2;p1 (the patch p2 followed by p1) is well-defined,
+  // return the patch p1* such that p1;p2 is equivalent to p2*;p1*
+  // for a suitable patch p1* (assuming that p1* and p2* exist).
+  patch s1= p2;
+  patch s2= p1;
+  ASSERT (swap (s1, s2), "patch cannot be pulled");
+  return s1;
+}
+
+patch
+co_pull (patch p1, patch p2) {
+  // Same as pull, but return p2* instead of p1*
+  patch s1= p2;
+  patch s2= p1;
+  ASSERT (swap (s1, s2), "patch cannot be pulled");
+  return s2;
+}
+
 /******************************************************************************
 * Joining simple patches if possible
 ******************************************************************************/
+
+bool
+is_set_cursor (patch p) {
+  return
+    is_modification (p) && 
+    get_modification (p)->k == MOD_SET_CURSOR;
+}
 
 bool
 join (patch& p1, patch p2, tree t) {
@@ -510,27 +578,38 @@ join (patch& p1, patch p2, tree t) {
     }
   if (get_type (p1) == PATCH_COMPOUND &&
       nr_children (p1) > 0 &&
-      nr_children (remove_set_cursor (p1)) == 1 &&
-      nr_children (p1[0]) == 1)
+      nr_children (remove_set_cursor (p1)) == 1)
     {
-      patch q= p1[0];
-      bool rf= join (q, p2, t);
-      if (rf) p1= q;
-      return rf;
+      int nr= nr_children (p1);
+      patch p1b= remove_set_cursor (p1);
+      if (nr_children (p1b) == 1) {
+        bool rf= join (p1b, p2, t);
+        if (rf) {
+          if (nr >= 2 && is_set_cursor (child (p1, 0))) {
+            array<patch> a= range (children (p1), 0, 1);
+            array<patch> b= children (p1b);
+            p1= patch (append (a, b));
+          }
+          else p1= p1b;
+        }
+        return rf;
+      }
     }
   if (get_type (p2) == PATCH_COMPOUND &&
       nr_children (p2) > 0 &&
-      nr_children (remove_set_cursor (p2)) == 1 &&
-      nr_children (p2[0]) == 1)
+      nr_children (remove_set_cursor (p2)) == 1)
     {
-      patch q= p2[0];
-      bool rf= join (p1, q, t);
-      if (rf) {
-        array<patch> a= children (p1);
-        array<patch> b= children (p2);
-        p1= patch (append (a, range (b, 1, N(b))));
+      int nr= nr_children (p2);
+      patch p2b= remove_set_cursor (p2);
+      if (nr_children (p2b) == 1) {
+        bool rf= join (p1, p2b, t);
+        if (rf && nr >= 2 && is_set_cursor (child (p2, nr-1))) {
+          array<patch> a= children (p1);
+          array<patch> b= range (children (p2), nr-1, nr);
+          p1= patch (append (a, b));
+        }
+        return rf;
       }
-      return rf;
     }
   return false;
 }
@@ -547,10 +626,10 @@ insert (array<patch>& a, patch p) {
       insert (a, p[i]);
   }
   else if (get_type (p) == PATCH_MODIFICATION &&
-	   N(a) > 0 &&
-	   get_type (a[N(a)-1]) == PATCH_MODIFICATION &&
-	   (get_inverse (a[N(a)-1]) == get_modification (p) &&
-	    get_modification (a[N(a)-1]) == get_inverse (p)))
+           N(a) > 0 &&
+           get_type (a[N(a)-1]) == PATCH_MODIFICATION &&
+           (get_inverse (a[N(a)-1]) == get_modification (p) &&
+            get_modification (a[N(a)-1]) == get_inverse (p)))
     {
       // cout << "Cancel " << a[N(a)-1] << " against " << p << "\n";
       a->resize (N(a) - 1);
@@ -565,20 +644,20 @@ compactify (patch p) {
     {
       double a= 0;
       for (int i=0; i<N(p); i++)
-	if (get_type (p[i]) != PATCH_AUTHOR) a= -1;
-	else if (a == 0) a= get_author (p[i]);
-	else if (a != get_author (p[i])) a= -1;
+        if (get_type (p[i]) != PATCH_AUTHOR) a= -1;
+        else if (a == 0) a= get_author (p[i]);
+        else if (a != get_author (p[i])) a= -1;
       if (a <= 0) {
-	array<patch> r;
-	insert (r, p);
-	if (N(r) == 1) return r[0];
-	return patch (r);
+        array<patch> r;
+        insert (r, p);
+        if (N(r) == 1) return r[0];
+        return patch (r);
       }
       else {
-	array<patch> r;
-	for (int i=0; i<N(p); i++) insert (r, p[i][0]);
-	if (N(r) == 1) return patch (a, r[0]);
-	return patch (a, patch (r));
+        array<patch> r;
+        for (int i=0; i<N(p); i++) insert (r, p[i][0]);
+        if (N(r) == 1) return patch (a, r[0]);
+        return patch (a, patch (r));
       }
     }
   case PATCH_BRANCH:
