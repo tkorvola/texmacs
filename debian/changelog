@@ -1,3 +1,19 @@
+texmacs (1:2.1.4+ds-0) UNRELEASED; urgency=medium
+
+  * New micro release started from scratch (Closes: #1072829).
+  * Debianization:
+    - d/watch:
+      - opts, set;
+    - d/copyright:
+      - format, bump to version 1.0 (first draft);
+      - Files-Excluded list, update;
+    - d/control:
+      - Maintainer, put myself;
+      - Homepage, secure;
+    - d/s/options, rename format.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Thu, 01 Aug 2024 15:15:31 +0000
+
 texmacs (1:2.1.2-1) experimental; urgency=medium
 
   * Team upload.

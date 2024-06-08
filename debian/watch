@@ -1,3 +1,3 @@
 version=4
-https://ftp.texmacs.org/TeXmacs/tmftp/source/ \
-.*/TeXmacs-@ANY_VERSION@-src@ARCHIVE_EXT@
+opts=repack,compression=xz,dversionmangle=s/\+ds//,repacksuffix=+ds \
+https://ftp.texmacs.org/TeXmacs/tmftp/source/ .*/TeXmacs-@ANY_VERSION@-src@ARCHIVE_EXT@
