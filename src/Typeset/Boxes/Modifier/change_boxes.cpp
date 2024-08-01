@@ -14,6 +14,7 @@
 #include "scheme.hpp"
 #include "gui.hpp"
 #include "effect.hpp"
+#include "analyze.hpp"
 
 /******************************************************************************
 * changing the behaviour of a box
@@ -819,9 +820,11 @@ note_box_rep::note_box_rep (path ip, box b, box note, SI nx, SI ny):
 ******************************************************************************/
 
 struct text_at_box_rep: public move_box_rep {
+  SI hx;
+  SI hy;
   SI axis;
   SI pad;
-  text_at_box_rep (path ip, box b, SI x, SI y, SI axis, SI pad);
+  text_at_box_rep (path ip, box b, SI x, SI y, SI hx, SI hy, SI axis, SI pad);
   gr_selections graphical_select (SI x, SI y, SI dist);
   operator tree () { return tree (TUPLE, "text-at", (tree) bs[0]); }
   /*
@@ -835,8 +838,10 @@ struct text_at_box_rep: public move_box_rep {
   */
 };
 
-text_at_box_rep::text_at_box_rep (path ip, box b, SI x, SI y, SI a2, SI p2):
-  move_box_rep (ip, b, x, y, false, false), axis (a2), pad (p2) {}
+text_at_box_rep::text_at_box_rep (path ip, box b, SI x, SI y,
+                                  SI hx2, SI hy2, SI a2, SI p2):
+  move_box_rep (ip, b, x, y, false, false),
+  hx (hx2), hy (hy2), axis (a2), pad (p2) {}
 
 gr_selections
 text_at_box_rep::graphical_select (SI x, SI y, SI dist) {
@@ -859,11 +864,12 @@ text_at_box_rep::graphical_select (SI x, SI y, SI dist) {
 
   gr_selections res;
   point p= point (x, y);
-  if (norm (p - point (sx(0), sy(0))) <= dist) {
+  point h= point (sx(0) + hx, sy(0) + hy);
+  if (norm (p - h) <= dist) {
     gr_selection gs;
     gs->type= "text-handle";
-    gs->dist= (SI) norm (p - point (sx(0), sy(0)));
-    gs->p= point (sx(0), sy(0));
+    gs->dist= (SI) norm (p - h);
+    gs->p= h;
     gs->cp << reverse (path (0, path (1, ip)));
     gs->pts << gs->p;
     gs->c= curve ();
@@ -872,7 +878,7 @@ text_at_box_rep::graphical_select (SI x, SI y, SI dist) {
   else if (graphical_distance (x, y) == 0) {
     gr_selection gs;
     gs->type= "text";
-    gs->dist= graphical_distance (x, y);
+    gs->dist= graphical_distance (x, y) + dist;
     gs->p= p;
     gs->cp << box_rep::find_tree_path (x, y, dist);
     gs->pts << gs->p;
@@ -904,6 +910,48 @@ text_at_box_rep::graphical_select (SI x, SI y, SI dist) {
     }
   }
   return res;
+}
+
+/******************************************************************************
+* Relay boxes
+******************************************************************************/
+
+struct relay_box_rep: public change_box_rep {
+  array<tree> args;
+  relay_box_rep (path ip, box b, array<tree> a);
+  operator tree ();
+  tree message (tree type, SI x, SI y, rectangles& rs);
+};
+
+relay_box_rep::relay_box_rep (path ip, box b, array<tree> a):
+  change_box_rep (ip, false), args (a)
+{
+  insert (b, 0, 0);
+  position ();
+  left_justify ();
+  finalize ();
+}
+
+relay_box_rep::operator tree () {
+  tree r= tuple ("relay", (tree) bs[0]);
+  for (int i=0; i<N(args); i++) r << args[i];
+  return r;
+}
+
+tree
+relay_box_rep::message (tree type, SI x, SI y, rectangles& rs) {
+  if (N(args) == 0 || args[0] == "" || !is_atomic (args[0])) return "";
+  array<object> objs;
+  objs << symbol_object (args[0]->label);
+  objs << object (type) << object ((int) x) << object ((int) y);
+  for (int i=1; i<N(args); i++) objs << object (args[i]);
+  object cmd= as_list_object (objs);
+  object r= call ("secure-eval", cmd);
+  if (!is_bool (r) || as_bool (r))
+    rs << rectangle (x3, y3, x4, y4);
+  if (is_string (r)) return as_string (r);
+  if (is_tree (r)) return as_tree (r);
+  return "";
 }
 
 /******************************************************************************
@@ -1002,6 +1050,11 @@ note_box (path ip, box b, box note, SI nx, SI ny) {
 }
 
 box
-text_at_box (path ip, box b, SI x, SI y, SI axis, SI pad) {
-  return tm_new<text_at_box_rep> (ip, b, x, y, axis, pad);
+text_at_box (path ip, box b, SI x, SI y, SI hx, SI hy, SI axis, SI pad) {
+  return tm_new<text_at_box_rep> (ip, b, x, y, hx, hy, axis, pad);
+}
+
+box
+relay_box (path ip, box b, array<tree> args) {
+  return tm_new<relay_box_rep> (ip, b, args);
 }

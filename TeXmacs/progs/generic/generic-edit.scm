@@ -215,6 +215,66 @@
 (tm-define (notify-disactivated t) (noop))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Basic gestures
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(tm-define (swipe-horizontal t forward?)
+  (and-with p (tree-outer t)
+    (swipe-horizontal p forward?)))
+
+(tm-define (swipe-vertical t down?)
+  (and-with p (tree-outer t)
+    (swipe-vertical p down?)))
+
+(tm-define (swipe-left)
+  (swipe-horizontal (focus-tree) #f))
+
+(tm-define (swipe-right)
+  (swipe-horizontal (focus-tree) #t))
+
+(tm-define (swipe-up)
+  (swipe-vertical (focus-tree) #f))
+
+(tm-define (swipe-down)
+  (swipe-vertical (focus-tree) #t))
+
+(tm-define pinch-modified? #f)
+(tm-define pinch-current-scale 1.0)
+(tm-define pinch-current-angle 0.0)
+
+(tm-define (pinch-clear)
+  (set! pinch-modified? #f)
+  (set! pinch-current-scale 1.0)
+  (set! pinch-current-angle 0.0))
+
+(tm-define (structured-maximize t)
+  (and-with p (tree-outer t)
+    (structured-maximize p)))
+
+(tm-define (structured-minimize t)
+  (and-with p (tree-outer t)
+    (structured-minimize p)))
+
+(tm-define (pinch-start)
+  (pinch-clear))
+
+(tm-define (pinch-end)
+  (cond ((> pinch-current-scale 1.05)
+         (structured-maximize (focus-tree)))
+        ((< pinch-current-scale 0.95)
+         (structured-minimize (focus-tree))))
+  (pinch-clear))
+
+(tm-define (pinch-scale scale)
+  (geometry-scale (focus-tree) scale))
+
+(tm-define (pinch-rotate angle)
+  (geometry-rotate (focus-tree) angle))
+
+(tm-define (wheel-capture?) #f)
+(tm-define (wheel-event x y) (noop))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Basic predicates
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -507,6 +567,16 @@
   (and-with p (tree-outer t)
     (geometry-incremental p down?)))
 
+(tm-define (geometry-scale t scale)
+  (with p (tree-outer t)
+    (if p (geometry-scale p scale)
+        (set! pinch-current-scale scale))))
+
+(tm-define (geometry-rotate t angle)
+  (with p (tree-outer t)
+    (if p (geometry-rotate p angle)
+        (set! pinch-current-angle angle))))
+
 (tm-define (geometry-slower)
   (geometry-speed (focus-tree) #f))
 (tm-define (geometry-faster)
@@ -698,7 +768,7 @@
       (tree-go-to t (cADr p) c))))
 
 (tm-define (select-word w t col)
-  (:synopsis "Selects word @w in tree @t, more or less around column @col.")
+  (:synopsis "Selects word @w in tree @t, more or less around column @col")
   (let* ((st (tree->string t))
          (pos (- col (string-length w)))
          (beg (string-contains st w (max 0 pos)))) ; returns index of w in st
@@ -788,11 +858,11 @@
 
 (tm-define (make-graphics-over)
   (if (selection-active-any?)
-      (with g `(with "gr-mode" (tuple "hand-edit" "line") (graphics))
+      (with g `(with "gr-mode" (tuple "hand-edit" "penscript") (graphics))
         (with selection (selection-tree)
           (clipboard-cut "graphics background")
           (insert-go-to `(draw-over ,selection ,g "2cm") '(1 2 1))))
-      (with g `(with "gr-mode" (tuple "hand-edit" "line") (graphics))
+      (with g `(with "gr-mode" (tuple "hand-edit" "penscript") (graphics))
         (insert-go-to `(draw-over "" ,g "2cm") '(1 2 1)))))
 
 (tm-define (make-anim l)
@@ -896,7 +966,7 @@
   (not (tree-innermost mini-flow-context?)))
 
 (tm-define (make-marginal-note)
-  (:synopsis "Insert a marginal note.")
+  (:synopsis "Insert a marginal note")
   (wrap-selection-small
     (insert-go-to `(inactive (marginal-note "normal" "c" "")) '(0 2 0))))
 
@@ -904,7 +974,7 @@
   (and-with t (tree-innermost 'marginal-note #t)
     (tm-equal? (tree-ref t 0) hp)))
 (tm-define (set-marginal-note-hpos hp)
-  (:synopsis "Set the horizontal position of the marginal note to @hp.")
+  (:synopsis "Set the horizontal position of the marginal note to @hp")
   (:check-mark "v" test-marginal-note-hpos?)
   (and-with t (tree-innermost 'marginal-note #t)
     (tree-set t 0 hp)))
@@ -913,13 +983,13 @@
   (and-with t (tree-innermost 'marginal-note #t)
     (tm-equal? (tree-ref t 1) va)))
 (tm-define (set-marginal-note-valign va)
-  (:synopsis "Set the vertical alignment of the marginal note to @va.")
+  (:synopsis "Set the vertical alignment of the marginal note to @va")
   (:check-mark "v" test-marginal-note-valign?)
   (and-with t (tree-innermost 'marginal-note #t)
     (tree-set t 1 va)))
 
 (tm-define (make-insertion s)
-  (:synopsis "Make an insertion of type @s.")
+  (:synopsis "Make an insertion of type @s")
   (:applicable (in-main-flow?))
   (with pos (if (== s "float") "tbh" "")
     (insert-go-to (list 'float s pos (list 'document ""))
@@ -929,7 +999,7 @@
   (tree-in? t '(float wide-float phantom-float)))
 
 (tm-define (insertion-positioning what flag)
-  (:synopsis "Allow/disallow the position @what for innermost float.")
+  (:synopsis "Allow/disallow the position @what for innermost float")
   (and-with t (tree-innermost any-float? #t)
     (let ((op (if flag string-union string-minus))
           (st (tree-ref t 1)))
@@ -965,21 +1035,23 @@
   (:secure #t)
   (let* ((kind (or (tm->string type) "default"))
          (ha (or (tm->string halign) (if (== kind "mouse") "right" "left")))
-         (va (or (tm->string valign) "Bottom")))
-    (show-tooltip (or (tree->path body) (tree->stree body))
-                  body balloon ha va kind 0.833333)))
+         (va (or (tm->string valign) "Bottom"))
+         (p  (tree->path body))
+         (st (tree->stree body))
+         (id (or (list p st) st)))
+    (show-tooltip id body balloon ha va kind 0.833333)))
 
 (tm-define (make-balloon)
-  (:synopsis "Insert a balloon.")
+  (:synopsis "Insert a balloon")
   (wrap-selection-small
-    (insert-go-to `(inactive (mouse-over-balloon "" "" "left" "Bottom"))
+    (insert-go-to `(inactive (hover-balloon "" "" "left" "Bottom"))
                   '(0 0 0))))
 
 (tm-define (test-balloon-halign? ha)
   (and-with t (tree-innermost balloon-context? #t)
     (tm-equal? (tree-ref t 2) ha)))
 (tm-define (set-balloon-halign ha)
-  (:synopsis "Set the horizontal alignment of the marginal note to @ha.")
+  (:synopsis "Set the horizontal alignment of the marginal note to @ha")
   (:check-mark "v" test-balloon-halign?)
   (and-with t (tree-innermost balloon-context? #t)
     (tree-set t 2 ha)))
@@ -988,7 +1060,7 @@
   (and-with t (tree-innermost balloon-context? #t)
     (tm-equal? (tree-ref t 3) va)))
 (tm-define (set-balloon-valign va)
-  (:synopsis "Set the vertical alignment of the marginal note to @va.")
+  (:synopsis "Set the vertical alignment of the marginal note to @va")
   (:check-mark "v" test-balloon-valign?)
   (and-with t (tree-innermost balloon-context? #t)
     (tree-set t 3 va)))

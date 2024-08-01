@@ -76,6 +76,7 @@ operator << (tm_ostream& out, widget w) {
 }
 
 extern bool use_side_tools;
+extern bool use_left_tools;
 
 /******************************************************************************
 * Widget style parameters
@@ -265,6 +266,8 @@ widget refreshable_widget (object prom, string kind= "any");
 
 // bool simple_widget_rep::is_editor_widget ();
 //   should return true for editor widgets only
+// bool simple_widget_rep::is_embedded_widget ();
+//   should return true for embedded editor widgets only
 // void simple_widget_rep::handle_get_size_hint (SI& w, SI& h);
 //   propose a size for the widget
 // void simple_widget_rep::handle_notify_resize (SI w, SI h);
@@ -274,9 +277,10 @@ widget refreshable_widget (object prom, string kind= "any");
 // void simple_widget_rep::handle_keyboard_focus (bool new_focus, time_t t);
 //   issued when the keyboard focus of the widget has changed
 // void simple_widget_rep::handle_mouse
-//        (string kind, SI x, SI y, int mods, time_t t);
+//        (string kind, SI x, SI y, int mods, time_t t, array<double> data);
 //   a mouse event of a given kind at position (x, y) and time t
 //   mods contains the active keyboard modifiers at time t
+//   data contains extra information about pen or gesture events
 // void simple_widget_rep::handle_set_zoom_factor (double zoom);
 //   set the zoom factor for painting
 // void simple_widget_rep::handle_clear

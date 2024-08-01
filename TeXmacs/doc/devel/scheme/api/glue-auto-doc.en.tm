@@ -531,6 +531,22 @@ source code.
   </explain>
 
   <\explain>
+    <scm|(command-eval <scm-arg|command>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|eval> which returns
+    <scm|void>.
+  </explain>
+
+  <\explain>
+    <scm|(command-apply <scm-arg|command> <scm-arg|object>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|apply> which returns
+    <scm|void>.
+  </explain>
+
+  <\explain>
     <scm|(exec-delayed <scm-arg|object>)>
 <explain-synopsis|no synopsis>
   <|explain>
@@ -2027,6 +2043,30 @@ source code.
   </explain>
 
   <\explain>
+    <scm|(math-stats-compile <scm-arg|string> <scm-arg|content> <scm-arg|string>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|compile_stats> which returns
+    <scm|void>.
+  </explain>
+
+  <\explain>
+    <scm|(math-stats-occurrences <scm-arg|string> <scm-arg|content>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|number_occurrences> which returns
+    <scm|int>.
+  </explain>
+
+  <\explain>
+    <scm|(math-stats-number-in-role <scm-arg|string> <scm-arg|content>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|number_in_role> which returns
+    <scm|int>.
+  </explain>
+
+  <\explain>
     <scm|(path-strip <scm-arg|path> <scm-arg|path>)>
 <explain-synopsis|no synopsis>
   <|explain>
@@ -2755,7 +2795,7 @@ source code.
   </explain>
 
   <\explain>
-    <scm|(string-number? <scm-arg|string>)>
+    <scm|(cpp-string-number? <scm-arg|string>)>
 <explain-synopsis|no synopsis>
   <|explain>
     Calls the <c++> function <cpp|is_double> which returns
@@ -5427,6 +5467,14 @@ source code.
   </explain>
 
   <\explain>
+    <scm|(buffer-focus* <scm-arg|url>)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|var_focus_on_buffer> which returns
+    <scm|bool>.
+  </explain>
+
+  <\explain>
     <scm|(view-list)>
 <explain-synopsis|no synopsis>
   <|explain>
@@ -7451,7 +7499,7 @@ source code.
   </explain>
 
   <\explain>
-    <scm|(mouse-any <scm-arg|string> <scm-arg|int> <scm-arg|int> <scm-arg|int> <scm-arg|double>)>
+    <scm|(mouse-any <scm-arg|string> <scm-arg|int> <scm-arg|int> <scm-arg|int> <scm-arg|double> <scm-arg|array_double>)>
 <explain-synopsis|no synopsis>
   <|explain>
     Calls the <c++> function <cpp|mouse_any> which returns
@@ -8163,6 +8211,14 @@ source code.
   </explain>
 
   <\explain>
+    <scm|(get-graphical-pixel)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|get_pixel> which returns
+    <scm|double>.
+  </explain>
+
+  <\explain>
     <scm|(get-graphical-object)>
 <explain-synopsis|no synopsis>
   <|explain>
@@ -8679,6 +8735,14 @@ source code.
 <explain-synopsis|no synopsis>
   <|explain>
     Calls the <c++> function <cpp|show_tree> which returns
+    <scm|void>.
+  </explain>
+
+  <\explain>
+    <scm|(show-box)>
+<explain-synopsis|no synopsis>
+  <|explain>
+    Calls the <c++> function <cpp|show_box> which returns
     <scm|void>.
   </explain>
 

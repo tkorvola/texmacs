@@ -59,8 +59,9 @@
     with-encoding with-indexing
     with-user with-extra-fields
     with-remote-context with-identifier-context
+    speech-symbols
     user-ask
-    tab icon-tab form item meti refreshable division
+    tab icon-tab section-tab form item meti refreshable division
     $when $let $let* $for $refreshable $division
     tmfs-load-handler tmfs-save-handler
     tmfs-autosave-handler tmfs-remove-handler tmfs-wrap-handler
@@ -74,7 +75,8 @@
     tm-define tm-define-macro lazy-body-macro tm-property request-handler
     tm-menu define-menu tm-widget define-widget tm-generate tm-tool tm-tool*
     tm-build tm-build-macro tm-build-widget
-    menu-bind define-table extend-table smart-table
+    menu-bind smart-table
+    define-table extend-table define-collection extend-collection
     tm-service tm-call-back
     define-format define-language define-graphics))
 
@@ -89,7 +91,10 @@
 (setq binary-keywords
   '(with with-define with-global and-with with-innermost receive
     with-environment with-environment* converter with-cache
+    speech-map speech-map-wildcard
+    speech-adjust speech-reduce speech-collection
     user-confirm user-url
+    section-tabs
     resize cached
     $with))
 
@@ -122,6 +127,7 @@
     plugin-input-converters use-modules export import-from inherit-modules
     lazy-menu lazy-keyboard lazy-define lazy-define-macro lazy-initialize
     lazy-format lazy-language lazy-input-converter lazy-tmfs-handler
+    lazy-tool
     $if))
 
 (setq highlight-definitions

@@ -63,12 +63,14 @@ extern bool texmacs_started;
 
 bool disable_error_recovery= false;
 bool start_server_flag= false;
+bool headless_mode= false;
 string extra_init_cmd;
 void server_start ();
 
 #ifdef QTTEXMACS
 // Qt application infrastructure
-static QTMApplication* qtmapp;
+static QTMApplication* qtmapp= NULL;
+static QTMCoreApplication* qtmcoreapp= NULL;
 #endif
 
 /******************************************************************************
@@ -97,6 +99,16 @@ clean_exit_on_segfault (int sig_num) {
 /******************************************************************************
 * Texmacs paths
 ******************************************************************************/
+
+void TeXmacs_init_font() {
+#ifdef QTTEXMACS && qt_no_fontconfig
+     string default_font_dir = get_env ("TEXMACS_PATH") * "/fonts/truetype/stix";
+     string current_qt_qpa_fontdir = get_env ("QT_QPA_FONTDIR");
+     if (is_empty(current_qt_qpa_fontdir)) {
+         set_env("QT_QPA_FONTDIR", default_font_dir);
+     }
+#endif
+}
 
 void
 TeXmacs_init_paths (int& argc, char** argv) {
@@ -331,7 +343,7 @@ TeXmacs_main (int argc, char** argv) {
         retina_iman  = true;
         retina_icons = 2;
       }
-      else if ((s == "-c") || (s == "-convert")) {
+      else if ((s == "-c") || (s == "-convert") || (s == "-C")) {
         i+=2;
         if (i<argc) {
           url in  ("$PWD", argv[i-1]);
@@ -345,6 +357,19 @@ TeXmacs_main (int argc, char** argv) {
         i++;
         if (i<argc) my_init_cmds= (my_init_cmds * " ") * argv[i];
       }
+      else if (s == "-W" || s == "-build-website" ||
+	       s == "-U" || s == "-update-website") {
+        i+=2;
+        if (i<argc) {
+	  string cmd= "tmweb-convert-dir";
+	  if (s == "-U" || s == "-update-website") cmd = "tmweb-update-dir";
+          url in  ("$PWD", argv[i-1]);
+          url out ("$PWD", argv[ i ]);
+          my_init_cmds= my_init_cmds * " " *
+            "(" * cmd * " " * scm_quote (as_string (in)) *
+            " " * scm_quote (as_string (out)) * ")";
+        }
+      }
       else if (s == "-server") start_server_flag= true;
       else if (s == "-log-file") i++;
       else if ((s == "-Oc") || (s == "-no-char-clipping")) char_clip= false;
@@ -353,7 +378,8 @@ TeXmacs_main (int argc, char** argv) {
                (s == "-delete-cache") || (s == "-delete-font-cache") ||
                (s == "-delete-style-cache") || (s == "-delete-file-cache") ||
                (s == "-delete-doc-cache") || (s == "-delete-plugin-cache") ||
-               (s == "-delete-server-data") || (s == "-delete-databases"));
+               (s == "-delete-server-data") || (s == "-delete-databases") ||
+	       (s == "-headless") || (s == "-H"));
       else if (s == "-build-manual") {
         if ((++i)<argc)
           extra_init_cmd << "(build-manual "
@@ -374,11 +400,12 @@ TeXmacs_main (int argc, char** argv) {
         cout << "\n";
         cout << "Options for TeXmacs:\n\n";
         cout << "  -b [file]  Specify scheme buffers initialization file\n";
-        cout << "  -c [i] [o] Convert file 'i' into file 'o'\n";
+        cout << "  -C [i] [o] Convert file 'i' into file 'o'\n";
         cout << "  -d         For debugging purposes\n";
         cout << "  -fn [font] Set the default TeX font\n";
         cout << "  -g [geom]  Set geometry of window in pixels\n";
         cout << "  -h         Display this help message\n";
+        cout << "  -H         Run TeXmacs in headless mode\n";
         cout << "  -i [file]  Specify scheme initialization file\n";
         cout << "  -p         Get the TeXmacs path\n";
         cout << "  -q         Shortcut for -x \"(quit-TeXmacs)\"\n";
@@ -387,6 +414,7 @@ TeXmacs_main (int argc, char** argv) {
         cout << "  -S         Rerun TeXmacs setup program before starting\n";
         cout << "  -v         Display current TeXmacs version\n";
         cout << "  -V         Show some informative messages\n";
+        cout << "  -W [i] [o] Recursively convert directory into website\n";
         cout << "  -x [cmd]   Execute scheme command\n";
         cout << "  -Oc        TeX characters bitmap clipping off\n";
         cout << "  +Oc        TeX characters bitmap clipping on (default)\n";
@@ -396,6 +424,7 @@ TeXmacs_main (int argc, char** argv) {
       }
     }
   if (flag) debug (DEBUG_FLAG_AUTO, true);
+  if (headless_mode) my_init_cmds= my_init_cmds * " (quit-TeXmacs)";
 
   // Further options via environment variables
   if (get_env ("TEXMACS_RETINA") == "off") {
@@ -432,7 +461,15 @@ TeXmacs_main (int argc, char** argv) {
   string unify = (gui_version () == "qt4"? string ("on"): string ("off"));
   string mini  = (os_macos ()? string ("off"): string ("on"));
   if (tm_style_sheet != "") mini= "off";
+  #ifdef OS_MACOS
+  use_native_menubar = get_preference ("use native menubar", native) == "force";
+  #else
+  #ifdef qt_no_fontconfig
+  use_native_menubar = get_preference ("use native menubar", native) == "force";
+  #else
   use_native_menubar = get_preference ("use native menubar", native) == "on";
+  #endif
+  #endif
   use_unified_toolbar= get_preference ("use unified toolbar", unify) == "on";
   use_mini_bars      = get_preference ("use minibars",         mini) == "on";
   if (!use_native_menubar) use_unified_toolbar= false;
@@ -468,7 +505,9 @@ TeXmacs_main (int argc, char** argv) {
       where= " :new-window";
       exec_delayed (scheme_cmd (cmd));
     }
-    if      ((s == "-c") || (s == "-convert")) i+=2;
+    if      ((s == "-c") || (s == "-convert") || (s == "-C") ||
+	     (s == "-W") || (s == "-build-website") ||
+	     (s == "-U") || (s == "-update-website")) i+=2;
     else if ((s == "-b") || (s == "-initialize-buffer") ||
              (s == "-fn") || (s == "-font") ||
              (s == "-i") || (s == "-initialize") ||
@@ -503,7 +542,8 @@ TeXmacs_main (int argc, char** argv) {
   bench_reset ("initialize scheme");
 
 #ifdef QTTEXMACS
-  init_style_sheet (qtmapp);
+  if (!headless_mode)
+    init_style_sheet (qtmapp);
 #endif
 
   if (DEBUG_STD) debug_boot << "Starting event loop...\n";
@@ -550,7 +590,9 @@ boot_hacks () {
   //getrlimit (RLIMIT_NOFILE, &lims);
   //printf ("cur: %i\n", lims.rlim_cur);
   //printf ("max: %i\n", lims.rlim_max);
+#ifdef MACOSX_EXTENSIONS
   mac_fix_yosemite_bug();
+#endif
 
 #ifdef QTTEXMACS
 #if defined(MAC_OS_X_VERSION_10_9) || defined(MAC_OS_X_VERSION_10_10)
@@ -625,6 +667,12 @@ immediate_options (int argc, char** argv) {
       system ("rm -rf", url ("$TEXMACS_HOME_PATH/system/database"));
       system ("rm -rf", url ("$TEXMACS_HOME_PATH/users"));
     }
+#ifdef QTTEXMACS
+    else if (s == "-headless" || s == "-H" || s == "-C" ||
+	     s == "-build-website" || s == "-W" ||
+	     s == "-update-website" || s == "-U")
+      headless_mode= true;
+#endif
     else if (s == "-log-file" && i + 1 < argc) {
       i++;
       char* log_file = argv[i];
@@ -668,7 +716,11 @@ main (int argc, char** argv) {
 #if defined(OS_MACOS) && !defined(__arm64__)
   if (theme == "default") theme= "";  
 #else
+#ifdef qt_no_fontconfig
+  if (theme == "default") theme= "native";
+#else
   if (theme == "default") theme= "light";
+#endif
 #endif
   if (theme == "light")
     tm_style_sheet= "$TEXMACS_PATH/misc/themes/standard-light.css";
@@ -695,11 +747,16 @@ main (int argc, char** argv) {
 #endif
 #ifdef QTTEXMACS
   // initialize the Qt application infrastructure
-  qtmapp= new QTMApplication (argc, argv);  
+  if (headless_mode)
+    qtmcoreapp= new QTMCoreApplication (argc, argv);
+  else
+    qtmapp= new QTMApplication (argc, argv);
 #endif
   TeXmacs_init_paths (argc, argv);
+  TeXmacs_init_font  ();
 #ifdef QTTEXMACS
-  qtmapp->set_window_icon("/misc/images/texmacs-512.png");
+  if (!headless_mode)
+    qtmapp->set_window_icon("/misc/images/texmacs-512.png");
 #endif
   //cout << "Bench  ] Started TeXmacs\n";
   the_et     = tuple ();
@@ -716,7 +773,10 @@ main (int argc, char** argv) {
 //#endif
   start_scheme (argc, argv, TeXmacs_main);
 #ifdef QTTEXMACS
-  delete qtmapp;
+  if (headless_mode)
+    delete qtmcoreapp;
+  else
+    delete qtmapp;
 #endif
   return 0;
 }
