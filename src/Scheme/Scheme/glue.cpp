@@ -112,8 +112,11 @@ get_bounding_rectangle (tree t) {
   selection sel= ed->search_selection (p * start (t), p * end (t));
   SI sz= ed->get_pixel_size ();
   double sf= ((double) sz) / 256.0;
-  rectangle selr= least_upper_bound (sel->rs) / sf;
-  rectangle r= translate (selr, wr->x1, wr->y2);
+  rectangle r (0, 0, 0, 0);
+  if (!is_nil (sel->rs)) {
+    rectangle selr= least_upper_bound (sel->rs) / sf;
+    r= translate (selr, wr->x1, wr->y2);
+  }
   array<int> ret;
   ret << (r->x1) << (r->y1) << (r->x2) << (r->y2);
   //ret << (r->x1/PIXEL) << (r->y1/PIXEL) << (r->x2/PIXEL) << (r->y2/PIXEL);
@@ -593,7 +596,7 @@ command_to_tmscm (command o) {
   return blackbox_to_tmscm (close_box<command> (o));
 }
 
-static command
+command
 tmscm_to_command (tmscm o) {
   return open_box<command> (tmscm_to_blackbox (o));
 }
@@ -849,7 +852,7 @@ tmscm_is_array_string (tmscm p) {
 }
 
 
-static bool
+/* static */ bool
 tmscm_is_array_double (tmscm p) {
   if (tmscm_is_null (p)) return true;
   else return tmscm_is_pair (p) &&
@@ -1188,6 +1191,7 @@ tmscm_to_list_tree (tmscm p) {
 #include "tree_analyze.hpp"
 #include "tree_correct.hpp"
 #include "tree_modify.hpp"
+#include "tree_math_stats.hpp"
 #include "tm_frame.hpp"
 #include "Concat/concater.hpp"
 #include "converter.hpp"

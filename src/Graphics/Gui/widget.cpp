@@ -39,6 +39,7 @@ slot_name (const slot s) {
     "SLOT_MOUSE_POINTER",
     "SLOT_INVALIDATE",
     "SLOT_INVALIDATE_ALL",
+    "SLOT_INVALID",
     "SLOT_REPAINT",
     "SLOT_DELAYED_MESSAGE",
     "SLOT_DESTROY",
@@ -64,8 +65,12 @@ slot_name (const slot s) {
     "SLOT_USER_ICONS",
     "SLOT_SIDE_TOOLS_VISIBILITY",
     "SLOT_SIDE_TOOLS",
+    "SLOT_LEFT_TOOLS_VISIBILITY",
+    "SLOT_LEFT_TOOLS",
     "SLOT_BOTTOM_TOOLS_VISIBILITY",
     "SLOT_BOTTOM_TOOLS",
+    "SLOT_EXTRA_TOOLS_VISIBILITY",
+    "SLOT_EXTRA_TOOLS",
     "SLOT_FOOTER_VISIBILITY",
     "SLOT_LEFT_FOOTER",
     "SLOT_RIGHT_FOOTER",
@@ -225,8 +230,10 @@ get_default_styled_font (int style) {
 
 #ifdef QTTEXMACS
 bool use_side_tools= false;
+bool use_left_tools= false;
 #else
 bool use_side_tools= false;
+bool use_left_tools= false;
 #endif
 
 array<SI>

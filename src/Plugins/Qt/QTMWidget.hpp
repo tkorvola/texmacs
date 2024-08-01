@@ -15,6 +15,8 @@
 #include "qt_widget.hpp"
 #include "QTMScrollView.hpp"
 #include <QLabel>
+#include <QGesture>
+#include <QGestureEvent>
 
 class qt_simple_widget_rep;
 
@@ -38,6 +40,7 @@ public:
   
   QTMWidget (QWidget* _parent=0, qt_widget _tmwid=0);
   virtual ~QTMWidget ();
+  virtual bool isEmbedded () const;
   
   virtual QSize	sizeHint () const;
   virtual void scrollContentsBy (int dx, int dy);
@@ -63,6 +66,7 @@ protected:
 #if (QT_VERSION >= 0x050000)
   virtual void tabletEvent (QTabletEvent* event);
 #endif
+  virtual void gestureEvent (QGestureEvent* event);
   virtual void resizeEvent (QResizeEvent *event);
   virtual void resizeEventBis (QResizeEvent *e);
   virtual void dragEnterEvent(QDragEnterEvent *event);

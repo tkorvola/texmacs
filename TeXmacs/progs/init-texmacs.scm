@@ -35,6 +35,8 @@
   `(define-public provide-public
     tm-define tm-menu menu-bind tm-widget ,@macro-keywords))
 
+(define tm-interactive-hook tm-interactive)
+
 (define old-read read)
 (define (new-read port)
   "A redefined reader which stores line number and file name in symbols."
@@ -111,12 +113,15 @@
                  (kernel texmacs tm-states))
 (inherit-modules (kernel gui gui-markup)
                  (kernel gui menu-define) (kernel gui menu-widget)
-                 (kernel gui kbd-define) (kernel gui kbd-handlers)
+                 (kernel gui kbd-define)
+                 (kernel gui speech-define)
+                 (kernel gui kbd-handlers)
                  (kernel gui menu-test)
                  (kernel old-gui old-gui-widget)
                  (kernel old-gui old-gui-factory)
                  (kernel old-gui old-gui-form)
                  (kernel old-gui old-gui-test))
+(lazy-define (kernel gui menu-convert) make-menu-widget**)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 ;(display* "memory: " (texmacs-memory) " bytes\n")
 
@@ -135,6 +140,7 @@
 (use-modules (utils handwriting handwriting))
 (lazy-tmfs-handler (utils automate auto-tmfs) automate)
 (lazy-define (utils automate auto-tmfs) auto-load-help)
+(lazy-define (utils misc gui-keyboard) get-keyboard)
 (lazy-keyboard (utils automate auto-kbd) in-auto?)
 (define supports-email? (url-exists-in-path? "mmail"))
 (if supports-email? (use-modules (utils email email-tmfs)))
@@ -156,7 +162,8 @@
 (use-modules (texmacs keyboard config-kbd))
 (lazy-keyboard (texmacs keyboard prefix-kbd) always?)
 (lazy-keyboard (texmacs keyboard latex-kbd) always?)
-(lazy-menu (texmacs menus file-menu) file-menu go-menu
+(lazy-menu (texmacs menus file-menu)
+           file-menu go-menu buffer-go-menu
            new-file-menu load-menu save-menu
            print-menu print-menu-inline close-menu)
 (lazy-menu (texmacs menus edit-menu) edit-menu)
@@ -167,12 +174,16 @@
 (use-modules (texmacs menus main-menu))
 (lazy-define (texmacs menus file-menu) recent-file-list recent-directory-list)
 (lazy-define (texmacs menus view-menu) set-bottom-bar test-bottom-bar?)
+(lazy-tool (texmacs menus preferences-tools) preferences-tool)
+(lazy-tool (texmacs menus view-tools) retina-settings-tool)
 (tm-define (notify-set-attachment name key val) (noop))
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")
 ;(display* "memory: " (texmacs-memory) " bytes\n")
 
 ;(display "Booting generic mode\n")
 (lazy-keyboard (generic generic-kbd) always?)
+(lazy-keyboard (generic generic-speech-en) always?)
+(lazy-keyboard (generic generic-speech-fr) always?)
 (lazy-menu (generic generic-menu) focus-menu texmacs-focus-icons)
 (lazy-menu (generic format-menu) format-menu
            font-size-menu color-menu horizontal-space-menu
@@ -190,7 +201,8 @@
            texmacs-insert-icons insert-link-menu insert-image-menu)
 (lazy-define (generic document-edit) update-document set-document-language
              get-init-page-rendering init-page-rendering)
-(lazy-define (generic generic-edit) notify-activated notify-disactivated)
+(lazy-define (generic generic-edit) notify-activated notify-disactivated
+             wheel-capture?)
 (lazy-define (generic generic-doc) focus-help)
 (lazy-define (generic search-widgets) search-toolbar replace-toolbar
              open-search toolbar-search-start interactive-search
@@ -204,6 +216,15 @@
 (lazy-define (generic document-widgets) open-source-tree-preferences
              open-document-paragraph-format open-document-page-format
              open-document-metadata open-document-colors)
+(lazy-tool (generic format-tools)
+           format-paragraph-tool format-page-tool
+           document-paragraph-tool document-page-tool
+           sections-tool subsections-tool)
+(lazy-tool (generic document-tools)
+           source-tree-preferences-tool
+           document-metadata-tool document-colors-tool)
+(lazy-tool (generic pattern-tools)
+           color-tool pattern-tool gradient-tool picture-tool)
 (tm-property (open-search) (:interactive #t))
 (tm-property (open-replace) (:interactive #t))
 (tm-property (open-paragraph-format) (:interactive #t))
@@ -222,6 +243,8 @@
 
 ;(display "Booting text mode\n")
 (lazy-keyboard (text text-kbd) in-text?)
+(lazy-keyboard (text text-speech-en) in-text?)
+(lazy-keyboard (text text-speech-fr) in-text?)
 (lazy-keyboard (text chinese chinese) in-chinese?)
 (lazy-menu (text text-menu) text-format-menu text-format-icons
 	   text-menu text-block-menu text-inline-menu
@@ -232,6 +255,10 @@
 ;(display "Booting math mode\n")
 (lazy-keyboard (math math-kbd) in-math?)
 (lazy-keyboard (math math-sem-edit) in-sem-math?)
+(lazy-keyboard (math math-speech-en) in-math?)
+(lazy-keyboard (math math-adjust-en) in-math?)
+(lazy-keyboard (math math-speech-fr) in-math?)
+(lazy-keyboard (math math-adjust-fr) in-math?)
 (lazy-menu (math math-menu) math-format-menu math-format-icons
 	   math-menu math-insert-menu
            math-icons math-insert-icons
@@ -243,7 +270,11 @@
 ;(display* "memory: " (texmacs-memory) " bytes\n")
 
 ;(display "Booting programming modes\n")
-(lazy-format (prog prog-format) cpp scheme scala java python julia)
+(lazy-format (prog prog-format) scheme)
+(lazy-format (code-format) cpp julia scala java json csv)
+(lazy-format (mathemagix-format) mathemagix)
+(lazy-format (python-format) python)
+(lazy-format (scilab-format) scilab)
 (lazy-keyboard (prog prog-kbd) in-prog?)
 (lazy-menu (prog prog-menu) prog-format-menu prog-format-icons
 	   prog-menu prog-icons)
@@ -284,8 +315,9 @@
 ;(display* "memory: " (texmacs-memory) " bytes\n")
 
 ;(display "Booting graphics mode\n")
-(lazy-keyboard (graphics graphics-kbd) in-active-graphics?)
-(lazy-menu (graphics graphics-menu) graphics-menu graphics-icons)
+(lazy-keyboard (graphics graphics-kbd) in-active-graphics? graphics-wheel)
+(lazy-menu (graphics graphics-menu) graphics-menu graphics-icons
+           graphics-focus-icons)
 (lazy-define (graphics graphics-object)
              graphics-reset-state graphics-decorations-update)
 (lazy-define (graphics graphics-utils) make-graphics)
@@ -457,7 +489,8 @@
 
 ;(display "Booting debugging and developer facilities\n")
 (lazy-menu (debug debug-menu) debug-menu)
-(lazy-menu (texmacs menus developer-menu) developer-menu)
+(lazy-menu (texmacs menus developer-menu)
+           developer-menu custom-keyboard-toolbar)
 (lazy-define (debug debug-widgets) notify-debug-message
              open-debug-console open-error-messages)
 ;(display* "time: " (- (texmacs-time) boot-start) "\n")

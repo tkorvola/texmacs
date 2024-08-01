@@ -58,7 +58,10 @@ operator << (tm_ostream& out, object obj) {
   out.flush ();
   if (out == cout) call ("write", obj);
   else if (out == cerr) call ("write-err", obj);
-  else FAILED ("not yet implemented");
+  else {
+    object ret= call ("object->string", obj);
+    return out << as_string (ret);
+  }
   call ("force-output");
   return out;
 }
@@ -94,6 +97,10 @@ object list_object (object obj1, object obj2) {
   return cons (obj1, cons (obj2, null_object ())); }
 object list_object (object obj1, object obj2, object obj3) {
   return cons (obj1, cons (obj2, cons (obj3, null_object ()))); }
+object as_list_object (array<object> objs) {
+  object r= null_object ();
+  for (int i=N(objs)-1; i>=0; i--) r= cons (objs[i], r);
+  return r; }
 object symbol_object (string s) {
   return tmscm_to_object ( symbol_to_tmscm (s) ); }
 object car (object obj) {
@@ -128,6 +135,8 @@ bool is_symbol (object obj) { return tmscm_is_symbol (object_to_tmscm (obj)); }
 bool is_tree (object obj) { return tmscm_is_tree (object_to_tmscm (obj)); }
 bool is_path (object obj) { return tmscm_is_path (object_to_tmscm (obj)); }
 bool is_url (object obj) { return tmscm_is_url (object_to_tmscm (obj)); }
+bool is_array_double (object obj) {
+  return tmscm_is_array_double (object_to_tmscm (obj)); }
 bool is_widget (object obj) { return tmscm_is_widget (object_to_tmscm (obj)); }
 bool is_patch (object obj) { return tmscm_is_patch (object_to_tmscm (obj)); }
 bool is_modification (object obj) {
@@ -155,6 +164,8 @@ object::object (list<tree> l):
   rep (tm_new<tmscm_object_rep> (list_tree_to_tmscm (l))) {}
 object::object (path p): rep (tm_new<tmscm_object_rep> (path_to_tmscm (p))) {}
 object::object (url u): rep (tm_new<tmscm_object_rep> (url_to_tmscm (u))) {}
+object::object (array<double> a):
+  rep (tm_new<tmscm_object_rep> (array_double_to_tmscm (a))) {}
 object::object (patch m):
   rep (tm_new<tmscm_object_rep> (patch_to_tmscm (m))) {}
 object::object (modification m):
@@ -247,6 +258,13 @@ as_url (object obj) {
   return tmscm_to_url (t);
 }
 
+array<double>
+as_array_double (object obj) {
+  ASSERT (is_array_double (obj), "array<double> expected");
+  tmscm t= object_to_tmscm (obj);
+  return tmscm_to_array_double (t);
+}
+
 modification
 as_modification (object obj) {
   tmscm m= object_to_tmscm (obj);
@@ -335,7 +353,9 @@ public:
   void apply (object args) {
     (void) call_scheme (object_to_tmscm (obj),
                         array_lookup (as_array_object (args))); }
-  tm_ostream& print (tm_ostream& out) { return out << obj; }
+  tm_ostream& print (tm_ostream& out) {
+    object bis= call ("sourcify", obj);
+    return out << "<command " << bis << ">"; }
 };
 
 command

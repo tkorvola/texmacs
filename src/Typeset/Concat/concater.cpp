@@ -488,6 +488,7 @@ concater_rep::typeset (tree t, path ip) {
     typeset_executable (t, ip);
     break;
   case MARK:
+  case VAR_MARK:
     typeset_mark (t, ip);
     break;
   case EXPAND_AS:
@@ -516,6 +517,9 @@ concater_rep::typeset (tree t, path ip) {
     break;
   case CASE:
     typeset_case (t, ip);
+    break;
+  case DYNAMIC_CASE:
+    typeset_dynamic_case (t, ip);
     break;
   case WHILE:
   case FOR_EACH:
@@ -676,6 +680,9 @@ concater_rep::typeset (tree t, path ip) {
   case ACTION:
     typeset_compound (t, ip);
     break;
+  case RELAY:
+    typeset_relay (t, ip);
+    break;
   case SET_BINDING:
     typeset_set_binding (t, ip);
     break;
@@ -809,6 +816,10 @@ concater_rep::typeset (tree t, path ip) {
   case SMOOTH:
   case CSMOOTH:
     typeset_bezier (t, ip);
+    break;
+  case PENSCRIPT:
+  case CALLIGRAPHY:
+    typeset_calligraphy (t, ip);
     break;
   case FILL:
     typeset_fill (t, ip);

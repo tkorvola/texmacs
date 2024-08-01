@@ -28,6 +28,11 @@ simple_widget_rep::is_editor_widget () {
   return false;
 }
 
+bool
+simple_widget_rep::is_embedded_widget () {
+  return false;
+}
+
 void
 simple_widget_rep::handle_get_size_hint (SI& w, SI& h) {
   gui_root_extents (w, h);  
@@ -49,8 +54,9 @@ simple_widget_rep::handle_keyboard_focus (bool has_focus, time_t t) {
 }
 
 void
-simple_widget_rep::handle_mouse (string kind, SI x, SI y, int mods, time_t t) {
-  (void) kind; (void) x; (void) y; (void) mods; (void) t;
+simple_widget_rep::handle_mouse (string kind, SI x, SI y, int mods, time_t t,
+                                 array<double> data) {
+  (void) kind; (void) x; (void) y; (void) mods; (void) t; (void) data;
 }
 
 void
