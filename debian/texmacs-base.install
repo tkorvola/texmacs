@@ -1,0 +1,13 @@
+usr/include/TeXmacs.h
+usr/share/pixmaps/TeXmacs.xpm
+usr/share/texmacs/fonts/enc
+usr/share/texmacs/fonts/virtual
+usr/share/texmacs/fonts/*.scm
+usr/share/texmacs/langs
+usr/share/texmacs/misc
+usr/share/texmacs/packages
+usr/share/texmacs/plugins/*/
+usr/share/texmacs/progs
+usr/share/texmacs/styles
+usr/share/texmacs/texts
+debian/adhoc/tmfs/artwork/* usr/share/texmacs/misc/

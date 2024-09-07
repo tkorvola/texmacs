@@ -1,0 +1,2208 @@
+Description: upstream: rationalize: plugins: scilab
+ It appears that SciLab library-like scripts (with extensions .sci and .sce)
+ are placed in a `bin` folder, so that they are implicitly meant to be managed
+ as executable scripts what they are not. This is confusing. Meanwhile, the
+ Maple plugin set-up avoids a such source of troubles by placing its
+ library-like scripts (with extension .mpl) in a dedicated `maple` folder,
+ explicitly `$TEXMACS_PATH/plugins/maple/maple`. This patch adapts the maple
+ scheme to scilab: it places the SciLab library-like scripts in a dedicated
+ `scilab` folder, explicitly `$TEXMACS_PATH/plugins/scilab/scilab`.
+Origin: vendor, Debian
+Forwarded: https://github.com/texmacs/texmacs/pull/92
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-08-09
+
+--- a/plugins/scilab/bin/add_to_insert_menu.sci
++++ /dev/null
+@@ -1,47 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : add_to_insert_menu.sci
+-// DESCRIPTION: Provide Scilab routines to populates the Scilab session menu
+-//              with code snippets to be inserted.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-
+-function add_to_insert_menu (nam, lst)
+-  // Populates the Scilab session menu with code snippets to be inserted.
+-  //
+-  // Parameters
+-  // nam : string, title of the submenu.
+-  // lst : string column vector: the text of submenu entries.
+-  //
+-  // Description
+-  // The function add_to_insert_menu populates the Scilab session menu with
+-  // code snippets to be inserted.
+-  //
+-  // Examples
+-  // add_to_insert_menu ("Sparselib", libraryinfo ("sparselib"));
+-  // // Now the menu Scilab -> Insert contains an entry "sparselib";
+-  //
+-  // Authors
+-  // François Poulain
+-
+-  if argn(2) ~= 2 then
+-    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
+-                              'expected.\n'), 'add_to_insert_menu', 2));
+-  elseif type (nam) <> 10 then
+-    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
+-                              'string expected.\n'), 'add_to_insert_menu', 1));
+-  elseif type (lst) <> 10 then
+-    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
+-                              'string expected.\n'), 'add_to_insert_menu', 2));
+-  elseif size (nam, '*') <> 1 then
+-    error (msprintf (gettext ('%s: Wrong size for input argument #%d: A '+..
+-                              'scalar expected.\n'), 'add_to_insert_menu', 1));
+-  end
+-  cmd= makeStreeNode ("scilab-add-to-insert-menu",..
+-                      [nam (makeStreeNode ("list", lst))]);
+-  tmcmd (cmd);
+-endfunction
+--- a/plugins/scilab/bin/init-scilab.sce
++++ /dev/null
+@@ -1,117 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : init-texmacs-atoms.sce
+-// DESCRIPTION: Overload Scilab display routines in order to return Scheme
+-//              trees to TeXmacs.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-banner ()
+-
+-funcprot(0)
+-texmacs_path= getenv("TEXMACS_PATH");
+-exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/bin/tmstree.sci'), -1);
+-exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/bin/plotout.sci'), -1);
+-exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/bin/add_to_insert_menu.sci'), -1);
+-exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/bin/rm_from_insert_menu.sci'), -1);
+-exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/bin/populates_demo_menu.sci'), -1);
+-
+-
+-// hack to make completion works
+-function tmabort ()
+-  DATA_ABORT= ascii (1);
+-  mprintf (DATA_ABORT);
+-endfunction
+-
+-function tmsend (msg)
+-  DATA_BEGIN= ascii (2);
+-  DATA_END= ascii (5);
+-  msg= strsubst (msg, '%', '%%');
+-  mprintf (DATA_BEGIN + msg + DATA_END);
+-endfunction
+-
+-function tmout (v)
+-  out= tmstree (v);
+-  out= makeStreeNode ("with", ["mode" "math" out]);
+-  out= makeStreeNode ("document", [out ""])
+-  tmsend (out);
+-endfunction
+-
+-function tmcmd (msg)
+-  if part (msg, 1:8) == "scheme: " then
+-    msg= (part (msg, 9:length(msg)));
+-  end
+-  msg= "command: " + msg;
+-  tmsend (msg);
+-endfunction
+-
+-char_codes= ["s" "p" "b" "sp" "spb" "msp" "i" "c" "h" "fptr" "mc" "l" "hm" ..
+-             "ptr" "ce" "st" "r" "lss" "ip"]
+-
+-for i= 1:size (char_codes, '*') do
+-  deff('[]=%' + char_codes (i) + '_p(a)', "tmout (a)");
+-end
+-
+-function demo_run (fil)
+-  old_mode= mode ();
+-  funcprot(0)
+-  function k= mode (l)
+-    k= old_mode;
+-    return;
+-  endfunction
+-  exec(fil, 3);
+-  funcprot(1)
+-endfunction
+-
+-funcprot(1)
+-
+-function lst= scilab_lst_all (libr)
+-  lst= [];
+-  if argn (2) == 0 then
+-    libr= getvariablesonstack ();
+-  elseif size (libr, '*') == 1 & exists (libr) & type (eval (libr)) == 14 then
+-    lst= libraryinfo (libr);
+-    return;
+-  end
+-  for i= 1:size(libr, '*') do
+-    if exists (libr(i)) & type (eval (libr(i))) == 14 then
+-      lst= [lst;(scilab_lst_all (libr(i)))];
+-    else
+-      lst= [lst;libr(i)];
+-    end
+-  end
+-endfunction
+-
+-function scilab_complete (str, pos)
+-  lst= scilab_lst_all ();
+-  lst= lst (grep (lst, '/^'+str+'/', 'r'));
+-  for i= 1:size(lst, '*') do
+-    lst(i)= part (lst(i), (pos+1):length(lst(i)));
+-  end
+-  lst= strsubst (lst, '%', '%%');
+-  tmabort ();
+-  tmsend (makeStreeNode ("tuple", [str;lst]'));
+-endfunction
+-
+-// Populating insert Menu
+-cmd= makeStreeNode ("scilab-clean-insert-menu");
+-tmcmd (cmd);
+-libs= [
+-  "Scilab core", "corelib";..
+-  "Elementary functions", "elementary_functionslib";..
+-  "File I/O", "fileiolib";..
+-  "I/O", "iolib";..
+-  "Linear Algebra", "linear_algebralib";..
+-  "Polynomials", "polynomialslib";..
+-  "Sparse", "sparselib";..
+-  "String", "stringlib";..
+- ];
+-for i= 1:size(libs,1) do
+-  add_to_insert_menu (libs(i,1), libraryinfo (libs(i,2)));
+-end
+-
+-// Populating demo Menu
+-// populates_demo_menu ()
+--- a/plugins/scilab/bin/plotout.sci
++++ /dev/null
+@@ -1,28 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : plotout.sci
+-// DESCRIPTION: Provide Scilab routine to send Scilab figure as a link to
+-//              Postscript picture.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-function plotout ()
+-  global count
+-  if count == [] then count = 0, end
+-
+-  count= count + 1;
+-  win= get ('current_figure');
+-  win= win.figure_id;
+-  filename= fullfile (SCIHOME, 'figure_' + string (win) + '.' + ..
+-                               string (count) + '.ps');
+-
+-  xs2ps (win, filename);
+-  ps= mgetl (filename);
+-  ps= strsubst (ps, ascii (27), ascii (27) + ascii (27));
+-  ps= strsubst (ps, ascii (2), ascii (27) + ascii (2));
+-  ps= strsubst (ps, ascii (5), ascii (27) + ascii (5));
+-  tmsend ("ps: " + strcat (ps, ascii(10)));
+-endfunction
+--- a/plugins/scilab/bin/populates_demo_menu.sci
++++ /dev/null
+@@ -1,104 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : populates_demo_menu.sci
+-// DESCRIPTION: Provide Scilab routines to populates the Scilab demo menu with
+-//              code demo to be launched.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-lines (0)
+-
+-///////////////////////// HACK - NEEDED FOR SCILAB -NWNI
+-if ~%gui then
+-  function t= usecanvas()
+-    t= %t;
+-  endfunction
+-end
+-  
+-global demolist
+-if demolist == [] then
+-  demolist= ..
+-  [
+-    "Introduction",SCI+"/modules/core/demos/intro/dem01.dem"; ..
+-    "Simulation",..
+-    SCI+"/modules/differential_equations/demos/simulation.dem.gateway.sce"; ..
+-    "Graphics",SCI+"/modules/graphics/demos/graphics.dem.gateway.sce"; ..
+-    "CACSD",SCI+"/modules/cacsd/demos/cacsd.dem.gateway.sce"; ..
+-    "GUI",SCI+"/modules/gui/demos/gui.dem.gateway.sce"; ..
+-    "Dynamic link",..
+-    SCI+"/modules/dynamic_link/demos/dynamic_link.dem.gateway.sce"; ..
+-    "Optimization and Simulation",..
+-    SCI+"/modules/optimization/demos/optimization.dem.gateway.sce"; ..
+-    "Polynomials",SCI+"/modules/polynomials/demos/polynomials.dem.gateway.sce"; ..
+-    "Signal Processing",..
+-    SCI+"/modules/signal_processing/demos/signal.dem.gateway.sce"; ..
+-    "Tcl/Tk",SCI+"/modules/tclsci/demos/tk/tcltk.dem.gateway.sce"; ..
+-    "Sound file handling",SCI+"/modules/sound/demos/sound.dem.sce"; ..
+-    "Random",SCI+"/modules/randlib/demos/random.dem.gateway.sce"; ..
+-    "Spreadsheet",SCI+"/modules/spreadsheet/demos/spreadsheet.dem.sce"; ..
+-    "PVM parallel Toolbox",SCI+"/modules/pvm/demos/pvm.dem"; ..
+-    "Xcos",SCI+"/modules/xcos/demos/xcos.dem.gateway.sce"
+-]
+-end
+-///////////////////////// END
+-
+-function populates_demo_menu ()
+-  // Populates the Scilab session menu with code demo to be launched.
+-  //
+-  // Descripton
+-  // The function populates_demo_menu () populates the Scilab demo menu with
+-  // code demo to be launched.
+-  //
+-  // Examples
+-  // add_to_demo_menu ();
+-  //
+-  // See also
+-  // add_demo
+-  //
+-  // Authors
+-  // François Poulain
+-
+-  if argn(2) ~= 0 then
+-    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
+-                              'expected.\n'), 'populates_demo_menu', 0));
+-  end
+-
+-  function str= expand_paths (path)
+-    if isfile (path) then
+-      exec(path, -1);
+-      str= demolist2stree (subdemolist);
+-    else
+-      str= '';
+-    end
+-  endfunction
+-
+-  function str= demolist2stree (lst)
+-    titles= lst (:, 1);
+-    paths= lst (:, 2);
+-    str= emptystr (titles);
+-    for i= 1:size(paths, 'r') do
+-        if grep (paths(i), "dem.gateway.sce") == 1 then
+-          path= expand_paths (paths(i));
+-        else
+-          path= paths(i);
+-        end
+-        str(i)= makeStreeNode ("list", [titles(i) path']);
+-    end
+-  endfunction
+-
+-  // Scilab demos are stored in the demolist variable
+-  global ('demolist');
+-
+-  for i= 1:size(demolist, 'r') do
+-    menu= demolist2stree (demolist(i,:));
+-    menu= strsubst (menu, SCI, "SCI/");
+-    if size (menu, '*') > 1 then
+-      menu= makeStreeNode ("list", menu);
+-    end
+-    cmd= makeStreeNode ("scilab-add-to-demo-menu", menu);
+-    tmcmd (cmd);
+-  end
+-endfunction
+--- a/plugins/scilab/bin/rm_from_insert_menu.sci
++++ /dev/null
+@@ -1,41 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : rm_from_insert_menu.sci
+-// DESCRIPTION: Provide Scilab routines to unpopulates the Scilab session menu.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-
+-function rm_from_insert_menu (nam)
+-  // Unpopulates the Scilab session menu named bu nam.
+-  //
+-  // Parameters
+-  // nam : string, title of the submenu.
+-  //
+-  // Description
+-  // The function rm_from_insert_menu unpopulates the Scilab session menu .
+-  //
+-  // Examples
+-  // add_to_insert_menu ("Sparselib", libraryinfo ("sparselib"));
+-  // // Now the menu Scilab -> Insert contains an entry "sparselib";
+-  // rm_from_insert_menu ("sparselib");
+-  //
+-  // Authors
+-  // François Poulain
+-
+-  if argn(2) ~= 1 then
+-    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
+-                              'expected.\n'), 'rm_from_insert_menu', 1));
+-  elseif type (nam) <> 10 then
+-    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
+-                              'string expected.\n'), 'rm_from_insert_menu', 1));
+-  elseif size (nam, '*') <> 1 then
+-    error (msprintf (gettext ('%s: Wrong size for input argument #%d: A '+..
+-                              'scalar expected.\n'), 'rm_from_insert_menu', 1));
+-  end
+-  cmd= makeStreeNode ("scilab-rm-from-insert-menu", [nam]);
+-  tmcmd (cmd);
+-endfunction
+--- a/plugins/scilab/bin/scilab-demo.sce
++++ /dev/null
+@@ -1,62 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : scilab-demo.sce
+-// DESCRIPTION: Show a demo of some Scilab plugin features.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-// print complex
+-(1 - 2*%i)^4
+-
+-// print boolean matrix
+-rand(3,3) > 0.5
+-
+-// print sparse matrix
+-sparse (rand(3,3) > 0.5)
+-
+-// print matrix
+-A= [0,1;0,0], B= [1;1]; C= [1,1];
+-
+-// print linear system
+-S1= syslin('c',A,B,C)  
+-
+-// print rational
+-s1= ss2tf (S1)
+-h= s1/poly(1:4,'s','c')
+-f = (1 + %s) / (1 - %s)
+-
+-// print (non Ascii) string
+-"degré"
+-M= ["une" "matrice"; "de" "caractère"]'
+-strcat(M, " ")
+-
+-// print mlist
+-M=mlist(['V','name','value'],['a','b','c'],[1 2 3])
+-
+-// overload V-list printing
+-function s= V2tmstree (arg)
+-  s= tmstree (arg.value) // generate stree
+-endfunction
+-// now, printing M print M.value
+-M
+-
+-// print struct
+-s= struct ('month', 05, 'day', 31, 'year', 2013)
+-s.misc=s
+-s.misc=s
+-
+-// print struct matrix
+-S= struct ('month', 05, 'day', 31, 'year', 2013)
+-S(2)= S
+-S(:,2)= S
+-
+-S.month
+-
+-// print cell
+-ce= cell ([2 2 2])
+-ce(2,1).entries= 0
+-ce(1,2).entries= S1
+-ce(2,2,2).entries= s
+--- a/plugins/scilab/bin/tmstree.sci
++++ /dev/null
+@@ -1,657 +0,0 @@
+-//*****************************************************************************
+-// MODULE     : tmstree.sci
+-// DESCRIPTION: Provide Scilab routines to render any Scilab variable as a
+-//              TeXmacs Scheme tree.
+-// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
+-//*****************************************************************************
+-// This software falls under the GNU general public license version 3 or later.
+-// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-//*****************************************************************************
+-
+-global ('tmstrees_defined_funcs')
+-
+-function str= tmstree(a)
+-  // From any Scilab datatype.
+-  // Provide a representation in TeXmacs stree format
+-  //
+-  // Parameters
+-  // a: is a Scilab variable
+-  //
+-  // Description
+-  // Taking a variable, the tmstree function will provide a formatted
+-  // representation of it as a TeXmacs Scheme tree.
+-  // The following types are handled by this function:
+-  //  <itemizedlist>
+-  //    <listitem><para>Real / Complex matrices</para></listitem>
+-  //    <listitem><para>Boolean</para></listitem>
+-  //    <listitem><para>Integer</para></listitem>
+-  //    <listitem><para>String</para></listitem>
+-  //    <listitem><para>Polynomial types</para></listitem>
+-  //    <listitem><para>Rationnal</para></listitem>
+-  //    <listitem><para>List / Tlist / Mlist</para></listitem>
+-  //    <listitem><para>Struct</para></listitem>
+-  //    <listitem><para>Cell</para></listitem>
+-  //    <listitem><para>Hypermatrix</para></listitem>
+-  //    <listitem><para>Linear-invariant state space system</para></listitem>
+-  //  </itemizedlist>
+-  //
+-  // Examples
+-  // tmstree (rand(3,3)) // Return the stree representation of a 3,3 matrix
+-  //
+-  // s=poly(0,'s'); G=[1,s;1+s^2,3*s^3];
+-  // tmstree(G*s-1); // Show a polynomial through a stree representation
+-  //
+-  // See also
+-  // prettyprint
+-  //
+-  // Authors
+-  // François Poulain
+-
+-  if argn (2) <> 1 then
+-    error (msprintf (gettext ("%s: Wrong number of input argument(s): " + ..
+-                              "%s expected."), "tmstree", "1"));
+-  end
+-
+-  global ('tmstrees_defined_funcs')
+-
+-  // // default length/size implementation is dreadful
+-  function i= len (x);
+-    i= prod (size (x));
+-  endfunction
+-
+-  // append vectors
+-  function r= append (x, y)
+-    r= [x y];
+-  endfunction
+-
+-  function z= map (f, x);
+-    z= [];
+-    for i= 1:len (x) do
+-      z(i)= f(x(i));
+-    end
+-  endfunction
+-
+-  // quote strings
+-  function s= quote (x)
+-    s= "'"" + x + "'"";
+-  endfunction
+-
+-  // construct stree node
+-  function s= make (l, x)
+-    scm= "scheme: ";
+-    if argn (2) == 1 | x == [] then
+-      s= scm + "(" + l + ")";
+-      return
+-    end
+-    s= makeStreeNode (l, x);
+-  endfunction
+-
+-  // make concats
+-  function s= concat (x, sep)
+-    if x == [] then
+-      s= "";
+-      return;
+-    end
+-    if argn (2) == 2 then
+-      z= [];
+-      for i= 1:(len (x) - 1) do
+-        z= append (z, [x(i) sep]);
+-      end
+-      z= append (z, x(i+1));
+-      x= z;
+-    end
+-    if type (x) <> 10 then
+-      error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
+-                                "%s expected."), "concat", "string"));
+-      s= "";
+-      return;
+-    end
+-    scm= "scheme: ";
+-    z= [];
+-    tmp= "";
+-    for i= 1:len (x) do
+-      is_scheme= strindex (x(i), scm);
+-      if is_scheme (1) == 1 then
+-        if tmp <> "" then
+-          z= append (z, tmp);
+-          tmp= "";
+-        end
+-        z= append (z, x(i));
+-      else
+-        tmp= tmp + x(i);
+-      end
+-    end
+-    if tmp <> "" then
+-      z= append (z, tmp);
+-    end
+-    if z == [] then
+-      s= "";
+-    elseif (len (z) == 1) then
+-      s= z;
+-    else
+-      s= make ("concat", z);
+-    end
+-  endfunction
+-
+-  // make tables
+-  function str= table (a)
+-    [l, c]= size(a);
+-    rows= [];
+-    for i= 1:l do
+-      cells= [];
+-      for j= 1:c do
+-        cells= append (cells, make ("cell", a(i,j)));
+-      end
+-      rows= append (rows, make ("row", cells));
+-    end
+-    if rows == [] then
+-      rows= make ("row", "");
+-    end
+-    str= make ("table", rows);
+-  endfunction
+-
+-  // handle matrixes
+-  function str= matrix2tmstree (a)
+-    if len (a) == 0 then
+-      str= make ("around", ["(" "" ")"]);
+-    return;
+-    end
+-    [l, c]= size (a);
+-    mat= emptystr (l, c);
+-    for i= 1:l do
+-      for j= 1:c do
+-        mat(i,j)= tmstree (a(i,j));
+-      end
+-    end
+-    str= make ("matrix", make ("tformat", table (mat)));
+-  endfunction
+-
+-  // handle real
+-  function str= real2tmstree (a)
+-    if     isinf (a) then str= "<infty>";
+-    elseif isnan (a) then str= "NaN";
+-    else   str= string (a);
+-    end
+-    if strindex (str, 'D') <> [] then
+-      n= strsplit (str, 'D');
+-      m= tmstree (strtod (n(1)));
+-      e= make ("rsup", tmstree (strtod (n(2))));
+-      str= concat ([m "<times>10" e]);
+-    end
+-  endfunction
+-
+-  // handle complex
+-  function str= complex2tmstree (a)
+-    re= real (a);
+-    im= imag (a);
+-
+-    if re == 0 then
+-      re= "";
+-    else
+-      re= tmstree (re);
+-    end
+-
+-    if im == 0 then
+-      sig= "";
+-    elseif im > 0 then
+-      sig= "+";
+-    else
+-      sig= "-";
+-    end
+-
+-    if im == 0 then
+-      im= "";
+-    elseif im == 1 | im == -1 then
+-      im= "i";
+-    else
+-      im= tmstree (abs(im))
+-      im= concat ([im "*i"]);
+-    end
+-
+-    if re == "" & sig == "+" then
+-      sig= "";
+-    end
+-
+-    str= concat ([re sig im]);
+-  endfunction
+-
+-  // handle polynoms
+-  function str= poly2tmstree (a)
+-    z= [];
+-    x= varn(a);
+-    c= coeff(a);
+-    for i= 1:len (c) do
+-      if c(i) <> 0 then
+-        expo= i-1;
+-        if len (z) <> 0 & real (c(i)) > 0 then
+-          z= append (z, "+");
+-        end
+-        if c(i) <> 1 | expo == 0 then
+-          if c(i) == -1 & expo <> 0 then
+-            z= append (z, "-");
+-          else
+-            is_pure= (norm (imag (c(i))) > %eps * norm (real (c(i)))) <> ..
+-                     (norm (real (c(i))) > %eps * norm (imag (c(i))));
+-            coef= tmstree (c(i));
+-            if is_pure then
+-              if imag (c(i)) > 0 then
+-                z= append (z, "+");
+-              end
+-              z= append (z, coef);
+-            else
+-              if len (z) <> 0 & (real (c(i)) < 0 | imag (c(i)) < 0) then
+-                z= append (z, "-");
+-                if expo <> 0 then
+-                  z= append (z, make ("around*", ["(" (tmstree (-c(i))) ")"]));
+-                else
+-                  z= append (z, coef);
+-                end
+-              else
+-                if expo <> 0 then
+-                  z= append (z, make ("around*", ["(" coef ")"]));
+-                else
+-                  z= append (z, coef);
+-                end
+-              end
+-            end
+-          end
+-        end
+-        if expo <> 0 then
+-          if c(i) <> 1 & c(i) <> -1 then
+-            z= append (z, '*');
+-          end
+-          z= append (z, x);
+-        end
+-        if expo > 1 then
+-          expo= make ("rsup", tmstree (expo));
+-          z= append (z, expo);
+-        end
+-      end
+-    end
+-    str= concat (z);
+-    if str == "" then
+-      str= "0";
+-    end
+-  endfunction
+-
+-  // handle rational
+-  function str= rational2tmstree (a)
+-    [k,l]= size (a.num);
+-    if k*l > 1 then
+-      mat= emptystr (a.num);
+-      for i= 1:k do
+-        for j= 1:l do
+-          mat(i,j)= tmstree (a.num(i,j) / a.den(i,j));
+-        end
+-      end
+-      str= make ("matrix", make ("tformat", table (mat)));
+-      return;
+-    end
+-    num= tmstree (a.num);
+-    den= tmstree (a.den);
+-    if num == "0" then
+-      str= "0";
+-    elseif den == "1" then
+-      str= num;
+-    elseif num == den then
+-      str= "1";
+-    else
+-      str= make ("frac", [num den]);
+-    end
+-  endfunction
+-
+-  // handle boolean
+-  function str= boolean2tmstree (a)
+-    if a then str= "T";
+-    else str= "F";
+-    end
+-  endfunction
+-
+-  // handle sparse matrix
+-  function str= sparse2tmstree (a, prefix)
+-    if argn (2) == 1 then
+-      prefix= "sparse ";
+-    end
+-    var= make ("varname");
+-    [coo, val, siz]= spget(a);
+-    mat= emptystr (len (val), 3);
+-    val= map (tmstree, val);
+-    siz= map (tmstree, siz);
+-    siz= concat (siz, "<times>");
+-    [l, c]= size (coo);
+-    for i= 1:l do
+-      ind= map (tmstree, coo(i,:));
+-      ind= concat (ind, ",")
+-      ind= make ("rsub", ind);
+-      mat(i,1)= concat ([var ind]);
+-      mat(i,2)= "=";
+-      mat(i,3)= val(i);
+-    end
+-    mat= make ("tabular", make ("tformat", table (mat)));
+-    t1= make ("text", prefix);
+-    t2= make ("text", " matrix: ");
+-    str= concat ([t1 siz t2])
+-    str= make ("document", [str mat]);
+-  endfunction
+-
+-  // handle Matlab sparse matrix
+-  function str= mtlb_sparse2tmstree (a)
+-    str= sparse2tmstree (a, "Matlab sparse ");
+-  endfunction
+-
+-  // handle unsigned int
+-  function str= uint2tmstree (a)
+-    str= string (a);
+-  endfunction
+-
+-  // handle string
+-  function str= string2tmstree (a)
+-    str= string (a);
+-    num= ascii (str);
+-    // Hack
+-    str= strsubst (str, "<", "<less@")
+-    str= strsubst (str, ">", "<gtr>")
+-    str= strsubst (str, "<less@", "<less>")
+-    str= strsubst (str, "\", "\\\\\\\\");
+-    str= strsubst (str, '""', "''''");
+-    if max (num) > 126 | min (num) < 32 then
+-      str= make ("extern", ["scilab-verbatim-<gtr>tree", str]);
+-    end
+-    str= make ("text", str);
+-  endfunction
+-
+-  // handle list
+-  function str= list2tmstree (a, ind)
+-    if argn (2) == 1 then
+-      ind= emptystr (1, length (a));
+-    end
+-    lst= emptystr (length (a), 2);
+-    for i= 1:length (a) do
+-      tmp1= make ("varname");
+-      if ind (i) <> "" then
+-        tmp2= make ("rsub", tmstree (ind (i)));
+-      else
+-        tmp2= make ("rsub", tmstree (i));
+-      end
+-      lst(i,1)= concat ([tmp1 tmp2]);
+-      lst(i,2)= tmstree (getfield (i, a));
+-    end
+-    str= make ("block", make ("tformat", table (lst)));
+-  endfunction
+-
+-  // handle structs
+-  function str= st2tmstree (a, with_title);
+-  if argn (2) == 1 then
+-    with_title= %t;
+-  end
+-  if len (a) <> 1 then
+-    [k, l]= size (a);
+-    mat= emptystr (k, l);
+-    for i= 1:k do
+-      for j= 1:l do
+-        mat(i,j)= st2tmstree (a(i,j), %f);
+-      end
+-    end
+-    str= make ("matrix", make ("tformat", table (mat)));
+-    [k,l]= size (a);
+-    tit= make ("text", " struct matrix:");
+-    tit= concat ([tmstree(k) "<times>" tmstree(l) tit]);
+-    str= make ("document", [tit str]);
+-  return;
+-  end
+-    st= fieldnames (a);
+-    st(:,2)= st;
+-    for i=1:len (st(:,1)) do
+-      st(i,1)= tmstree (st(i,1));
+-      st(i,1)= concat ([st(i,1) ":"]);
+-      st(i,2)= tmstree (a(st(i,2)));
+-    end
+-    str= make ("block", make ("tformat", table (st)));
+-    if with_title then
+-      tit= make ("text", "struct with fields:");
+-      str= make ("document", [tit str]);
+-    end
+-  endfunction
+-
+-  // handle hypermatrices (inspired from %hm_p from Scilab)
+-  function str= hypermat2tmstree (a);
+-    dims= double (a.dims);
+-    nd= size (dims, '*');
+-    if nd < 3 then
+-      if nd == 0 then
+-        str= tmstree ([]);
+-      elseif nd == 1 then
+-        str= tmstree (a.entries);
+-      elseif nd == 2 then
+-        str= tmstree (matrix (a.entries), dims(1), dims(2));
+-      end
+-      return
+-    end
+-    indexes= (1:dims (3));
+-    for k= 4:nd do
+-      indexes= [(ones (1, dims(k)) .*. indexes); ..
+-                ((1:dims(k)) .*. ones (1, size(indexes,2)))];
+-    end
+-    i= 1;
+-    k= 1;
+-    sz= dims(1)*dims(2);
+-    hm= emptystr (len (a.entries)/sz, 3);
+-    for ind= indexes do
+-      tmp1= make ("varname");
+-      tmp2= ":,:," + strcat (string (ind'), ",");
+-      tmp2= make ("rsub", tmp2);
+-      hm(i, 1)= concat ([tmp1 tmp2]);
+-      hm(i, 2)= "=";
+-      hm(i, 3)= tmstree (matrix ((a.entries(k:k-1+sz)), dims(1), dims(2)));
+-      i= i + 1;
+-      k= k + sz;
+-    end
+-    str= make ("tabular", make ("tformat", table (hm)));
+-  endfunction
+-
+-  // handle cells
+-  function str= ce2tmstree (a);
+-    tit= make ("text", "cell array:");
+-    if (len (a) == 0) then
+-      str= tmstree ([]);
+-      str= make ("document", [tit str]);
+-      return;
+-    end
+-    ent= emptystr (len (a.entries), 1);
+-    for i= 1:len (ent) do
+-      if a.entries(i) == [] then
+-        ent(i)= "{}";
+-      else
+-        ent(i)= tmstree (a.entries(i));
+-      end
+-    end
+-
+-    dims= double (a.dims);
+-    nd= size (dims, '*');
+-    if nd < 3 then
+-      if nd == 0 then
+-        str= tmstree ([]);
+-      elseif nd == 1 then
+-        str= tmstree (ent);
+-      elseif nd == 2 then
+-        str= table (matrix (ent, dims(1), dims(2)));
+-        str= make ("matrix", make ("tformat", str));
+-      end
+-      return
+-    end
+-    indexes= (1:dims (3));
+-    for k= 4:nd do
+-      indexes= [(ones (1, dims(k)) .*. indexes); ..
+-                ((1:dims(k)) .*. ones (1, size(indexes,2)))];
+-    end
+-    i= 1;
+-    k= 1;
+-    sz= dims(1)*dims(2);
+-    hm= emptystr (len (ent)/sz, 3);
+-    for ind= indexes do
+-      tmp1= make ("varname");
+-      tmp2= ":,:," + strcat (string (ind'), ",");
+-      tmp2= make ("rsub", tmp2);
+-      hm(i, 1)= concat ([tmp1 tmp2]);
+-      hm(i, 2)= "=";
+-      tmp3= table (matrix ((ent(k:k-1+sz)), dims(1), dims(2)));
+-      hm(i, 3)= make ("matrix", make ("tformat", tmp3));
+-      i= i + 1;
+-      k= k + sz;
+-    end
+-    str= make ("block", make ("tformat", table (hm)));
+-    str= make ("document", [tit str]);
+-   endfunction
+-  
+-  // handle linear state space systems
+-  function str= statespace2tmstree (a)
+-    t= make ("around*", ["(" "t" ")"]);
+-    X= concat (["X " t]);
+-    Y= concat (["Y " t]);
+-    U= concat (["U " t]);
+-    A= tmstree (a.A);
+-    C= tmstree (a.C);
+-    if a.B == 0 then
+-      state= concat ([A "*" X]);
+-    else
+-      B= tmstree (a.B);
+-      state= concat ([A "*" X "+" B "*" U]);
+-    end
+-    if a.D == 0 then
+-      output= concat ([C "*" X]);
+-    else
+-      D= tmstree (a.D);
+-      output= concat ([C "*" X "+" D "*" U]);
+-    end
+-    select a.dt
+-      case 'c' then
+-        dX= make ("wide", ["X" "<dot>"]);
+-        dX= concat ([dX " " t]);
+-      case 'd' then
+-        dX= make ("around*", ["(" "t+dt" ")"]);
+-        dX= concat (["X " dX]);
+-      else
+-        dX= tmstree (a.dt);
+-        dX= concat (["t+" dX])
+-        dX= make ("around*", ["(" dX ")"]);
+-        dX= concat (["X " dX]);
+-    end
+-    state= [dX "=" state];
+-    output= [Y "=" output];
+-    tab= table ([state ; output])
+-    form= make ("cwith", ["1" "-1" "1" "1" "cell-halign" "r"]);
+-    str= make ("choice", make ("tformat", [form tab]));
+-  endfunction
+-
+-  // handle typed list
+-  function str= tlist2tmstree (a)
+-    ind= emptystr (definedfields(a));
+-    fn= fieldnames (a);
+-    for i= 1:len (fn) do
+-      ind (i+1)= fn (i);
+-    end
+-    str= list2tmstree (a, ind);
+-  endfunction
+-
+-  // handle verbatim content
+-  function str= verbatim2tmstree (a)
+-    try
+-      str= make ("text", make ("verbatim", string (a)));
+-    catch
+-      str= tmstree (lasterror ());
+-    end
+-  endfunction
+-
+-  // main output routine
+-  if (type (a) < 5 | type (a) == 8 | type (a) == 10) & len (a) <> 1 then
+-    str= matrix2tmstree (a);
+-  else
+-    typ= type(a);
+-    // tlists and mlists are handled by the same way
+-    if typ == 17 then
+-      typ= 16;
+-    end
+-    select typ
+-    case 1 then
+-      if norm (imag (a)) > %eps * norm (real (a)) then
+-        str= complex2tmstree (a);
+-      else
+-        str= real2tmstree (real (a));
+-      end
+-    case 2 then
+-      str= poly2tmstree (a);
+-    case 4 then
+-      str= boolean2tmstree (a);
+-    case 5 then
+-      str= sparse2tmstree (a);
+-    case 6 then
+-      str= sparse2tmstree (a);
+-    case 7 then
+-      str= mtlb_sparse2tmstree (a);
+-    case 8 then
+-      str= uint2tmstree (a);
+-    case 10 then
+-      str= string2tmstree (a);
+-    case 15 then
+-      str= list2tmstree (a);
+-      tit= make ("text", "list with entries:");
+-      str= make ("document", [tit str]);
+-    case 16 then
+-      if type (a) == 16 then
+-        mt= "t";
+-      else
+-        mt= "m"
+-      end
+-      tit= make ("text", mt + "list of type " + typeof (a) + " with fields:");
+-      mtyp= strsubst (typeof (a), '-', '');
+-      mfunc= mtyp + '2tmstree';
+-      if exists (mfunc) then
+-        execstr ('is_func= type(' + mfunc  + ') == 13');
+-        if is_func then
+-          execstr ('str= ' + mfunc + '(a)');
+-          return;
+-        end
+-        str= tlist2tmstree (a);
+-        str= make ("document", [tit str]);
+-        return
+-      else
+-        if find (tmstrees_defined_funcs == mfunc) == [] then
+-          disp ("NOTE: you can customize the display of ''''" + mtyp + ..
+-                "'''' type by defining a function str=" + mfunc + "(arg)");
+-          tmstrees_defined_funcs= [tmstrees_defined_funcs mfunc];
+-        end
+-      end
+-      str= tlist2tmstree (a);
+-      str= make ("document", [tit str]);
+-    else
+-      str= verbatim2tmstree (a);
+-    end
+-  end
+-endfunction
+-
+-// Public function reused by tmout ()
+-function s= makeStreeNode (l, x)
+-  scm= "scheme: ";
+-  if type (l) <> 10 then
+-    error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
+-                              "%s expected."), "make", "string"));
+-  end
+-  if argn (2) == 1 | x == [] then
+-    s= scm + "(" + l + ")";
+-  return
+-  end
+-  if type (l) <> 10 | type (x) <> 10 then
+-    error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
+-                              "%s expected."), "make", "string"));
+-  end
+-  for i= 1:size (x,'*') do
+-    is_scheme= strindex (x(i), scm);
+-    if is_scheme (1) == 1 then
+-      x(i)= part (x(i), length (scm):length (x(i)));
+-    else
+-      x(i)= "'"" + x(i) + "'"";
+-    end
+-  end
+-  s= scm + "(" + l + " " + strcat (x, " ") + ")";
+-endfunction
+--- /dev/null
++++ b/plugins/scilab/scilab/add_to_insert_menu.sci
+@@ -0,0 +1,47 @@
++//*****************************************************************************
++// MODULE     : add_to_insert_menu.sci
++// DESCRIPTION: Provide Scilab routines to populates the Scilab session menu
++//              with code snippets to be inserted.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++
++function add_to_insert_menu (nam, lst)
++  // Populates the Scilab session menu with code snippets to be inserted.
++  //
++  // Parameters
++  // nam : string, title of the submenu.
++  // lst : string column vector: the text of submenu entries.
++  //
++  // Description
++  // The function add_to_insert_menu populates the Scilab session menu with
++  // code snippets to be inserted.
++  //
++  // Examples
++  // add_to_insert_menu ("Sparselib", libraryinfo ("sparselib"));
++  // // Now the menu Scilab -> Insert contains an entry "sparselib";
++  //
++  // Authors
++  // François Poulain
++
++  if argn(2) ~= 2 then
++    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
++                              'expected.\n'), 'add_to_insert_menu', 2));
++  elseif type (nam) <> 10 then
++    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
++                              'string expected.\n'), 'add_to_insert_menu', 1));
++  elseif type (lst) <> 10 then
++    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
++                              'string expected.\n'), 'add_to_insert_menu', 2));
++  elseif size (nam, '*') <> 1 then
++    error (msprintf (gettext ('%s: Wrong size for input argument #%d: A '+..
++                              'scalar expected.\n'), 'add_to_insert_menu', 1));
++  end
++  cmd= makeStreeNode ("scilab-add-to-insert-menu",..
++                      [nam (makeStreeNode ("list", lst))]);
++  tmcmd (cmd);
++endfunction
+--- /dev/null
++++ b/plugins/scilab/scilab/init-scilab.sce
+@@ -0,0 +1,117 @@
++//*****************************************************************************
++// MODULE     : init-texmacs-atoms.sce
++// DESCRIPTION: Overload Scilab display routines in order to return Scheme
++//              trees to TeXmacs.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++banner ()
++
++funcprot(0)
++texmacs_path= getenv("TEXMACS_PATH");
++exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/scilab/tmstree.sci'), -1);
++exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/scilab/plotout.sci'), -1);
++exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/scilab/add_to_insert_menu.sci'), -1);
++exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/scilab/rm_from_insert_menu.sci'), -1);
++exec (fullfile (getenv("TEXMACS_PATH"), 'plugins/scilab/scilab/populates_demo_menu.sci'), -1);
++
++
++// hack to make completion works
++function tmabort ()
++  DATA_ABORT= ascii (1);
++  mprintf (DATA_ABORT);
++endfunction
++
++function tmsend (msg)
++  DATA_BEGIN= ascii (2);
++  DATA_END= ascii (5);
++  msg= strsubst (msg, '%', '%%');
++  mprintf (DATA_BEGIN + msg + DATA_END);
++endfunction
++
++function tmout (v)
++  out= tmstree (v);
++  out= makeStreeNode ("with", ["mode" "math" out]);
++  out= makeStreeNode ("document", [out ""])
++  tmsend (out);
++endfunction
++
++function tmcmd (msg)
++  if part (msg, 1:8) == "scheme: " then
++    msg= (part (msg, 9:length(msg)));
++  end
++  msg= "command: " + msg;
++  tmsend (msg);
++endfunction
++
++char_codes= ["s" "p" "b" "sp" "spb" "msp" "i" "c" "h" "fptr" "mc" "l" "hm" ..
++             "ptr" "ce" "st" "r" "lss" "ip"]
++
++for i= 1:size (char_codes, '*') do
++  deff('[]=%' + char_codes (i) + '_p(a)', "tmout (a)");
++end
++
++function demo_run (fil)
++  old_mode= mode ();
++  funcprot(0)
++  function k= mode (l)
++    k= old_mode;
++    return;
++  endfunction
++  exec(fil, 3);
++  funcprot(1)
++endfunction
++
++funcprot(1)
++
++function lst= scilab_lst_all (libr)
++  lst= [];
++  if argn (2) == 0 then
++    libr= getvariablesonstack ();
++  elseif size (libr, '*') == 1 & exists (libr) & type (eval (libr)) == 14 then
++    lst= libraryinfo (libr);
++    return;
++  end
++  for i= 1:size(libr, '*') do
++    if exists (libr(i)) & type (eval (libr(i))) == 14 then
++      lst= [lst;(scilab_lst_all (libr(i)))];
++    else
++      lst= [lst;libr(i)];
++    end
++  end
++endfunction
++
++function scilab_complete (str, pos)
++  lst= scilab_lst_all ();
++  lst= lst (grep (lst, '/^'+str+'/', 'r'));
++  for i= 1:size(lst, '*') do
++    lst(i)= part (lst(i), (pos+1):length(lst(i)));
++  end
++  lst= strsubst (lst, '%', '%%');
++  tmabort ();
++  tmsend (makeStreeNode ("tuple", [str;lst]'));
++endfunction
++
++// Populating insert Menu
++cmd= makeStreeNode ("scilab-clean-insert-menu");
++tmcmd (cmd);
++libs= [
++  "Scilab core", "corelib";..
++  "Elementary functions", "elementary_functionslib";..
++  "File I/O", "fileiolib";..
++  "I/O", "iolib";..
++  "Linear Algebra", "linear_algebralib";..
++  "Polynomials", "polynomialslib";..
++  "Sparse", "sparselib";..
++  "String", "stringlib";..
++ ];
++for i= 1:size(libs,1) do
++  add_to_insert_menu (libs(i,1), libraryinfo (libs(i,2)));
++end
++
++// Populating demo Menu
++// populates_demo_menu ()
+--- /dev/null
++++ b/plugins/scilab/scilab/plotout.sci
+@@ -0,0 +1,28 @@
++//*****************************************************************************
++// MODULE     : plotout.sci
++// DESCRIPTION: Provide Scilab routine to send Scilab figure as a link to
++//              Postscript picture.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++function plotout ()
++  global count
++  if count == [] then count = 0, end
++
++  count= count + 1;
++  win= get ('current_figure');
++  win= win.figure_id;
++  filename= fullfile (SCIHOME, 'figure_' + string (win) + '.' + ..
++                               string (count) + '.ps');
++
++  xs2ps (win, filename);
++  ps= mgetl (filename);
++  ps= strsubst (ps, ascii (27), ascii (27) + ascii (27));
++  ps= strsubst (ps, ascii (2), ascii (27) + ascii (2));
++  ps= strsubst (ps, ascii (5), ascii (27) + ascii (5));
++  tmsend ("ps: " + strcat (ps, ascii(10)));
++endfunction
+--- /dev/null
++++ b/plugins/scilab/scilab/populates_demo_menu.sci
+@@ -0,0 +1,104 @@
++//*****************************************************************************
++// MODULE     : populates_demo_menu.sci
++// DESCRIPTION: Provide Scilab routines to populates the Scilab demo menu with
++//              code demo to be launched.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++lines (0)
++
++///////////////////////// HACK - NEEDED FOR SCILAB -NWNI
++if ~%gui then
++  function t= usecanvas()
++    t= %t;
++  endfunction
++end
++
++global demolist
++if demolist == [] then
++  demolist= ..
++  [
++    "Introduction",SCI+"/modules/core/demos/intro/dem01.dem"; ..
++    "Simulation",..
++    SCI+"/modules/differential_equations/demos/simulation.dem.gateway.sce"; ..
++    "Graphics",SCI+"/modules/graphics/demos/graphics.dem.gateway.sce"; ..
++    "CACSD",SCI+"/modules/cacsd/demos/cacsd.dem.gateway.sce"; ..
++    "GUI",SCI+"/modules/gui/demos/gui.dem.gateway.sce"; ..
++    "Dynamic link",..
++    SCI+"/modules/dynamic_link/demos/dynamic_link.dem.gateway.sce"; ..
++    "Optimization and Simulation",..
++    SCI+"/modules/optimization/demos/optimization.dem.gateway.sce"; ..
++    "Polynomials",SCI+"/modules/polynomials/demos/polynomials.dem.gateway.sce"; ..
++    "Signal Processing",..
++    SCI+"/modules/signal_processing/demos/signal.dem.gateway.sce"; ..
++    "Tcl/Tk",SCI+"/modules/tclsci/demos/tk/tcltk.dem.gateway.sce"; ..
++    "Sound file handling",SCI+"/modules/sound/demos/sound.dem.sce"; ..
++    "Random",SCI+"/modules/randlib/demos/random.dem.gateway.sce"; ..
++    "Spreadsheet",SCI+"/modules/spreadsheet/demos/spreadsheet.dem.sce"; ..
++    "PVM parallel Toolbox",SCI+"/modules/pvm/demos/pvm.dem"; ..
++    "Xcos",SCI+"/modules/xcos/demos/xcos.dem.gateway.sce"
++]
++end
++///////////////////////// END
++
++function populates_demo_menu ()
++  // Populates the Scilab session menu with code demo to be launched.
++  //
++  // Descripton
++  // The function populates_demo_menu () populates the Scilab demo menu with
++  // code demo to be launched.
++  //
++  // Examples
++  // add_to_demo_menu ();
++  //
++  // See also
++  // add_demo
++  //
++  // Authors
++  // François Poulain
++
++  if argn(2) ~= 0 then
++    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
++                              'expected.\n'), 'populates_demo_menu', 0));
++  end
++
++  function str= expand_paths (path)
++    if isfile (path) then
++      exec(path, -1);
++      str= demolist2stree (subdemolist);
++    else
++      str= '';
++    end
++  endfunction
++
++  function str= demolist2stree (lst)
++    titles= lst (:, 1);
++    paths= lst (:, 2);
++    str= emptystr (titles);
++    for i= 1:size(paths, 'r') do
++        if grep (paths(i), "dem.gateway.sce") == 1 then
++          path= expand_paths (paths(i));
++        else
++          path= paths(i);
++        end
++        str(i)= makeStreeNode ("list", [titles(i) path']);
++    end
++  endfunction
++
++  // Scilab demos are stored in the demolist variable
++  global ('demolist');
++
++  for i= 1:size(demolist, 'r') do
++    menu= demolist2stree (demolist(i,:));
++    menu= strsubst (menu, SCI, "SCI/");
++    if size (menu, '*') > 1 then
++      menu= makeStreeNode ("list", menu);
++    end
++    cmd= makeStreeNode ("scilab-add-to-demo-menu", menu);
++    tmcmd (cmd);
++  end
++endfunction
+--- /dev/null
++++ b/plugins/scilab/scilab/rm_from_insert_menu.sci
+@@ -0,0 +1,41 @@
++//*****************************************************************************
++// MODULE     : rm_from_insert_menu.sci
++// DESCRIPTION: Provide Scilab routines to unpopulates the Scilab session menu.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++
++function rm_from_insert_menu (nam)
++  // Unpopulates the Scilab session menu named bu nam.
++  //
++  // Parameters
++  // nam : string, title of the submenu.
++  //
++  // Description
++  // The function rm_from_insert_menu unpopulates the Scilab session menu .
++  //
++  // Examples
++  // add_to_insert_menu ("Sparselib", libraryinfo ("sparselib"));
++  // // Now the menu Scilab -> Insert contains an entry "sparselib";
++  // rm_from_insert_menu ("sparselib");
++  //
++  // Authors
++  // François Poulain
++
++  if argn(2) ~= 1 then
++    error (msprintf (gettext ('%s: Wrong number of input argument(s): %d'+..
++                              'expected.\n'), 'rm_from_insert_menu', 1));
++  elseif type (nam) <> 10 then
++    error (msprintf (gettext ('%s: Wrong type for input argument #%d: A '+..
++                              'string expected.\n'), 'rm_from_insert_menu', 1));
++  elseif size (nam, '*') <> 1 then
++    error (msprintf (gettext ('%s: Wrong size for input argument #%d: A '+..
++                              'scalar expected.\n'), 'rm_from_insert_menu', 1));
++  end
++  cmd= makeStreeNode ("scilab-rm-from-insert-menu", [nam]);
++  tmcmd (cmd);
++endfunction
+--- /dev/null
++++ b/plugins/scilab/scilab/scilab-demo.sce
+@@ -0,0 +1,62 @@
++//*****************************************************************************
++// MODULE     : scilab-demo.sce
++// DESCRIPTION: Show a demo of some Scilab plugin features.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++// print complex
++(1 - 2*%i)^4
++
++// print boolean matrix
++rand(3,3) > 0.5
++
++// print sparse matrix
++sparse (rand(3,3) > 0.5)
++
++// print matrix
++A= [0,1;0,0], B= [1;1]; C= [1,1];
++
++// print linear system
++S1= syslin('c',A,B,C)
++
++// print rational
++s1= ss2tf (S1)
++h= s1/poly(1:4,'s','c')
++f = (1 + %s) / (1 - %s)
++
++// print (non Ascii) string
++"degré"
++M= ["une" "matrice"; "de" "caractère"]'
++strcat(M, " ")
++
++// print mlist
++M=mlist(['V','name','value'],['a','b','c'],[1 2 3])
++
++// overload V-list printing
++function s= V2tmstree (arg)
++  s= tmstree (arg.value) // generate stree
++endfunction
++// now, printing M print M.value
++M
++
++// print struct
++s= struct ('month', 05, 'day', 31, 'year', 2013)
++s.misc=s
++s.misc=s
++
++// print struct matrix
++S= struct ('month', 05, 'day', 31, 'year', 2013)
++S(2)= S
++S(:,2)= S
++
++S.month
++
++// print cell
++ce= cell ([2 2 2])
++ce(2,1).entries= 0
++ce(1,2).entries= S1
++ce(2,2,2).entries= s
+--- /dev/null
++++ b/plugins/scilab/scilab/tmstree.sci
+@@ -0,0 +1,657 @@
++//*****************************************************************************
++// MODULE     : tmstree.sci
++// DESCRIPTION: Provide Scilab routines to render any Scilab variable as a
++//              TeXmacs Scheme tree.
++// COPYRIGHT  : (C) 2013 François Poulain, Joris van der Hoeven
++//*****************************************************************************
++// This software falls under the GNU general public license version 3 or later.
++// It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
++// in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
++//*****************************************************************************
++
++global ('tmstrees_defined_funcs')
++
++function str= tmstree(a)
++  // From any Scilab datatype.
++  // Provide a representation in TeXmacs stree format
++  //
++  // Parameters
++  // a: is a Scilab variable
++  //
++  // Description
++  // Taking a variable, the tmstree function will provide a formatted
++  // representation of it as a TeXmacs Scheme tree.
++  // The following types are handled by this function:
++  //  <itemizedlist>
++  //    <listitem><para>Real / Complex matrices</para></listitem>
++  //    <listitem><para>Boolean</para></listitem>
++  //    <listitem><para>Integer</para></listitem>
++  //    <listitem><para>String</para></listitem>
++  //    <listitem><para>Polynomial types</para></listitem>
++  //    <listitem><para>Rationnal</para></listitem>
++  //    <listitem><para>List / Tlist / Mlist</para></listitem>
++  //    <listitem><para>Struct</para></listitem>
++  //    <listitem><para>Cell</para></listitem>
++  //    <listitem><para>Hypermatrix</para></listitem>
++  //    <listitem><para>Linear-invariant state space system</para></listitem>
++  //  </itemizedlist>
++  //
++  // Examples
++  // tmstree (rand(3,3)) // Return the stree representation of a 3,3 matrix
++  //
++  // s=poly(0,'s'); G=[1,s;1+s^2,3*s^3];
++  // tmstree(G*s-1); // Show a polynomial through a stree representation
++  //
++  // See also
++  // prettyprint
++  //
++  // Authors
++  // François Poulain
++
++  if argn (2) <> 1 then
++    error (msprintf (gettext ("%s: Wrong number of input argument(s): " + ..
++                              "%s expected."), "tmstree", "1"));
++  end
++
++  global ('tmstrees_defined_funcs')
++
++  // // default length/size implementation is dreadful
++  function i= len (x);
++    i= prod (size (x));
++  endfunction
++
++  // append vectors
++  function r= append (x, y)
++    r= [x y];
++  endfunction
++
++  function z= map (f, x);
++    z= [];
++    for i= 1:len (x) do
++      z(i)= f(x(i));
++    end
++  endfunction
++
++  // quote strings
++  function s= quote (x)
++    s= "'"" + x + "'"";
++  endfunction
++
++  // construct stree node
++  function s= make (l, x)
++    scm= "scheme: ";
++    if argn (2) == 1 | x == [] then
++      s= scm + "(" + l + ")";
++      return
++    end
++    s= makeStreeNode (l, x);
++  endfunction
++
++  // make concats
++  function s= concat (x, sep)
++    if x == [] then
++      s= "";
++      return;
++    end
++    if argn (2) == 2 then
++      z= [];
++      for i= 1:(len (x) - 1) do
++        z= append (z, [x(i) sep]);
++      end
++      z= append (z, x(i+1));
++      x= z;
++    end
++    if type (x) <> 10 then
++      error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
++                                "%s expected."), "concat", "string"));
++      s= "";
++      return;
++    end
++    scm= "scheme: ";
++    z= [];
++    tmp= "";
++    for i= 1:len (x) do
++      is_scheme= strindex (x(i), scm);
++      if is_scheme (1) == 1 then
++        if tmp <> "" then
++          z= append (z, tmp);
++          tmp= "";
++        end
++        z= append (z, x(i));
++      else
++        tmp= tmp + x(i);
++      end
++    end
++    if tmp <> "" then
++      z= append (z, tmp);
++    end
++    if z == [] then
++      s= "";
++    elseif (len (z) == 1) then
++      s= z;
++    else
++      s= make ("concat", z);
++    end
++  endfunction
++
++  // make tables
++  function str= table (a)
++    [l, c]= size(a);
++    rows= [];
++    for i= 1:l do
++      cells= [];
++      for j= 1:c do
++        cells= append (cells, make ("cell", a(i,j)));
++      end
++      rows= append (rows, make ("row", cells));
++    end
++    if rows == [] then
++      rows= make ("row", "");
++    end
++    str= make ("table", rows);
++  endfunction
++
++  // handle matrixes
++  function str= matrix2tmstree (a)
++    if len (a) == 0 then
++      str= make ("around", ["(" "" ")"]);
++    return;
++    end
++    [l, c]= size (a);
++    mat= emptystr (l, c);
++    for i= 1:l do
++      for j= 1:c do
++        mat(i,j)= tmstree (a(i,j));
++      end
++    end
++    str= make ("matrix", make ("tformat", table (mat)));
++  endfunction
++
++  // handle real
++  function str= real2tmstree (a)
++    if     isinf (a) then str= "<infty>";
++    elseif isnan (a) then str= "NaN";
++    else   str= string (a);
++    end
++    if strindex (str, 'D') <> [] then
++      n= strsplit (str, 'D');
++      m= tmstree (strtod (n(1)));
++      e= make ("rsup", tmstree (strtod (n(2))));
++      str= concat ([m "<times>10" e]);
++    end
++  endfunction
++
++  // handle complex
++  function str= complex2tmstree (a)
++    re= real (a);
++    im= imag (a);
++
++    if re == 0 then
++      re= "";
++    else
++      re= tmstree (re);
++    end
++
++    if im == 0 then
++      sig= "";
++    elseif im > 0 then
++      sig= "+";
++    else
++      sig= "-";
++    end
++
++    if im == 0 then
++      im= "";
++    elseif im == 1 | im == -1 then
++      im= "i";
++    else
++      im= tmstree (abs(im))
++      im= concat ([im "*i"]);
++    end
++
++    if re == "" & sig == "+" then
++      sig= "";
++    end
++
++    str= concat ([re sig im]);
++  endfunction
++
++  // handle polynoms
++  function str= poly2tmstree (a)
++    z= [];
++    x= varn(a);
++    c= coeff(a);
++    for i= 1:len (c) do
++      if c(i) <> 0 then
++        expo= i-1;
++        if len (z) <> 0 & real (c(i)) > 0 then
++          z= append (z, "+");
++        end
++        if c(i) <> 1 | expo == 0 then
++          if c(i) == -1 & expo <> 0 then
++            z= append (z, "-");
++          else
++            is_pure= (norm (imag (c(i))) > %eps * norm (real (c(i)))) <> ..
++                     (norm (real (c(i))) > %eps * norm (imag (c(i))));
++            coef= tmstree (c(i));
++            if is_pure then
++              if imag (c(i)) > 0 then
++                z= append (z, "+");
++              end
++              z= append (z, coef);
++            else
++              if len (z) <> 0 & (real (c(i)) < 0 | imag (c(i)) < 0) then
++                z= append (z, "-");
++                if expo <> 0 then
++                  z= append (z, make ("around*", ["(" (tmstree (-c(i))) ")"]));
++                else
++                  z= append (z, coef);
++                end
++              else
++                if expo <> 0 then
++                  z= append (z, make ("around*", ["(" coef ")"]));
++                else
++                  z= append (z, coef);
++                end
++              end
++            end
++          end
++        end
++        if expo <> 0 then
++          if c(i) <> 1 & c(i) <> -1 then
++            z= append (z, '*');
++          end
++          z= append (z, x);
++        end
++        if expo > 1 then
++          expo= make ("rsup", tmstree (expo));
++          z= append (z, expo);
++        end
++      end
++    end
++    str= concat (z);
++    if str == "" then
++      str= "0";
++    end
++  endfunction
++
++  // handle rational
++  function str= rational2tmstree (a)
++    [k,l]= size (a.num);
++    if k*l > 1 then
++      mat= emptystr (a.num);
++      for i= 1:k do
++        for j= 1:l do
++          mat(i,j)= tmstree (a.num(i,j) / a.den(i,j));
++        end
++      end
++      str= make ("matrix", make ("tformat", table (mat)));
++      return;
++    end
++    num= tmstree (a.num);
++    den= tmstree (a.den);
++    if num == "0" then
++      str= "0";
++    elseif den == "1" then
++      str= num;
++    elseif num == den then
++      str= "1";
++    else
++      str= make ("frac", [num den]);
++    end
++  endfunction
++
++  // handle boolean
++  function str= boolean2tmstree (a)
++    if a then str= "T";
++    else str= "F";
++    end
++  endfunction
++
++  // handle sparse matrix
++  function str= sparse2tmstree (a, prefix)
++    if argn (2) == 1 then
++      prefix= "sparse ";
++    end
++    var= make ("varname");
++    [coo, val, siz]= spget(a);
++    mat= emptystr (len (val), 3);
++    val= map (tmstree, val);
++    siz= map (tmstree, siz);
++    siz= concat (siz, "<times>");
++    [l, c]= size (coo);
++    for i= 1:l do
++      ind= map (tmstree, coo(i,:));
++      ind= concat (ind, ",")
++      ind= make ("rsub", ind);
++      mat(i,1)= concat ([var ind]);
++      mat(i,2)= "=";
++      mat(i,3)= val(i);
++    end
++    mat= make ("tabular", make ("tformat", table (mat)));
++    t1= make ("text", prefix);
++    t2= make ("text", " matrix: ");
++    str= concat ([t1 siz t2])
++    str= make ("document", [str mat]);
++  endfunction
++
++  // handle Matlab sparse matrix
++  function str= mtlb_sparse2tmstree (a)
++    str= sparse2tmstree (a, "Matlab sparse ");
++  endfunction
++
++  // handle unsigned int
++  function str= uint2tmstree (a)
++    str= string (a);
++  endfunction
++
++  // handle string
++  function str= string2tmstree (a)
++    str= string (a);
++    num= ascii (str);
++    // Hack
++    str= strsubst (str, "<", "<less@")
++    str= strsubst (str, ">", "<gtr>")
++    str= strsubst (str, "<less@", "<less>")
++    str= strsubst (str, "\", "\\\\\\\\");
++    str= strsubst (str, '""', "''''");
++    if max (num) > 126 | min (num) < 32 then
++      str= make ("extern", ["scilab-verbatim-<gtr>tree", str]);
++    end
++    str= make ("text", str);
++  endfunction
++
++  // handle list
++  function str= list2tmstree (a, ind)
++    if argn (2) == 1 then
++      ind= emptystr (1, length (a));
++    end
++    lst= emptystr (length (a), 2);
++    for i= 1:length (a) do
++      tmp1= make ("varname");
++      if ind (i) <> "" then
++        tmp2= make ("rsub", tmstree (ind (i)));
++      else
++        tmp2= make ("rsub", tmstree (i));
++      end
++      lst(i,1)= concat ([tmp1 tmp2]);
++      lst(i,2)= tmstree (getfield (i, a));
++    end
++    str= make ("block", make ("tformat", table (lst)));
++  endfunction
++
++  // handle structs
++  function str= st2tmstree (a, with_title);
++  if argn (2) == 1 then
++    with_title= %t;
++  end
++  if len (a) <> 1 then
++    [k, l]= size (a);
++    mat= emptystr (k, l);
++    for i= 1:k do
++      for j= 1:l do
++        mat(i,j)= st2tmstree (a(i,j), %f);
++      end
++    end
++    str= make ("matrix", make ("tformat", table (mat)));
++    [k,l]= size (a);
++    tit= make ("text", " struct matrix:");
++    tit= concat ([tmstree(k) "<times>" tmstree(l) tit]);
++    str= make ("document", [tit str]);
++  return;
++  end
++    st= fieldnames (a);
++    st(:,2)= st;
++    for i=1:len (st(:,1)) do
++      st(i,1)= tmstree (st(i,1));
++      st(i,1)= concat ([st(i,1) ":"]);
++      st(i,2)= tmstree (a(st(i,2)));
++    end
++    str= make ("block", make ("tformat", table (st)));
++    if with_title then
++      tit= make ("text", "struct with fields:");
++      str= make ("document", [tit str]);
++    end
++  endfunction
++
++  // handle hypermatrices (inspired from %hm_p from Scilab)
++  function str= hypermat2tmstree (a);
++    dims= double (a.dims);
++    nd= size (dims, '*');
++    if nd < 3 then
++      if nd == 0 then
++        str= tmstree ([]);
++      elseif nd == 1 then
++        str= tmstree (a.entries);
++      elseif nd == 2 then
++        str= tmstree (matrix (a.entries), dims(1), dims(2));
++      end
++      return
++    end
++    indexes= (1:dims (3));
++    for k= 4:nd do
++      indexes= [(ones (1, dims(k)) .*. indexes); ..
++                ((1:dims(k)) .*. ones (1, size(indexes,2)))];
++    end
++    i= 1;
++    k= 1;
++    sz= dims(1)*dims(2);
++    hm= emptystr (len (a.entries)/sz, 3);
++    for ind= indexes do
++      tmp1= make ("varname");
++      tmp2= ":,:," + strcat (string (ind'), ",");
++      tmp2= make ("rsub", tmp2);
++      hm(i, 1)= concat ([tmp1 tmp2]);
++      hm(i, 2)= "=";
++      hm(i, 3)= tmstree (matrix ((a.entries(k:k-1+sz)), dims(1), dims(2)));
++      i= i + 1;
++      k= k + sz;
++    end
++    str= make ("tabular", make ("tformat", table (hm)));
++  endfunction
++
++  // handle cells
++  function str= ce2tmstree (a);
++    tit= make ("text", "cell array:");
++    if (len (a) == 0) then
++      str= tmstree ([]);
++      str= make ("document", [tit str]);
++      return;
++    end
++    ent= emptystr (len (a.entries), 1);
++    for i= 1:len (ent) do
++      if a.entries(i) == [] then
++        ent(i)= "{}";
++      else
++        ent(i)= tmstree (a.entries(i));
++      end
++    end
++
++    dims= double (a.dims);
++    nd= size (dims, '*');
++    if nd < 3 then
++      if nd == 0 then
++        str= tmstree ([]);
++      elseif nd == 1 then
++        str= tmstree (ent);
++      elseif nd == 2 then
++        str= table (matrix (ent, dims(1), dims(2)));
++        str= make ("matrix", make ("tformat", str));
++      end
++      return
++    end
++    indexes= (1:dims (3));
++    for k= 4:nd do
++      indexes= [(ones (1, dims(k)) .*. indexes); ..
++                ((1:dims(k)) .*. ones (1, size(indexes,2)))];
++    end
++    i= 1;
++    k= 1;
++    sz= dims(1)*dims(2);
++    hm= emptystr (len (ent)/sz, 3);
++    for ind= indexes do
++      tmp1= make ("varname");
++      tmp2= ":,:," + strcat (string (ind'), ",");
++      tmp2= make ("rsub", tmp2);
++      hm(i, 1)= concat ([tmp1 tmp2]);
++      hm(i, 2)= "=";
++      tmp3= table (matrix ((ent(k:k-1+sz)), dims(1), dims(2)));
++      hm(i, 3)= make ("matrix", make ("tformat", tmp3));
++      i= i + 1;
++      k= k + sz;
++    end
++    str= make ("block", make ("tformat", table (hm)));
++    str= make ("document", [tit str]);
++   endfunction
++
++  // handle linear state space systems
++  function str= statespace2tmstree (a)
++    t= make ("around*", ["(" "t" ")"]);
++    X= concat (["X " t]);
++    Y= concat (["Y " t]);
++    U= concat (["U " t]);
++    A= tmstree (a.A);
++    C= tmstree (a.C);
++    if a.B == 0 then
++      state= concat ([A "*" X]);
++    else
++      B= tmstree (a.B);
++      state= concat ([A "*" X "+" B "*" U]);
++    end
++    if a.D == 0 then
++      output= concat ([C "*" X]);
++    else
++      D= tmstree (a.D);
++      output= concat ([C "*" X "+" D "*" U]);
++    end
++    select a.dt
++      case 'c' then
++        dX= make ("wide", ["X" "<dot>"]);
++        dX= concat ([dX " " t]);
++      case 'd' then
++        dX= make ("around*", ["(" "t+dt" ")"]);
++        dX= concat (["X " dX]);
++      else
++        dX= tmstree (a.dt);
++        dX= concat (["t+" dX])
++        dX= make ("around*", ["(" dX ")"]);
++        dX= concat (["X " dX]);
++    end
++    state= [dX "=" state];
++    output= [Y "=" output];
++    tab= table ([state ; output])
++    form= make ("cwith", ["1" "-1" "1" "1" "cell-halign" "r"]);
++    str= make ("choice", make ("tformat", [form tab]));
++  endfunction
++
++  // handle typed list
++  function str= tlist2tmstree (a)
++    ind= emptystr (definedfields(a));
++    fn= fieldnames (a);
++    for i= 1:len (fn) do
++      ind (i+1)= fn (i);
++    end
++    str= list2tmstree (a, ind);
++  endfunction
++
++  // handle verbatim content
++  function str= verbatim2tmstree (a)
++    try
++      str= make ("text", make ("verbatim", string (a)));
++    catch
++      str= tmstree (lasterror ());
++    end
++  endfunction
++
++  // main output routine
++  if (type (a) < 5 | type (a) == 8 | type (a) == 10) & len (a) <> 1 then
++    str= matrix2tmstree (a);
++  else
++    typ= type(a);
++    // tlists and mlists are handled by the same way
++    if typ == 17 then
++      typ= 16;
++    end
++    select typ
++    case 1 then
++      if norm (imag (a)) > %eps * norm (real (a)) then
++        str= complex2tmstree (a);
++      else
++        str= real2tmstree (real (a));
++      end
++    case 2 then
++      str= poly2tmstree (a);
++    case 4 then
++      str= boolean2tmstree (a);
++    case 5 then
++      str= sparse2tmstree (a);
++    case 6 then
++      str= sparse2tmstree (a);
++    case 7 then
++      str= mtlb_sparse2tmstree (a);
++    case 8 then
++      str= uint2tmstree (a);
++    case 10 then
++      str= string2tmstree (a);
++    case 15 then
++      str= list2tmstree (a);
++      tit= make ("text", "list with entries:");
++      str= make ("document", [tit str]);
++    case 16 then
++      if type (a) == 16 then
++        mt= "t";
++      else
++        mt= "m"
++      end
++      tit= make ("text", mt + "list of type " + typeof (a) + " with fields:");
++      mtyp= strsubst (typeof (a), '-', '');
++      mfunc= mtyp + '2tmstree';
++      if exists (mfunc) then
++        execstr ('is_func= type(' + mfunc  + ') == 13');
++        if is_func then
++          execstr ('str= ' + mfunc + '(a)');
++          return;
++        end
++        str= tlist2tmstree (a);
++        str= make ("document", [tit str]);
++        return
++      else
++        if find (tmstrees_defined_funcs == mfunc) == [] then
++          disp ("NOTE: you can customize the display of ''''" + mtyp + ..
++                "'''' type by defining a function str=" + mfunc + "(arg)");
++          tmstrees_defined_funcs= [tmstrees_defined_funcs mfunc];
++        end
++      end
++      str= tlist2tmstree (a);
++      str= make ("document", [tit str]);
++    else
++      str= verbatim2tmstree (a);
++    end
++  end
++endfunction
++
++// Public function reused by tmout ()
++function s= makeStreeNode (l, x)
++  scm= "scheme: ";
++  if type (l) <> 10 then
++    error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
++                              "%s expected."), "make", "string"));
++  end
++  if argn (2) == 1 | x == [] then
++    s= scm + "(" + l + ")";
++  return
++  end
++  if type (l) <> 10 | type (x) <> 10 then
++    error (msprintf (gettext ("%s: Wrong type of input argument(s): " + ..
++                              "%s expected."), "make", "string"));
++  end
++  for i= 1:size (x,'*') do
++    is_scheme= strindex (x(i), scm);
++    if is_scheme (1) == 1 then
++      x(i)= part (x(i), length (scm):length (x(i)));
++    else
++      x(i)= "'"" + x(i) + "'"";
++    end
++  end
++  s= scm + "(" + l + " " + strcat (x, " ") + ")";
++endfunction
+--- a/plugins/scilab/doc/scilab-demo.en.tm
++++ b/plugins/scilab/doc/scilab-demo.en.tm
+@@ -72,7 +72,7 @@
+     <\unfolded-io>
+       --\<gtr\>
+     <|unfolded-io>
+-      demo_run (texmacs_path + '/plugins/scilab/bin/scilab-demo.sce')
++      demo_run (texmacs_path + '/plugins/scilab/scilab/scilab-demo.sce')
+     <|unfolded-io>
+       \;
+     </unfolded-io>
+@@ -219,4 +219,4 @@
+ </body>
+ 
+ <initial|<\collection>
+-</collection>>
+\ No newline at end of file
++</collection>>
+--- a/plugins/scilab/progs/init-scilab.scm
++++ b/plugins/scilab/progs/init-scilab.scm
+@@ -18,7 +18,7 @@
+     (string-append "scilab_complete (\"" s "\", " (number->string n) ")\n")))
+ 
+ (define (scilab-launcher)
+-  (with path "$TEXMACS_PATH/plugins/scilab/bin/init-scilab.sce"
++  (with path "$TEXMACS_PATH/plugins/scilab/scilab/init-scilab.sce"
+     (string-append
+      (if (os-mingw?)
+          "Scilex --texmacs -texmacs"
+@@ -47,8 +47,8 @@
+ 
+ (when (supports-scilab?)
+   (import-from (scilab-menus))
+-  (with f (url-concretize 
+-           "$TEXMACS_PATH/plugins/scilab/bin/scilab-demo.sce")
++  (with f (url-concretize
++           "$TEXMACS_PATH/plugins/scilab/scilab/scilab-demo.sce")
+     (if (url-exists? f)
+         (scilab-add-to-demo-menu `("Basics" ,f))))
+   (kbd-map

@@ -1,0 +1,20 @@
+Description: upstream: improve: plugins: R: phase out echoes
+ Uncomment the ECHO unset of the terminal (termios(3)).
+ This is rather an attempt because I can not read the termios(3)
+ code. But it works.
+Origin: vendor, Debian
+Forwarded: https://github.com/texmacs/texmacs/pull/104
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-09-07
+
+--- a/plugins/r/src/tm_r.c
++++ b/plugins/r/src/tm_r.c
+@@ -972,7 +972,7 @@
+     /* get terminal settings */
+     tcgetattr(subprocess, &termi ) ;
+ 
+-//    termi.c_lflag &= ~ECHO  ; /* no echo */
++/**/    termi.c_lflag &= ~ECHO  ; /* no echo */
+ //	    termi.c_lflag &= ~CANON  ; /* no echo */
+     tcsetattr(subprocess,TCSANOW, &termi ) ;
+ 	

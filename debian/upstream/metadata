@@ -1,0 +1,23 @@
+---
+Archive: Savannah
+Archive: GitHub
+Other-References: https://www.texmacs.org/
+Gallery: https://www.texmacs.org/tmweb/home/gallery.en.html
+Documentation: https://www.texmacs.org/tmweb/help/book.en.html
+Changelog: https://www.texmacs.org/tmweb/about/changes.en.html
+FAQ: https://www.texmacs.org/tmweb/help/faq.en.html
+Donation: https://www.texmacs.org/tmweb/contribute/donations.en.html
+Repository: https://svn.savannah.gnu.org/viewvc/texmacs/trunk/
+Repository-Browse: https://svn.savannah.gnu.org/viewvc/texmacs/trunk/
+Repository: https://github.com/texmacs/texmacs
+Repository-Browse: https://github.com/texmacs/texmacs
+Bug-Database: https://savannah.gnu.org/bugs/?func=addbug&group=texmacs
+Bug-Submit: https://savannah.gnu.org/bugs/?func=addbug&group=texmacs
+Reference:
+ Author: Joris van der Hoeven
+ Type: book
+ Title: The Jolly Writer - Your Guide to GNU TeXmacs
+ Year: 2020
+ Publisher: Scypress
+ ISBN: 978-2-9572100-0-8
+ URL: https://www.scypress.com/book_info.html

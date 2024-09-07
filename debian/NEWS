@@ -1,0 +1,5 @@
+texmacs (1:2.1.4+ds-1~exp1) experimental; urgency=medium
+
+    This release re-introduces TeXmacs to Debian (#1072829).
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sat, 07 Sep 2024 15:59:03 +0000

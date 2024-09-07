@@ -1,0 +1,9 @@
+Document: texmacs-source-manual
+Title: About the source code of TeXmacs
+Author: The TeXmacs team
+Abstract:
+ This manual discusses the source code behind TeXmacs.
+Section: Editors
+
+Format: PDF
+Files: /usr/share/doc/texmacs/texmacs-source-manual.en.pdf.gz

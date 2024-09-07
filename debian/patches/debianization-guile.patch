@@ -1,0 +1,43 @@
+Description: debianization-guile
+ Meant to address Debian specific setups related Guile 3.0.
+Origin: debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-07-25
+
+--- a/misc/m4/guile.m4
++++ b/misc/m4/guile.m4
+@@ -81,6 +81,7 @@
+     GUILE_VERSION_TAIL=${GUILE_VERSION@%:@*.*.}
+     GUILE_VERSION=${GUILE_VERSION%.$GUILE_VERSION_TAIL}
+     GUILE_DATA_PATH=$($GUILE_CONFIG info pkgdatadir)/${GUILE_VERSION}
++		GUILE_SITE_CCACHE=$($GUILE_CONFIG info siteccachedir) ## name used in `<guile-3.0>/meta/guile.m4'
+ 
+     LC_CLEAR_FLAGS([GUILE])
+     LC_SCATTER_FLAGS([$LC_WITH_GUILE_tmp1], [GUILE])
+@@ -143,9 +144,11 @@
+     esac
+ 
+     AC_MSG_NOTICE([Guile data path: $GUILE_DATA_PATH])
++    AC_MSG_NOTICE([Guile site-cache path: $GUILE_SITE_CCACHE])
+ 
+     AC_DEFINE_UNQUOTED([GUILE_VERSION], [$GUILE_VERSION], [Guile version])
+     AC_SUBST(GUILE_DATA_PATH)
++    AC_SUBST(GUILE_SITE_CCACHE)
+   ],[AC_MSG_ERROR([Guile nor found])])
+ 
+   AS_IF(test -z "$0_use_embedded_guile", [
+--- a/misc/scripts/texmacs.in
++++ b/misc/scripts/texmacs.in
+@@ -37,6 +37,11 @@
+   export XDG_RUNTIME_DIR
+ fi
+ 
++GUILE_SITE_CCACHE=@GUILE_SITE_CCACHE@
++ADHOC_GUILE_LOAD_COMPILED_PATH=${GUILE_SITE_CCACHE}/texmacs/progs:${GUILE_SITE_CCACHE}/texmacs/plugins
++GUILE_LOAD_COMPILED_PATH="${GUILE_LOAD_COMPILED_PATH:+"${GUILE_LOAD_COMPILED_PATH}:"}${ADHOC_GUILE_LOAD_COMPILED_PATH}"
++export GUILE_LOAD_COMPILED_PATH
++
+ ##DISTRIBUTOR_ID=`lsb_release -a 2>/dev/null | grep "Distributor ID"`
+ ##if [ ! "${DISTRIBUTOR_ID#*Ubuntu}" = "$DISTRIBUTOR_ID" ]; then
+   export QT_X11_NO_NATIVE_MENUBAR=1

@@ -1,0 +1,16 @@
+# The duplicated Makefile_s are meant for the end user to play with.
+texmacs-doc: duplicate-files
+
+# The TeXmacs documentation comes with its own hierarchy.
+texmacs-doc: repeated-path-segment documentation [usr/share/doc/texmacs/documentation/about/contribute/documentation/]
+
+# Forwarded: https://savannah.gnu.org/bugs/index.php?66100
+texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/about/*.tm]
+##texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/about/*/*.tm]
+texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/devel/*/*.tm]
+##texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/devel/*/*/*.tm]
+texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/main/*.tm]
+##texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/main/*/*.tm]
+##texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/main/*/*/*.tm]
+texmacs-doc: national-encoding [usr/share/doc/texmacs/documentation/plugins/*/*.tm]
+texmacs-doc: national-encoding [usr/share/doc/texmacs/examples/texts/language-scala-test.tm]

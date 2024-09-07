@@ -1,0 +1,42 @@
+Description: upstream: reproducible: SOURCE_DATE_EPOCH
+ This patch essentially takes into account SOURCE_DATE_EPOCH
+ when setting CONFIG_DATE. It also takes the opportunity to format dates
+ with a universal, unique and concise time-format that follows
+ the ISO 8601 standard. This patch echoes the pull-request #77.
+Origin: vendor, Debian
+Forwarded: https://github.com/texmacs/texmacs/pull/89
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-08-22
+
+--- a/misc/m4/tm_platform.m4
++++ b/misc/m4/tm_platform.m4
+@@ -30,12 +30,17 @@
+   CONFIG_HOST_VENDOR="$host_vendor"
+   CONFIG_HOST_CPU="$host_cpu"
+   CONFIG_USER="$USER"
+-  CONFIG_DATE="`date`"
++  CONFIG_DATE_FMT="+%Y%m%dT%H%M%SZ"
++  CONFIG_DATE="`date -u $CONFIG_DATE_FMT`"
+   CONFIG_QTPIPES="no"
+   type rsync && CONFIG_CP="rsync -a --exclude='.*'" || CONFIG_CP="cp -f -R -p"
+   # tweak for XCode project
+   CONFIG_ARCHS='$(NATIVE_ARCH)'
+ 
++  if [[[ "x$SOURCE_DATE_EPOCH" != "x" ]]]
++  then CONFIG_DATE=`date -u -d @$SOURCE_DATE_EPOCH $CONFIG_DATE_FMT 2>/dev/null`
++  fi
++
+   X11_CFLAGS="$X_CFLAGS"
+   X11_LDFLAGS="$X_LIBS -lXext -lX11"
+ 
+--- a/src/Texmacs/Server/tm_debug.cpp
++++ b/src/Texmacs/Server/tm_debug.cpp
+@@ -38,7 +38,7 @@
+   r << "  Processor        : "
+     << HOST_CPU << "\n";
+   r << "  Crash date       : "
+-    << var_eval_system ("date") << "\n";
++    << var_eval_system ("date -u +%Y%m%dT%H%M%SZ") << "\n";
+   return r;
+ }
+ 

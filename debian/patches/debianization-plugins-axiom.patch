@@ -1,0 +1,33 @@
+Description: debianization-plugins: axiom
+ Modify the axiom plugin to use /usr/bin/axiom instead of AXIOMsys
+ (#229172 and #567339).
+Origin: vendor, Debian
+Forwarded: not-needed
+Author: Atsuhito Kohda <kohda@debian.org>
+Author: Ralf Treinen <treinen@debian.org>
+Last-Update: 2010-02-22
+
+--- a/plugins/axiom/src/tm_axiom.c
++++ b/plugins/axiom/src/tm_axiom.c
+@@ -298,8 +298,8 @@
+     case 0: /* Axiom */
+       dup2(p1[1],1); close(p1[1]); close(p1[0]);
+       dup2(p2[0],0); close(p2[0]); close(p2[1]);
+-      execlp("AXIOMsys","AXIOMsys","-noclef",NULL);
+-      fatal("exec AXIOMsys");
++      execlp("/usr/bin/axiom","/usr/bin/axiom","-noclef","-noht","-nogr",0);
++      fatal("exec /usr/bin/axiom");
+     default: /* parent */
+       close(p1[1]); close(p2[0]);
+       axin=fdopen(p2[1],"w"); axout=fdopen(p1[0],"r");
+--- a/plugins/axiom/progs/init-axiom.scm
++++ b/plugins/axiom/progs/init-axiom.scm
+@@ -12,7 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (plugin-configure axiom
+-  (:require (url-exists-in-path? "AXIOMsys"))
++  (:require (url-exists-in-path? "axiom"))
+   (:launch "tm_axiom")
+   (:session "Axiom"))
+ 

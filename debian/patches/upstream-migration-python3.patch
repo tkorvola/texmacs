@@ -1,0 +1,272 @@
+Description: upstream: migration: from python to python3
+ This patch passes `python3` instead of `python`
+ to the env(1) shebangs of the python scripts.
+Origin: debian
+Forwarded: https://github.com/texmacs/texmacs/pull/79
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-08-08
+
+--- a/TeXmacs/examples/plugins/pycomplete/src/complete.py
++++ b/TeXmacs/examples/plugins/pycomplete/src/complete.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : complete.py
+--- a/TeXmacs/examples/plugins/pyminimal/src/minimal.py
++++ b/TeXmacs/examples/plugins/pyminimal/src/minimal.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : minimal.py
+--- a/TeXmacs/examples/plugins/pyprompt/src/prompt.py
++++ b/TeXmacs/examples/plugins/pyprompt/src/prompt.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : prompt.py
+--- a/plugins/equation-editor/misc/inkscape_extension/texmacs/texmacs_reedit.py
++++ b/plugins/equation-editor/misc/inkscape_extension/texmacs/texmacs_reedit.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+ """
+ *******************************************************************************
+--- a/plugins/equation-editor/misc/inkscape_extension/texmacs/texmacs_set_path.py
++++ b/plugins/equation-editor/misc/inkscape_extension/texmacs/texmacs_set_path.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+ 
+ import os, glob, platform, time
+--- a/plugins/mathematica/bin/realpath.py
++++ b/plugins/mathematica/bin/realpath.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ from os.path import realpath
+ from sys import argv,exit
+ if len(argv)<2: exit(1)
+--- a/plugins/tmpy/compat.py
++++ b/plugins/tmpy/compat.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ #
+ # MODULE      : compat.py
+--- a/plugins/tmpy/completion.py
++++ b/plugins/tmpy/completion.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ #
+ # MODULE      : completion.py
+--- a/plugins/tmpy/graph/asymptote.py
++++ b/plugins/tmpy/graph/asymptote.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : asymptote.py
+--- a/plugins/tmpy/graph/diagrams.py
++++ b/plugins/tmpy/graph/diagrams.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : diagrams.py
+--- a/plugins/tmpy/graph/dratex.py
++++ b/plugins/tmpy/graph/dratex.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : dratex.py
+--- a/plugins/tmpy/graph/feynmf.py
++++ b/plugins/tmpy/graph/feynmf.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : feynmf.py
+--- a/plugins/tmpy/graph/gnuplot.py
++++ b/plugins/tmpy/graph/gnuplot.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : gnuplot.py
+--- a/plugins/tmpy/graph/graph.py
++++ b/plugins/tmpy/graph/graph.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : graph.py
+--- a/plugins/tmpy/graph/graphviz.py
++++ b/plugins/tmpy/graph/graphviz.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : graphviz.py
+--- a/plugins/tmpy/graph/latex.py
++++ b/plugins/tmpy/graph/latex.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : latex.py
+--- a/plugins/tmpy/graph/mermaid.py
++++ b/plugins/tmpy/graph/mermaid.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : mermaid.py
+--- a/plugins/tmpy/graph/pdflatex.py
++++ b/plugins/tmpy/graph/pdflatex.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : pdflatex.py
+--- a/plugins/tmpy/graph/plantuml.py
++++ b/plugins/tmpy/graph/plantuml.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : plantuml.py
+--- a/plugins/tmpy/graph/tikz.py
++++ b/plugins/tmpy/graph/tikz.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tikz.py
+--- a/plugins/tmpy/graph/xypic.py
++++ b/plugins/tmpy/graph/xypic.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : xypic.py
+--- a/plugins/tmpy/postscript.py
++++ b/plugins/tmpy/postscript.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : postscript.py
+--- a/plugins/tmpy/protocol.py
++++ b/plugins/tmpy/protocol.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : protocol.py
+--- a/plugins/tmpy/session/tm_asy.py
++++ b/plugins/tmpy/session/tm_asy.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_gnuplot.py
+--- a/plugins/tmpy/session/tm_dratex.py
++++ b/plugins/tmpy/session/tm_dratex.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_dratex.py
+--- a/plugins/tmpy/session/tm_gnuplot.py
++++ b/plugins/tmpy/session/tm_gnuplot.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_gnuplot.py
+--- a/plugins/tmpy/session/tm_graph.py
++++ b/plugins/tmpy/session/tm_graph.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_graph.py
+--- a/plugins/tmpy/session/tm_graphviz.py
++++ b/plugins/tmpy/session/tm_graphviz.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_graphviz.py
+--- a/plugins/tmpy/session/tm_plantuml.py
++++ b/plugins/tmpy/session/tm_plantuml.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_plantuml.py
+--- a/plugins/tmpy/session/tm_python.py
++++ b/plugins/tmpy/session/tm_python.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ #
+ # MODULE      : tm_python.py
+--- a/plugins/tmpy/session/tm_sage.py
++++ b/plugins/tmpy/session/tm_sage.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ #
+ # MODULE      : tm_sage.py
+--- a/plugins/tmpy/session/tm_sympy.py
++++ b/plugins/tmpy/session/tm_sympy.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_sympy.py
+--- a/plugins/tmpy/session/tm_xypic.py
++++ b/plugins/tmpy/session/tm_xypic.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ ###############################################################################
+ ##
+ ## MODULE      : tm_xypic.py

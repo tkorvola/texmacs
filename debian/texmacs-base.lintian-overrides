@@ -1,0 +1,14 @@
+# Each <PLUGIN> has a dedicated folder usr/share/texmacs/plugins/<PLUGIN>
+# with its own hierarchy.
+texmacs-base: repeated-path-segment
+
+# Forwarded: https://savannah.gnu.org/bugs/index.php?66100
+texmacs-base: national-encoding [usr/share/texmacs/langs/natural/*/*.scm]
+texmacs-base: national-encoding [usr/share/texmacs/misc/convert/html_commands]
+texmacs-base: national-encoding [usr/share/texmacs/packages/*/*.ts]
+##texmacs-base: national-encoding [usr/share/texmacs/packages/*/*/*.ts]
+texmacs-base: national-encoding [usr/share/texmacs/plugins/*/*/*/*.ts]
+texmacs-base: national-encoding [usr/share/texmacs/progs/fonts/font-new-widgets.scm]
+texmacs-base: national-encoding [usr/share/texmacs/progs/text/*/*.scm]
+texmacs-base: national-encoding [usr/share/texmacs/styles/article/*/*.ts]
+texmacs-base: national-encoding [usr/share/texmacs/texts/deprecated/*.tm]

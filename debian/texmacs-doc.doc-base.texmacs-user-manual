@@ -1,0 +1,9 @@
+Document: texmacs-user-manual
+Title: The GNU TeXmacs manual
+Author: The TeXmacs team
+Abstract:
+ This manual documents how to use the TeXmacs scientific editor.
+Section: Editors
+
+Format: PDF
+Files: /usr/share/doc/texmacs/texmacs-user-manual.en.pdf.gz

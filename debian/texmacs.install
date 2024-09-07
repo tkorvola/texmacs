@@ -1,6 +1,0 @@
-debian/tmp/usr/lib/texmacs
-debian/tmp/usr/bin/texmacs
-debian/tmp/usr/include/TeXmacs.h
-debian/tmp/usr/share/man/man1/texmacs.1.gz
-
-debian/tmp/usr/bin/fig2ps usr/lib/texmacs/TeXmacs/bin

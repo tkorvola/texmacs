@@ -1,0 +1,27 @@
+Description: upstream: enhance: plugins: R: library load: silence warning
+ The load of the R TeXmacs package emits a warning about a naming conflict.
+ The R TeXmacs package actually overwrites the function "?" defined in the
+ R utils package which belongs to the default package list. So this warning
+ is expected. Note that the name of the function ("?") renders the warning
+ message confusing as it looks as an empty question. This patch silences
+ the warning.
+Origin: vendor, Debian
+Forwarded: https://github.com/texmacs/texmacs/pull/104
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-09-07
+
+--- a/plugins/r/texmacs.r
++++ b/plugins/r/texmacs.r
+@@ -1,4 +1,4 @@
+-if( is.element("TeXmacs", installed.packages()[,1]) ) {library( TeXmacs); }
++if( is.element("TeXmacs", installed.packages()[,1]) ) {library( TeXmacs, warn.conflicts=FALSE); }
+ 
+ if( !is.element("TeXmacs", installed.packages()[,1]) || 
+     !exists("TeXmacsR.version",where = as.environment("package:TeXmacs")) || 
+@@ -14,5 +14,5 @@
+     }
+     pack=list.files(pattern="TeXmacs.*gz"); 
+     install.packages(pack,repos=NULL,type="source");
+-    library(TeXmacs)
++    library(TeXmacs,warn.conflicts=FALSE)
+ }

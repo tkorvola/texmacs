@@ -1,0 +1,2982 @@
+Description: upstream: migration: guile3
+ The acurrent TeXmacs software builts against an early version of Guile
+ which is no more supported by Debian. This patch brings to TeXmacs Guile3
+ which is supported by Debian. In practice, it is a bunch of patches
+ ``requested'' by @hammerfunctor <https://github.com/hammerfunctor>
+ that I collected as-is from his GitHub repository.
+ -- Jerome Benoit <calculus@rezozer.net>  Thu, 08 Aug 2024 13:47:05 +0000
+Origin: <https://github.com/hammerfunctor>
+Forwarded: not-needed
+Author: hammerfunctor <https://github.com/hammerfunctor>
+Last-Update: 2024-08-08
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -287,11 +287,20 @@
+ set(SCHEME_IMPL "default" CACHE STRING "Implementation of Scheme to compile for.")
+ set_property(CACHE SCHEME_IMPL PROPERTY STRINGS default guile-1.8 guile-2.0 guile-2.2 guile-3.0 chez s7)
+ message(STATUS "Looking for Scheme implementation: " ${SCHEME_IMPL})
++option(BUILD_PRIO_GUILE3 "Give guile3 higher priority." OFF)
+ 
+ if (${SCHEME_IMPL} STREQUAL "default")
+   # Find Guile and determine which version we are using.
+-  # Look for guile versions in this order: 1.8 > 3.0 > 2.2 > 2.0
+-  pkg_search_module (Guile REQUIRED guile-1.8 guile-3.0 guile-2.2 guile-2.0)
++  # Depending on whether BUILD_PRIO_GUILE3 is set:
++  # Look for guile versions in: 1.8 > 3.0 > 2.2 > 2.0 or
++  # Look for guile versions in: 3.0 > 1.8 > 2.2 > 2.0
++
++  if(BUILD_PRIO_GUILE3)
++    pkg_search_module (Guile REQUIRED guile-3.0 guile-1.8 guile-2.2 guile-2.0)
++  else ()
++    pkg_search_module (Guile REQUIRED guile-1.8 guile-3.0 guile-2.2 guile-2.0)
++  endif(BUILD_PRIO_GUILE3)
++
+   if (NOT Guile_FOUND)
+     message(FATAL_ERROR "Guile not installed or pkg-config cannot detect it.")
+   endif ()
+@@ -616,7 +625,7 @@
+     else (APPLE)
+       find_package (Qt5 COMPONENTS Core Gui Widgets PrintSupport Svg REQUIRED)
+     endif ()
+-    
++
+     if (APPLE)
+       set (QT_LIBRARIES Qt5::Core Qt5::Gui Qt5::Widgets Qt5::PrintSupport Qt5::Svg Qt5::MacExtras)
+     else (APPLE)
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -470,7 +470,7 @@
+ 	@echo ----------------------------------------------------
+ 	@echo TeXmacs has been bundled in $(MACOS_PACKAGE_APP)
+ 	@if test -n "@SIGNID@";then \
+-		codesign --timestamp --deep -s @SIGNID@ $(MACOS_PACKAGE_APP) &&\
++		codesign --deep -s @SIGNID@ $(MACOS_PACKAGE_APP) &&\
+ 		echo "Bundle successfully signed" || echo "Signing failed"; fi
+ 
+ 
+--- a/TeXmacs/progs/convert/coq/init-coqml.scm
++++ b/TeXmacs/progs/convert/coq/init-coqml.scm
+@@ -11,7 +11,8 @@
+ ;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(texmacs-module (convert coq init-coqml))
++(texmacs-module (convert coq init-coqml)
++    (:use (convert coq gallinatm)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Gallina
+--- a/TeXmacs/progs/convert/html/htmltm-test.scm
++++ b/TeXmacs/progs/convert/html/htmltm-test.scm
+@@ -209,11 +209,12 @@
+      (regtest-htmltm-list-kinds)
+      (regtest-htmltm-list-br)))
+ 
++(eval-when (expand load eval)
+ (define (define-self-evaluating* syms)
+   (map (lambda (name)
+          (let ((sym (gensym)))
+            `(define (,name . ,sym) (cons (quote ,name) ,sym))))
+-       syms))
++       syms)))
+ 
+ (define-macro (regtest-html-table-library . body)
+   `(begin
+--- a/TeXmacs/progs/convert/latex/latex-command-drd.scm
++++ b/TeXmacs/progs/convert/latex/latex-command-drd.scm
+@@ -28,7 +28,7 @@
+ (logic-group latex-command-0%
+   ,(string->symbol " ") ,(string->symbol ";") 
+   ,(string->symbol ",") ,(string->symbol ":") 
+-  - / [ ] ! * ,(string->symbol "|") i j ss SS oe OE ae AE
++  - / ,(string->symbol "[")  ,(string->symbol "]")  ! * ,(string->symbol "|") i j ss SS oe OE ae AE
+   AA DH L NG O S TH aa dh dj l ng o P th pounds colon and lq rq
+   quad qquad enspace thinspace par smallskip medskip bigskip
+   noindent newline linebreak nobreak nolinebreak strut
+--- a/TeXmacs/progs/convert/latex/latex-overload.scm
++++ b/TeXmacs/progs/convert/latex/latex-overload.scm
+@@ -14,7 +14,8 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (convert latex latex-overload)
+-  (:use (convert latex latex-define)))
++  (:use (convert latex latex-define)
++        (convert latex latex-tools)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Letter and article styles
+--- a/TeXmacs/progs/convert/latex/tmtex.scm
++++ b/TeXmacs/progs/convert/latex/tmtex.scm
+@@ -3302,27 +3302,25 @@
+ ;; Tags which are customized in particular style files
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(eval-when (expand load eval)
+ (tm-define (style-dependent-declare x)
+   (with (tag fun narg) x
+     (with fun+bis (symbol-append fun '+bis)
+       (if (== narg 2)
+         `(begin
+-           (when (not (defined? ',fun))
+-             (tm-define (,fun s l) (tmtex-function (string->symbol s) l)))
+-           (when (not (defined? ',fun+bis))
+-             (tm-define (,fun+bis s l) (,fun s l))))
++             (tm-define-once (,fun s l) (tmtex-function (string->symbol s) l))
++             (tm-define-once (,fun+bis s l) (,fun s l)))
+         `(begin
+-           (when (not (defined? ',fun))
+-             (tm-define (,fun t)
+-               (tmtex-function (string->symbol (car t)) (cdr t))))
+-           (when (not (defined? ',fun+bis))
+-             (tm-define (,fun+bis s l)
++             (tm-define-once (,fun t)
++               (tmtex-function (string->symbol (car t)) (cdr t)))
++             (tm-define-once (,fun+bis s l)
+                (,fun (append (list (string->symbol s)) l)))))))))
+ 
++(eval-when (expand load eval)
+ (tm-define (style-dependent-transform x)
+   (with (tag fun narg) x
+     (with fun+bis (symbol-append fun '+bis)
+-      `(,tag (,(list 'unquote fun+bis) -1)))))
++      `(,tag (,(list 'unquote fun+bis) -1))))))
+ 
+ (define-macro (tmtex-style-dependent . l)
+   `(begin
+--- a/TeXmacs/progs/convert/tools/environment.scm
++++ b/TeXmacs/progs/convert/tools/environment.scm
+@@ -88,12 +88,12 @@
+ 
+ (tm-define-macro (with-environment env bindings . body)
+   (if (nlist? bindings)
+-      (syntax-error "with-environment" "Bindings are not a list: ~A" bindings))
++      (tm-syntax-error "with-environment" "Bindings are not a list: ~A" bindings))
+   `(with-environment* ,env
+        (list ,@(map-in-order
+ 		(lambda (b)
+ 		  (if (not (list-length=2? b))
+-		      (syntax-error "with-environment"
++		      (tm-syntax-error "with-environment"
+ 				    "Ill-formed binding: ~A" b))
+ 		  `(list (quote ,(first b)) ,(second b)))
+ 		bindings))
+--- a/TeXmacs/progs/convert/tools/old-tmtable.scm
++++ b/TeXmacs/progs/convert/tools/old-tmtable.scm
+@@ -29,7 +29,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Foundation
+ 
+-(define tmtable-type (make-record-type "tmtable" '(nrows ncols cells formats)))
++(define tmtable-type (make-record-type 'tmtable '(nrows ncols cells formats)))
+ (define tmtable-record (record-constructor tmtable-type))
+ (tm-define tmtable? (record-predicate tmtable-type))
+ (tm-define tmtable-nrows (record-accessor tmtable-type 'nrows))
+--- a/TeXmacs/progs/convert/tools/tmcolor.scm
++++ b/TeXmacs/progs/convert/tools/tmcolor.scm
+@@ -17,7 +17,7 @@
+ ;; Internal record utilities
+ 
+ (define tmcolor-type (make-record-type
+-		      "tmcolor" '(name-promise red green blue)))
++		      'tmcolor '(name-promise red green blue)))
+ (define tmcolor-record (record-constructor tmcolor-type))
+ (define tmcolor-name-promise (record-accessor tmcolor-type 'name-promise))
+ 
+--- a/TeXmacs/progs/convert/tools/xmltm.scm
++++ b/TeXmacs/progs/convert/tools/xmltm.scm
+@@ -42,11 +42,12 @@
+ ;; no provisions are made to preserve the namespace prefixes used in the
+ ;; orginial sxml tree. Namespace normalization is not reversible.
+ 
+-(define xmlns-uri-xml "http://www.w3.org/XML/1998/namespace")
+-(define xmlns-uri-xhtml "http://www.w3.org/1999/xhtml")
+-(define xmlns-uri-mathml "http://www.w3.org/1998/Math/MathML")
+-(define xmlns-uri-gallina "Gallina")
+-(define xmlns-uri-coqml "CoqML")
++(eval-when (expand load eval)
++  (define xmlns-uri-xml "http://www.w3.org/XML/1998/namespace")
++  (define xmlns-uri-xhtml "http://www.w3.org/1999/xhtml")
++  (define xmlns-uri-mathml "http://www.w3.org/1998/Math/MathML")
++  (define xmlns-uri-gallina "Gallina")
++  (define xmlns-uri-coqml "CoqML"))
+ 
+ ;;; Building the namespace bindings environment
+ 
+--- a/TeXmacs/progs/database/bib-manage.scm
++++ b/TeXmacs/progs/database/bib-manage.scm
+@@ -297,7 +297,7 @@
+ 
+ (tm-define (bib-generate prefix style doc)
+   (with m `(bibtex ,(string->symbol style))
+-    (module-provide m)
++    (module-load m)
+     (bib-process prefix style doc)))
+ 
+ (define (bib-difference l1 l2)
+--- a/TeXmacs/progs/database/db-version.scm
++++ b/TeXmacs/progs/database/db-version.scm
+@@ -12,7 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (database db-version)
+-  (:use (database db-users)))
++  (:use (database db-users) (database db-convert)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Warnings
+--- a/TeXmacs/progs/debug/debug-menu.scm
++++ b/TeXmacs/progs/debug/debug-menu.scm
+@@ -46,9 +46,6 @@
+ ;; Memory
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(menu-bind provoke-error-menu
+-  (xxx))
+-
+ (menu-bind debug-menu
+   (-> "Guile"
+       ("Backtrace errors" (debug-toggle-backtrace-errors)))
+@@ -88,9 +85,10 @@
+   (-> "Miscellaneous"
+       ("Test routine" (edit-test))
+       ("Provoke scheme error" (oops))
+-      ("Provoke C++ error" (cpp-error))
+-      (-> "Provoke menu error"
+-          (link provoke-error-menu)))
++      ("Provoke C++ error" (cpp-error)))
++;;FIXME: the code below does not compile
++;;      (-> "Provoke menu error"
++;;          (link provoke-error-menu)))
+   ---
+   ("auto" (debug-toggle "auto"))
+   ("verbose" (debug-toggle "verbose"))
+--- a/TeXmacs/progs/doc/apidoc-collect.scm
++++ b/TeXmacs/progs/doc/apidoc-collect.scm
+@@ -31,7 +31,8 @@
+ ;;    (i.e. linked with <branch>) anywhere in the manuals.
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(texmacs-module (doc apidoc-collect))
++(texmacs-module (doc apidoc-collect)
++    (:use (prog scheme-tools)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Internal variables and generic one-use routines.
+--- a/TeXmacs/progs/doc/apidoc-widgets.scm
++++ b/TeXmacs/progs/doc/apidoc-widgets.scm
+@@ -21,7 +21,8 @@
+ (texmacs-module (doc apidoc-widgets)
+   (:use (doc apidoc-funcs)
+         (doc apidoc-collect)
+-        (kernel texmacs tm-preferences)))
++        (kernel texmacs tm-preferences)
++        (prog scheme-autocomplete)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; A contextual help widget
+--- a/TeXmacs/progs/dynamic/calc-edit.scm
++++ b/TeXmacs/progs/dynamic/calc-edit.scm
+@@ -150,6 +150,7 @@
+                  (else (tm->tree `(concat "(" ,val ")"))))))
+ 	(else (tree-map-children (cut calc-substitute <> lan) t))))
+ 
++;;FIXME: in this definition 't is unbounded
+ (tm-define (calc-reevaluate-output lan ses var in out)
+   (when (calc-available? in)
+     ;;(display* "Reevaluate output " t "\n")
+--- a/TeXmacs/progs/generic/generic-menu.scm
++++ b/TeXmacs/progs/generic/generic-menu.scm
+@@ -18,7 +18,8 @@
+         (generic format-edit)
+         (generic format-geometry-edit)
+         (generic document-edit)
+-        (source source-edit)))
++        (source source-edit)
++        (graphics graphics-menu)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Variants
+@@ -189,6 +190,7 @@
+   (:require (== (tree-child-type t i) "duration"))
+   (list "0.25s" "0.5s" "1s" "1.5s" "2s" "2.5s" "3s" "4s" "5s" "10s" :other))
+ 
++;;FIXME: There is a symbol 'in which is not bounded.
+ (tm-menu (string-input-menu t i)
+   (push-focus t
+     (let* ((name (tree-child-long-name* t i))
+--- a/TeXmacs/progs/generic/insert-menu.scm
++++ b/TeXmacs/progs/generic/insert-menu.scm
+@@ -15,7 +15,8 @@
+   (:use (utils edit selections)
+ 	(generic generic-edit)
+ 	(generic format-edit)
+-	(generic format-geometry-edit)))
++	(generic format-geometry-edit)
++    (graphics graphics-main)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Insert links
+--- a/TeXmacs/progs/graphics/graphics-env.scm
++++ b/TeXmacs/progs/graphics/graphics-env.scm
+@@ -21,6 +21,7 @@
+ 
+ ;;NOTE: This section is OK
+ ;; State variables
++(eval-when (expand load eval)
+ (define-state graphics-state
+   (slots ((graphics-action #f)
+ 	  (current-graphical-object #f)
+@@ -65,11 +66,13 @@
+ 	    (if (not sticky-point)
+ 		(begin
+ 		   (set! current-point-no (if sel (cAr (car sel)) #f))
+-		   (set! current-edge-sel? (and sel (== (length sel) 2)))))))))
++		   (set! current-edge-sel? (and sel (== (length sel) 2))))))))))
+ 
+ ;; State stack (1)
++
++(eval-when (expand load eval)
+ (tm-define state-slots
+-  `(quote ,(state-names graphics-state)))
++  `(quote ,(state-names graphics-state))))
+ 
+ (define-public-macro (state-len)
+   `(length ,state-slots))
+@@ -377,13 +380,15 @@
+   (with (fun head . body) decl
+     `(,fun ,head (with-state-by-name ,(car opt) ,@body))))
+ 
+-(ahash-set! define-option-table :state define-option-state)
++(hash-set! define-option-table :state define-option-state)
+ 
++(eval-when (expand load eval)
+ (define (define-option-state-slots opt decl)
+   (with (fun head . body) decl
+-    `(,fun ,head (with-state-slots-by-name ,(car opt) ,@body))))
++    `(,fun ,head (with-state-slots-by-name ,(car opt) ,@body)))))
+ 
+-(ahash-set! define-option-table :state-slots define-option-state-slots)
++(eval-when (expand load eval)
++(hash-set! define-option-table :state-slots define-option-state-slots))
+ 
+ 
+ ;; Graphics context [reset]
+--- a/TeXmacs/progs/graphics/graphics-group.scm
++++ b/TeXmacs/progs/graphics/graphics-group.scm
+@@ -19,6 +19,9 @@
+         (kernel gui kbd-handlers)
+         (dynamic animate-edit)))
+ 
++(cond-expand
++ (guile-3
++  (use-modules (ice-9 copy-tree))))
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Group edit mode
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+--- a/TeXmacs/progs/graphics/graphics-utils.scm
++++ b/TeXmacs/progs/graphics/graphics-utils.scm
+@@ -14,7 +14,11 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (graphics graphics-utils)
+-  (:use (graphics graphics-drd)))
++  (:use (graphics graphics-drd) (graphics graphics-env)))
++
++(cond-expand
++ (guile-3
++  (use-modules (ice-9 copy-tree))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Basic scheme processing
+@@ -22,10 +26,10 @@
+ 
+ ;;NOTE: This section is OK.
+ (define-macro (define-export-macro head . body)
+- `(begin
++  `(begin
+      (define-macro ,(car head)
+-        (lambda ,(cdr head) ,@body)
+-     )
++       (lambda ,(cdr head) ,@body)
++       )
+      (export ,(car head))))
+      (export define-export-macro)
+   ;; NOTE: It seems that as soon as macros become a little bit complex,
+--- a/TeXmacs/progs/init-texmacs.scm
++++ b/TeXmacs/progs/init-texmacs.scm
+@@ -11,6 +11,47 @@
+ ;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(cond-expand (guile-2
++;; we remove all optimizations from the compiler
++;; this allows for faster loading times
++((@ (system base compile) default-optimization-level) 0))
++(else #t))
++
++;(cond-expand (guile-2 (display "Guile-2\n")) (else #t))
++
++(cond-expand (guile-2
++  (set! %auto-compilation-options
++    '(#:warnings (shadowed-toplevel macro-use-before-definition
++                  arity-mismatch format duplicate-case-datum
++                  bad-case-datum))))
++  (else #t))
++
++(cond-expand (guile-2 (module-export-all! (current-module))) (else #t))
++
++; we import some modules which are standard in versions of Guile before 2.2
++(cond-expand
++  (guile-2
++    (use-modules (ice-9 curried-definitions)))
++  (else #t))
++
++; conditional expansion of code via macros
++; Guile 2 does not allow to have top-level definitions inside conditional statements
++; we go around this at macroexpansion
++; note that this macro introduces a binding which can clash with others!!!
++
++(define-macro (tm-cond-expand cond . code)
++  `(begin (define-macro (tm-cond-expand-init-TEMP) (if ,cond '(begin ,@code) '(begin #t))) (tm-cond-expand-init-TEMP)))
++(export-syntax tm-cond-expand)
++
++; Guile 2 has separate expand and evaluation phases so we have several eval-when in the code
++; which can be ignored in previous Guile versions.
++
++(cond-expand (guile-2 #t)
++  (else
++    (define-macro (eval-when a . b) `(begin ,@b)) (export-syntax eval-when)))
++
++; continue with initialization
++
+ (cond ((os-mingw?)
+        (debug-set! stack 0))
+       ((os-macos?)
+@@ -25,7 +66,9 @@
+   (equal? (cpp-get-preference "developer tool" "off") "on"))
+ 
+ (if developer-mode?
+-    (debug-enable 'backtrace 'debug))
++   (if (equal? (scheme-dialect) "guile-d")
++     (debug-enable 'backtrace)
++     (debug-enable 'backtrace 'debug)))
+ 
+ (define (%new-read-hook sym) (noop)) ; for autocompletion
+ 
+@@ -33,7 +76,7 @@
+                                 tm-define-macro))
+ (define-public def-keywords
+   `(define-public provide-public
+-    tm-define tm-menu menu-bind tm-widget ,@macro-keywords))
++    tm-define tm-define-once tm-menu menu-bind tm-widget ,@macro-keywords))
+ 
+ (define tm-interactive-hook tm-interactive)
+ 
+@@ -51,9 +94,12 @@
+               (let ((old (or (symbol-property sym 'defs) '()))
+                     (new `(,f ,l ,c)))
+                 (%new-read-hook sym)
+-                (if (and (member (car form) macro-keywords)
+-                         (not (member sym def-keywords)))
+-                    (set! def-keywords (cons sym def-keywords)))
++; (max) I do not understand the logic of the code below
++; since there are macros which do not introduce new definitions
++; so I will disable it for the moment.
++;               (if (and (member (car form) macro-keywords)
++;                        (not (member sym def-keywords)))
++;                   (set! def-keywords (cons sym def-keywords)))
+                 (if (not (member new old))
+                     (set-symbol-property! sym 'defs (cons new old)))))))
+     form))
+@@ -93,9 +139,20 @@
+ ;; (set! primitive-load new-primitive-load)
+ 
+ ;(display "Booting TeXmacs kernel functionality\n")
++
++; this boots the main TeXmacs module system facilities
++
+ (if (os-mingw?)
+     (load "kernel/boot/boot.scm")
+     (load (url-concretize "$TEXMACS_PATH/progs/kernel/boot/boot.scm")))
++
++(cond-expand (guile-2
++(export! display write object->string string-replace) ;; silence some warnings
++) (else #t))
++
++; now we collect basic functionalities by re-exporting all the public symbols
++; as part of the current module
++
+ (inherit-modules (kernel boot compat) (kernel boot abbrevs)
+                  (kernel boot debug) (kernel boot srfi)
+                  (kernel boot ahash-table) (kernel boot prologue))
+@@ -105,6 +162,13 @@
+ (inherit-modules (kernel regexp regexp-match) (kernel regexp regexp-select))
+ (inherit-modules (kernel logic logic-rules) (kernel logic logic-query)
+                  (kernel logic logic-data))
++
++(cond-expand ((and guile-2 (not guile-3))
++              (export! ... select compose)) ;; silence some warnings
++             (guile-3
++               (export! ... select))
++             (else #t))
++
+ (inherit-modules (kernel texmacs tm-define)
+                  (kernel texmacs tm-preferences) (kernel texmacs tm-modes)
+                  (kernel texmacs tm-plugins) (kernel texmacs tm-secure)
+@@ -142,6 +206,7 @@
+ (lazy-define (utils automate auto-tmfs) auto-load-help)
+ (lazy-define (utils misc gui-keyboard) get-keyboard)
+ (lazy-keyboard (utils automate auto-kbd) in-auto?)
++;;FIXME: handle the evaluation phase of the following two lines
+ (define supports-email? (url-exists-in-path? "mmail"))
+ (if supports-email? (use-modules (utils email email-tmfs)))
+ ;(display* "time: " (- (texmacs-time) boot-start) "\n")
+--- a/TeXmacs/progs/kernel/boot/abbrevs.scm
++++ b/TeXmacs/progs/kernel/boot/abbrevs.scm
+@@ -69,13 +69,19 @@
+ (define-public (number->keyword x)
+   (symbol->keyword (string->symbol (string-append "%" (number->string x)))))
+ 
+-(if (guile-c?)
++(cond-expand
++  (guile-2
++    (define-public (save-object file value)
++      (write value (open-file (url-materialize file "") OPEN_WRITE))
++      (flush-all-ports)))
++  (else (if (guile-c?)
+     (define-public (save-object file value)
+       (pretty-print value (open-file (url-materialize file "") OPEN_WRITE))
+       (flush-all-ports))
+     (define-public (save-object file value)
+       (write value (open-file (url-materialize file "") OPEN_WRITE))
+-      (flush-all-ports)))
++      (flush-all-ports))))
++)
+ 
+ (define-public (load-object file)
+   (let ((r (read (open-file (url-materialize file "r") OPEN_READ))))
+@@ -92,11 +98,13 @@
+ ;; Common programming constructs
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define-public-macro (when cond? . body)
+-  `(if ,cond? (begin ,@body)))
+-
+-(define-public-macro (unless cond? . body)
+-  `(if (not ,cond?) (begin ,@body)))
++(cond-expand (guile-2 #t) (else
++  (define-public-macro (when cond? . body)
++    `(if ,cond? (begin ,@body)))
++
++  (define-public-macro (unless cond? . body)
++   `(if (not ,cond?) (begin ,@body)))
++))
+ 
+ (define-public-macro (with var val . body)
+   (if (or (pair? var) (null? var))
+@@ -110,10 +118,10 @@
+ (define-public-macro (with-global var val . body)
+   (let ((old (gensym)) (new (gensym)))
+     `(let ((,old ,var))
+-       (set! ,var ,val)
+-       (let ((,new (begin ,@body)))
+-         (set! ,var ,old)
+-         ,new))))
++       (dynamic-wind
++         (lambda () (set! ,var ,val))
++         (lambda () ,@body)
++         (lambda () (set! ,var ,old))))))
+ 
+ (define-public-macro (and-with var val . body)
+   `(with ,var ,val
+--- a/TeXmacs/progs/kernel/boot/ahash-table.scm
++++ b/TeXmacs/progs/kernel/boot/ahash-table.scm
+@@ -17,6 +17,18 @@
+ ;; Adaptive hash tables
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(cond-expand (guile-2
++      (define-public make-ahash-table make-hash-table)
++      (define-public ahash-ref hash-ref)
++      (define-public ahash-get-handle hash-get-handle)
++      (define-public (ahash-size h)
++	(hash-fold (lambda (key value seed) (+ 1 seed)) 0 h))
++      (define-public ahash-set! hash-set!)
++      (define-public ahash-remove! hash-remove!)
++      (define-public ahash-fold hash-fold)
++      (define-public (ahash-table->list h)
++	(hash-fold acons '() h)))
++ (else
+ (if (vector? (make-hash-table 1))
+     (begin ;; old style
+       (define-public (make-ahash-table)
+@@ -71,7 +83,7 @@
+       (define-public ahash-remove! hash-remove!)
+       (define-public ahash-fold hash-fold)
+       (define-public (ahash-table->list h)
+-	(hash-fold acons '() h))))
++	(hash-fold acons '() h))))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Extra routines on adaptive hash tables
+@@ -156,10 +168,7 @@
+ 
+ (define-public-macro (define-table name . l)
+   `(begin
+-     (when (not (defined? ',name))
+-       (if (defined? 'tm-define)
+-           (tm-define ,name (make-ahash-table))
+-           (define-public ,name (make-ahash-table))))
++     (eval-when (expand load eval) (tm-define ,name (make-ahash-table)))
+      (define-table-decls ,name ,(list 'quasiquote l))))
+ 
+ (define-public-macro (extend-table name . l)
+@@ -172,10 +181,7 @@
+ 
+ (define-public-macro (define-collection name . l)
+   `(begin
+-     (when (not (defined? ',name))
+-       (if (defined? 'tm-define)
+-           (tm-define ,name (make-ahash-table))
+-           (define-public ,name (make-ahash-table))))
++     (define-public ,name (make-ahash-table))
+      (define-collection-decls ,name ,(list 'quasiquote l))))
+ 
+ (define-public-macro (extend-collection name . l)
+--- a/TeXmacs/progs/kernel/boot/boot.scm
++++ b/TeXmacs/progs/kernel/boot/boot.scm
+@@ -12,16 +12,24 @@
+ ;;
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define texmacs-user (current-module))
+-(define temp-module (current-module))
+-(define temp-value #f)
+-
+-(define (guile-a?) (equal? (scheme-dialect) "guile-a"))
+-(define (guile-b?) (equal? (scheme-dialect) "guile-b"))
+-(define (guile-c?) (equal? (scheme-dialect) "guile-c"))
+-(define (guile-b-c?) (or (guile-b?) (guile-c?)))
+-(if (guile-c?) (use-modules (ice-9 rdelim) (ice-9 pretty-print)))
+-(define has-look-and-feel? (lambda (x) (== x "emacs")))
++(eval-when (expand load eval)
++  (define texmacs-user (current-module))
++  (define temp-module (current-module))
++  (define temp-value #f))
++
++(cond-expand
++ (guile-2
++  (use-modules (ice-9 rdelim) (ice-9 pretty-print)))
++ (guile-3
++  (use-modules (ice-9 copy-tree)))
++ (else
++  (define (guile-a?) (equal? (scheme-dialect) "guile-a"))
++  (define (guile-b?) (equal? (scheme-dialect) "guile-b"))
++  (define (guile-c?) (equal? (scheme-dialect) "guile-c"))
++  (define (guile-b-c?) (or (guile-b?) (guile-c?)))
++  (if (guile-c?) (use-modules (ice-9 rdelim) (ice-9 pretty-print)))))
++
++(define has-look-and-feel? (lambda (x) (equal? x "emacs")))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Redirect standard output
+@@ -46,106 +54,201 @@
+ ;; Provide functions if not defined and public macros
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define-macro (provide-public head . body)
++
++(cond-expand
++  (guile-2
++    (define-macro (define-public-macro head . body)
++      `(defmacro-public ,(car head)
++            ,(cdr head) ,@body))
++         (export-syntax define-public-macro))
++  (else
++    (if (guile-a?)
++       (define-macro (define-public-macro head . body)
++         `(define-public ,(car head)
++	     ;; FIXME: why can't we use procedure->macro
++	     ;; for a non-memoizing variant?
++	     (procedure->memoizing-macro
++	       (lambda (cmd env)
++	         (apply (lambda ,(cdr head) ,@body) (cdr cmd)))))))
++    (if (not (guile-a?))
++       (define-macro (define-public-macro head . body)
++         `(begin
++	        (define-macro ,(car head)
++	          (lambda ,(cdr head) ,@body))
++	        (export ,(car head)))))))
++
++(define-public-macro (provide-public head . body)
+   (if (or (and (symbol? head) (not (defined? head)))
+ 	  (and (pair? head) (symbol? (car head)) (not (defined? (car head)))))
+       `(define-public ,head ,@body)
+       '(noop)))
+ 
+-(if (guile-a?)
+-    (define-macro (define-public-macro head . body)
+-      `(define-public ,(car head)
+-	 ;; FIXME: why can't we use procedure->macro
+-	 ;; for a non-memoizing variant?
+-	 (procedure->memoizing-macro
+-	  (lambda (cmd env)
+-	    (apply (lambda ,(cdr head) ,@body) (cdr cmd)))))))
++(cond-expand
++  (guile-2)
++  (else
++    (define-public-macro (define-once head . body)
++      (let ((h (if (pair? head) (car head) head)))
++        `(when (not (defined? ',h)) (define ,head ,@body))))))
++
++(define-public-macro (define-public-once head . body)
++  `(begin (define-once ,head ,@body) (export ,(if (pair? head) (car head) head))))
+ 
+-(if (not (guile-a?))
+-    (define-macro (define-public-macro head . body)
+-      `(begin
+-	 (define-macro ,(car head)
+-	   (lambda ,(cdr head) ,@body))
+-	 (export ,(car head)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; On-entry and on-exit macros
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define (quit-TeXmacs-scheme) (noop))
++(define-public (quit-TeXmacs-scheme) (noop))
+ 
+ (define-macro (on-entry . cmd)
+   `(begin ,@cmd))
+ 
+ (define-macro (on-exit . cmd)
+-  `(set! quit-TeXmacs-scheme (lambda () ,@cmd (,quit-TeXmacs-scheme))))
++  `(let ((prev-quit-cmd quit-TeXmacs-scheme))
++     (set! quit-TeXmacs-scheme (lambda () ,@cmd (prev-quit-cmd)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Module switching
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(cond-expand (guile-2
++(define-macro (with-module module . body)
++  `(begin
++     (eval-when (expand load eval)
++       (set! (@@ (guile-user) temp-module) (current-module))
++       (set-current-module ,module))
++     ,@body
++     (eval-when (expand load eval) (set-current-module (@@ (guile-user) temp-module))))))
++     (else
+ (define-macro (with-module module . body)
+   `(begin
+      (set! temp-module (current-module))
+      (set-current-module ,module)
+      ,@body
+-     (set-current-module temp-module)))
++     (set-current-module temp-module)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Module handling
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(if (guile-a?)
+-    (begin
+-      (define import-from use-modules)
+-      (define re-export export)))
+-
+-(if (guile-b-c?)
+-    (begin
+-      (define-macro (import-from . modules)
+-	`(process-use-modules
+-	  (list ,@(map (lambda (m)
+-			 `(list ,@(compile-interface-spec m)))
+-		       modules))))
++; the definition
++; (define-macro (import-from . modules)
++;    `(eval-when (expand load eval) (process-use-modules
++;        (list ,@(map (lambda (m) `(list (quote ,m))) modules)))))
++; is equivalent in Guile 2.2 to
++;    (define-macro (import-from . modules) `(use-modules ,@ modules )))
++; but works also in Guile 1.8
++
++
++(cond-expand
++  (guile-2
++    (define-macro (import-from . modules) `(use-modules ,@ modules )))
++  (else (if (guile-a?)
++      (begin
++        (define import-from use-modules)
++        (define re-export export)))
++    (if (guile-b-c?)
++      (begin
++        (define-macro (import-from . modules)
++	  `(process-use-modules
++	    (list ,@(map (lambda (m)
++	  		 `(list ,@(compile-interface-spec m)))
++	  	       modules))))
+       ;; FIXME: why does this not work?
+       ;; (define-macro (import-from . modules)
+       ;;   (define (import-from-body module)
+       ;;     `(module-use! (current-module) (resolve-module ',module)))
+       ;;   `(begin
+       ;;     ,@(map import-from-body modules)))
+-      ))
++      ))))
++
++(define-public (module-exported-symbols m)
++  (module-map (lambda (sym var) sym) (module-public-interface (resolve-module m))))
+ 
+-(define-macro (inherit-modules . which-list)
+-  (define (module-exports which)
+-    (let* ((m (resolve-module which))
+-	   (m-public (module-ref m '%module-public-interface)))
+-      (module-map (lambda (sym var) sym) m-public)))
+-  (let ((l (apply append (map module-exports which-list))))
+-    `(begin
+-       (use-modules ,@which-list)
+-       (re-export ,@l))))
+-
+-(define-macro (texmacs-module name . options)
+-  (define (transform action)
+-    (cond ((not (pair? action)) (noop))
+-	  ((equal? (car action) :use) (cons 'use-modules (cdr action)))
+-	  ((equal? (car action) :inherit) (cons 'inherit-modules (cdr action)))
+-	  ((equal? (car action) :export)
+-	   (display "Warning] The option :export is no longer supported\n")
+-	   (display "       ] Please use tm-define instead\n"))
+-	  (else '(noop))))
+-  (let ((l (map-in-order transform options)))
++(define-public-macro (inherit-modules . which-list)
++ `(begin (use-modules ,@which-list)
++     (eval-when (expand load) ,@(map (lambda (m) `(module-re-export! (current-module) (module-exported-symbols ',m))) which-list))
++     ))
++
++(cond-expand
++    (guile-2
++      (with-module the-root-module
++        (define-macro (texmacs-module name . options)
++          (define (transform action)
++            (cond ((not (pair? action)) (noop))
++              ((equal? (car action) :use) (cons 'use-modules (cdr action)))
++              ((equal? (car action) :inherit) (cons 'inherit-modules (cdr action)))
++              ((equal? (car action) :export)
++               (display "Warning] The option :export is no longer supported\n")
++               (display "       ] Please use tm-define instead\n"))
++              (else '(noop))))
++          (let ((l (map-in-order transform options)))
++          ;; (display "Loading ") (display name) (display "\n")
++            `(begin
++               ;; (eval-when (expand) (display "* IN MODULE: ") (display ',name) (display "\n"))
++               (cond-expand (guile-3.0
++                  (define-module ,name #:declarative? #f))
++                  (else (define-module ,name)))
++               ;; (ice-9 curried-definitions) needs to be imported every time since has bindings replacing core bindings
++               (use-modules (ice-9 curried-definitions))
++               ,@l
++               (eval-when (expand load eval) (module-use! (current-module) (resolve-interface '(guile-user))))
++               ;; (eval-when (expand) (display "* END MODULE HEADER: ") (display ',name) (display "\n"))
++              )))
++        (export-syntax texmacs-module)))
++   (else
++        (define-macro (texmacs-module name . options)
++          (define (transform action)
++            (cond ((not (pair? action)) (noop))
++              ((equal? (car action) :use) (cons 'use-modules (cdr action)))
++              ((equal? (car action) :inherit) (cons 'inherit-modules (cdr action)))
++              ((equal? (car action) :export)
++               (display "Warning] The option :export is no longer supported\n")
++               (display "       ] Please use tm-define instead\n"))
++              (else '(noop))))
++          (let ((l (map-in-order transform options)))
+     (if (guile-b-c?)
+-	(set! l (cons `(module-use! (current-module) ,texmacs-user) l)))
+-    ;;(display "loading ") (display name) (display "\n")
+-    `(begin
+-       (define-module ,name)
+-       ,@l)))
++   (set! l (cons `(module-use! (current-module) ,texmacs-user) l)))
++            ;;(display "loading ") (display name) (display "\n")
++            `(begin
++               (define-module ,name)
++              ; (module-use! (current-module) (@@ (guile-user) texmacs-user))
++               ,@l)))))
+ 
+ (define-public (module-available? module-name)
+   (catch #t
+     (lambda () (resolve-interface module-name) #t)
+     (lambda (key . args) #f)))
+ 
+-(define-public (module-provide m)
+-  (if (not (module-available? m)) (module-load m)))
++(define-public (module-load module)
++  ;(display* ">>> module-load" module "\n")
++  (resolve-module module)
++  ;(display "---\n")
++  )
++
++
++;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
++;; Some compatibility utilities
++;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
++
++;; tagged-lambda marks certain closures in order to recover the code
++;; for retrieving the correct shortcuts
++;; in Guile 2.2 the procedure procedure-source does not work
++;; so we bake our in-house solution tm-procedure-source
++;; see e.g. promise-source in kernel/gui/menu-widget.scm
++
++(cond-expand
++  (guile-2
++    (define-public-macro (tagged-lambda head . body)
++      `(let ((p (lambda ,head ,@body)) (s '(lambda ,head ,@body)))
++         (set-procedure-property! p 'tm-source s)
++         p))
++
++    (define-public (tm-procedure-source action)
++      (and (procedure? action) (procedure-property action 'tm-source))))
++  (else
++    (define-public-macro (tagged-lambda head . body)
++     `(lambda ,head ,@body))
++    (define-public (tm-procedure-source action)
++      (procedure-source action))))
++
+--- a/TeXmacs/progs/kernel/boot/compat.scm
++++ b/TeXmacs/progs/kernel/boot/compat.scm
+@@ -27,6 +27,7 @@
+       (set-current-output-port cout-port)
+       (set-current-error-port cout-port)))
+ 
++;;; FIXME: maybe we can remove this code?
+ ;;; make eval from guile>=1.6.0 backwards compatible
+ (catch 'wrong-number-of-args
+        (lambda () (eval 1))
+@@ -42,6 +43,5 @@
+   (noop))
+ 
+ ;;; certain Guile versions do not define 'filter'
+-(if (not (defined? 'filter))
+-    (define-public (filter pred? l)
+-      (apply append (map (lambda (x) (if (pred? x) (list x) (list))) l))))
++(provide-public (filter pred? l)
++   (apply append (map (lambda (x) (if (pred? x) (list x) (list))) l)))
+--- a/TeXmacs/progs/kernel/boot/debug.scm
++++ b/TeXmacs/progs/kernel/boot/debug.scm
+@@ -71,6 +71,7 @@
+ ;; TeXmacs errors and assertions
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++;; FIXME: this requires to be run at eval time
+ (define old-format?
+   (catch 'wrong-number-of-args
+ 	 (lambda () (car))
+@@ -104,8 +105,8 @@
+       (scm-error* 'out-of-range caller
+ 		  "Argument out of range: ~S" (list arg) '())))
+ 
+-(define-public (syntax-error where message . args)
+-  (scm-error* 'syntax-error where message args #f))
++(define-public (tm-syntax-error where message . args)
++  (scm-error* 'tm-syntax-error where message args #f))
+ 
+ (define-public (former . l)
+   (texmacs-error "former" "no next method"))
+@@ -221,18 +222,25 @@
+ ;;; Debugging
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++;(use-modules (system repl error-handling))
++
++(cond-expand (guile-2 #t)
++ (else (define with-throw-handler lazy-catch)))
++
+ (define-public (wrap-catch proc)
+   ;; Wrap a procedure in a closure which displays and passes exceptions.
+   (lambda args
+-    (lazy-catch #t
+-		(lambda () (apply proc args))
++    (with-throw-handler #t
++;		(lambda () (call-with-error-handling  (lambda () (apply proc args))))
++        (lambda () (apply proc args))
+ 		(lambda err
+ 		  (tm-display-error "Guile error: " (list err))
++          ;;(cpp-error)
+ 		  (apply throw err)))))
+ 
+ (define-public (wrap-catch-list expr)
+   ;; Similar to wrap-catch for a scheme expression in list form.
+-  `(lazy-catch #t
++  `(with-throw-handler #t
+ 	       (lambda () ,expr)
+ 	       (lambda err
+ 		 (tm-display-error "Guile error: " (list err))
+@@ -277,7 +285,7 @@
+ 		  ,@(map (lambda (x) (string-append " " (object->string x)))
+ 			 args) "]"))))
+     (set! trace-level (1+ trace-level))
+-    (lazy-catch #t
++    (with-throw-handler #t
+ 		(lambda ()
+ 		  (let ((res (apply lam args)))
+ 		    (set! trace-level (1- trace-level))      
+--- a/TeXmacs/progs/kernel/boot/prologue.scm
++++ b/TeXmacs/progs/kernel/boot/prologue.scm
+@@ -12,34 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (kernel boot prologue)
+-  (:use (kernel boot ahash-table)))
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;; Additional support for loading modules
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-(define module-loaded-table (make-ahash-table))
+-
+-(define-public (list->module module)
+-  (let* ((aux (lambda (s) (string-append "/" (symbol->string s))))
+-	 (name* (apply string-append (map aux module)))
+-	 (name (substring name* 1 (string-length name*)))
+-	 (u (url-unix "$GUILE_LOAD_PATH" (string-append name ".scm")))
+-	 ;; FIXME: should use %load-path instead of $GUILE_LOAD_PATH
+-	 )
+-    (url-materialize u "r")))
+-
+-(define-public (module-load module*)
+-  (if (list? module*)
+-      (let* ((module (list->module module*))
+-	     (loaded (ahash-ref module-loaded-table module)))
+-	(ahash-set! module-loaded-table module #t)
+-	;;(if (not loaded) (display* "TeXmacs] Loading module " module* "\n"))
+-	(if (not loaded) (load-module module)))))
+-
+-;; FIXME: why does this not work?
+-;(define-public (module-load name)
+-;  (module-use! (current-module) (resolve-module name)))
++  (:use (kernel boot abbrevs) (kernel boot ahash-table)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Work around broken 'symbol-property'
+--- a/TeXmacs/progs/kernel/boot/srfi.scm
++++ b/TeXmacs/progs/kernel/boot/srfi.scm
+@@ -22,7 +22,7 @@
+ ;; The copyright of the reference implementation of SRFI-2 by Oleg Kiselyov was
+ ;; assigned to the Free Software Foundation in Feb. 2001. The following
+ ;; implementation also includes incidental changes by Dale Jordan.
+-;; Modified by David Allouche to use TeXmacs syntax-error procedure.
++;; Modified by David Allouche to use TeXmacs tm-syntax-error procedure.
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; and-let* is a generalized and: it evaluates a sequence of forms one
+ ;; after another till the first one that yields #f; the non-#f result
+@@ -45,7 +45,7 @@
+         (set! growth-point clause-cell)))
+ 
+     (if (not (list? claws))
+-	(syntax-error "and-let*" "Bindings are not a list: ~A" claws))
++	(tm-syntax-error "and-let*" "Bindings are not a list: ~A" claws))
+     (for-each
+      (lambda (claw)
+        (cond
+@@ -58,13 +58,13 @@
+ 	 (let* ((var (car claw))
+ 		(var-cell (cons var '())))
+ 	   (if (memq var new-vars)
+-	       (syntax-error "and-let*"
++	       (tm-syntax-error "and-let*"
+ 			     "Duplicate variable in bindings: ~A" var))
+ 	   (set! new-vars (cons var new-vars))
+ 	   (set-cdr! growth-point `((let (,claw) (and . ,var-cell))))
+ 	   (set! growth-point var-cell)))
+ 	(else
+-	 (syntax-error "and-let*" "Ill-formed binding: ~A" claw))))
++	 (tm-syntax-error "and-let*" "Ill-formed binding: ~A" claw))))
+      claws)
+     (if (not (null? body))
+ 	(if (null? (cdr body))
+@@ -88,6 +88,8 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Copied from guile-1.6.0. Author: Martin Grabmueller
+ 
++(cond-expand (guile-2 #t)
++ (else
+ (define-public-macro (case-lambda . clauses)
+ 
+   ;; Return the length of the list @var{l}, but allow dotted list.
+@@ -153,6 +155,7 @@
+ 	      (let ((,length-name (length ,args-name)))
+ 		(cond ,@(gen-clauses clauses length-name args-name))))))
+       proc)))
++)) ; cond-exp
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; SECTION : curry which is not curry (SRFI-26)
+--- a/TeXmacs/progs/kernel/gui/gui-markup.scm
++++ b/TeXmacs/progs/kernel/gui/gui-markup.scm
+@@ -273,7 +273,7 @@
+   (:synopsis "Make button")
+   (if developer-mode?
+     (ahash-set! all-translations text #t))
+-  `(list ,text (lambda () ,@cmds)))
++  `(list ,text (tagged-lambda () ,@cmds)))
+ 
+ (tm-define-macro ($check text check pred?)
+   (:synopsis "Make check")
+@@ -315,7 +315,7 @@
+   (:synopsis "Make a menu symbol")
+   (if (null? l)
+       `(list 'symbol ,sym)
+-      `(list 'symbol ,sym (lambda () ,(car l)))))
++      `(list 'symbol ,sym (tagged-lambda () ,(car l)))))
+ 
+ (tm-define-macro ($menu-group text)
+   (:synopsis "Make a menu group")
+--- a/TeXmacs/progs/kernel/gui/kbd-define.scm
++++ b/TeXmacs/progs/kernel/gui/kbd-define.scm
+@@ -30,7 +30,7 @@
+   `(delayed
+      (:idle 250)
+      (ahash-set! lazy-keyboard-done ',module #t)
+-     (module-provide ',module)))
++     (module-load ',module)))
+ 
+ (define lazy-force-all? #f)
+ (define lazy-force-busy? #f)
+@@ -40,7 +40,7 @@
+ 	((ahash-ref lazy-keyboard-done (cdar l))
+ 	 (lazy-keyboard-force-do (cdr l)))
+ 	((or lazy-force-all? (texmacs-in-mode? (caar l)))
+-         (module-provide (cdar l))
++         (module-load (cdar l))
+ 	 (ahash-set! lazy-keyboard-done (cdar l) #t)
+ 	 (lazy-keyboard-force-do (cdr l)))
+ 	(else (cons (car l) (lazy-keyboard-force-do (cdr l))))))
+@@ -228,7 +228,7 @@
+     (if (string? action)
+ 	(with help (if (null? opt) "" (car opt))
+ 	  `(kbd-binding (list ,@conds) ,key ,action ,help))
+-	`(kbd-binding (list ,@conds) ,key (lambda () ,action ,@opt) ""))))
++	`(kbd-binding (list ,@conds) ,key (tagged-lambda () ,action ,@opt) ""))))
+ 
+ (define (kbd-map-body conds l)
+   (cond ((null? l) '())
+--- a/TeXmacs/progs/kernel/gui/menu-define.scm
++++ b/TeXmacs/progs/kernel/gui/menu-define.scm
+@@ -20,6 +20,8 @@
+ ;; Definition of dynamic menus
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(eval-when (expand load eval)
++
+ (define (require-format x pattern)
+   (if (not (match? x pattern))
+     (texmacs-error "gui-make" "invalid menu item ~S" x)))
+@@ -381,10 +383,12 @@
+   (require-format x '(form-toggle :%2))
+   `($form-toggle ,@(cdr x)))
+ 
++)
++
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Table with Gui primitives and dispatching
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
++(eval-when (expand load eval)
+ (define-table gui-make-table
+   (eval ,gui-make-eval)
+   (dynamic ,gui-make-dynamic)
+@@ -467,8 +471,9 @@
+   (form-enum ,gui-make-form-enum)
+   (form-choice ,gui-make-form-choice)
+   (form-choices ,gui-make-form-choices)
+-  (form-toggle ,gui-make-form-toggle))
++  (form-toggle ,gui-make-form-toggle)))
+ 
++(eval-when (expand load eval)
+ (tm-define (gui-make x)
+   ;;(display* "x= " x "\n")
+   (cond ((symbol? x)
+@@ -489,7 +494,7 @@
+         ((and (pair? x) (or (string? (car x)) (pair? (car x))))
+          `($> ,(gui-make (car x)) ,@(cdr x)))
+         (else
+-          (texmacs-error "gui-make" "invalid menu item ~S" x))))
++          (texmacs-error "gui-make" "invalid menu item ~S" x)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; User interface for dynamic menu definitions
+@@ -522,7 +527,7 @@
+      (lazy-define ,module ,@menus)
+      (delayed
+        (:idle 500)
+-       (module-provide ',module))))
++       (module-load ',module))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Section tabs
+--- a/TeXmacs/progs/kernel/gui/menu-widget.scm
++++ b/TeXmacs/progs/kernel/gui/menu-widget.scm
+@@ -367,7 +367,7 @@
+ (define-public (promise-source action)
+   "Helper routines for menu-widget and kbd-define"
+   (and (procedure? action)
+-       (with source (procedure-source action)
++       (with source (tm-procedure-source action)
+          (and (== (car source) 'lambda)
+               (== (cadr source) '())
+               (null? (cdddr source))
+--- a/TeXmacs/progs/kernel/library/base.scm
++++ b/TeXmacs/progs/kernel/library/base.scm
+@@ -240,9 +240,12 @@
+ ;; Functions
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define-public (compose g f)
+-  "Compose the functions @f and @g"
+-  (lambda x (g (apply f x))))
++
++(cond-expand (guile-3)
++  (else
++    (define-public (compose g f)
++      "Compose the functions @f and @g"
++      (lambda x (g (apply f x))))))
+ 
+ (define-public (non pred?)
+   "Return the negation of @pred?."
+--- a/TeXmacs/progs/kernel/logic/logic-bind.scm
++++ b/TeXmacs/progs/kernel/logic/logic-bind.scm
+@@ -13,6 +13,9 @@
+ 
+ (texmacs-module (kernel logic logic-bind))
+ 
++(cond-expand
++ (guile-3
++  (use-modules (ice-9 copy-tree))))
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Is an expression a free variable?
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+--- a/TeXmacs/progs/kernel/regexp/regexp-select.scm
++++ b/TeXmacs/progs/kernel/regexp/regexp-select.scm
+@@ -270,16 +270,20 @@
+     ;; (display* "sols= " sols "\n")
+     (map cadr sols)))
+ 
+-(if (os-mingw?) ;; mingw guile does not define select
+-    (with-module texmacs-user
+-      (define-public (select . args) (apply tm-select args)))
+-    (with-module texmacs-user
+-      (begin (define-public guile-select select)
+-	     (define-public (select . args)
+-	       (import-from (kernel regexp regexp-select))
+-	       (if (= (length args) 2)
+-		   (apply tm-select args)
+-		   (apply guile-select args))))))
++;; save core procedure 'select' if it exists
++(cond-expand
++  (guile-2
++    (module-define! texmacs-user 'guile-select select)
++    (module-export! texmacs-user '(guile-select)))
++  (else
++     (if (not (os-mingw?)) ;; mingw guile does not define select
++       (module-define! texmacs-user 'guile-select select)
++       (module-export! texmacs-user '(guile-select)))))
++
++;; install our own 'select'
++(define select tm-select)
++(module-define! texmacs-user 'select tm-select)
++(module-export! texmacs-user '(select))
+ 
+ (define-public (tm-ref t . l)
+   (and (tm? t)
+--- a/TeXmacs/progs/kernel/texmacs/tm-convert.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-convert.scm
+@@ -12,7 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (kernel texmacs tm-convert)
+-  (:use (kernel texmacs tm-define) (kernel texmacs tm-modes)))
++  (:use (kernel texmacs tm-define) (kernel texmacs tm-modes) (kernel texmacs tm-preferences)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Lazy formats
+@@ -72,19 +72,19 @@
+     (define-preferences
+       (option val converter-set-option))))
+ 
+-(define-public (converter-cmd from to cmd)
++(define (run-cmd from to cmd)
+   "Helper routine for converter macro"
++  ;;(display* "cmd=" cmd "\n")
+   (cond ((func? cmd :penalty 1)
+          (converter-set-penalty from to (second cmd)))
+-;;        ((func? cmd :require 1) ;; already handled earlier now 
+-;;       (if (not ((second cmd))) (converter-remove from to)))
++        ;;      ((func? cmd :require 1) ;; already handled earlier now
++        ;;            (if (not ((second cmd))) (converter-remove from to)))
+         ((func? cmd :option 2)
+          (converter-define-option from to (second cmd) (third cmd)))
+         ((func? cmd :function 1)
+-         (ahash-set! converter-function (list from to)
+-                     (lambda (x opts) ((second cmd) x))))
+-        ((func? cmd :function-with-options 1)
+          (ahash-set! converter-function (list from to) (second cmd)))
++        ;;        ((func? cmd :function-with-options 1) ;; should not be seen (see normalize-cmd)
++        ;;              (ahash-set! converter-function (list from to) (second cmd)))
+         ((func? cmd :shell)
+          (if (not (url-exists-in-path? (second cmd)))
+              (converter-remove from to))
+@@ -92,34 +92,35 @@
+                      (lambda (what opts)
+                        (converter-shell (cdr cmd) what to opts))))))
+ 
+-(define-public (converter-sub cmd)
++(define-public (converter-sub from to . options)
++  ;;(display* "options=" options "\n")
+   "Helper routine for converter macro"
+-  (cond ((and (list? cmd) (= (length cmd) 2)
+-              (in? (car cmd) '(:function :function-with-options)))
+-         (list (car cmd) (list 'unquote (cadr cmd))))
+-        ((and (list? cmd) (= (length cmd) 2)
+-              (in? (car cmd) '(:require)))
+-         (list (car cmd) (list 'unquote `(lambda () ,(cadr cmd)))))
+-        (else cmd)))
++  (set! converter-distance (make-ahash-table))
++  (set! converter-path (make-ahash-table))
++  (let ((req (cond ((and (in? (car (first options)) '(:penalty))
++                         (in? (car (second options)) '(:require))) (apply (second (second options)) '()))
++                   ((in? (car (first options)) '(:require)) (apply (second (first options)) '()))
++                   (else #t))))
++    (if req (begin
++              (converter-set-penalty from to 1.0)
++              (map (lambda (x) (run-cmd from to x)) options)))))
++
++(define (normalize-cmd cmd)
++  (cond
++   ((func? cmd :function 1)
++    `(list :function (lambda (x opts) (,(second cmd) x))))
++   ((func? cmd :function-with-options 1)
++    `(list :function (lambda (x opts) (,(second cmd) x opts))))
++   ((func? cmd :require 1)
++    `(list :require (lambda () ,(second cmd))))
++   (else `(quote ,cmd))))
+ 
+ (define-public-macro (converter from* to* . options)
+   "Declare a converter between @from@ and @to* according to @options"
+   (let* ((from (if (string? from*) from* (symbol->string from*)))
+-         (to (if (string? to*) to* (symbol->string to*))))
+-    (set! converter-distance (make-ahash-table))
+-    (set! converter-path (make-ahash-table))
+-;; NEW if (:required) clause present but not fulfilled do nothing
+-;; this enables to define several possible implementations of a given converter
+-;; not presuming on the availability of external tools : the last valid one is retained
+-;; (previously the last defined -even if unavailable- erased whatever was already defined)
+-    (cond ((and (in? (car (first options)) '(:penalty)) 
+-            (in? (car (second options)) '(:require)) 
+-            (not (eval (second (second options))))) (noop))
+-          ((and (in? (car (first options)) '(:require)) 
+-            (not (eval (second (first options))))) (noop))
+-          (else (converter-set-penalty from to 1.0) 
+-             `(for-each (lambda (x) (converter-cmd ,from ,to x))
+-                 ,(list 'quasiquote (map converter-sub options)))))))
++         (to (if (string? to*) to* (symbol->string to*)))
++         (cmd `(converter-sub ,from ,to ,@(map normalize-cmd options))))
++         cmd))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Special converters
+--- a/TeXmacs/progs/kernel/texmacs/tm-define.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-define.scm
+@@ -13,6 +13,7 @@
+ 
+ (texmacs-module (kernel texmacs tm-define))
+ 
++
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Contextual overloading
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -65,9 +66,9 @@
+ (define (ca*r x) (if (pair? x) (ca*r (car x)) x))
+ (define (ca*adr x) (ca*r (cadr x)))
+ 
+-(define (lambda* head body)
++(define (make-lambda head body)
+   (if (pair? head)
+-      (lambda* (car head) `((lambda ,(cdr head) ,@body)))
++      (make-lambda (car head) `((lambda ,(cdr head) ,@body)))
+       (car body)))
+ 
+ (define (listify args)
+@@ -240,43 +241,43 @@
+ (define-public-macro (tm-define-overloaded head . body)
+   (let* ((var (ca*r head))
+          (nbody (tm-add-condition var head body))
+-         (nval (lambda* head nbody)))
+-    (if (ahash-ref tm-defined-table var)
+-        `(let ((former ,var))
+-           ;;(if (== (length (ahash-ref tm-defined-table ',var)) 1)
+-           ;;    (display* "Overloaded " ',var "\n"))
+-           ;;(display* "Overloaded " ',var "\n")
+-           ;;(display* "   " ',nval "\n")
+-           (set! temp-module ,(current-module))
+-           (set! temp-value ,nval)
+-           (set-current-module texmacs-user)
+-           (set! ,var temp-value)
+-           (set-current-module temp-module)
+-           (ahash-set! tm-defined-table ',var
++         (nval (make-lambda head nbody))
++         (s `(begin
++             (eval-when (expand load eval)
++                  (when (not (module-local-variable texmacs-user ',var))
++                    (module-define! texmacs-user ',var (lambda args #f))
++                    (module-export! texmacs-user '(,var))
++                    (cond-expand (guile-2
++                        (set-procedure-property! (module-ref texmacs-user ',var #f) 'name ',var)
++                        (hash-clear! (module-import-obarray (current-module)))) (else #t))))
++             (let ((first? (and (not (ahash-ref tm-defined-table ',var))
++                           (begin (lazy-define-force ',var) (and (not (ahash-ref tm-defined-table ',var)))))))
++              (if first?
++                 (begin
++                   (when (nnull? ',cur-conds)
++                     (display* "warning: conditional master routine " ',var "\n")
++                     (display* "   " ',nval "\n"))
++                  (ahash-set! tm-defined-table ',var '())
++                  (ahash-set! tm-defined-module ',var '())))
++               (ahash-set! tm-defined-name ,var ',var)
++               (ahash-set! tm-defined-table ',var
+                        (cons ',nval (ahash-ref tm-defined-table ',var)))
+-           (ahash-set! tm-defined-name ,var ',var)
+-           (ahash-set! tm-defined-module ',var
+-                       (cons (module-name temp-module)
+-                             (ahash-ref tm-defined-module ',var)))
+-           ,@(map property-rewrite cur-props))
+-        `(begin
+-           (when (nnull? cur-conds)
+-             (display* "warning: conditional master routine " ',var "\n")
+-             (display* "   " ',nval "\n"))
+-           ;;(display* "Defined " ',var "\n")
+-           ;;(if (nnull? cur-conds) (display* "   " ',nval "\n"))
+-           (set! temp-module ,(current-module))
+-           (set! temp-value
+-                 (if (null? cur-conds) ,nval
+-                     ,(list 'let '((former (lambda args (noop)))) nval)))
+-           (set-current-module texmacs-user)
+-           (define-public ,var temp-value)
+-           (set-current-module temp-module)
+-           (ahash-set! tm-defined-table ',var (list ',nval))
+-           (ahash-set! tm-defined-name ,var ',var)
+-           (ahash-set! tm-defined-module ',var
+-                       (list (module-name temp-module)))
+-           ,@(map property-rewrite cur-props)))))
++               (ahash-set! tm-defined-module ',var
++                       (cons (module-name (current-module))
++                           (ahash-ref tm-defined-module ',var)))
++               (let ((former ,var))
++                     (module-set! texmacs-user ',var ,nval))
++               (cond-expand (guile-2
++               ;; Tricky: module-set! do not set up the procedure name property
++               ;; we have to do it ourselves.
++               ;; We rely on the name to fetch properties
++               (if (procedure? (module-ref texmacs-user ',var #f))
++                   (begin
++                      (set-procedure-property! (module-ref texmacs-user ',var #f) 'name ',var)
++                      (set-procedure-property! (module-ref texmacs-user ',var #f) 'tm-source ',nval)))) (else #t))
++            ,@(map property-rewrite cur-props)))))
++        ;(display s) (newline)
++         s))
+ 
+ (define-public (tm-define-sub head body)
+   (if (and (pair? (car body)) (keyword? (caar body)))
+@@ -291,6 +292,10 @@
+   (set! cur-props '())
+   (tm-define-sub head body))
+ 
++(define-public-macro (tm-define-once head . body)
++  `(eval-when (expand load eval) (if (not (ahash-ref tm-defined-table ',(ca*r head)))
++     (tm-define ,head ,@body))))
++
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Overloaded macros with properties
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+@@ -307,12 +312,10 @@
+     ;;(display* "   " `(define-public-macro ,head
+     ;;                   ,(apply* (ca*r macro-head) head)) "\n")
+     `(begin
+-       (tm-define ,macro-head ,@body)
+-       (set! temp-module ,(current-module))
+-       (set-current-module texmacs-user)
+-       (define-public-macro ,head
+-         ,(apply* (ca*r macro-head) head))
+-       (set-current-module temp-module))))
++       (eval-when (expand load eval) (tm-define ,macro-head ,@body))
++       (with-module texmacs-user
++         (define-public-macro ,head
++            ,(apply* (ca*r macro-head) head))))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Associating extra properties to existing function symbols
+@@ -342,31 +345,31 @@
+ (define-public (not-define-option? item)
+   (not (and (pair? item) (keyword? (car item)))))
+ 
+-(define-public (lazy-define-one module opts name)
++(define (lazy-define-one module name)
+   (let* ((old (ahash-ref lazy-define-table name))
+          (new (if old (cons module old) (list module))))
+     (ahash-set! lazy-define-table name new))
+-  (with name-star (string->symbol (string-append (symbol->string name) "*"))
+-    `(when (not (defined? ',name))
+-       (tm-define (,name . args)
+-         ,@opts
+-         (let* ((m (resolve-module ',module))
+-                (p (module-ref texmacs-user '%module-public-interface))
+-                (r (module-ref p ',name #f)))
+-           (if (not r)
+-               (texmacs-error "lazy-define"
+-                              ,(string-append "Could not retrieve "
+-                                              (symbol->string name))))
+-           (apply r args))))))
++    `(eval-when (expand load eval) (if (not (module-ref texmacs-user ',name #f))
++         (begin
++           (module-define! texmacs-user ',name
++            (lambda args
++              (let* ((m (resolve-module ',module))
++                     (r (module-ref texmacs-user ',name #f)))
++                (if (not r)
++                    (texmacs-error "lazy-define"
++                                  ,(string-append "Could not retrieve "
++                                                (symbol->string name))))
++                ;;(display* "lazy:" ',name "\n")
++                (apply r args))))
++           (module-export! texmacs-user '(,name))))))
+ 
+ (define-public-macro (lazy-define module . names)
+-  (receive (opts real-names) (list-break names not-define-option?)
+-    `(begin
+-       ,@(map (lambda (name) (lazy-define-one module opts name)) names))))
++   `(begin
++       ,@(map (lambda (name) (lazy-define-one module name)) names)))
+ 
+ (define-public (lazy-define-force name)
+   (if (procedure? name) (set! name (procedure-name name)))
+   (let* ((im (ahash-ref lazy-define-table name))
+          (modules (if im im '())))
+     (ahash-remove! lazy-define-table name)
+-    (for-each module-provide modules)))
++    (for-each module-load modules)))
+--- a/TeXmacs/progs/kernel/texmacs/tm-dialogue.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-dialogue.scm
+@@ -40,75 +40,81 @@
+ ;; Delayed execution of commands
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define-public (delayed-sub body)
++(eval-when (expand load eval)
++(define (delayed-sub body)
+   (cond ((or (npair? body) (nlist? (car body)) (not (keyword? (caar body))))
+-         `(lambda () ,@body #t))
+-        ((== (caar body) :pause)
+-         `(let* ((start (texmacs-time))
+-                 (proc ,(delayed-sub (cdr body))))
+-            (lambda ()
+-              (with left (- (+ start ,(cadar body)) (texmacs-time))
+-                (if (> left 0) left
+-                    (begin
+-                      (set! start (texmacs-time))
+-                      (proc)))))))
+-        ((== (caar body) :every)
+-         `(let* ((time (+ (texmacs-time) ,(cadar body)))
+-                 (proc ,(delayed-sub (cdr body))))
+-            (lambda ()
+-              (with left (- time (texmacs-time))
+-                (if (> left 0) left
+-                    (begin
+-                      (set! time (+ (texmacs-time) ,(cadar body)))
+-                      (proc)))))))
+-        ((== (caar body) :idle)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              (with left (- ,(cadar body) (idle-time))
+-                (if (> left 0) left
+-                    (proc))))))
+-        ((== (caar body) :refresh)
+-         (with sym (gensym)
+-           `(let* ((,sym #f)
+-                   (proc ,(delayed-sub (cdr body))))
+-              (lambda ()
+-                (if (!= ,sym (change-time)) 0
+-                    (with left (- ,(cadar body) (idle-time))
+-                      (if (> left 0) left
+-                          (begin
+-                            (set! ,sym (change-time))
+-                            (proc)))))))))
+-        ((== (caar body) :require)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              (if (not ,(cadar body)) 0
+-                  (proc)))))
+-        ((== (caar body) :while)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              (if (not ,(cadar body)) #t
+-                  (with left (proc)
+-                    (if (== left #t) 0 left))))))
+-        ((== (caar body) :clean)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              (with left (proc)
+-                (if (!= left #t) left
+-                    (begin ,(cadar body) #t))))))
+-        ((== (caar body) :permanent)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              (with left (proc)
+-                (if (!= left #t) left
+-                    (with next ,(cadar body)
+-                      (if (!= next #t) #t
+-                          0)))))))
+-        ((== (caar body) :do)
+-         `(with proc ,(delayed-sub (cdr body))
+-            (lambda ()
+-              ,(cadar body)
+-              (proc))))
+-        (else (delayed-sub (cdr body)))))
++     `(lambda ()
++        ;(display* "RUN DELAYED:" ',body "\n")
++         ,@body
++        ;(display "END DELAYED\n")
++         #t))
++	((== (caar body) :pause)
++	 `(let* ((start (texmacs-time))
++		 (proc ,(delayed-sub (cdr body))))
++	    (lambda ()
++	      (with left (- (+ start ,(cadar body)) (texmacs-time))
++		(if (> left 0) left
++		    (begin
++		      (set! start (texmacs-time))
++		      (proc)))))))
++	((== (caar body) :every)
++	 `(let* ((time (+ (texmacs-time) ,(cadar body)))
++		 (proc ,(delayed-sub (cdr body))))
++	    (lambda ()
++	      (with left (- time (texmacs-time))
++		(if (> left 0) left
++		    (begin
++		      (set! time (+ (texmacs-time) ,(cadar body)))
++		      (proc)))))))
++	((== (caar body) :idle)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      (with left (- ,(cadar body) (idle-time))
++		(if (> left 0) left
++		    (proc))))))
++	((== (caar body) :refresh)
++	 (with sym (gensym)
++	   `(let* ((,sym #f)
++		   (proc ,(delayed-sub (cdr body))))
++	      (lambda ()
++		(if (!= ,sym (change-time)) 0
++		    (with left (- ,(cadar body) (idle-time))
++		      (if (> left 0) left
++			  (begin
++			    (set! ,sym (change-time))
++			    (proc)))))))))
++	((== (caar body) :require)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      (if (not ,(cadar body)) 0
++		  (proc)))))
++	((== (caar body) :while)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      (if (not ,(cadar body)) #t
++		  (with left (proc)
++		    (if (== left #t) 0 left))))))
++	((== (caar body) :clean)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      (with left (proc)
++		(if (!= left #t) left
++		    (begin ,(cadar body) #t))))))
++	((== (caar body) :permanent)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      (with left (proc)
++		(if (!= left #t) left
++		    (with next ,(cadar body)
++		      (if (!= next #t) #t
++			  0)))))))
++	((== (caar body) :do)
++	 `(with proc ,(delayed-sub (cdr body))
++	    (lambda ()
++	      ,(cadar body)
++	      (proc))))
++	(else (delayed-sub (cdr body)))))
++)
+ 
+ (define-public-macro (delayed . body)
+   `(exec-delayed-pause ,(delayed-sub body)))
+--- a/TeXmacs/progs/kernel/texmacs/tm-file-system.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-file-system.scm
+@@ -27,7 +27,8 @@
+   (if (string? class) (set! class (string->symbol class)))
+   (and-with module (ahash-ref lazy-tmfs-table class)
+     (ahash-remove! lazy-tmfs-table class)
+-    (eval `(use-modules ,module))))
++    (module-use! (current-module) (resolve-module ',module))))
++;;    (eval `(use-modules ,module))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Handler system
+--- a/TeXmacs/progs/kernel/texmacs/tm-modes.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-modes.scm
+@@ -14,40 +14,41 @@
+ (texmacs-module (kernel texmacs tm-modes)
+   (:use
+     (kernel logic logic-rules) (kernel logic logic-query) (kernel logic logic-data)
+-    (kernel texmacs tm-plugins) (kernel texmacs tm-preferences)))
++    (kernel texmacs tm-preferences)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Defining new modes
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define (texmacs-mode-pred mode)
+-  (let* ((mode-str (symbol->string mode))
+-         (mode-root (substring mode-str 0 (- (string-length mode-str) 1)))
+-         (pred-str (string-append mode-root "?")))
+-    (string->symbol pred-str)))
++(eval-when (expand load eval)
++   (define (texmacs-mode-pred mode)
++     (let* ((mode-str (symbol->string mode))
++           (mode-root (substring mode-str 0 (- (string-length mode-str) 1)))
++           (pred-str (string-append mode-root "?")))
++      (string->symbol pred-str)))
+ 
+-(define-public (texmacs-mode item)
+-  (with (mode action . deps) item
+-    (let* ((pred (texmacs-mode-pred mode))
+-           (deps* (map list (map texmacs-mode-pred deps)))
+-           (l (if (== action #t) deps* (cons action deps*)))
+-           (test (if (null? l) #t (if (null? (cdr l)) (car l) (cons 'and l))))
+-           (defn `(define-public (,pred) ,test))
+-           (rules (map (lambda (dep) (list dep mode)) deps))
+-           (logic-cmd `(logic-rules ,@rules))
+-           (arch1 `(set-symbol-procedure! ',mode ,pred))
+-           (arch2 `(set-symbol-procedure! ',pred ,pred)))
+-      (if (== mode 'always%) (set! defn '(noop)))
+-      (if (null? deps)
+-          (list 'begin defn arch1 arch2)
+-          (list 'begin defn arch1 arch2 logic-cmd)))))
++ (define (texmacs-mode item)
++(with (mode action . deps) item
++  (let* ((pred (texmacs-mode-pred mode))
++         (deps* (map list (map texmacs-mode-pred deps)))
++         (l (if (== action #t) deps* (cons action deps*)))
++         (test (if (null? l) #t (if (null? (cdr l)) (car l) (cons 'and l))))
++         (defn `(define-public (,pred) ,test))
++         (rules (map (lambda (dep) (list dep mode)) deps))
++         (logic-cmd `(logic-rules ,@rules))
++         (arch1 `(set-symbol-procedure! ',mode ,pred))
++         (arch2 `(set-symbol-procedure! ',pred ,pred)))
++    (if (== mode 'always%) (set! defn '(noop)))
++    (if (null? deps)
++        (list 'begin defn arch1 arch2)
++        (list 'begin defn arch1 arch2 logic-cmd)))))
++)
+ 
+ (define-public-macro (texmacs-modes . l)
++ (begin
+   `(begin
+-     (set! temp-module ,(current-module))
+-     (set-current-module texmacs-user)
+-     ,@(map texmacs-mode l)
+-     (set-current-module temp-module)))
++     (with-module texmacs-user
++       ,@(map texmacs-mode l)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Checking modes
+--- a/TeXmacs/progs/kernel/texmacs/tm-plugins.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-plugins.scm
+@@ -12,7 +12,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (kernel texmacs tm-plugins)
+-  (:use (kernel texmacs tm-define) (kernel texmacs tm-modes)))
++  (:use (kernel texmacs tm-define) (kernel texmacs tm-modes) (kernel texmacs tm-dialogue)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Lazy exports from other modules
+@@ -512,9 +512,10 @@
+     `(begin
+        (texmacs-modes (,in-name (== (get-env "prog-language") ,name)))
+        (texmacs-modes (,name-scripts (== (get-env "prog-scripts") ,name)))
+-       (define (,supports-name?)
+-         (or (ahash-ref plugin-data-table ,name)
+-             (remote-connection-defined? ,name)))
++       (eval-when (expand load eval)
++         (define (,supports-name?)
++           (or (ahash-ref plugin-data-table ,name)
++               (remote-connection-defined? ,name))))
+        (if reconfigure-flag? (ahash-set! plugin-data-table ,name #t))
+        (plugin-configure-cmds ,name
+          ,(list 'quasiquote (map plugin-configure-sub options))))))
+@@ -535,19 +536,19 @@
+   (plugin-load-setup)
+   (if (ahash-ref plugin-initialize-todo name*)
+       (let* ((name (symbol->string name*))
+-             (file (string-append "plugins/" name "/progs/init-" name ".scm"))
+-             (u (url-unix "$TEXMACS_HOME_PATH:$TEXMACS_PATH" file)))
+-        (ahash-set! plugin-initialize-todo name* #f)
+-        (if (url-exists? u)
+-            (with fname (url-materialize u "r")
+-              ;;(display* "loading plugin " name* "\n")
+-              ;;(display* "loading plugin " fname "\n")
+-              ;;(with start (texmacs-time)
+-              ;;  (load fname)
+-              ;;  (display* name " -> " (- (texmacs-time) start) " ms\n"))
+-              (load fname)
+-              ))
+-        (if (plugin-all-initialized?) (plugin-save-setup)))))
++	     (file (string-append "plugins/" name "/progs/init-" name ".scm"))
++	     (u (url-unix "$TEXMACS_HOME_PATH:$TEXMACS_PATH" file)))
++	(ahash-set! plugin-initialize-todo name* #f)
++	(if (url-exists? u)
++	    (with fname (url-materialize u "r")
++	      ;;(display* "loading plugin " name* "\n")
++	      ;;(display* "loading plugin " fname "\n")
++	      ;;(with start (texmacs-time)
++	      ;;  (load fname)
++	      ;;  (display* name " -> " (- (texmacs-time) start) " ms\n"))
++	      (primitive-load fname) ;; primitive-load suppress compilation of plugins
++	      ))
++	(if (plugin-all-initialized?) (plugin-save-setup)))))
+ 
+ (define-public (lazy-plugin-initialize name)
+   "Initialize the plug-in @name in a lazy way"
+--- a/TeXmacs/progs/kernel/texmacs/tm-secure.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-secure.scm
+@@ -19,8 +19,7 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (define-public-macro (define-secure-symbols . l)
+-  (for-each (lambda (x) (property-set! x :secure #t '())) l)
+-  '(noop))
++  `(for-each (lambda (x) (property-set! x :secure #t '())) ',l))
+ 
+ (define-secure-symbols
+   boolean? null? symbol? string? pair? list?
+--- a/TeXmacs/progs/kernel/texmacs/tm-states.scm
++++ b/TeXmacs/progs/kernel/texmacs/tm-states.scm
+@@ -13,9 +13,13 @@
+ 
+ (texmacs-module (kernel texmacs tm-states))
+ 
++(cond-expand
++ (guile-3
++  (use-modules (ice-9 copy-tree))))
++
+ ;; Low-level API
+ (define-public (state-create slotlist)
+-;; slotlist === ((<SLOT-DESCR>*) (<PROP-DESCR>*) (<COMPILED-PROP>*))
++  ;; slotlist === ((<SLOT-DESCR>*) (<PROP-DESCR>*) (<COMPILED-PROP>*))
+   slotlist)
+ 
+ (define (state-slots sr)
+@@ -32,19 +36,17 @@
+   (for (e l)
+      (eval
+         `(begin
+-           (if (not (defined? ',(car e)))
+-               (define-public ,(car e) #f))
+-           (set! ,(car e)
+-                 ,(with val (cadr e)
+-                     (if (and (pair? val) (eq? (car val) 'quote))
+-                         val
+-                        `(quote ,(eval val)))))))))
++           (define-public-once ,(car e) #f)
++	   (set! ,(car e)
++		 ,(with val (cadr e)
++		     (if (and (pair? val) (eq? (car val) 'quote))
++			 val
++			`(quote ,(eval val)))))))))
+ 
+ (define (proplist-load l funcs b)
+- ;(display* "load[props]=" l "\n")
++;(display* "load[props]=" l "\n")
+   (for (e l)
+-     (if (not (defined? `,(car e)))
+-         (eval `(define-public ,(car e) #f))))
++	 (eval `(define-public-once ,(car e) #f)))
+   (if b
+       (for (f funcs)
+          (f))))
+@@ -131,14 +133,13 @@
+          (slots (cadr (car theslots)))
+          (props (cadr (cadr theslots))))
+     `(begin
+-        (if (not (defined? ',name))
+-            (define-public ,name #f))
+-        (with cprops #f
+-          (set! cprops (map (lambda (x)
+-                               (eval
+-                                  `(lambda () (set! ,(car x) ,(cadr x)))))
+-                           ',props))
+-          (set! ,name (state-create (append '(,slots ,props) `(,cprops))))))))
++        (define-public-once ,name #f)
++	(with cprops #f
++	  (set! cprops (map (lambda (x)
++			       (eval
++				  `(lambda () (set! ,(car x) ,(cadr x)))))
++			   ',props))
++	  (set! ,name (state-create (append '(,slots ,props) `(,cprops))))))))
+ 
+ (define-public-macro (with-state sr . body)
+  `(begin
+--- a/TeXmacs/progs/math/math-edit.scm
++++ b/TeXmacs/progs/math/math-edit.scm
+@@ -16,8 +16,9 @@
+ 	(utils library cursor)
+ 	(utils edit auto-close)
+ 	(math math-drd)
+-        (generic format-geometry-edit)
+-        (convert tools tmconcat)))
++    (generic format-geometry-edit)
++    (convert tools tmconcat)
++    (version version-compare)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Some drd properties, which should go into table-drd.scm later on
+@@ -163,8 +164,8 @@
+ ;; Switching between inlined and displayed equations
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define-macro (concat-isolate! t)
+-  `(cond ((not (tree-is? t :up 'concat)) (noop))
++(define (concat-isolate! t)
++  (cond ((not (tree-is? t :up 'concat)) (noop))
+ 	 ((not (tree-is? t :up :up 'document)) (noop))
+ 	 ((= (tree-arity (tree-up t)) 1) (tree-set! t :up t))
+ 	 ((< (tree-index t) (- (tree-arity (tree-up t)) 1))
+--- a/TeXmacs/progs/math/math-sem-edit.scm
++++ b/TeXmacs/progs/math/math-sem-edit.scm
+@@ -158,6 +158,7 @@
+ 		 (!= p (buffer-path))
+ 		 (math-correct? (cDr p)))))))
+ 
++(eval-when (expand load eval)
+ (define (try-correct-rewrite l)
+   (cond ((null? l) `#f)
+         ((and (null? (cdr l)) (func? (car l) 'else))
+@@ -167,7 +168,7 @@
+         (else
+           (let* ((h `(and ,@(car l) (math-correct?)))
+                  (r (try-correct-rewrite (cdr l))))
+-            `(or (try-modification ,h) ,r)))))
++            `(or (try-modification ,h) ,r))))))
+ 
+ (define-macro (try-correct . l)
+   (try-correct-rewrite l))
+--- a/TeXmacs/progs/prog/dot-edit.scm
++++ b/TeXmacs/progs/prog/dot-edit.scm
+@@ -37,6 +37,7 @@
+   (:mode in-prog-dot?)
+   (select-brackets-after-movement "([{" ")]}" "\\"))
+ 
++;;FIXME: remove-tabstop is not visible
+ (kbd-map
+   (:mode in-prog-dot?)
+   ("A-tab" (insert-tabstop))
+--- a/TeXmacs/progs/prog/scheme-tools.scm
++++ b/TeXmacs/progs/prog/scheme-tools.scm
+@@ -18,11 +18,17 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (prog scheme-tools)
+-  (:use (convert rewrite init-rewrite) 
++  (:use (convert rewrite init-rewrite)
+         (doc apidoc-collect)
+         (doc apidoc-widgets)
+         (kernel texmacs tm-preferences)
+-        (kernel gui kbd-handlers)))
++        (kernel gui kbd-handlers)
++        (link link-navigate)))
++
++(cond-expand
++  (guile-2 #t)
++  (else (if (guile-b?)     ;; char-set-adjoin for guile-1.6.8
++    (use-modules (srfi srfi-14)))))
+ 
+ (tm-define char-set:stopmark
+            (char-set-adjoin char-set:whitespace #\( #\) #\" #\'))
+--- a/TeXmacs/progs/security/gpg/gpg-edit.scm
++++ b/TeXmacs/progs/security/gpg/gpg-edit.scm
+@@ -51,12 +51,13 @@
+ ;; User id attached to document
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(eval-when (expand load eval)
+ (tm-define (tm-gpg-get-key-user-id t)
+   (:secure #t)
+   (:synopsis "Retrieve user id from fingerprint @t")
+   (with fingerprint (tree->string t)
+     (with l (gpg-get-ahash-ref-attachment "gpg" fingerprint)
+-      (if l (string->tree (first l)) t))))
++      (if l (string->tree (first l)) t)))))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Public key data attached to document
+@@ -392,16 +393,16 @@
+     (padded
+       (aligned
+         (for (x fingerprints)
+-          (item (text (tm-gpg-get-key-user-id (string->tree x))))))))
++          (text (tree->string (tm-gpg-get-key-user-id (string->tree x))))))))
+   ===
+   (bottom-buttons
+     ("Cancel" (cmd "Cancel"))
+     >>
+     ("Ok"
+-      (for (x fingerprints))
++      (for (x fingerprints)
+         (gpg-import-public-keys
+           (tree->string (tm-gpg-get-key-data (string->tree x)))))
+-      (cmd "Ok"))))
++      (cmd "Ok")))))
+ 
+ (tm-widget (gpg-widget-no-new-public-key-from-buffer cmd)
+   (resize '("400px" "400px" "400px") '("100px" "100px" "100px") 
+--- a/TeXmacs/progs/security/wallet/wallet-menu.scm
++++ b/TeXmacs/progs/security/wallet/wallet-menu.scm
+@@ -14,11 +14,13 @@
+ (texmacs-module (security wallet wallet-menu)
+   (:use (security wallet wallet-base)))
+ 
++(eval-when (expand load eval)
+ (when (os-macos?) 
+   (use-modules (security keychain macos-security)))
+ 
+ (when (or (os-mingw?) (os-win32?))
+   (use-modules (security keychain win-security)))
++)
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Remember wallet master passphrase
+@@ -180,11 +182,11 @@
+             ("Ok"
+              (with n (length (form-values))
+                (when (and (> n 0) (string? (first (form-values))))
+-                 (when (and (wallet-correct-passphrase? (first (form-values)))
++                 (when (wallet-correct-passphrase? (first (form-values)))
+                             (when (and (wallet-turn-on (first (form-values)))
+                                        (== (second (form-values)) "yes"))
+                               (wallet-save-passphrase (first (form-values))))
+-                            (cmd "Ok")))))
++                            (cmd "Ok"))))
+              (set! wallet-widget-wrong-passphrase? #t)
+              (refresh-now "wallet-widget-reask-passphrase"))))))))
+ 
+--- a/TeXmacs/progs/server/server-tmfs.scm
++++ b/TeXmacs/progs/server/server-tmfs.scm
+@@ -270,6 +270,7 @@
+           (server-error envelope (cadr r))
+           (server-return envelope (cadr r))))))
+ 
++;;FIXME: the symbol 'envelope is not defined
+ (tm-define (server-file-save uid rname doc msg)
+   (let* ((fid (file-name->resource (tmfs-cdr rname)))
+          (vid (version-get-list fid))
+--- a/TeXmacs/progs/table/table-edit.scm
++++ b/TeXmacs/progs/table/table-edit.scm
+@@ -46,6 +46,16 @@
+ ;; Supplementary routines for cetting cell and table formats
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++(tm-define-macro (keep-table-selection . body)
++  `(with (sr1 sr2 sc1 sc2) (table-which-cells)
++     (with ktres (begin ,@body)
++       (if (or (!= sr2 sr1) (!= sc2 sc1))
++           ;; FIXME: find a robust way to keep the selection
++           (delayed
++             (:pause 10)
++             (table-select-cells sr1 sr2 sc1 sc2)))
++       ktres)))
++
+ (tm-define (cell-set-format* var val)
+   (when val
+     (keep-table-selection
+--- a/TeXmacs/progs/texmacs/keyboard/latex-kbd.scm
++++ b/TeXmacs/progs/texmacs/keyboard/latex-kbd.scm
+@@ -15,7 +15,8 @@
+   (:use (utils edit auto-close)
+ 	(generic format-edit)
+ 	(generic generic-edit)
+-	(text text-edit)))
++	(text text-edit)
++    (math math-edit)))
+ 
+ (kbd-symbols
+   "alpha" "beta" "gamma" "delta" "epsilon"
+--- a/TeXmacs/progs/text/text-kbd.scm
++++ b/TeXmacs/progs/text/text-kbd.scm
+@@ -14,7 +14,8 @@
+ (texmacs-module (text text-kbd)
+   (:use (generic generic-kbd)
+ 	(utils edit auto-close)
+-	(text text-edit)))
++	(text text-edit)
++    (prog prog-edit)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Special symbols in text mode
+--- a/TeXmacs/progs/utils/automate/auto-build.scm
++++ b/TeXmacs/progs/utils/automate/auto-build.scm
+@@ -166,6 +166,7 @@
+ ;; Master routines
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
++;;FIXME: 'inline-assign below seems not be right
+ (define (build t)
+   ;;(display* "Building " t "\n")
+   (cond ((tm-atomic? t) t)
+--- a/TeXmacs/progs/utils/automate/auto-tmfs.scm
++++ b/TeXmacs/progs/utils/automate/auto-tmfs.scm
+@@ -12,7 +12,8 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (utils automate auto-tmfs)
+-  (:use (utils automate auto-build)))
++  (:use (utils automate auto-build)
++        (doc tmdoc)))
+ 
+ (tmfs-title-handler (automate name doc)
+   (let* ((question (tmfs-car name))
+@@ -35,9 +36,10 @@
+     (with-global auto-safe-mode? safe?
+       (apply build-document (cons doc bindings)))))
+ 
++;;FIXME: 'bindings is not defined
+ (tmfs-load-handler (automate name)
+   (let* ((q* (tmfs-car name))
+-	 (q (query-escape q*))
++         (q (query-escape q*))
+          (bs (query->assoc q))
+          (file-name (tmfs-cdr name))
+          (u (tmfs-string->url file-name))
+--- a/TeXmacs/progs/utils/cite/cite-sort.scm
++++ b/TeXmacs/progs/utils/cite/cite-sort.scm
+@@ -1,4 +1,3 @@
+-
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;;
+ ;; MODULE      : cite-sort.scm
+@@ -18,28 +17,65 @@
+     (< (string->number s1) (string->number s2))
+     (string<? s1 s2)))
+ 
+-(define (compare-cite-keys t1 t2)
++(define (compare-string-inc? s1 s2)
++  (if (and (string->number s1) (string->number s2))
++    (== 1 (- (string->number s2) (string->number s1)))
++    #f))
++
++(define (compare-cite-keys t1 t2 comparator)
+   (let*
+     ((t1 (car t1))
+      (t2 (car t2))
+-     (s1 (if (string? t1) t1 (convert t1 "texmacs-stree" "verbatim-snippet")))
+-     (s2 (if (string? t2) t2 (convert t2 "texmacs-stree" "verbatim-snippet"))))
+-    (compare-string s1 s2)))
++     (s1 (if (string? t1) t1 (convert t1 "stm-snippet" "verbatim-snippet")))
++     (s2 (if (string? t2) t2 (convert t2 "stm-snippet" "verbatim-snippet"))))
++    (comparator s1 s2)))
+ 
+ (define (expand-references k)
+   (with key (stree->tree `(get-binding ,(cadr k)))
+     (with ret (tree->stree (texmacs-exec key))
+       (if (!= ret '(uninit)) ret ""))))
+ 
++(define (merge-contiguous new old present)
++  (let*
++    ((get-write (lambda (item) (car (cdadr item))))
++     (flush
++        (lambda ()
++          (if (> (length present) 2)
++              (list (list
++                (caar present)
++                `(concat
++                  ,@(map get-write present)
++                  ,@(cddar (cdar present)) "-" ,@(cddar (cdAr present)))))
++              present))))
++    (if (null? old)
++        (if (null? present)
++            new
++            (append new (flush)))
++        (if (null? present)
++            (merge-contiguous new (cdr old) (list (car old)))
++            (if (compare-cite-keys (cAr present) (car old) compare-string-inc?)
++                (merge-contiguous new (cdr old) (append present (list (car old))))
++                (merge-contiguous (append new (flush)) (cdr old) (list (car old))))))))
++
++(tm-define (indice-sort tup)
++  (let* ((sorted-tup
++           (list-sort tup (lambda (s1 s2) (compare-cite-keys s1 s2 compare-string))))
++         (merged-tup (merge-contiguous '() sorted-tup '()))
++         (merged-args (map cadr merged-tup)))
++    merged-args))
++
+ (tm-define (cite-sort args)
+-  ;; get a (tuple (tuple key_1 value_1) ... (tuple key_n value_n))
++  ;; get a (tuple (concat (write "bib" key_1) (reference value_1))) ... (concat key_n value_n))
+   ;; and sort it according to values.
+   (:secure #t)
++  ;;(display* "args: " (tree->stree args) "\n")
+   (let* ((args (map tree->stree (tree-children args)))
+          (keys (map expand-references (map caddr args)))
+          (tup (map list keys args))
+-         (sorted-tup (list-sort tup compare-cite-keys))
+-         ;; we should merge contiguous number series here...
+-         (sorted-args (map cadr sorted-tup))
+-         (ret `(concat ,@(list-intersperse sorted-args '(cite-sep)))))
++         (merged-args (indice-sort tup))
++         (ret `(concat ,@(list-intersperse merged-args '(cite-sep)))))
++    ;;(display* "merged: " merged-args)
++    ;;(display "merged: ")
++    ;;(map (lambda (x) (display* x "\n")) (car merged-args))
++    ;;(display "\n")
+     ret))
+--- a/TeXmacs/progs/utils/edit/variants.scm
++++ b/TeXmacs/progs/utils/edit/variants.scm
+@@ -18,8 +18,9 @@
+ ;; Definition of tag groups (could be done using drds in the future)
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(tm-define group-table (make-ahash-table))
+-(tm-define group-resolve-table (make-ahash-table))
++(eval-when (expand load eval)
++  (tm-define group-table (make-ahash-table))
++  (tm-define group-resolve-table (make-ahash-table)))
+ 
+ (define (group-resolve-one x)
+   (if (pair? x) (group-resolve (car x)) (list x)))
+@@ -32,18 +33,19 @@
+   (ahash-ref group-resolve-table which))
+ 
+ (tm-define-macro (define-group group . l)
++`(eval-when (expand load eval)
+   (set! group-resolve-table (make-ahash-table))
+-  (with old (ahash-ref group-table group)
++  (with old (ahash-ref group-table ',group)
+     (if old
+-	`(ahash-set! group-table ',group (append ',old ',l))
+-	`(begin
++	 (ahash-set! group-table ',group (append old ',l))
++	 (begin
+ 	   (ahash-set! group-table ',group ',l)
+ 	   (tm-define (,(symbol-append group '-list))
+ 	     (group-resolve ',group))
+ 	   (tm-define (,(symbol-append group '?) lab)
+ 	     (in? lab (group-resolve ',group)))
+ 	   (tm-define (,(symbol-append 'inside- group '?))
+-	     (not (not (inside-which (group-resolve ',group)))))))))
++	     (not (not (inside-which (group-resolve ',group))))))))))
+ 
+ (tm-define (group-find which group)
+   (:synopsis "Find subgroup of @group which contains @which")
+--- a/TeXmacs/progs/utils/library/cursor.scm
++++ b/TeXmacs/progs/utils/library/cursor.scm
+@@ -284,17 +284,3 @@
+   (:argument what "Find text")
+   (:argument by "Replace by")
+   (replace-start what by #t))
+-
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-;; Selections
+-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+-
+-(tm-define-macro (keep-table-selection . body)
+-  `(with (sr1 sr2 sc1 sc2) (table-which-cells)
+-     (with ktres (begin ,@body)
+-       (if (or (!= sr2 sr1) (!= sc2 sc1))
+-           ;; FIXME: find a robust way to keep the selection
+-           (delayed
+-             (:pause 10)
+-             (table-select-cells sr1 sr2 sc1 sc2)))
+-       ktres)))       
+--- a/TeXmacs/progs/utils/library/smart-table.scm
++++ b/TeXmacs/progs/utils/library/smart-table.scm
+@@ -52,8 +52,7 @@
+ (tm-define-macro (smart-table t . l)
+   (:synopsis "Define a smart table @t with entries @l")
+   `(begin
+-     (when (not (defined? ',t))
+-       (tm-define ,t (make-ahash-table)))
++     (tm-define-once ,t (make-ahash-table))
+      ,@(smart-table-insert t '() l)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+--- a/TeXmacs/progs/utils/library/tree.scm
++++ b/TeXmacs/progs/utils/library/tree.scm
+@@ -78,6 +78,12 @@
+       (with r (tree-focus-index t l)
+ 	(if r r (tree-get-focus-index ref (tree-up t) l)))))
+ 
++(tm-define-macro (tree-set-diff! ref t)
++  (:synopsis "Assign @ref with @t")
++  `(begin
++     (set! ,ref (tree-set-diff ,ref ,t))
++     ,ref))
++
+ (tm-define (tree-set-diff ref t)
+   (:type (-> tree content void))
+   (:synopsis "Assign @ref with @t")
+@@ -125,11 +131,6 @@
+                    (set! ref (tree-set-diff ref mid))
+ 		   (tree-insert-node! ref pos merged))))))))
+ 
+-(tm-define-macro (tree-set-diff! ref t)
+-  (:synopsis "Assign @ref with @t")
+-  `(begin
+-     (set! ,ref (tree-set-diff ,ref ,t))
+-     ,ref))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; High level tree access
+--- a/TeXmacs/progs/utils/misc/tm-keywords.scm
++++ b/TeXmacs/progs/utils/misc/tm-keywords.scm
+@@ -13,16 +13,24 @@
+ 
+ (texmacs-module (utils misc tm-keywords))
+ 
++(eval-when (expand load eval)
+ (define kws (string-load (unix->url "$TEXMACS_PATH/progs/tm-mode.el")))
+-(define kwo (string->object (string-append "(" kws ")")))
++(define kwo (string->object (string-append "(" kws ")"))))
+ 
++(eval-when (expand load eval)
+ (define (kw-transform l)
+   (cond ((null? l) l)
+ 	((func? (car l) 'setq)
+ 	 (cons (cons 'tm-define (cdar l)) (kw-transform (cdr l))))
+-	(else (kw-transform (cdr l)))))
++	(else (kw-transform (cdr l))))))
+ 
+-(eval (cons 'begin (kw-transform kwo)))
++
++; we prefer to use the macro expander, since this is compatible with Guile 2.2
++; (eval (cons 'begin (kw-transform kwo)))
++
++(define-macro (kw-macro)
++  (cons 'begin (kw-transform kwo)))
++(kw-macro)
+ 
+ (define indent-arity-table (make-ahash-table))
+ 
+--- a/TeXmacs/progs/utils/plugins/plugin-convert.scm
++++ b/TeXmacs/progs/utils/plugins/plugin-convert.scm
+@@ -234,20 +234,24 @@
+ ;; Lazy input converters
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+-(define lazy-input-converter-table (make-ahash-table))
+ 
+-(tm-define-macro (lazy-input-converter module plugin)
+-  (lazy-input-converter-force plugin)
+-  (ahash-set! lazy-input-converter-table plugin module)
+-  '(noop))
++(eval-when (expand load eval)
++(define lazy-input-converter-table (make-ahash-table)))
+ 
++(eval-when (expand load eval)
+ (define (lazy-input-converter-force plugin2)
+   (with plugin (if (string? plugin2) (string->symbol plugin2) plugin2)
+     (with module (ahash-ref lazy-input-converter-table plugin)
+       (if module
+-          (begin
+-            (ahash-remove! lazy-input-converter-table plugin)
+-            (module-load module))))))
++	  (begin
++	    (ahash-remove! lazy-input-converter-table plugin)
++	    (module-load module)))))))
++
++(tm-define-macro (lazy-input-converter module plugin)
++  (lazy-input-converter-force plugin)
++  (ahash-set! lazy-input-converter-table plugin module)
++  '(noop))
++
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Initialization subroutines
+@@ -255,13 +259,14 @@
+ 
+ (define plugin-input-current-plugin "generic")
+ 
++(eval-when (expand load eval)
+ (define (plugin-input-converters-rules name l)
+   (if (null? l) '()
+       (cons (let* ((rule (car l))
+-                   (key (car rule))
+-                   (im (list 'unquote (cadr rule))))
+-              (list (list 'plugin-input-converter% (list name key) im)))
+-            (plugin-input-converters-rules name (cdr l)))))
++		   (key (car rule))
++		   (im (list 'unquote (cadr rule))))
++	      (list (list 'plugin-input-converter% (list name key) im)))
++	    (plugin-input-converters-rules name (cdr l))))))
+ 
+ (tm-define-macro (plugin-input-converters name2 . l)
+   (let ((name (if (string? name2) name2 (symbol->string name2))))
+--- a/TeXmacs/progs/utils/plugins/plugin-eval.scm
++++ b/TeXmacs/progs/utils/plugins/plugin-eval.scm
+@@ -13,7 +13,8 @@
+ 
+ (texmacs-module (utils plugins plugin-eval)
+   (:use (utils library tree)
+-        (utils library cursor)))
++	(utils library cursor)
++    (utils plugins plugin-cmd)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; evaluation + simplification of document fragments
+--- a/TeXmacs/progs/version/version-kbd.scm
++++ b/TeXmacs/progs/version/version-kbd.scm
+@@ -15,6 +15,7 @@
+   (:use (generic generic-kbd)
+ 	(version version-compare)))
+ 
++;;FIXME: the symbols version-select-* seems not well defined
+ (kbd-map
+   (:mode with-versioning-tool?)
+   ("version home" (version-first-difference))
+--- a/TeXmacs/progs/version/version-tmfs.scm
++++ b/TeXmacs/progs/version/version-tmfs.scm
+@@ -47,9 +47,9 @@
+             (when (and tool (not (ahash-ref version-tool-loaded tool)))
+               (ahash-set! version-tool-loaded tool #t)
+               (cond ((== tool "svn")
+-                     (module-provide '(version version-svn)))
++                     (module-load '(version version-svn)))
+                     ((== tool "git")
+-                     (module-provide '(version version-git)))))
++                     (module-load '(version version-git)))))
+             (and (!= tool "") tool)))
+       (and-with base (url-wrap name)
+         (and (version-tool base) "wrap"))))
+--- a/misc/m4/guile.m4
++++ b/misc/m4/guile.m4
+@@ -129,7 +129,7 @@
+       (1.0 | 1.1 | 1.2 | 1.3 | 1.4 | 1.5) AC_DEFINE([GUILE_A],[1],[Guile version]) ;;
+       (1.6 | 1.7) AC_DEFINE(GUILE_B,[1],[Guile version]) ;;
+       (1.8 | 1.9) AC_DEFINE(GUILE_C,[1],[Guile version]) ;;
+-      (2.*) AC_DEFINE(GUILE_D,[1],[Guile version])
++      (2.* | 3.*) AC_DEFINE(GUILE_D,[1],[Guile version])
+             AC_ARG_ENABLE(guile2,
+               AS_HELP_STRING([--disable-guile2=[yes]],
+               [enable compilation with Guile 2, for development purposes]),
+--- a/plugins/asymptote/progs/init-asymptote.scm
++++ b/plugins/asymptote/progs/init-asymptote.scm
+@@ -34,6 +34,6 @@
+   (:session "Asymptote")
+   (:scripts "Asymptote"))
+ 
+-(when (supports-asymptote?)
++(tm-cond-expand (supports-asymptote?)
+   (import-from (asymptote-menus))
+   (import-from (utils plugins plugin-convert)))
+--- a/plugins/axiom/progs/init-axiom.scm
++++ b/plugins/axiom/progs/init-axiom.scm
+@@ -16,5 +16,5 @@
+   (:launch "tm_axiom")
+   (:session "Axiom"))
+ 
+-(when (supports-axiom?)
++(tm-cond-expand (supports-axiom?)
+   (lazy-input-converter (axiom-input) axiom))
+--- a/plugins/caas/progs/init-caas.scm
++++ b/plugins/caas/progs/init-caas.scm
+@@ -34,7 +34,7 @@
+ 
+ (lazy-keyboard (caas-edit) in-prog-caas?)
+ 
+-(when (supports-caas?)
++(tm-cond-expand (supports-caas?)
+   (import-from (utils plugins plugin-convert))
+   (lazy-input-converter (caas-input) caas)
+   (import-from (dynamic session-menu))
+--- a/plugins/coq/progs/init-coq.scm
++++ b/plugins/coq/progs/init-coq.scm
+@@ -19,7 +19,7 @@
+ (when (url-exists-in-path? "coqtop")
+   (lazy-format (convert coq init-coqml) vernac))
+ 
+-(when (supports-coq?)
++(tm-cond-expand (supports-coq?)
+   (texmacs-modes
+     (in-coq-style% (style-has? "coq-style")))
+ 
+--- a/plugins/fricas/progs/init-fricas.scm
++++ b/plugins/fricas/progs/init-fricas.scm
+@@ -19,7 +19,7 @@
+   (:session "FriCAS")
+   (:scripts "FriCAS"))
+ 
+-(when (supports-fricas?)
++(tm-cond-expand (supports-fricas?)
+   (import-from (fricas-kbd))
+   (import-from (fricas-menus))
+   (lazy-input-converter (fricas-input) fricas))
+--- a/plugins/giac/progs/init-giac.scm
++++ b/plugins/giac/progs/init-giac.scm
+@@ -21,7 +21,7 @@
+   (:session "Giac")
+   (:scripts "Giac"))
+ 
+-(when (supports-giac?)
++(tm-cond-expand (supports-giac?)
+   (import-from (giac-kbd))
+   (import-from (giac-menus))
+   (lazy-input-converter (giac-input) giac)
+--- a/plugins/gnuplot/progs/init-gnuplot.scm
++++ b/plugins/gnuplot/progs/init-gnuplot.scm
+@@ -36,3 +36,6 @@
+   (:serializer ,gnuplot-serialize)
+   (:session "Gnuplot")
+   (:scripts "Gnuplot"))
++
++(tm-cond-expand (supports-gnuplot?)
++  (lazy-input-converter (gnuplot-input) gnuplot))
+--- a/plugins/lisp/progs/init-lisp.scm
++++ b/plugins/lisp/progs/init-lisp.scm
+@@ -37,5 +37,5 @@
+   ,@(lisp-launchers)
+   (:session "Lisp"))
+ 
+-(when (supports-lisp?)
++(tm-cond-expand (supports-lisp?)
+   (plugin-input-converters lisp))
+--- a/plugins/lush/progs/init-lush.scm
++++ b/plugins/lush/progs/init-lush.scm
+@@ -16,5 +16,5 @@
+   (:launch "tm_lush")
+   (:session "Lush"))
+ 
+-(when (supports-lush?)
++(tm-cond-expand (supports-lush?)
+   (plugin-input-converters lush))
+--- a/plugins/macaulay2/progs/init-macaulay2.scm
++++ b/plugins/macaulay2/progs/init-macaulay2.scm
+@@ -17,7 +17,7 @@
+   (:launch "M2 --texmacs")
+   (:session "Macaulay 2"))
+ 
+-(when (supports-macaulay2?)
++(tm-cond-expand (supports-macaulay2?)
+   (import-from (doc help-funcs))
+   (lazy-input-converter (m2-input) macaulay2)
+ 
+--- a/plugins/maple/progs/init-maple.scm
++++ b/plugins/maple/progs/init-maple.scm
+@@ -17,5 +17,5 @@
+   (:launch "tm_maple")
+   (:session "Maple"))
+ 
+-(when (supports-maple?)
++(tm-cond-expand (supports-maple?)
+   (lazy-input-converter (maple-input) maple))
+--- a/plugins/mathemagix/progs/init-mathemagix.scm
++++ b/plugins/mathemagix/progs/init-mathemagix.scm
+@@ -34,7 +34,7 @@
+ 
+ (lazy-keyboard (mathemagix-edit) in-prog-mathemagix?)
+ 
+-(when (supports-mathemagix?)
++(tm-cond-expand (supports-mathemagix?)
+   (import-from (mathemagix-menus))
+   (lazy-input-converter (mathemagix-input) mathemagix)
+   (lazy-keyboard (mathemagix-kbd) in-mathemagix?)
+--- a/plugins/matlab/progs/init-matlab.scm
++++ b/plugins/matlab/progs/init-matlab.scm
+@@ -16,5 +16,5 @@
+   (:launch "tm_matlab")
+   (:session "Matlab"))
+ 
+-(when (supports-matlab?)
++(tm-cond-expand (supports-matlab?)
+   (plugin-input-converters matlab))
+--- a/plugins/maxima/progs/init-maxima.scm
++++ b/plugins/maxima/progs/init-maxima.scm
+@@ -62,7 +62,15 @@
+   (:session "Maxima")
+   (:scripts "Maxima"))
+ 
+-(when (supports-maxima?)
++(tm-cond-expand (supports-maxima?)
++  (define maxima-help #f)
++  (let ((help-list (string->object (var-eval-system "maxima_detect help"))))
++    (if help-list
++	(cond ((pair? help-list)
++	       (set! maxima-help (car help-list)))
++	      ((string? help-list)
++	       (set! maxima-help help-list)))))
++
+   (import-from (maxima-kbd))
+   (import-from (maxima-menus))
+   (lazy-input-converter (maxima-input) maxima)
+--- a/plugins/mmi/progs/init-mmi.scm
++++ b/plugins/mmi/progs/init-mmi.scm
+@@ -35,7 +35,7 @@
+ 
+ (lazy-keyboard (mmi-edit) in-prog-mmi?)
+ 
+-(when (supports-mmi?)
++(tm-cond-expand (supports-mmi?)
+   (import-from (utils plugins plugin-convert))
+   (lazy-input-converter (mmi-input) mmi)
+   (import-from (dynamic session-menu))
+--- a/plugins/mupad/progs/init-mupad.scm
++++ b/plugins/mupad/progs/init-mupad.scm
+@@ -21,7 +21,7 @@
+   (:session "Mupad")
+   (:scripts "Mupad"))
+ 
+-(when (supports-mupad?)
++(tm-cond-expand (supports-mupad?)
+   (import-from (mupad-menus))
+   (lazy-input-converter (mupad-input) mupad)
+ 
+--- a/plugins/octave/progs/init-octave.scm
++++ b/plugins/octave/progs/init-octave.scm
+@@ -49,5 +49,5 @@
+   (:tab-completion #t)
+   (:session "Octave"))
+ 
+-(when (supports-octave?)
++(tm-cond-expand (supports-octave?)
+   (plugin-input-converters octave))
+--- a/plugins/pari/progs/init-pari.scm
++++ b/plugins/pari/progs/init-pari.scm
+@@ -30,6 +30,6 @@
+   (:tab-completion #t)
+   (:commander ,pari-commander))
+ 
+-(when (supports-pari?)
++(tm-cond-expand (supports-pari?)
+   (import-from (pari-menus))
+   (plugin-input-converters pari))
+--- a/plugins/python/progs/init-python.scm
++++ b/plugins/python/progs/init-python.scm
+@@ -56,5 +56,5 @@
+ ;(set-session-multiline-input "python" "default" #t)
+ ;(set-program-multiline-input "python" "default" #t)
+ 
+-(when (supports-python?)
++(tm-cond-expand (supports-python?)
+   (import-from (python-widgets) (python-menus)))
+--- a/plugins/qcl/progs/init-qcl.scm
++++ b/plugins/qcl/progs/init-qcl.scm
+@@ -16,5 +16,5 @@
+   (:launch "qcl --texmacs")
+   (:session "Qcl"))
+ 
+-(when (supports-qcl?)
++(tm-cond-expand (supports-qcl?)
+   (lazy-input-converter (qcl-input) qcl))
+--- a/plugins/r/progs/init-r.scm
++++ b/plugins/r/progs/init-r.scm
+@@ -36,7 +36,7 @@
+ 
+ (lazy-keyboard (r-edit) in-prog-r?)
+ 
+-(when (supports-r?)
++(tm-cond-expand (supports-r?)
+   (lazy-input-converter (r-input) r)
+ 
+   (menu-bind r-menu
+--- a/plugins/reduce/progs/init-reduce.scm
++++ b/plugins/reduce/progs/init-reduce.scm
+@@ -25,7 +25,7 @@
+   (:session "Reduce")
+   (:scripts "Reduce"))
+ 
+-(when (supports-reduce?)
++(tm-cond-expand (supports-reduce?)
+   (define reduce-help #f)
+   (import-from (reduce-kbd))
+   (import-from (reduce-menus))
+--- a/plugins/sage/progs/init-sage.scm
++++ b/plugins/sage/progs/init-sage.scm
+@@ -94,5 +94,5 @@
+ ;(set-session-multiline-input "sage" "default" #t)
+ ;(set-program-multiline-input "sage" "default" #t)
+ 
+-(when (supports-sage?)
++(tm-cond-expand (supports-sage?)
+   (lazy-input-converter (sage-input) sage))
+--- a/plugins/scilab/progs/init-scilab.scm
++++ b/plugins/scilab/progs/init-scilab.scm
+@@ -45,7 +45,7 @@
+          (s (string-replace s "\\\\" "\\")))
+     (stree->tree (string->object s))))
+ 
+-(when (supports-scilab?)
++(tm-cond-expand (supports-scilab?)
+   (import-from (scilab-menus))
+   (with f (url-concretize
+            "$TEXMACS_PATH/plugins/scilab/scilab/scilab-demo.sce")
+--- a/plugins/texgraph/progs/init-texgraph.scm
++++ b/plugins/texgraph/progs/init-texgraph.scm
+@@ -31,7 +31,7 @@
+   (:session "Texgraph")
+   (:scripts "Texgraph"))
+ 
+-(when (supports-texgraph?)
++(tm-cond-expand (supports-texgraph?)
+   (import-from (texgraph-menus))
+   (lazy-input-converter (texgraph-input) texgraph) ;; uniquement pour le script plot-curve
+   )
+--- a/src/Scheme/Guile/guile_tm.cpp
++++ b/src/Scheme/Guile/guile_tm.cpp
+@@ -2,7 +2,7 @@
+ /******************************************************************************
+ * MODULE     : guile_tm.cpp
+ * DESCRIPTION: Interface to Guile
+-* COPYRIGHT  : (C) 1999-2011  Joris van der Hoeven and Massimiliano Gubinelli
++* COPYRIGHT  : (C) 1999-2019  Joris van der Hoeven and Massimiliano Gubinelli
+ *******************************************************************************
+ * This software falls under the GNU general public license version 3 or later.
+ * It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+@@ -85,9 +85,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_eval_file (char *file) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) scm_c_primitive_load, file,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, file, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) scm_c_primitive_load, file,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, file);
++#endif
+ }
+ #endif
+ 
+@@ -98,7 +104,7 @@
+                              (scm_t_catch_body) TeXmacs_lazy_eval_file, file,
+                              (scm_t_catch_handler) TeXmacs_catcher, file);
+ #else
+-  return 	scm_c_primitive_load (file);										 
++  return 	scm_c_primitive_load (file);
+ #endif
+ }
+ 
+@@ -121,9 +127,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_eval_string (char *s) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) scm_c_eval_string, s,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, s, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) scm_c_eval_string, s,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, s);
++#endif
+ }
+ #endif
+ 
+@@ -180,9 +192,15 @@
+ #ifndef DEBUG_ON
+ static SCM
+ TeXmacs_lazy_call_scm (arg_list* args) {
++#if (defined(GUILE_D))
++  return scm_c_with_throw_handler (SCM_BOOL_T,
++                                  (scm_t_catch_body) TeXmacs_call, (void*) args,
++                                  (scm_t_catch_handler) TeXmacs_lazy_catcher, (void*) args, 0);
++#else
+   return scm_internal_lazy_catch (SCM_BOOL_T,
+                                   (scm_t_catch_body) TeXmacs_call, (void*) args,
+                                   (scm_t_catch_handler) TeXmacs_lazy_catcher, (void*) args);
++#endif
+ }
+ #endif
+ 
+@@ -309,12 +327,20 @@
+ 
+ SCM
+ int_to_scm (int i) {
++#if (defined(GUILE_D))
++  return scm_from_int (i);
++#else
+   return scm_long2scm ((long) i);
++#endif
+ }
+ 
+ SCM
+ long_to_scm (long l) {
++#if (defined(GUILE_D))
++  return scm_from_long (l);
++#else
+   return scm_long2scm (l);
++#endif
+ }
+ 
+ #if (defined(GUILE_A) || defined(GUILE_B))
+@@ -368,18 +394,79 @@
+ #endif
+ }
+ 
++#ifdef GUILE_D
++
++// Guile-2 uses proper encoding of strings...
++//
++//  we have to hardcode some implementation details from libguile
++// since we need to peek at the internals of strings
++// in order to understand if they have a wide representation
++// or can be smuggled into a latin1 encoding
++
++// situation with strings is currently quite messy since TeXmacs uses its own
++// encoding while guile >1.8 want an explicit standard exconding
++// so we just inject everything into a latin1 (which allow to use 8-bits)
++// with this default we have the problem of scheme strings which contains
++// unicode chars, for example. They do not fit in 8-bit and some conversions is needed.
++// in this case we just convert them into a proper latin1
++
++
++#define STRINGBUF_F_WIDE        SCM_I_STRINGBUF_F_WIDE
++#define STRINGBUF_F_MUTABLE     SCM_I_STRINGBUF_F_MUTABLE
++
++#define STRINGBUF_WIDE(buf)     (SCM_CELL_WORD_0(buf) & STRINGBUF_F_WIDE)
++#define STRING_STRINGBUF(str) (SCM_CELL_OBJECT_1(str))
++
++/* (from libguile) True if the string is 'narrow', meaning it has a 8-bit Latin-1
++   encoding.  False if it is 'wide', having a 32-bit UCS-4
++   encoding.  */
++int
++scm_i_is_narrow_string (SCM str)
++{
++  return !STRINGBUF_WIDE (STRING_STRINGBUF (str));
++}
++
++string
++tmscm_to_string (tmscm s) {
++  guile_str_size_t len_r;
++  char* _r;
++
++  if (scm_i_is_narrow_string(s)) {
++    _r = scm_scm2str (s, &len_r);
++    string r (_r, len_r);
++    #ifdef OS_WIN32
++      scm_must_free(_r);
++    #else
++      free (_r);
++    #endif
++    return r;
++  } else {
++    _r = scm_to_utf8_stringn (s, &len_r);
++    string r (_r, len_r);
++    string rr= utf8_to_cork (r);
++    #ifdef OS_WIN32
++      scm_must_free(_r);
++    #else
++      free (_r);
++    #endif
++    return rr;
++  }
++}
++#else
+ string
+ tmscm_to_string (tmscm s) {
+   guile_str_size_t len_r;
+   char* _r= scm_scm2str (s, &len_r);
+   string r (_r, len_r);
+-#ifdef OS_WIN32
+-  scm_must_free(_r);
+-#else
+-  free (_r);
+-#endif
++  #ifdef OS_WIN32
++    scm_must_free(_r);
++  #else
++    free (_r);
++  #endif
+   return r;
+ }
++#endif // #ifdef GUILE_D
++
+ 
+ /******************************************************************************
+  * Symbols
+@@ -428,6 +515,11 @@
+ tmscm
+ blackbox_to_tmscm (blackbox b) {
+   SCM blackbox_smob;
++#if (defined(GUILE_D))
++  // we run finalizers on the main thread periodically since our memory allocation scheme
++  // is not thread safe.
++  scm_run_finalizers ();
++#endif
+   SET_SMOB (blackbox_smob, (void*) (tm_new<blackbox> (b)), (SCM) blackbox_tag);
+   return blackbox_smob;
+ }
+@@ -533,10 +625,21 @@
+ 
+ void
+ initialize_scheme () {
++
++#if (defined(GUILE_D))
++  // we do not want finalizers to be called in concurrent threads...
++  scm_set_automatic_finalization_enabled (0);
++#endif
++
+   const char* init_prg =
++//  "(display (current-module)) (display \"\\n\")\n"
++//  "(set-current-module the-root-module)\n"
++//  "(display (current-module)) (display \"\\n\")\n"
+   "(read-set! keywords 'prefix)\n"
+   "(read-enable 'positions)\n"
++#if (!defined(GUILE_D))
+   "(debug-enable 'debug)\n"
++#endif
+ #ifdef DEBUG_ON
+   "(debug-enable 'backtrace)\n"
+ #endif
+@@ -556,7 +659,7 @@
+   initialize_glue ();
+   object_stack= scm_lookup_string ("object-stack");
+   
+-    // uncomment to have a guile repl available at startup	
++    // uncomment to have a guile repl available at startup
+     //	gh_repl(guile_argc, guile_argv);
+     //scm_shell (guile_argc, guile_argv);
+   
+--- a/src/Scheme/Guile/guile_tm.hpp
++++ b/src/Scheme/Guile/guile_tm.hpp
+@@ -87,10 +87,11 @@
+ #define scm_scm2long(x) scm_num2long(x,SCM_ARG1,"scm2long")
+ #define scm_double2scm scm_from_double
+ #define scm_scm2double scm_to_double
+-#define scm_str2scm scm_from_locale_stringn
+-#define scm_scm2str scm_to_locale_stringn
++#define scm_str2scm scm_from_latin1_stringn
++#define scm_scm2str scm_to_latin1_stringn
+ #define scm_symbol2scm scm_from_locale_symbol
+ #define scm_scm2symbol(x,y) scm_to_locale_stringn(scm_symbol_to_string(x),y)
++#define scm_sizet size_t //FIXME: deprecated, maybe change in our code
+ 
+ #else
+ #ifdef GUILE_C
+--- a/TeXmacs/progs/texmacs/texmacs/tm-print.scm
++++ b/TeXmacs/progs/texmacs/texmacs/tm-print.scm
+@@ -12,7 +12,10 @@
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ 
+ (texmacs-module (texmacs texmacs tm-print)
+-  (:use (texmacs texmacs tm-files)))
++  (:use (ice-9 rdelim)
++        (texmacs texmacs tm-files)
++        (dynamic fold-edit)
++        (utils library cursor)))
+ 
+ ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+ ;; Try to obtain the papersize in this order from

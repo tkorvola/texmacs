@@ -1,0 +1,17 @@
+Description: upstream: fix: autotools: CONFIG_HOST_CPU
+ CONFIG_HOST_CPU was not AC_SUBSTed.
+Origin: vendor, Debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-08-08
+
+--- a/misc/m4/tm_platform.m4
++++ b/misc/m4/tm_platform.m4
+@@ -292,6 +292,7 @@
+   AC_SUBST(CONFIG_LDRT)
+   AC_SUBST(CONFIG_HOST_OS)
+   AC_SUBST(CONFIG_HOST_VENDOR)
++  AC_SUBST(CONFIG_HOST_CPU)
+   AC_SUBST(CONFIG_USER)
+   AC_SUBST(CONFIG_DATE)
+   AC_SUBST(CONFIG_ARCHS)

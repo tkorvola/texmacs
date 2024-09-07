@@ -1,0 +1,82 @@
+Description: debianization-plugins: mathematica
+ Rely on realpath(1) as distributed in the essential
+ package coreutils.
+Origin: vendor, Debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-08-16
+
+--- a/plugins/mathematica/bin/realpath.py
++++ /dev/null
+@@ -1,5 +0,0 @@
+-#!/usr/bin/env python3
+-from os.path import realpath
+-from sys import argv,exit
+-if len(argv)<2: exit(1)
+-print realpath(argv[1])
+--- a/plugins/mathematica/bin/tm_mathematica
++++ b/plugins/mathematica/bin/tm_mathematica
+@@ -14,11 +14,7 @@
+     fi
+     MATH1=`realpath "$MATH0"`
+     if [ $? -ne 0 ]
+-    then
+-        MATH1=`realpath.py "$MATH0"`
+-        if [ $? -ne 0 ]
+-        then error "realpath seems not to be installed"
+-        fi
++    then error "realpath failed"
+     fi
+     MATH2=`echo "$MATH1" | sed -e 's=Executables/math$=SystemFiles/Links/MathLink/DeveloperKit='`
+     PLATFORM=Linux-x86-64
+--- a/plugins/mathematica/src/realpath.c
++++ /dev/null
+@@ -1,22 +0,0 @@
+-
+-/******************************************************************************
+-* MODULE     : realpath.c
+-* DESCRIPTION: finding the real path of a file
+-* COPYRIGHT  : (C) 2005  Andrey Grozin
+-*******************************************************************************
+-* This software falls under the GNU general public license version 3 or later.
+-* It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+-* in the root directory or <http://www.gnu.org/licenses/gpl-3.0.html>.
+-******************************************************************************/
+-
+-#include <stdlib.h>
+-#include <stdio.h>
+-#define SIZE 4096
+-
+-int main(int argc, char **argv)
+-{ char path[SIZE];
+-  if (argc<2) exit(1);
+-  if (realpath(argv[1],path)) printf("%s\n",path);
+-  else exit(1);
+-  return 0;
+-}
+--- a/plugins/mathematica/Makefile
++++ /dev/null
+@@ -1,23 +0,0 @@
+-
+-###############################################################################
+-# MODULE     : Make file for the mathematica plugin
+-# COPYRIGHT : (C) 2005 Joris van der Hoeven
+-# LICENCE   : This software falls under the GNU general public license;
+-#             see the file 'LICENSE', which is provided with this package.
+-###############################################################################
+-
+-CC = gcc
+-RM = rm -f
+-
+-all: bin/realpath
+-
+-bin/realpath: src/realpath.c
+-	$(CC) $(CPPFLAGS) $(CFLAGS) src/realpath.c -o bin/realpath
+-
+-clean:
+-	rm -f *~
+-	rm -f */*~
+-	rm -f */*/*~
+-	rm -f */*.o
+-	rm -f bin/realpath
+-	rm -f bin/tm_mathematica.bin

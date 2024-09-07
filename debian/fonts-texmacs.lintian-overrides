@@ -1,0 +1,16 @@
+# TeXmacs provides its own fonts which were created with FontForge.
+# These fonts were certainly created by hand from Adobe fonts as
+# their names suggest. However, after reading the reference
+# https://wiki.debian.org/qa.debian.org/type1nondfsg as suggested by
+# lintian(1) along with some related material, my understanding is
+# that FontForge introduced along the creation process a fragment of
+# code that is copyrighted by Adobe for some reasons and to the surprise
+# of everyones---Adobe included. This fragment differs from the one
+# exposed in the above reference only in its termination. This slight
+# difference seems to confuse lintian(1) while it might certainly be
+# nonsignificant from a programming perspective.
+fonts-texmacs: license-problem-font-adobe-copyrighted-fragment
+
+# TeXmacs manipulates fonts through the TeXMF tool suite, so its
+# own fonts are better placed inside the TeXMF hierarchy.
+fonts-texmacs: font-outside-font-dir

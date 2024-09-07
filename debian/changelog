@@ -1,18 +1,9 @@
-texmacs (1:2.1.4+ds-0) UNRELEASED; urgency=medium
+texmacs (1:2.1.4+ds-1~exp1) experimental; urgency=medium
 
-  * New micro release started from scratch (Closes: #1072829).
-  * Debianization:
-    - d/watch:
-      - opts, set;
-    - d/copyright:
-      - format, bump to version 1.0 (first draft);
-      - Files-Excluded list, update;
-    - d/control:
-      - Maintainer, put myself;
-      - Homepage, secure;
-    - d/s/options, rename format.
+  * New micro release re-initialized almost[1] from scratch (Closes: #1072829).
+    [1] the former patches that were still relevant were refreshed but renamed.
 
- -- Jerome Benoit <calculus@rezozer.net>  Thu, 01 Aug 2024 15:15:31 +0000
+ -- Jerome Benoit <calculus@rezozer.net>  Sat, 07 Sep 2024 20:41:48 +0000
 
 texmacs (1:2.1.2-1) experimental; urgency=medium
 
@@ -242,9 +233,9 @@ texmacs (1:1.0.7.2-1) unstable; urgency=low
   [kohda]
   * Refined a fix for the mime problem in gnome a bit.
   * Try to fix /bin/sh problem (debian/fixsh) but it is not complete fix yet.
-  * Try to fix hard coded settings for ipa fonts(patches/09_ipa.dpatch), 
+  * Try to fix hard coded settings for ipa fonts(patches/09_ipa.dpatch),
     especially for Debian where no ipa fonts exist yet.
-  * Fixed obsolete Build-Depends: changed libltdl3-dev to 
+  * Fixed obsolete Build-Depends: changed libltdl3-dev to
     libltdl-dev | libltdl7-dev (the latter for Ubuntu?)
 
  -- Atsuhito KOHDA <kohda@debian.org>  Sun, 26 Apr 2009 19:35:14 -0400
@@ -260,9 +251,9 @@ texmacs (1:1.0.7-1) experimental; urgency=low
   [Kamaraju Kusumanchi <kamaraju@gmail.com>]
   * New upstream release
   [kohda]
-  * Fixed texmacs-common.menu (Appls->Applications) and removed dependency 
+  * Fixed texmacs-common.menu (Appls->Applications) and removed dependency
     on gs-gpl.
-  * Changed dependency on obsolete xbase-clients to "x11-apps, 
+  * Changed dependency on obsolete xbase-clients to "x11-apps,
     x11-session-utils, x11-utils".  It is not clear for me if "x11-xfs-utils,
     x11-xkb-utils, x11-xserver-utils, xauth, xinit" are necessary or not.
 
@@ -347,7 +338,7 @@ texmacs (1:1.0.6.11-1) unstable; urgency=low
 texmacs (1:1.0.6.10-1) unstable; urgency=low
 
   * New upstream release. [raju]
-   - we decided to upload four digits version 1.0.6.x into unstable 
+   - we decided to upload four digits version 1.0.6.x into unstable
      but will be prudent for future version (>= 1.0.7).
   * Build the package with pbuilder now.  [kohda]
 
@@ -416,10 +407,10 @@ texmacs (1:1.0.6-10) unstable; urgency=low
 texmacs (1:1.0.6.6-1) experimental; urgency=low
 
   * New upstream release
-  
+
   * (from texmacs 1:1.0.6-9) debian/control: Support including JPEG, PNG
     and many more graphics formats in documents
-  
+
     + add imagemagick, librsvg2-bin to Recommends: for package "texmacs",
       as it is used by TeXmacs to convert JPEG and SVG images
 
@@ -436,7 +427,7 @@ texmacs (1:1.0.6-9) unstable; urgency=low
 
   * debian/control: Support including JPEG, PNG and many more graphics
     formats in documents
-  
+
     + add imagemagick, librsvg2-bin to Recommends: for package "texmacs",
       as it is used by TeXmacs to convert JPEG and SVG images
 
@@ -457,7 +448,7 @@ texmacs (1:1.0.6-8) unstable; urgency=low
 texmacs (1:1.0.6.4-1) experimental; urgency=low
 
   * New upstream release
-  
+
   * Upstream has new file system accessing code and I could not reproduce
     #364386 in absence 02-check-existance.dpatch anymore, so the
     patch is removed
@@ -467,7 +458,7 @@ texmacs (1:1.0.6.4-1) experimental; urgency=low
 texmacs (1:1.0.6.3-1) experimental; urgency=low
 
   * New upstream release
-  
+
   * debian/patches/00list: remove 05_gcc4.1.dpatch, upstream compiles
     cleanly with G++ 4.1 without it now.
 
@@ -481,7 +472,7 @@ texmacs (1:1.0.6-7) unstable; urgency=low
 
   * debian/patches/11-desktop-file.dpatch: take from Ubuntu the patch to
     update the .desktop file
-  
+
   * debian/texmacs-common.install: install .desktop file to the right
     directory
 
@@ -490,10 +481,10 @@ texmacs (1:1.0.6-7) unstable; urgency=low
 texmacs (1:1.0.6.2-1) experimental; urgency=low
 
   * New upstream release
-  
+
   * debian/control: make TeXmacs installable with TeXlive fonts
     (closes: #368205)
-  
+
   * Update patches
     + 05_gcc4.1.dpatch, 01_american.dpatch updated
     + 09-indent-long-description.dpatch, removed, because applied upstream
@@ -510,9 +501,9 @@ texmacs (1:1.0.6.1-1) experimental; urgency=low
     + 01_american.dpatch 07_fig2ps.dpatch to apply without fuzz
 
   * debian/watch: check for latest development releases
-  
+
   * debian/control: bump Standards-Version to 3.7.2 without changes
-  
+
   * debian/rules: delete the newly introduced file
       usr/share/texmacs/TeXmacs/doc/devel/format/.log
 
@@ -523,11 +514,11 @@ texmacs (1:1.0.6-6) unstable; urgency=low
   * debian/patches/02-check-existance.dpatch: before loading any TeX
     files, check if they are really present in the file system
     (closes: #364386)
-  
+
   * Add bug numbers to patches to better track them
     + 04_axiom.dpatch, 01_american.dpatch, 05_gcc4.1.dpatch,
       06_rebuild-r.dpatch, 09-indent-long-description.dpatch
-  
+
   * Deactivate 02_config.dpatch
     + config.guess and friends are handled by CDBS
 
@@ -546,7 +537,7 @@ texmacs (1:1.0.6-5) unstable; urgency=low
 
   * Adopted the TeXmacs package.
     Thank you for the previous work, Ralf. (closes: #362958)
-  
+
   * debian/patches/09-indent-long-description.dpatch: certain styles
     should not wrongly indent the headlines of long descriptions like
     paragraphs, i.e. "book", "article" and others. (closes: #357685)
@@ -554,11 +545,11 @@ texmacs (1:1.0.6-5) unstable; urgency=low
   * debian/patches/10-tex_files.cpp.dpatch: manage this change via dpatch
     also, it has been included in the low-level diff.gz in previous
     TeXmacs packages
-  
+
   * debian/rules:
     + transformed to CDBS. File list of the generated packages
       equal the ones from the previous version, so it should be fine. ;-)
-  
+
     + took rebuilding of the R plugin out, it is now done using dpatch in
       debian/patches/06_rebuild-r.dpatch
 
@@ -583,7 +574,7 @@ texmacs (1:1.0.6-2) unstable; urgency=low
   * Use again gcc-4.0 on [arm m68k hppa] (closes: Bug#343024).
   * Compile for dynamic linking on all architectures since it now also
     works on ia64. This should resolve the recent ia64 autobuilder failures
-    which occured with version 1.0.6-1.
+    which occurred with version 1.0.6-1.
 
  -- Ralf Treinen <treinen@debian.org>  Fri, 23 Dec 2005 09:24:10 +0100
 
@@ -600,10 +591,10 @@ texmacs (1:1.0.6-1) unstable; urgency=low
     - 05_maxima-detect
     - 11_manpage_section
     - 12_config_amd64
-    - 13_configure_hppa64 
+    - 13_configure_hppa64
     - 14_gpp4.0_forward_declaration
   * Removed call to "autoconf" from debian/rules, and dependency from the
-    autoconf package, since they are no longer needed. 
+    autoconf package, since they are no longer needed.
   * Symlink /usr/share/doc/texmacs/examples ->
     /usr/share/texmacs/TeXmacs/examples (closes: Bug#324242).
   * Switch from static linkining to dynamic linking on alpha architecture
@@ -617,8 +608,8 @@ texmacs (1:1.0.6-1) unstable; urgency=low
 texmacs (1:1.0.5-4) unstable; urgency=low
 
   * Downgraded dependency of texmacs-common on texmacs to Recomends in
-    order to avoid circular dependency (closes: Bug#339926).  
-  * Texmacs now depends on "gs-gpl|gs" instead of merely Recommending gs. 
+    order to avoid circular dependency (closes: Bug#339926).
+  * Texmacs now depends on "gs-gpl|gs" instead of merely Recommending gs.
   * debian/texmacs-common.menu: specify that the texmacs command is
     provided by the package texmacs. Remove the corresponding
     lintian-override since it is obsolte now.
@@ -639,7 +630,7 @@ texmacs (1:1.0.5-3.1) unstable; urgency=low
 texmacs (1:1.0.5-3) unstable; urgency=low
 
   * Rebuild with gcc-4.0.
-    - Patch gpp4.0_forward_declaration: forward declaration in case of 
+    - Patch gpp4.0_forward_declaration: forward declaration in case of
       mutually dependent classes.
   * Desactivated patch 03_maxima since issue seems to be solved by upstream.
   * Modified patch 04_axiom: call axiom with additional options "-noht"
@@ -684,13 +675,13 @@ texmacs (1:1.0.4-R3-4) unstable; urgency=high
 
   * Re-inserted dependency of the Makefile target on patch target.
   * Undid recompression of manpage since this is done by a dpatch
-  * Removed mention of src-stamp in clean target since this file is 
+  * Removed mention of src-stamp in clean target since this file is
     not used.
 
  -- Ralf Treinen <treinen@debian.org>  Wed, 22 Dec 2004 05:30:36 +0100
 
 texmacs (1:1.0.4-R3-3) unstable; urgency=high
-  
+
   * Introduced an epoch in the version number to overwrite an accidential
     upload of experimental version 1.0.4.4 to the unstable archive.
   * Build-depend on guile-1.6 since this package contains guile-1.6-config.
@@ -724,7 +715,7 @@ texmacs (1.0.4-R3-1) unstable; urgency=low
 
   * New upstream release
   * Remove spurious blank lines in control file to help woody backporters
-    (closes: #265401). 
+    (closes: #265401).
   * Install upstream's texmacs.deskop file instead of our own.
   * Removed spurious debian/missfonts.log file
 
@@ -800,7 +791,7 @@ texmacs (1.0.3-R2-1) unstable; urgency=low
 
 texmacs (1.0.3-7) unstable; urgency=low
 
-  * Simplified gcc/g++ dependency to "g++ (>= 4:3.3.3)" (thanks to 
+  * Simplified gcc/g++ dependency to "g++ (>= 4:3.3.3)" (thanks to
     Matthias Klose for the hint).
   * Added debian/watch.
   * Copyright: added copyright owner.
@@ -899,7 +890,7 @@ texmacs (1.0.2.7-2) experimental; urgency=low
   * Fixed 01_american.dpatch (language "american" in context menu)
 
  -- Ralf Treinen <treinen@debian.org>  Sun, 16 Nov 2003 19:58:09 +0100
-  
+
 texmacs (1.0.2.7-1) experimental; urgency=low
 
   * New upstream release
@@ -980,7 +971,7 @@ texmacs (1.0.1.16-1) unstable; urgency=low
     - Build-depends on dpatch
     - debian/rules: include dpatch.make, have the Makefile target depend
       on patch, and the clean target depend on unpatch.
-    - create directory debian/patches, and put there the patches for 
+    - create directory debian/patches, and put there the patches for
       implementing the "american" and "british" languages.
   * debian/rules: call configure with the new --disable-guess-guile option.
     This makes the old patch to disable guile guessing obsolete.
@@ -1068,7 +1059,7 @@ texmacs (1.0.1.9-1) unstable; urgency=low
 
   * New upstream release.
   * Removed a bogus trace file from the diff which had slipped in by accident.
-  
+
  -- Ralf Treinen <treinen@debian.org>  Mon,  7 Apr 2003 22:39:46 +0200
 
 texmacs (1.0.1.4-3) unstable; urgency=low
@@ -1117,7 +1108,7 @@ texmacs (1.0.1-1) unstable; urgency=low
 
   * New upstream release (closes: Bug#173804).
   * Created a new TeXmacs icon (32x32, reduced color), using upstream
-    TeXmacs.xpm. 
+    TeXmacs.xpm.
   * Removed build-dependency on g++ >= 2.95.2 since there are no older gcc
     than that in woody.
   * Build-dependency on gcc,g++ >= 3.2 on mips,mipsel.
@@ -1131,14 +1122,14 @@ texmacs (1.0.1-1) unstable; urgency=low
 
 texmacs (1.0.0.23-1) unstable; urgency=low
 
-  * New upstream release. 
+  * New upstream release.
   * debian/rules, target clean: added removal of
     TeXmacs-<version>/misc/pixmaps/.xvpics (closes: Bug#169827).
   * Removed some cruft (LOCALINST) from debian/rules
   * Standards Version: 3.5.8. Added to debian/rules code to honor
     DEB_BUILD_OPTIONS.
   * debian/rules: removed code to install texmacs.dvi, as this file is
-    no longer part of the texmacs distribution. Removed the texmacs.dvi 
+    no longer part of the texmacs distribution. Removed the texmacs.dvi
     entry in doc-base.texmacs.
   * DH_COMPAT=4, build-depends on debhelper >= 4.0.
   * Removed build-dependency on autoconf, since we don't need it.
@@ -1150,8 +1141,8 @@ texmacs (1.0.0.23-1) unstable; urgency=low
   * Compile with gcc 3.2 on mips and mipsel.
   * Replace configure-stamp by dependency on Makefile.
   * Use the ngerman dictionary for the german language (file:
-    src/Edit/Replace/edit_spell.cc).  
-    
+    src/Edit/Replace/edit_spell.cc).
+
  -- Ralf Treinen <treinen@debian.org>  Tue, 17 Dec 2002 23:52:59 +0100
 
 texmacs (1.0.0.17-5) unstable; urgency=low
@@ -1244,7 +1235,7 @@ texmacs (1.0.0.7-1) unstable; urgency=low
     Applied his patch to src/Convert/Connect/pipes.gen.cc (declaration of
     connection_start).
   * Force gcc 3.1 on mips and mipsel
-  
+
  -- Ralf Treinen <treinen@debian.org>  Sat, 15 Jun 2002 17:12:25 +0200
 
 texmacs (1.0.0.6-3) unstable; urgency=low
@@ -1337,7 +1328,7 @@ texmacs (0.3.5.12-3) unstable; urgency=low
   * Added in debian/rules compile flags for m68k as provided by Rick
     Younie <rick@def.debian.net> (thanks!). Closes: Bug#135969.
   * Replaces "english" language by "british" and "american" (Closes:#135683).
-    
+
  -- Ralf Treinen <treinen@debian.org>  Thu, 28 Feb 2002 14:42:21 +0100
 
 texmacs (0.3.5.12-2) unstable; urgency=low
@@ -1386,7 +1377,7 @@ texmacs (0.3.5.8-1) unstable; urgency=low
   * clean target in debian/rules: call "make distclean" instead of "make
     clean".
   * Removed gruft from diff file (generated files that should not be
-    there anyway, and changes that have been incorporated by upstream). 
+    there anyway, and changes that have been incorporated by upstream).
     Removed the patches from Makefile.in, everything can be controlled
     from debian/rules.
 
@@ -1429,7 +1420,7 @@ texmacs (0.3.4.6-1) unstable; urgency=low
     apply in this case (there was a problem compiling texmacs libraries
     with -fPIC). Removed the corresponding remark in README.Debian.
     Changed Depends accordingly.
-    Closes: #78091. 
+    Closes: #78091.
   * Standards-Version: 3.5.6.0
   * DH_COMPAT=3
 
@@ -1475,7 +1466,7 @@ texmacs (0.3.3.15-1) unstable; urgency=low
     dvi documentation, in order to search the dvi doc as gzipped dvi
     in /usr/share/doc/texmacs. Added Suggests: xdvi.
   * Updated the url of the texmacs home page in README.Debian
-  
+
  -- Ralf Treinen <treinen@debian.org>  Sat, 19 May 2001 14:57:08 +0200
 
 texmacs (0.3.0.7-1) unstable; urgency=low
@@ -1496,8 +1487,8 @@ texmacs (0.3.0.5-3) unstable; urgency=low
 
   * debian/rules: have align flags only for i386 architecture, patch
     by Christopher C. Chimelis <chris@debian.org> acknowledged (closes:
-    bug#77719). 
-    
+    bug#77719).
+
   * added dependency on ispell
 
  -- Ralf Treinen <treinen@debian.org>  Wed, 22 Nov 2000 22:34:43 +0100

@@ -1,0 +1,9 @@
+usr/share/texlive/texmf-dist/dvips/base/tex.pro             usr/share/texmacs/misc/convert/tex.pro
+usr/share/texlive/texmf-dist/dvips/base/texps.pro           usr/share/texmacs/misc/convert/texps.pro
+usr/share/texlive/texmf-dist/dvips/base/color.pro           usr/share/texmacs/misc/convert/color.pro
+usr/share/texlive/texmf-dist/dvips/base/special.pro         usr/share/texmacs/misc/convert/special.pro
+usr/share/ghostscript/${env:DEB_GS_VERSION}/lib/pdf_info.ps usr/share/texmacs/misc/convert/pdf_info.ps
+usr/share/common-licenses/GPL-3                             usr/share/texmacs/LICENSE
+usr/include/TeXmacs.h                                       usr/share/texmacs/include/TeXmacs.h
+usr/share/doc/texmacs/examples/installers/plugins           usr/share/doc/texmacs/plugins/install-scripts
+usr/share/doc/texmacs/examples/utilities                    usr/share/doc/texmacs/utilities

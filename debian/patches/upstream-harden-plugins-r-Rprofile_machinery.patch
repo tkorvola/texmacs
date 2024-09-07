@@ -1,0 +1,253 @@
+Description: upstream: harden: plugins: R: Rprofile machinery
+ Replacing the machinery around the load of the R TeXmacs package.
+ Instead of sending instructions at boot time, the new machinery
+ takes advantage of the R Startup mechanism (?Startup) by encoding
+ the load instruction in a `Rprofile` file that R sources at boot time.
+ The install/upgrade machinery is child-processed to a R script.
+ This R script is basically the former `tm/p/r/texmacs.r` converted
+ into a R script and enhanced with checks and explicative error messages.
+ Comments in C source `tm_r.c` detail the machinery. It appeared
+ that the former machinery interfers badly with the R boot process.
+ This is consistent with the R documentation which advices to not
+ intervain during the boot process. Furthermore, this former machinery
+ forces to echo the R entries as playing around shows (I can not
+ read the termios(3) code but I could play with it). The new machinery
+ apparently allows us to phase out the echos. However, this patch does
+ not attempt to suppress the echos; the following patch does.
+Origin: vendor, Debian
+Forwarded: https://github.com/texmacs/texmacs/pull/104
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-09-07
+
+--- /dev/null
++++ b/plugins/r/Rprofile
+@@ -0,0 +1,2 @@
++local({options(defaultPackages=c(getOption("defaultPackages"),"TeXmacs"))})
++source(Sys.getenv("TEXMACS_R_SESSION_ENV_R_PROFILE",file.path(R.home("etc"),"Rprofile.site")))
+--- a/plugins/r/texmacs.r
++++ /dev/null
+@@ -1,18 +0,0 @@
+-if( is.element("TeXmacs", installed.packages()[,1]) ) {library( TeXmacs, warn.conflicts=FALSE); }
+-
+-if( !is.element("TeXmacs", installed.packages()[,1]) || 
+-    !exists("TeXmacsR.version",where = as.environment("package:TeXmacs")) || 
+-    as.numeric( get("TeXmacsR.version",envir=as.environment("package:TeXmacs"))) < 0.15 ) { 
+-
+-    cur.dir=getwd(); setwd( tempdir() );
+-
+-    custom_dir <- file.path(Sys.getenv("TEXMACS_HOME_PATH"), "/plugins/r/r/TeXmacs")
+-    if (file_test("-d", custom_dir)) {
+-      system(paste("R CMD build ",Sys.getenv("TEXMACS_HOME_PATH"),"/plugins/r/r/TeXmacs",sep="") );
+-    } else {
+-      system(paste("R CMD build ",Sys.getenv("TEXMACS_PATH"),"/plugins/r/r/TeXmacs",sep="") );
+-    }
+-    pack=list.files(pattern="TeXmacs.*gz"); 
+-    install.packages(pack,repos=NULL,type="source");
+-    library(TeXmacs,warn.conflicts=FALSE)
+-}
+--- a/plugins/r/progs/init-r.scm
++++ b/plugins/r/progs/init-r.scm
+@@ -3,7 +3,7 @@
+ ;;
+ ;; MODULE      : init-r.scm
+ ;; DESCRIPTION : Initialize GNU R plugin
+-;; COPYRIGHT   : (C) 1999  Michael Lachmann and Joris van der Hoeven
++;; COPYRIGHT   : (C) 1999-2024  Michael Lachmann and Joris van der Hoeven
+ ;;
+ ;; This software falls under the GNU general public license version 3 or later.
+ ;; It comes WITHOUT ANY WARRANTY WHATSOEVER. For details, see the file LICENSE
+@@ -18,9 +18,6 @@
+ 		      (string-replace s "\n" ";;")) "\n"))))
+ 
+ (define (r-launcher)
+-  (if (url-exists? "$TEXMACS_HOME_PATH/plugins/r")
+-      (system-setenv "TEXMACS_SEND"
+-              "source(paste(Sys.getenv(\"TEXMACS_HOME_PATH\"),\"/plugins/r/texmacs.r\",sep=\"\"))\n"))
+   "tm_r")
+ 
+ (plugin-configure r
+--- a/plugins/r/src/tm_r.c
++++ b/plugins/r/src/tm_r.c
+@@ -103,9 +103,6 @@
+ 
+ int N_data_begins = 0 ;
+ 
+-char *DEFAULT_TEXMACS_SEND = "source(paste(Sys.getenv(\"TEXMACS_PATH\"),\"/plugins/r/texmacs.r\",sep=\"\"))\n";
+-
+-
+ // Add one more DATA_BEGIN, i.e. open bracket.
+ #define B_DATA_BEGIN( TXB )					\
+   {								\
+@@ -800,7 +797,10 @@
+ 
+ int main(int argc, char *argv[])
+ {
+-  char *name=NULL ;
++  const char* const listof_TEXMACS_PATH_name[]={"TEXMACS_HOME_PATH","TEXMACS_PATH",NULL};
++	const char* const * name_ptr=NULL;
++  const char *name=NULL ;
++	char R_PROFILE[4096];
+   
+   
+   struct my_buffer 
+@@ -818,13 +818,10 @@
+   int last_nl = 0, command_place ;
+   
+   
+-  char *TEXMACS_R, *TEXMACS_SEND_E ;
++  char *TEXMACS_R ;
+   struct termios termi ;
+   sigset_t sigmask, orig_sigmask;
+ 
+-  name = getenv("TEXMACS_R_SESSION") ;
+-  if( argc > 1 ) name = argv[1] ;
+-  
+ #ifdef USE_DEBUG
+   if( DEBUG ) {
+     unlink("/tmp/log") ;
+@@ -832,9 +829,61 @@
+   }
+ #endif
+ 
+-  setenv( "TERM", "dumb", 1) ;
+-  
++#if 1
++  // Let spawn a child-process for installing or upgrading, when applicable,
++  // the R TeXmacs package from source. The invoked script `tm_r_install`
++  // might be basically a R script that checks the installation state of the
++  // R TeXmacs package and installs or upgrades it accordingly. Being a R
++  // script might assure its transportability among platforms. Second,
++  // launching a child-process and waiting for its termination instead of
++  // sending R instructions at boot time avoids messing up with the boot
++  // process itself to any extend. This can be crucial as R documents
++  // advise to not play subtle games at boot time.
++  DEBUG_LOG("launch %s",R_PROFILE);
++  system("tm_r_install");
++  // The installation/upgrading statement is set commentable since
++  // system/distribution maintainers may prefer to install the R TeXmacs
++  // for once and system wide.
++#endif
++
++  // Let take the advantage of the R Startup mechanism (?Startup)
++  // to load the R TeXmacs material as follows.
++  // Fisrt, if the environment variable R_PROFILE is defined, register
++  // its value to the environment variable TEXMACS_R_SESSION_ENV_R_PROFILE.
++  if ((name=getenv("R_PROFILE")) != NULL) {
++    unsetenv("R_PROFILE");
++    if (*name != '\0') {
++      DEBUG_LOG("TEXMACS_R_SESSION_ENV_R_PROFILE=%s",name);
++      setenv("TEXMACS_R_SESSION_ENV_R_PROFILE",name,1);
++    }
++	}
++  // Second, set the environment variable R_PROFILE to the absolute path of
++  // a Rprofile file that, for the least, appends to the `defaultPackages` list
++  // the TeXmacs R package and then resumes the R Startup process. If the
++  // R TeXmacs package is already installed, the two lines of the following
++  // Rprofile file executes these two tasks in that order.
++	// =====8><--------------------------------------------------------------------------------------
++  // local({options(defaultPackages=c(getOption("defaultPackages"),"TeXmacs"))})
++	// source(Sys.getenv("TEXMACS_R_SESSION_ENV_R_PROFILE",file.path(R.home("etc"),"Rprofile.site")))
++  // ---------------------------------------------------------------------------><8================
++  for (name_ptr=listof_TEXMACS_PATH_name;*name_ptr!=NULL;++name_ptr) {
++    if (((name=getenv(*name_ptr)) == NULL) || (*name == '\0')) continue;
++    snprintf(R_PROFILE,sizeof(R_PROFILE),"%s/plugins/r/Rprofile",name);
++    if (!(access(R_PROFILE,R_OK))) {
++      DEBUG_LOG("R_PROFILE=%s",R_PROFILE);
++      setenv("R_PROFILE",R_PROFILE,1);
++      break;
++		}
++	}
++  // The above code assumes that at least $TEXMACS_PATH/plugins/r/Rprofile Rprofile
++  // file exists and is readable by end-users.
++  // Third, just forget it and let R source R_PROFILE in due time.
++
++  name = getenv("TEXMACS_R_SESSION") ;
++  if( argc > 1 ) name = argv[1] ;
+   
++  setenv( "TERM", "dumb", 1) ;
++
+   // Build the command tp execute
+   TEXMACS_R = getenv("TEXMACS_CMD") ;
+   if( TEXMACS_R == NULL ) {
+@@ -845,13 +894,6 @@
+   } else {
+     n_ignore_prompts=0;
+   }
+-  
+-  // Send commands to the process we just started. This is usually to load the TeXmacs library.
+-  TEXMACS_SEND_E = getenv("TEXMACS_SEND") ;
+-  if( TEXMACS_SEND_E == NULL ) TEXMACS_SEND_E = DEFAULT_TEXMACS_SEND ;
+-  DEBUG_LOG( "TEXMACS_SEND=%s",TEXMACS_SEND_E) ;
+-
+-  
+ 
+   if( (childpid=forkpty( &subprocess, NULL, NULL, NULL ))==0 ) {
+     /* I'm the child - I'll run the command */
+@@ -907,10 +949,6 @@
+       copy_to_B( TXB, temp_buf, snprintf( temp_buf,  TEMP_BUF_SIZE, "error: out of memory error in tm_r\n" ) );
+       END_VERBATIM( TXB ) ;
+     }
+-	
+-		  
+-    // Send initial commands
+-    copy_to_B( TO_R_B, temp_buf, snprintf( temp_buf, TEMP_BUF_SIZE, "%s",TEXMACS_SEND_E ) ) ;  
+ 
+     DEBUG_LOG("setting mask\n") ;
+     sigemptyset (&sigmask);
+@@ -930,10 +968,7 @@
+     signal (SIGSEGV, something_wrong ) ;
+ 	
+     fcntl(subprocess, F_SETFL, O_NONBLOCK) ;
+-	
+-    /* send the initial string */
+-    write_B( subprocess, TO_R_B ) ;
+-	
++
+     /* get terminal settings */
+     tcgetattr(subprocess, &termi ) ;
+ 
+--- /dev/null
++++ b/plugins/r/bin/tm_r_install
+@@ -0,0 +1,42 @@
++#!/bin/sh
++set -e
++R --no-echo << EOS 2>&1
++	if (is.element("TeXmacs",installed.packages()[,1])) {
++		suppressPackageStartupMessages(library(TeXmacs))
++		library(TeXmacs,warn.conflicts=FALSE)
++	}
++	if (!(is.element("TeXmacs", installed.packages()[,1])) ||
++		!(exists("TeXmacsR.version",where = as.environment("package:TeXmacs"))) ||
++		as.numeric(get("TeXmacsR.version",envir=as.environment("package:TeXmacs"))) < 0.15 ) {
++
++		lib_dir=.libPaths()[1]
++		if (file.access(lib_dir,6)) {
++			stop("in $0:\n  'lib =\"",lib_dir,"\"' is neither writable nor readable",
++				",\n  either make it writable and readable or set a proper R_LIBS_USER (?.Library)")
++		}
++
++		current_dir=getwd(); setwd(tempdir());
++
++		rtmpkg_rdir <- "/plugins/r/r/TeXmacs"
++		default_custom_dir <- paste(Sys.getenv("HOME","/nonexistent"),"/.TeXmacs",sep="")
++		custom_dir <- paste(Sys.getenv("TEXMACS_HOME_PATH",default_custom_dir),rtmpkg_rdir,sep="")
++		system_dir <- paste(Sys.getenv("TEXMACS_PATH","/usr/local/share/TeXmacs"),rtmpkg_rdir,sep="")
++		source_dir <- paste(Sys.getenv("TEXMACS_SOURCE_DIR","/usr/local/src/TeXmacs"),rtmpkg_rdir,sep="")
++		if (dir.exists(custom_dir)) {
++ 			system(paste("R CMD build",custom_dir,sep=" "));
++		} else if (dir.exists(system_dir)) {
++			system(paste("R CMD build",system_dir,sep=" "));
++		} else if (dir.exists(source_dir)) {
++			system(paste("R CMD build",source_dir,sep=" "));
++		} else {
++			stop("in $0:\ncannot find any source directory for the R TeXmacs package")
++		}
++		pack=list.files(pattern="TeXmacs.*gz");
++		install.packages(pack,lib_dir,repos=NULL,type="source");
++
++		setwd(current_dir);
++	}
++	q()
++EOS
++exit $?
++##

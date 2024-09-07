@@ -1,0 +1,2 @@
+usr/local/libexec/${DEB_HOST_MULTIARCH}/texmacs/bin
+usr/local/libexec/${DEB_HOST_MULTIARCH}/texmacs/lib

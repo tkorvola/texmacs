@@ -1,0 +1,279 @@
+Description: debianization-texmf
+ Meant to address Debian/TeXLive specific setups related
+ to the TeX/Metafont directory structure (TDS).
+Origin: debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-07-25
+
+--- a/src/Plugins/Metafont/tex_init.cpp
++++ b/src/Plugins/Metafont/tex_init.cpp
+@@ -111,14 +111,16 @@
+   pk = search_sub_dirs ("$TEX_HOME/fonts/pk");
+   pfb= search_sub_dirs ("$TEX_HOME/fonts/type1");
+ #else
+-  search_sub_dirs ("/opt/local/share/texmf-texlive-dist/fonts", tfm, pk, pfb);
+-  search_sub_dirs ("/usr/lib/tetex/fonts", tfm, pk, pfb);
+-  search_sub_dirs ("/usr/lib/texmf/fonts", tfm, pk, pfb);
+-  search_sub_dirs ("/usr/local/lib/texmf/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/usr/share/texlive/texmf-dist/fonts", tfm, pk, pfb);
+   search_sub_dirs ("/usr/share/texmf/fonts", tfm, pk, pfb);
+-  search_sub_dirs ("/usr/TeX/lib/texmf/fonts", tfm, pk, pfb);
+-  search_sub_dirs ("/var/texfonts", tfm, pk, pfb);
++  search_sub_dirs ("/usr/local/share/texmf/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/usr/share/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/usr/local/share/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/var/cache/texmf/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/var/cache/fonts", tfm, pk, pfb);
+   search_sub_dirs ("/var/tmp/texfonts", tfm, pk, pfb);
++  search_sub_dirs ("/var/tex/fonts", tfm, pk, pfb);
++  search_sub_dirs ("/tmp/texfonts", tfm, pk, pfb);
+ #endif
+ 
+ #ifdef OS_WIN32
+--- a/src/Plugins/Metafont/tex_files.cpp
++++ b/src/Plugins/Metafont/tex_files.cpp
+@@ -130,22 +130,15 @@
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+   }
+-  if (get_setting ("MAKETFM") == "mktextfm") {
+-    url tfm_dir ("$TEXMACS_HOME_PATH/fonts/tfm");
+-    s= "mktextfm " *
+-      string ("--destdir ") * as_string (tfm_dir) * " " *
+-      name;
++  else if (get_setting ("MAKETFM") == "mktextfm") {
++    s= "mktextfm " * name;
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+-    string superfluous= name * ".600pk";
+-    if (ends (name, ".tfm")) superfluous= name (0, N(name)-4) * ".600pk";
+-    remove (tfm_dir * superfluous);
+   }
+-  if (get_setting ("MAKETFM") == "maketfm"){
++  else if (get_setting ("MAKETFM") == "maketfm") {
+     if (name(N(name) - 4, N(name)) == ".tfm")
+       name = name (0, N(name) - 4);
+-    s = "maketfm --dest-dir \"" * get_env("$TEXMACS_HOME_PATH")
+-      * "\\fonts\\tfm\" " * name;
++    s = "maketfm "* name;
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+   }
+@@ -163,29 +156,19 @@
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+   }
+-  if (get_setting ("MAKEPK") == "mktexpk") {
+-    url pk_dir ("$TEXMACS_HOME_PATH/fonts/pk");
++  else if (get_setting ("MAKEPK") == "mktexpk") {
+     s="mktexpk " *
+       string ("--dpi ") * as_string (dpi) * " " *
+       string ("--bdpi ") * as_string (design_dpi) * " " *
+       string ("--mag ") * as_string (dpi) *"/"* as_string (design_dpi) * " " *
+-      string ("--destdir ") * as_string (pk_dir) * " " *
+       name;
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+   }
+-  if (get_setting ("MAKEPK") == "makepk") {
+-#ifdef OS_WIN32
+-    s = "makepk --dest-dir \""
+-      * get_env("$TEXMACS_HOME_PATH") * "\\fonts\\pk\" "
+-      * name * " " * as_string(dpi) * " " * as_string(design_dpi)
+-      * " " * as_string(dpi) * "%//" * as_string(design_dpi);
+-#else
+-    s = "makepk --dest-dir \""
+-      * get_env("$TEXMACS_HOME_PATH") * "\\fonts\\pk\" "
++  else if (get_setting ("MAKEPK") == "makepk") {
++    s = "makepk "
+       * name * " " * as_string(dpi) * " " * as_string(design_dpi)
+       * " " * as_string(dpi) * "/" * as_string(design_dpi);
+-#endif
+     if (DEBUG_VERBOSE) debug_fonts << "Executing " << s << "\n";
+     r= system (s);
+   }
+--- a/src/Plugins/Freetype/tt_file.cpp
++++ b/src/Plugins/Freetype/tt_file.cpp
+@@ -73,17 +73,17 @@
+     search_sub_dirs ("/usr/local/texlive/2022/texmf-dist/fonts/opentype") |
+     search_sub_dirs ("/usr/local/texlive/2022/texmf-dist/fonts/truetype");
+ #else
+-    search_sub_dirs ("$HOME/.fonts") |
++////    search_sub_dirs ("$HOME/.fonts") |
+     search_sub_dirs ("/usr/share/fonts/opentype") |
+     search_sub_dirs ("/usr/share/fonts/truetype") |
+     search_sub_dirs ("/usr/local/share/fonts/opentype") |
+     search_sub_dirs ("/usr/local/share/fonts/truetype") |
+-    search_sub_dirs ("/usr/local/texlive/2020/texmf-dist/fonts/opentype") |
+-    search_sub_dirs ("/usr/local/texlive/2020/texmf-dist/fonts/truetype") |
+-    search_sub_dirs ("/usr/local/texlive/2021/texmf-dist/fonts/opentype") |
+-    search_sub_dirs ("/usr/local/texlive/2021/texmf-dist/fonts/truetype") |
+-    search_sub_dirs ("/usr/local/texlive/2022/texmf-dist/fonts/opentype") |
+-    search_sub_dirs ("/usr/local/texlive/2022/texmf-dist/fonts/truetype");
++    search_sub_dirs ("/usr/share/texlive/texmf-dist/fonts/opentype") |
++    search_sub_dirs ("/usr/share/texlive/texmf-dist/fonts/truetype") |
++    search_sub_dirs ("/usr/share/texmf/fonts/opentype") |
++    search_sub_dirs ("/usr/share/texmf/fonts/truetype") |
++    search_sub_dirs ("/usr/local/share/texmf/fonts/opentype") |
++    search_sub_dirs ("/usr/local/share/texmf/fonts/truetype");
+ #endif
+ }
+ 
+--- a/TeXmacs/fonts/font-database.scm
++++ b/TeXmacs/fonts/font-database.scm
+@@ -2569,48 +2569,48 @@
+ ((TeXmacs\ Bookman Bold\ Italic) ((bookman-bi10.tfm 0 6264)))
+ ((TeXmacs\ Bookman Italic) ((bookman-ti10.tfm 0 6284)))
+ ((TeXmacs\ Bookman Regular) ((bookman-rm10.tfm 0 5996)))
+-((TeXmacs\ Computer\ Modern Bold) ((ecbx10.tfm 0 3200)))
+-((TeXmacs\ Computer\ Modern Bold\ Condensed) ((ecrb10.tfm 0 3196)))
+-((TeXmacs\ Computer\ Modern Bold\ Italic) ((ecbi10.tfm 0 2900)))
+-((TeXmacs\ Computer\ Modern Bold\ Oblique) ((ecbl10.tfm 0 3412)))
+-((TeXmacs\ Computer\ Modern Bold\ Oblique\ SmallCaps) ((ecoc10.tfm 0 3060)))
+-((TeXmacs\ Computer\ Modern Bold\ SmallCaps) ((ecxc10.tfm 0 2852)))
+-((TeXmacs\ Computer\ Modern Italic) ((ecti10.tfm 0 2840)))
+-((TeXmacs\ Computer\ Modern ItalicUpright) ((ecui10.tfm 3072)))
+-((TeXmacs\ Computer\ Modern Long) ((ecdh10.tfm 0 3152)))
+-((TeXmacs\ Computer\ Modern Oblique) ((ecsl10.tfm 0 3372)))
+-((TeXmacs\ Computer\ Modern Regular) ((ecrm10.tfm 0 3148)))
+-((TeXmacs\ Computer\ Modern SmallCaps) ((eccc10.tfm 0 2788)))
+-((TeXmacs\ Computer\ Modern\ Mono Flat) ((ecltt10.tfm 0 1536)))
+-((TeXmacs\ Computer\ Modern\ Mono Italic\ Proportional) ((ecvi10.tfm 0 2752)))
+-((TeXmacs\ Computer\ Modern\ Mono Oblique) ((ecst10.tfm 0 1356)))
+-((TeXmacs\ Computer\ Modern\ Mono Proportional) ((ecvt10.tfm 0 3104)))
+-((TeXmacs\ Computer\ Modern\ Mono Regular) ((ectt10.tfm 0 1348)))
+-((TeXmacs\ Computer\ Modern\ Mono SmallCaps) ((ectc10.tfm 0 1352)))
+-((TeXmacs\ Computer\ Modern\ Sans Bold) ((ecsx10.tfm 0 3132)))
++((TeXmacs\ Computer\ Modern Bold) ((ecbx1000.tfm 0 3200)))
++((TeXmacs\ Computer\ Modern Bold\ Condensed) ((ecrb1000.tfm 0 3196)))
++((TeXmacs\ Computer\ Modern Bold\ Italic) ((ecbi1000.tfm 0 2900)))
++((TeXmacs\ Computer\ Modern Bold\ Oblique) ((ecbl1000.tfm 0 3412)))
++((TeXmacs\ Computer\ Modern Bold\ Oblique\ SmallCaps) ((ecoc1000.tfm 0 3060)))
++((TeXmacs\ Computer\ Modern Bold\ SmallCaps) ((ecxc1000.tfm 0 2852)))
++((TeXmacs\ Computer\ Modern Italic) ((ecti1000.tfm 0 2840)))
++((TeXmacs\ Computer\ Modern ItalicUpright) ((ecui1000.tfm 3072)))
++((TeXmacs\ Computer\ Modern Long) ((ecdh1000.tfm 0 3152)))
++((TeXmacs\ Computer\ Modern Oblique) ((ecsl1000.tfm 0 3372)))
++((TeXmacs\ Computer\ Modern Regular) ((ecrm1000.tfm 0 3148)))
++((TeXmacs\ Computer\ Modern SmallCaps) ((eccc1000.tfm 0 2788)))
++((TeXmacs\ Computer\ Modern\ Mono Flat) ((ecltt1000.tfm 0 1536)))
++((TeXmacs\ Computer\ Modern\ Mono Italic\ Proportional) ((ecvi1000.tfm 0 2752)))
++((TeXmacs\ Computer\ Modern\ Mono Oblique) ((ecst1000.tfm 0 1356)))
++((TeXmacs\ Computer\ Modern\ Mono Proportional) ((ecvt1000.tfm 0 3104)))
++((TeXmacs\ Computer\ Modern\ Mono Regular) ((ectt1000.tfm 0 1348)))
++((TeXmacs\ Computer\ Modern\ Mono SmallCaps) ((ectc1000.tfm 0 1352)))
++((TeXmacs\ Computer\ Modern\ Sans Bold) ((ecsx1000.tfm 0 3132)))
+ ((TeXmacs\ Computer\ Modern\ Sans Bold\ Condensed) ((ecssdc10.tfm 0 3128)))
+-((TeXmacs\ Computer\ Modern\ Sans Bold\ Flat) ((eclb10.tfm 0 3584)))
+-((TeXmacs\ Computer\ Modern\ Sans Bold\ Italic\ Flat) ((eclo10.tfm 0 3584)))
+-((TeXmacs\ Computer\ Modern\ Sans Bold\ Oblique) ((ecso10.tfm 0 3352)))
+-((TeXmacs\ Computer\ Modern\ Sans Flat) ((eclq10.tfm 0 3584)))
+-((TeXmacs\ Computer\ Modern\ Sans Italic\ Flat) ((ecli10.tfm 0 3584)))
+-((TeXmacs\ Computer\ Modern\ Sans Oblique) ((ecsi10.tfm 0 3360)))
+-((TeXmacs\ Computer\ Modern\ Sans Regular) ((ecss10.tfm 0 3140)))
+-((TeXmacs\ Concrete Bold) ((ecbx10.tfm 0 3200)))
+-((TeXmacs\ Concrete Bold\ Condensed) ((ecrb10.tfm 0 3196)))
+-((TeXmacs\ Concrete Bold\ Italic) ((ecbi10.tfm 0 2900)))
+-((TeXmacs\ Concrete Bold\ Oblique) ((ecbl10.tfm 0 3412)))
++((TeXmacs\ Computer\ Modern\ Sans Bold\ Flat) ((eclb1000.tfm 0 3584)))
++((TeXmacs\ Computer\ Modern\ Sans Bold\ Italic\ Flat) ((eclo1000.tfm 0 3584)))
++((TeXmacs\ Computer\ Modern\ Sans Bold\ Oblique) ((ecso1000.tfm 0 3352)))
++((TeXmacs\ Computer\ Modern\ Sans Flat) ((eclq1000.tfm 0 3584)))
++((TeXmacs\ Computer\ Modern\ Sans Italic\ Flat) ((ecli1000.tfm 0 3584)))
++((TeXmacs\ Computer\ Modern\ Sans Oblique) ((ecsi1000.tfm 0 3360)))
++((TeXmacs\ Computer\ Modern\ Sans Regular) ((ecss1000.tfm 0 3140)))
++((TeXmacs\ Concrete Bold) ((ecbx1000.tfm 0 3200)))
++((TeXmacs\ Concrete Bold\ Condensed) ((ecrb1000.tfm 0 3196)))
++((TeXmacs\ Concrete Bold\ Italic) ((ecbi1000.tfm 0 2900)))
++((TeXmacs\ Concrete Bold\ Oblique) ((ecbl1000.tfm 0 3412)))
+ ((TeXmacs\ Concrete Italic) ((eoti10.tfm 0 2868)))
+ ((TeXmacs\ Concrete Oblique) ((eosl10.tfm 0 3440)))
+ ((TeXmacs\ Concrete Regular) ((eorm10.tfm 0 3220)))
+ ((TeXmacs\ Concrete SmallCaps) ((eocc10.tfm 0 2812)))
+-((TeXmacs\ Concrete\ Mono Oblique) ((ecst10.tfm 0 1356)))
+-((TeXmacs\ Concrete\ Mono Proportional) ((ecvt10.tfm 0 3104)))
+-((TeXmacs\ Concrete\ Mono Regular) ((ectt10.tfm 0 2011)))
+-((TeXmacs\ Concrete\ Mono SmallCaps) ((ectc10.tfm 0 1352)))
+-((TeXmacs\ Concrete\ Sans Bold) ((ecsx10.tfm 0 3132)))
+-((TeXmacs\ Concrete\ Sans Oblique) ((etsi10.tfm 0 3360)))
+-((TeXmacs\ Concrete\ Sans Regular) ((ecss10.tfm 0 3140)))
++((TeXmacs\ Concrete\ Mono Oblique) ((ecst1000.tfm 0 1356)))
++((TeXmacs\ Concrete\ Mono Proportional) ((ecvt1000.tfm 0 3104)))
++((TeXmacs\ Concrete\ Mono Regular) ((ectt1000.tfm 0 2011)))
++((TeXmacs\ Concrete\ Mono SmallCaps) ((ectc1000.tfm 0 1352)))
++((TeXmacs\ Concrete\ Sans Bold) ((ecsx1000.tfm 0 3132)))
++((TeXmacs\ Concrete\ Sans Oblique) ((ecsi1000.tfm 0 3360)))
++((TeXmacs\ Concrete\ Sans Regular) ((ecss1000.tfm 0 3140)))
+ ((TeXmacs\ Courier Bold) ((courier-bx10.tfm 0 1328)))
+ ((TeXmacs\ Courier Bold\ Italic) ((courier-bi10.tfm 0 1580)))
+ ((TeXmacs\ Courier Italic) ((courier-ti10.tfm 0 1488)))
+--- a/src/Plugins/Metafont/load_tex.cpp
++++ b/src/Plugins/Metafont/load_tex.cpp
+@@ -39,9 +39,13 @@
+ /******************************************************************************
+ * Loading tfm files
+ ******************************************************************************/
++#define TRY_TFM00(Family, AShiftedSize, Size, TFM, Make) ( \
++                          (try_tfm (Family, 100 * (AShiftedSize), Size, TFM, Make, false)) || \
++  (((AShiftedSize)<10) && (try_tfm (Family, 100 * (AShiftedSize), Size, TFM, Make, true))) \
++  )
+ 
+ bool
+-try_tfm (string family, int size, int osize, tex_font_metric& tfm, bool make) {
++try_tfm (string family, int size, int osize, tex_font_metric& tfm, bool make, bool leadingzero = false) {
+   // cout << "Try tfm " << family << size << " (" << osize << ")\n";
+   make= make && get_setting ("MAKETFM") != "false";
+   string name_tfm = family * as_string (osize) * ".tfm";
+@@ -49,7 +53,7 @@
+     tfm= tex_font_metric (name_tfm);
+     return true;
+   }
+-  string name= family * (size==0? string (""): as_string (size)) * ".tfm";
++  string name= family * (size==0? string (""): (leadingzero? string("0"): string("")) * as_string (size)) * ".tfm";
+   if (DEBUG_STD) debug_fonts << "Try tfm " << name << "\n";
+   url u= resolve_tex (name);
+   if (is_none (u)) {
+@@ -117,11 +121,11 @@
+     if (try_tfm (family, size - delta, size, tfm, make)) return true;
+     if (try_tfm (family, size + 2*delta, size, tfm, make)) return true;
+     if (try_tfm (family, size - 2*delta, size, tfm, make)) return true;
+-    if (try_tfm (family, 100 * size, size, tfm, make)) return true;
+-    if (try_tfm (family, 100 * (size + delta), size, tfm, make)) return true;
+-    if (try_tfm (family, 100 * (size - delta), size, tfm, make)) return true;
+-    if (try_tfm (family, 100 * (size + 2*delta), size, tfm, make)) return true;
+-    if (try_tfm (family, 100 * (size - 2*delta), size, tfm, make)) return true;
++    if (TRY_TFM00 (family, size, size, tfm, make)) return true;
++    if (TRY_TFM00 (family, size + delta, size, tfm, make)) return true;
++    if (TRY_TFM00 (family, size - delta, size, tfm, make)) return true;
++    if (TRY_TFM00 (family, size + 2*delta, size, tfm, make)) return true;
++    if (TRY_TFM00 (family, size - 2*delta, size, tfm, make)) return true;
+   }
+   if (dsize != size)
+     if (try_tfm (family, dsize, size, tfm, make))
+@@ -145,6 +149,8 @@
+   return load_tex_tfm (family, size ,dsize, tfm, true);
+ }
+ 
++#undef TRY_TFM00
++
+ /******************************************************************************
+ * PK font glyphs with lazy parsing
+ ******************************************************************************/
+--- a/plugins/tmpy/graph/dratex.py
++++ b/plugins/tmpy/graph/dratex.py
+@@ -22,11 +22,11 @@
+         the_plugin_path = get_plugin_path(name)
+         self.pre_code = """
+ \\documentclass{standalone}
+-\\input "%s/latex/DraTex.sty"
+-\\input "%s/latex/AlDraTex.sty"
++\\input{DraTex.sty}
++\\input{AlDraTex.sty}
+ \\pagestyle{empty}
+ \\begin{document}
+-""" % (the_plugin_path, the_plugin_path)
++"""
+         self.post_code = """
+ \\end{document}
+ """

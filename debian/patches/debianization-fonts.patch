@@ -1,0 +1,86 @@
+Description: debianization-fonts
+ Meant to address Debian/Fonts specific setups.
+ Replace "ipa" fonts to "ttf-japanese-mincho/-gothic" fonts
+ because ipa fonts are not in Debian and ttf-japanese-mincho/-gothic
+ are more robust/reasonable candidates (introduced by Atsuhito Kohda
+ and refreshed by Jerome Benoit).
+Origin: debian
+Forwarded: not-needed
+Author: Jerome Benoit <calculus@rezozer.net>
+Author: Atsuhito Kohda <kohda@debian.org>
+Last-Update: 2024-07-13
+
+--- a/TeXmacs/progs/fonts/fonts-truetype.scm
++++ b/TeXmacs/progs/fonts/fonts-truetype.scm
+@@ -106,8 +106,8 @@
+     ((simsun $v bold $b $s $d) (unicode simhei $s $d))
+     ((simsun $v $a $b $s $d) (unicode simsun $s $d))
+     ((simyou $v $a $b $s $d) (unicode simyou $s $d))
+-    ((ttf-japanese rm $a $b $s $d) (unicode ttf-japanese-mincho $s $d))
+-    ((ttf-japanese $v $a $b $s $d) (unicode ttf-japanese-gothic $s $d))
++    ((ttf-japanese rm $a $b $s $d) (unicode fonts-japanese-mincho $s $d))
++    ((ttf-japanese $v $a $b $s $d) (unicode fonts-japanese-gothic $s $d))
+     ((ukai $v $a $b $s $d) (unicode ukai $s $d))
+     ((uming $v $a $b $s $d) (unicode uming $s $d))
+     ((unbatang ss bold $b $s $d) (unicode UnDotumBold $s $d))
+--- a/TeXmacs/progs/fonts/font-old-menu.scm
++++ b/TeXmacs/progs/fonts/font-old-menu.scm
+@@ -152,8 +152,8 @@
+ 		  ("Hiragino Kaku" (make-with "font" "kaku")))
+ 	      (if (font-exists-in-tt? "ipam")
+ 		  ("Ipa" (make-with "font" "ipa")))
+-	      (if (font-exists-in-tt? "ttf-japanese-gothic")
+-		  ("Japanese" (make-with "font" "ttf-japanese")))
++	      (if (font-exists-in-tt? "fonts-japanese-gothic")
++		  ("Japanese" (make-with "font" "fonts-japanese")))
+ 	      (if (font-exists-in-tt? "kochi-mincho")
+ 		  ("Kochi" (make-with "font" "kochi")))
+ 	      (if (font-exists-in-tt? "儷黑 Pro")
+--- a/TeXmacs/progs/generic/document-menu.scm
++++ b/TeXmacs/progs/generic/document-menu.scm
+@@ -190,8 +190,8 @@
+               ("Hiragino Kaku" (init-env "font" "kaku")))
+           (if (font-exists-in-tt? "ipam")
+               ("Ipa" (init-env "font" "ipa")))
+-          (if (font-exists-in-tt? "ttf-japanese-gothic")
+-              ("Japanese" (init-env "font" "ttf-japanese")))
++          (if (font-exists-in-tt? "fonts-japanese-gothic")
++              ("Japanese" (init-env "font" "fonts-japanese")))
+           (if (font-exists-in-tt? "kochi-mincho")
+               ("Kochi" (init-env "font" "kochi")))
+           (if (font-exists-in-tt? "儷黑 Pro")
+@@ -340,8 +340,8 @@
+       ("Hiragino Kaku" (init-font "kaku")))
+   (if (font-exists-in-tt? "ipam")
+       ("Ipa" (init-font "ipa")))
+-  (if (font-exists-in-tt? "ttf-japanese-gothic")
+-      ("Japanese" (init-font "ttf-japanese")))
++  (if (font-exists-in-tt? "fonts-japanese-gothic")
++      ("Japanese" (init-font "fonts-japanese")))
+   (if (font-exists-in-tt? "sazanami-gothic")
+       ("Sazanami" (init-font "sazanami")))
+   (if (font-exists-in-tt? "ukai")
+--- a/src/Graphics/Fonts/font.cpp
++++ b/src/Graphics/Fonts/font.cpp
+@@ -617,7 +617,7 @@
+ 
+   if (tt_font_exists ("ipam")) return (new_fonts? "IPAMincho": "modern");
+   if (tt_font_exists ("sazanami")) return "sazanami";
+-  if (tt_font_exists ("ttf-japanese-gothic")) return "ttf-japanese";
++  if (tt_font_exists ("fonts-japanese-gothic")) return "fonts-japanese";
+   if (tt_font_exists ("ヒラギノ明朝 ProN W6")) return "kaku";
+   return "roman";  
+ }
+--- a/TeXmacs/fonts/font-database.scm
++++ b/TeXmacs/fonts/font-database.scm
+@@ -2448,8 +2448,8 @@
+ ((TakaoExMincho Regular) ((TakaoExMincho.ttf 0 7754918)))
+ ((TakaoGothic Regular) ((TakaoGothic.ttf 0 6234398)))
+ ((TakaoMincho Regular) ((TakaoMincho.ttf 0 8061610)))
+-((TakaoPGothic Regular) ((TakaoPGothic.ttf 0 6234746) (ttf-japanese-gothic.ttf 0 6234746)))
+-((TakaoPMincho Regular) ((TakaoPMincho.ttf 0 8060926) (ttf-japanese-mincho.otf 0 8060926)))
++((TakaoPGothic Regular) ((TakaoPGothic.ttf 0 6234746) (fonts-japanese-gothic.ttf 0 6234746)))
++((TakaoPMincho Regular) ((TakaoPMincho.ttf 0 8060926) (fonts-japanese-mincho.otf 0 8060926)))
+ ((Tamil\ MN Bold) ((Tamil\ MN.ttc 1 400396) (Tamil\ MN.ttc 1 400164) (Tamil\ MN.ttc 1 188700)))
+ ((Tamil\ MN Regular) ((Tamil\ MN.ttc 0 400396) (Tamil\ MN.ttc 0 400164) (Tamil\ MN.ttc 0 188700)))
+ ((Tamil\ Sangam\ MN Bold) ((Tamil\ Sangam\ MN.ttc 1 384780) (Tamil\ Sangam\ MN.ttc 1 338136) (Tamil\ Sangam\ MN.ttc 1 168628)))

@@ -1,0 +1,10 @@
+Document: texmacs-scheme-manual
+Title: TeXmacs Scheme developer guide
+Author: The TeXmacs team
+Abstract:
+ This manual describes how to extend the TeXmacs possibilities
+ using the Guile-Scheme extension language.
+Section: Editors
+
+Format: PDF
+Files: /usr/share/doc/texmacs/texmacs-scheme-manual.en.pdf.gz

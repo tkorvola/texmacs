@@ -1,2 +1,0 @@
-texmacs-common: pkg-not-in-package-test texmacs usr/share/menu/texmacs-common
-texmacs-common: menu-command-not-in-package usr/share/menu/texmacs-common:6 texmacs

@@ -1,0 +1,9 @@
+Document: texmacs-reference-manual
+Title: GNU TeXmacs reference guide
+Author: The TeXmacs team
+Abstract:
+ This manual presents in detail how TeXmacs works under the wood.
+Section: Editors
+
+Format: PDF
+Files: /usr/share/doc/texmacs/texmacs-reference-manual.en.pdf.gz
