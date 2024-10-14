@@ -32,7 +32,7 @@ Build-Depends:
 # imagemagick,
  aspell | ispell,
 # netpbm,
-# r-base-core (>= 2.0),
+ r-base-core (>= 2.0),
  xfig,
  fig2ps,
  fonts-stix,
