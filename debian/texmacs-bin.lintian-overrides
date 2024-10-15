@@ -14,9 +14,3 @@ texmacs-bin: spelling-error-in-binary * * [usr/lib/*/guile/*/site-ccache/texmacs
 # Guile Objects
 texmacs-bin: elf-warning * [usr/lib/*/guile/*/site-ccache/texmacs/plugins/*/progs/*.go]
 texmacs-bin: elf-warning * [usr/lib/*/guile/*/site-ccache/texmacs/progs/*/*.go]
-
-# false-positive
-texmacs-bin: spelling-error-in-binary LengH Length [usr/libexec/*/texmacs/bin/texmacs.bin]
-
-# false-positive
-texmacs-bin: spelling-error-in-binary seacH search [usr/libexec/*/texmacs/bin/texmacs.bin]

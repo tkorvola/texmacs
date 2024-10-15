@@ -1,0 +1,43 @@
+Description: upstream: fix: qt gui update function: proper type: time_t
+ In function qt_gui_rep::update, use proper time_t type for std_delay
+ instead of type int and avoid a possible time_t difference overflow
+ when time_t is actually an unsiged type. The former fix was actually
+ fixed upstream, but not the latter one.
+Origin: debian
+Forwarded: https://github.com/texmacs/texmacs/pull/105
+Author: Jerome Benoit <calculus@rezozer.net>
+Last-Update: 2024-10-15
+
+--- a/src/Plugins/Qt/qt_gui.cpp
++++ b/src/Plugins/Qt/qt_gui.cpp
+@@ -807,10 +807,10 @@
+ void
+ qt_gui_rep::update () {
+ #ifdef QT_CPU_FIX
+-  int std_delay= 1;
++  time_t std_delay= 1;
+   tm_sleep ();
+ #else
+-  int std_delay= 90 / 6;
++  time_t std_delay= 90 / 6;
+ #endif
+ 
+   if (updating) {
+@@ -887,9 +887,14 @@
+   if (interrupted)               needing_update = true;
+   if (!headless_mode && nr_windows == 0) qApp->quit();
+   
+-  time_t delay = delayed_commands.lapse - texmacs_time();
+-  if (needing_update) delay = 0;
+-  else                delay = max (0, min (std_delay, delay));
++  time_t delay = 0;
++  if (!needing_update) {
++	  time_t lapse = texmacs_time();
++		if (delayed_commands.lapse > lapse) {
++			delay = delayed_commands.lapse - lapse;
++			if (std_delay < delay) delay = std_delay;
++		}
++  }
+   if (postpone_treatment) delay= 9; // NOTE: force occasional display
+  
+   updatetimer->start (delay);

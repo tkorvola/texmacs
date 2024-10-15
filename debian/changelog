@@ -1,3 +1,14 @@
+texmacs (1:2.1.4+ds-2) unstable; urgency=medium
+
+  * Debianization:
+    - d/patches/*:
+      - d/p/upstream-fix-qt_gui_update-proper_type-time_t.patch,
+        introduce (Closes: #1085106), thanks to Adrian Bunk <bunk@debian.org>
+        for isolating the issue;
+    - d/texmacs-bin.lintian-overrides, discard false-positive overrides.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Tue, 15 Oct 2024 16:27:37 +0000
+
 texmacs (1:2.1.4+ds-1) unstable; urgency=medium
 
   * Upload to unstable.

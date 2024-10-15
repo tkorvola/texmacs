@@ -1,3 +1,4 @@
+upstream-fix-qt_gui_update-proper_type-time_t.patch
 upstream-typo-doc-plugins.patch
 upstream-migration-shebang.patch
 upstream-migration-python3.patch
