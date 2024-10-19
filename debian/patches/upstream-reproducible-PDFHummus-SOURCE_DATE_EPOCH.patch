@@ -13,19 +13,36 @@ Origin: vendor, Debian
 Forwarded: https://github.com/galkahana/PDF-Writer/pull/273
 Forwarded: https://github.com/texmacs/texmacs/pull/91
 Author: Jerome Benoit <calculus@rezozer.net>
-Last-Update: 2024-08-09
+Last-Update: 2024-10-19
 
 --- a/src/Plugins/Pdf/PDFWriter/PDFDate.cpp
 +++ b/src/Plugins/Pdf/PDFWriter/PDFDate.cpp
-@@ -182,72 +182,91 @@
+@@ -180,19 +180,12 @@
+ 
+ void PDFDate::SetToCurrentTime()
  {
++	const char *env_SOURCE_DATE_EPOCH = std::getenv("SOURCE_DATE_EPOCH");
  	time_t currentTime;
  	tm structuredLocalTime;
--	long timeZoneSecondsDifference;
-+	char *env_SOURCE_DATE_EPOCH = std::getenv("SOURCE_DATE_EPOCH");
+ 	long timeZoneSecondsDifference;
  
--	time(&currentTime);
+ 	time(&currentTime);
 -	SAFE_LOCAL_TIME(structuredLocalTime,currentTime);
+-
+-	Year = structuredLocalTime.tm_year + 1900;
+-	Month = structuredLocalTime.tm_mon + 1;
+-	Day = structuredLocalTime.tm_mday;
+-	Hour = structuredLocalTime.tm_hour;
+-	Minute = structuredLocalTime.tm_min;
+-	Second = structuredLocalTime.tm_sec;
+ 
+ 	// if unsuccesful or method unknown don't provide UTC info (currently only knows for WIN32 and OSX
+ #if defined (__MWERKS__) || defined (__GNUC__)  || defined(_AIX32) || defined(WIN32)
+@@ -248,6 +241,28 @@
+ #else
+ 	UTC = eUndefined;
+ #endif
++
 +  if (env_SOURCE_DATE_EPOCH)
 +	{
 +		std::istringstream iss(env_SOURCE_DATE_EPOCH);
@@ -36,111 +53,6 @@ Last-Update: 2024-08-09
 +			Year = -1;
 +			return;
 +		}
- 
--	Year = structuredLocalTime.tm_year + 1900;
--	Month = structuredLocalTime.tm_mon + 1;
--	Day = structuredLocalTime.tm_mday;
--	Hour = structuredLocalTime.tm_hour;
--	Minute = structuredLocalTime.tm_min;
--	Second = structuredLocalTime.tm_sec;
-+		UTC = eSame;
-+	}
-+	else
-+	{
-+		time(&currentTime);
- 
--	// if unsuccesful or method unknown don't provide UTC info (currently only knows for WIN32 and OSX
-+		// if unsuccesful or method unknown don't provide UTC info (currently only knows for WIN32 and OSX
-+		long timeZoneSecondsDifference;
- #if defined (__MWERKS__) || defined (__GNUC__)  || defined(_AIX32) || defined(WIN32)
--	int status;
-+		int status;
- #if !defined(__MWERKS__) // (using c methods)
--	struct tm *gmTime;
-+		struct tm *gmTime;
- 
--	time_t localEpoch, gmEpoch;
-+		time_t localEpoch, gmEpoch;
- 
--	/*First get local epoch time*/
--	localEpoch = time(NULL);
-+		/*First get local epoch time*/
-+		localEpoch = time(NULL);
- 
--	/* Using local time epoch get the GM Time */
--	gmTime = gmtime(&localEpoch);
--	gmTime->tm_isdst = -1;
--	/* Convert gm time in to epoch format */
--	gmEpoch = mktime(gmTime);
-+		/* Using local time epoch get the GM Time */
-+		gmTime = gmtime(&localEpoch);
-+		gmTime->tm_isdst = -1;
-+		/* Convert gm time in to epoch format */
-+		gmEpoch = mktime(gmTime);
- 
--	timeZoneSecondsDifference =difftime(gmEpoch, localEpoch);
--	status = 0;
--#else // __MWERKS__ (using OSX methods)
--	CFTimeZoneRef tzRef = ::CFTimeZoneCopySystem();
--	if (tzRef)
--	{
--		CFTimeInterval intervalFromGMT = ::CFTimeZoneGetSecondsFromGMT(tzRef, currentTime);
--		::CFRelease(tzRef);
--		timeZoneSecondsDifference = intervalFromGMT;
-+		timeZoneSecondsDifference =difftime(gmEpoch, localEpoch);
- 		status = 0;
--	}
--	else
--		status = -1;
-+#else // __MWERKS__ (using OSX methods)
-+		CFTimeZoneRef tzRef = ::CFTimeZoneCopySystem();
-+		if (tzRef)
-+		{
-+			CFTimeInterval intervalFromGMT = ::CFTimeZoneGetSecondsFromGMT(tzRef, currentTime);
-+			::CFRelease(tzRef);
-+			timeZoneSecondsDifference = intervalFromGMT;
-+			status = 0;
-+		}
-+		else
-+			status = -1;
- #endif
- 
--	if(0 == status)
--	{
--		if(0 == timeZoneSecondsDifference)
-+		if(0 == status)
- 		{
--			UTC = eSame;
-+			if(0 == timeZoneSecondsDifference)
-+			{
-+				UTC = eSame;
-+			}
-+			else
-+			{
-+				UTC = timeZoneSecondsDifference > 0 ? eEarlier : eLater;
-+				HourFromUTC = (int)(labs(timeZoneSecondsDifference) / 3600);
-+				MinuteFromUTC = (int)((labs(timeZoneSecondsDifference) - (labs(timeZoneSecondsDifference) / 3600)*3600) / 60);
-+			}
- 		}
- 		else
- 		{
--			UTC = timeZoneSecondsDifference > 0 ? eEarlier : eLater;
--			HourFromUTC = (int)(labs(timeZoneSecondsDifference) / 3600);
--			MinuteFromUTC = (int)((labs(timeZoneSecondsDifference) - (labs(timeZoneSecondsDifference) / 3600)*3600) / 60);
-+			UTC = eUndefined;
-+			TRACE_LOG("PDFDate::SetToCurrentTime, Couldn't get UTC.");
- 		}
--	}
--	else
--	{
--		UTC = eUndefined;
--		TRACE_LOG("PDFDate::SetToCurrentTime, Couldn't get UTC.");
--	}
- 
- #else
--	UTC = eUndefined;
-+		UTC = eUndefined;
- #endif
 +	}
 +
 +	SAFE_LOCAL_TIME(structuredLocalTime,currentTime);
@@ -155,7 +67,7 @@ Last-Update: 2024-08-09
  }
  
  void PDFDate::ParseString(std::string inValue)
-@@ -315,4 +334,4 @@
+@@ -315,4 +330,4 @@
          MinuteFromUTC = Int(inValue.substr(20,2));
      }
      

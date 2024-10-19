@@ -1,3 +1,26 @@
+texmacs (1:2.1.4+ds-3) unstable; urgency=medium
+
+  * Debianization:
+    - AppStream error fix:
+      - d/TeXmacs.xpm, new 64x64 version converted to XPM from
+        TeXmacs/misc/images/texmacs.svg;
+      - texmacs-bin:
+        - now provides /usr/share/icons/hicolor/64x64/apps/TeXmacs.xpm
+          which is actually d/TeXmacs.xpm.
+      - texmacs-base:
+         - now provides /usr/share/icons/hicolor/scalable/apps/TeXmacs.svg
+           as link to /usr/share/texmacs/misc/images/texmacs.svg;
+    - Multiarch hinter fix:
+       -d/control:
+        - texmacs-bin Package, comment Multi-Arch field (u/b/texmacs
+          script could be architecture independent);
+    - Reproducibility fix:
+      - d/patches/*:
+        - upstream-reproducible-PDFHummus-SOURCE_DATE_EPOCH.patch, revisit;
+        - debianization.patch, force empty CONFIG_USER.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sat, 19 Oct 2024 22:11:42 +0000
+
 texmacs (1:2.1.4+ds-2) unstable; urgency=medium
 
   * Debianization:

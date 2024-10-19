@@ -4,7 +4,7 @@ Description: debianization
 Origin: debian
 Forwarded: not-needed
 Author: Jerome Benoit <calculus@rezozer.net>
-Last-Update: 2024-09-05
+Last-Update: 2024-10-19
 
 --- a/misc/m4/tm_version.m4
 +++ b/misc/m4/tm_version.m4
@@ -203,7 +203,12 @@ Last-Update: 2024-09-05
 +	test -d lib && $(RMDIR) lib || true
 --- a/misc/m4/tm_platform.m4
 +++ b/misc/m4/tm_platform.m4
-@@ -33,7 +33,7 @@
+@@ -29,11 +29,11 @@
+   CONFIG_HOST_OS="$host_os"
+   CONFIG_HOST_VENDOR="$host_vendor"
+   CONFIG_HOST_CPU="$host_cpu"
+-  CONFIG_USER="$USER"
++  CONFIG_USER=""
    CONFIG_DATE_FMT="+%Y%m%dT%H%M%SZ"
    CONFIG_DATE="`date -u $CONFIG_DATE_FMT`"
    CONFIG_QTPIPES="no"

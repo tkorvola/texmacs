@@ -2,3 +2,4 @@ usr/lib/*/guile/*/site-ccache/texmacs
 usr/libexec/*/texmacs
 usr/bin/texmacs
 TeXmacs/misc/mime/texmacs.desktop usr/share/applications
+debian/TeXmacs.xpm                usr/share/icons/hicolor/64x64/apps
