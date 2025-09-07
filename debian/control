@@ -55,7 +55,7 @@ Build-Depends:
  feynmf,
  xvfb,
  xauth
-Standards-Version: 4.7.0
+Standards-Version: 4.7.2
 Vcs-Git: https://salsa.debian.org/science-team/texmacs.git
 Vcs-Browser: https://salsa.debian.org/science-team/texmacs
 Homepage: https://www.texmacs.org
@@ -87,7 +87,7 @@ Package: texmacs-bin
 Replaces: texmacs (<< 1:2.1.4+ds)
 Breaks: texmacs (<< 1:2.1.4+ds)
 Architecture: any
-#Multi-Arch: same
+Multi-Arch: same
 Depends:
  ghostscript,
  groff,

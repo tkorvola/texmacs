@@ -1,3 +1,22 @@
+texmacs (1:2.1.4+ds-4) unstable; urgency=medium
+
+  * FTBFS-with-gcc-15 fix release (see introduced patch).
+  * Debianization:
+    - d/patches/*:
+      - d/p/upstream-fix-gcc15-compile_error_in_hashtree_cpp.path, introduce
+        (Closes: #1097987).
+    - d/control:
+      - Maintainer field, use now canonical team email address
+        (thanks to Alexandre Detiste <tchet@debian.org>);
+      - Package texmacs-bin, Multi-Arch field, uncomment;
+      - Standards-Version, bump to 4.7.2 (no change);
+    - d/README.source, discard as obsoleted material
+        (thanks to Alexandre Detiste <tchet@debian.org>;
+    - d/copyright:
+      - old-fsf-address-in-copyright-file issue, fix.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sun, 07 Sep 2025 18:16:52 +0000
+
 texmacs (1:2.1.4+ds-3) unstable; urgency=medium
 
   * Debianization:
