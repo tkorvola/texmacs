@@ -4,7 +4,7 @@ Description: debianization
 Origin: debian
 Forwarded: not-needed
 Author: Jerome Benoit <calculus@rezozer.net>
-Last-Update: 2024-10-19
+Last-Update: 2026-04-18
 
 --- a/misc/m4/tm_version.m4
 +++ b/misc/m4/tm_version.m4
@@ -219,7 +219,7 @@ Last-Update: 2024-10-19
  
 --- a/misc/scripts/texmacs.in
 +++ b/misc/scripts/texmacs.in
-@@ -1,38 +1,70 @@
+@@ -1,38 +1,72 @@
 -#!/bin/sh
 +#!/bin/bash
  
@@ -227,14 +227,17 @@ Last-Update: 2024-10-19
 -exec_prefix="@exec_prefix@"
 -datarootdir="@datarootdir@"
 -datadir="@datadir@"
--
++TEXMACS_HOST_MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH 2> /dev/null)
+ 
 -if [ -z "$TEXMACS_PATH" ] ; then
+-  TEXMACS_PATH=@tmdata@
 +if [ -z "$TEXMACS_PATH" ]; then
-   TEXMACS_PATH=@tmdata@
++  TEXMACS_PATH=/usr/share/texmacs
    export TEXMACS_PATH
 -  if [ -z "$TEXMACS_BIN_PATH" ] ; then
+-    TEXMACS_BIN_PATH=@tmbin@
 +  if [ -z "$TEXMACS_BIN_PATH" ]; then
-     TEXMACS_BIN_PATH=@tmbin@
++    TEXMACS_BIN_PATH=/usr/libexec/$TEXMACS_HOST_MULTIARCH/texmacs
      export TEXMACS_BIN_PATH
    fi
  else
@@ -244,6 +247,18 @@ Last-Update: 2024-10-19
 +    TEXMACS_BIN_PATH="$TEXMACS_PATH"
 +    export TEXMACS_BIN_PATH
 +  fi
++fi
++
++if [ -z "$TEXMACS_LOCAL_PATH" ]; then
++	TEXMACS_LOCAL_PATH=${TEXMACS_PATH/\/usr\//\/usr\/local\/}
++	if [ -d $TEXMACS_LOCAL_PATH ]; then
++		export TEXMACS_LOCAL_PATH
++	fi
++fi
++
++if [ -z "$TEXMACS_HOME_PATH" ]; then
++	TEXMACS_HOME_PATH=$HOME/.TeXmacs
++	## do not export
  fi
  
 -if [ -f "/usr/bin/cygwin1.dll" ] ; then
@@ -253,20 +268,6 @@ Last-Update: 2024-10-19
 -  unset GUILE_LOAD_PATH
 -  # For auxiliary file creation by subprograms like ps2pdf under cygwin
 -  export TEMP=/tmp
-+if [ -z "$TEXMACS_LOCAL_PATH" ]; then
-+	TEXMACS_LOCAL_PATH=${TEXMACS_PATH/\/usr\//\/usr\/local\/}
-+	if [ -d $TEXMACS_LOCAL_PATH ]; then
-+		export TEXMACS_LOCAL_PATH
-+	fi
- fi
- 
--DISTRIBUTOR_ID=`lsb_release -a 2>/dev/null |grep "Distributor ID"`
--if [ ! "${DISTRIBUTOR_ID#*Ubuntu}" = "$DISTRIBUTOR_ID" ] ; then
-+if [ -z "$TEXMACS_HOME_PATH" ]; then
-+	TEXMACS_HOME_PATH=$HOME/.TeXmacs
-+	## do not export
-+fi
-+
 +if [ -z "$XDG_RUNTIME_DIR" ]; then
 +  XDG_RUNTIME_DIR="/run/user/$(id -u)"
 +  if [ ! -d "$XDG_RUNTIME_DIR" ]; then
@@ -276,8 +277,10 @@ Last-Update: 2024-10-19
 +    fi
 +  fi
 +  export XDG_RUNTIME_DIR
-+fi
-+
+ fi
+ 
+-DISTRIBUTOR_ID=`lsb_release -a 2>/dev/null |grep "Distributor ID"`
+-if [ ! "${DISTRIBUTOR_ID#*Ubuntu}" = "$DISTRIBUTOR_ID" ] ; then
 +##DISTRIBUTOR_ID=`lsb_release -a 2>/dev/null | grep "Distributor ID"`
 +##if [ ! "${DISTRIBUTOR_ID#*Ubuntu}" = "$DISTRIBUTOR_ID" ]; then
    export QT_X11_NO_NATIVE_MENUBAR=1

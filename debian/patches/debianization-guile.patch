@@ -29,7 +29,7 @@ Last-Update: 2024-07-25
    AS_IF(test -z "$0_use_embedded_guile", [
 --- a/misc/scripts/texmacs.in
 +++ b/misc/scripts/texmacs.in
-@@ -37,6 +37,11 @@
+@@ -39,6 +39,11 @@
    export XDG_RUNTIME_DIR
  fi
  

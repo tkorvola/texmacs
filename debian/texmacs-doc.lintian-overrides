@@ -1,6 +1,3 @@
-# The duplicated Makefile_s are meant for the end user to play with.
-texmacs-doc: duplicate-files
-
 # The TeXmacs documentation comes with its own hierarchy.
 texmacs-doc: repeated-path-segment documentation [usr/share/doc/texmacs/documentation/about/contribute/documentation/]
 

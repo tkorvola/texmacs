@@ -88,7 +88,7 @@ Comment:
 
 Files: *
 Copyright:
- 1999-2024 The TeXmacs team:
+ 1999-2026 The TeXmacs team:
   David Allouche
   Miguel de Benito Delgado <mdbenito@texmacs.org>
   Felix Breuer <felix@fbreuer.de>
@@ -116,8 +116,8 @@ Comment:
 Files:
  TeXmacs/doc/*
 Copyright:
- 1999-2024 The TeXmacs team
- 1999-2024 TeXmacs documentation contributors/translators:
+ 1999-2026 The TeXmacs team
+ 1999-2026 TeXmacs documentation contributors/translators:
   Basile Audoly
   Andrea Centomo
   Offray Vladimir Luna
@@ -140,7 +140,7 @@ Files:
  TeXmacs/fonts/type1/adobe/*.pfb
  TeXmacs/fonts/tfm/adobe/*.tfm
 Copyright:
- 1999-2024 Joris van der Hoeven <vdhoeven@texmacs.org>
+ 1999-2026 Joris van der Hoeven <vdhoeven@texmacs.org>
 License: TM-LPPL-1.0
 Comment:
  These fonts were created by-hand with frontforge(1)
@@ -297,9 +297,9 @@ License: GPL-3.0+
 Files:
 	plugins/*
 Copyright:
- 1999-2024 The TeXmacs team
- 1999-2024 TeXmacs documentation contributors/translators
- 1999-2024 The TeXmacs plugins team:
+ 1999-2026 The TeXmacs team
+ 1999-2026 TeXmacs documentation contributors/translators
+ 1999-2026 The TeXmacs plugins team:
   Ero Carrera <ero@dkbza.org>
   Mike Carrera
   Douglas Crosher
@@ -325,9 +325,9 @@ License: GPL-3.0+
 Files:
  plugins/*/doc/*.tm
 Copyright:
- 1999-2024 The TeXmacs team
- 1999-2024 The TeXmacs plugins team
- 1999-2024 TeXmacs documentation contributors/translators
+ 1999-2026 The TeXmacs team
+ 1999-2026 The TeXmacs plugins team
+ 1999-2026 TeXmacs documentation contributors/translators
 License: GFDL-1.1+
 
 Files:
@@ -415,7 +415,7 @@ Comment:
 
 Files: debian/*
 Copyright:
- 2024 Jerome Benoit <calculus@debian.org>
+ 2024-2026 Jerome Benoit <calculus@debian.org>
  2007-2014 Atsuhito Kohda <kohda@debian.org>
  2006-2007 René van Bevern <rvb@debian.org>
  2000-2006 Ralf Treinen <treinen@debian.org>
@@ -426,7 +426,7 @@ Comment:
 
 Files: debian/adhoc/tmfs/artwork/*
 Copyright:
- 1999-2024 The TeXmacs team
+ 1999-2026 The TeXmacs team
 License: public-domain-tm
  These files are public domain and come with NO WARRANTY of any kind.
 Comment:

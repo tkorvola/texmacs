@@ -1,9 +1,7 @@
 Source: texmacs
 Section: editors
-Priority: optional
 Maintainer: Debian Science Maintainers <debian-science-maintainers@lists.alioth.debian.org>
 Uploaders: Jerome Benoit <calculus@rezozer.net>
-Rules-Requires-Root: no
 Build-Depends:
  debhelper-compat (= 13),
  autoconf-archive,
@@ -55,7 +53,7 @@ Build-Depends:
  feynmf,
  xvfb,
  xauth
-Standards-Version: 4.7.2
+Standards-Version: 4.7.4
 Vcs-Git: https://salsa.debian.org/science-team/texmacs.git
 Vcs-Browser: https://salsa.debian.org/science-team/texmacs
 Homepage: https://www.texmacs.org
@@ -89,6 +87,7 @@ Breaks: texmacs (<< 1:2.1.4+ds)
 Architecture: any
 Multi-Arch: same
 Depends:
+ dpkg-dev,
  ghostscript,
  groff,
  plocate | locate,

@@ -10,7 +10,3 @@
 # difference seems to confuse lintian(1) while it might certainly be
 # nonsignificant from a programming perspective.
 fonts-texmacs: license-problem-font-adobe-copyrighted-fragment
-
-# TeXmacs manipulates fonts through the TeXMF tool suite, so its
-# own fonts are better placed inside the TeXMF hierarchy.
-fonts-texmacs: font-outside-font-dir

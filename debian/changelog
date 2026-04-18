@@ -1,3 +1,19 @@
+texmacs (1:2.1.4+ds-5) unstable; urgency=medium
+
+  * Serious bug fix release, now /usr/bin/texmacs get multiarch triplet
+    on the fly (Closes: #1133400).
+  * Debianization:
+    - d/control:
+      - texmacs-bin Package: Depends field, add dpkg-dev;
+      - Standards-Version, bump to 4.7.4 (no change);
+      - Priority field, now rely on default;
+      - Rules-Requires-Root, idem;
+    - d/{texmacs-doc,fonts-texmacs}.lintian-overrides, refresh;
+    - d/copyright:
+      - Copyrigt year-tuples, update.
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sat, 18 Apr 2026 20:10:00 +0000
+
 texmacs (1:2.1.4+ds-4) unstable; urgency=medium
 
   * FTBFS-with-gcc-15 fix release (see introduced patch).

@@ -3,7 +3,7 @@ Description: upstream: fix: GCC-15: compile error in hashtree.cpp
 Origin: upstream
 Forwarded: not-needed
 Author:
- Reno Dakota <https://github.com/paparodeo> (orignal patcher)
+ Reno Dakota <https://github.com/paparodeo> (original patcher)
  Jerome Benoit <calculus@rezozer.net>
 Last-Update: 2025-09-07
 
