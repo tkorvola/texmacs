@@ -1,4 +1,4 @@
-upstream-fix-gcc15-compile_error_in_hashtree_cpp.path
+upstream-fix-gcc15-compile_error_in_hashtree_cpp.patch
 upstream-fix-qt_gui_update-proper_type-time_t.patch
 upstream-typo-doc-plugins.patch
 upstream-migration-shebang.patch

@@ -85,9 +85,8 @@ Package: texmacs-bin
 Replaces: texmacs (<< 1:2.1.4+ds)
 Breaks: texmacs (<< 1:2.1.4+ds)
 Architecture: any
-Multi-Arch: same
+Multi-Arch: foreign
 Depends:
- dpkg-dev,
  ghostscript,
  groff,
  plocate | locate,

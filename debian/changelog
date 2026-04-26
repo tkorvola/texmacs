@@ -1,3 +1,10 @@
+texmacs (1:2.1.4+ds-6) unstable; urgency=medium
+
+  * Serious bug fix release, revert last fix and render texemacs-bin package
+    `Architecture: foreign' (Closes: #1134425, #1134562).
+
+ -- Jerome Benoit <calculus@rezozer.net>  Sun, 26 Apr 2026 12:07:24 +0000
+
 texmacs (1:2.1.4+ds-5) unstable; urgency=medium
 
   * Serious bug fix release, now /usr/bin/texmacs get multiarch triplet
