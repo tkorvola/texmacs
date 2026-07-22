@@ -1,3 +1,9 @@
+texmacs (1:2.1.4+thk) unstable; urgency=medium
+
+  * Cherry-pick Ghostscript 10 patch from upstream.
+
+ -- Timo Korvola <tkorvola@iki.fi>  Wed, 22 Jul 2026 09:45:38 +0300
+
 texmacs (1:2.1.4+ds-6) unstable; urgency=medium
 
   * Serious bug fix release, revert last fix and render texemacs-bin package
