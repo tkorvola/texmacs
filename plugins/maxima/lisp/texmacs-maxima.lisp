@@ -236,23 +236,28 @@
           (setq gp-term (append '((mlist) $gnuplot_term)
                                 (list (getf *plot-options* :GNUPLOT_TERM)))))
       ;; set necessary options
-      ($set_plot_option (append '((mlist) $plot_format)
-                                (list (if (string= a-win "true")
-                                          '$gnuplot
-                                        '$gnuplot_pipes))))
+      ($set_plot_option `((mlist) $plot_format
+                          ,(if (string= a-win "true")
+                               '$gnuplot
+                               '$gnuplot_pipes)))
       ($set_plot_option '((mlist) $gnuplot_term $ps))
-      ($set_plot_option (append '((mlist) $gnuplot_out_file) (list tmp-name)))
+      ($set_plot_option `((mlist) $gnuplot_out_file ,tmp-name))
       ;; create a ps file
-      (setq ret (meval1 (cons '$errcatch
-                             (list (cons fun
-                                         (remove-if #'(lambda (x) ; remove unnecessary options if they exist
-                                                        (and (listp x)
-                                                             (listp (car x)) (eq 'mlist (caar x))
-                                                             (listp (cdr x)) (member (cadr x)
-                                                                                     '($plot_format
-                                                                                       $gnuplot_term
-                                                                                       $gnuplot_out_file))))
-                                                    args))))))
+      (setq ret (meval1
+                 (list
+                  '$errcatch
+                  (cons fun
+                        ;; remove unnecessary options if they exist
+                        (remove-if #'(lambda (x)
+                                       (and (listp x)
+                                            (listp (car x))
+                                            (eq 'mlist (caar x))
+                                            (listp (cdr x))
+                                            (member (cadr x)
+                                                    '($plot_format
+                                                      $gnuplot_term
+                                                      $gnuplot_out_file))))
+                                   args)))))
       (if gp-file                       ; restore $gnuplot_out_file
           ($set_plot_option gp-file)
         ($remove_plot_option '$gnuplot_out_file))
