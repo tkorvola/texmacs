@@ -236,10 +236,7 @@
           (setq gp-term (append '((mlist) $gnuplot_term)
                                 (list (getf *plot-options* :GNUPLOT_TERM)))))
       ;; set necessary options
-      ($set_plot_option `((mlist) $plot_format
-                          ,(if (string= a-win "true")
-                               '$gnuplot
-                               '$gnuplot_pipes)))
+      ($set_plot_option '((mlist) $plot_format $gnuplot))
       ($set_plot_option '((mlist) $gnuplot_term $ps))
       ($set_plot_option `((mlist) $gnuplot_out_file ,tmp-name))
       ;; create a ps file
