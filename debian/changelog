@@ -1,3 +1,13 @@
+texmacs (1:2.1.4+thk1) unstable; urgency=medium
+
+  * Ignore errors in dh_dwz.  Some binaries just didn't get optimised,
+    big deal.
+  * Always use plot_format gnuplot in Maxima inline plots.  It was
+    previously used only on Windows.  On Linux, gnuplot_pipes
+    did not properly detect when Gnuplot had finished rendering.
+
+ -- Timo Korvola <tkorvola@iki.fi>  Thu, 23 Jul 2026 12:01:30 +0300
+
 texmacs (1:2.1.4+thk) unstable; urgency=medium
 
   * Cherry-pick Ghostscript 10 patch from upstream.
