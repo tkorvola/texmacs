@@ -25,7 +25,7 @@
 
 (texmacs-no-warning
 (defun main-prompt ()
-  (format () "~A(~A~D) ~A" *prompt-prefix* 
+  (format () "~A(~A~D) ~A" *prompt-prefix*
           (tex-stripdollar $inchar) $linenum *prompt-suffix*)))
 
 (declare-top
@@ -133,7 +133,7 @@
   (let ((op (cond ((eq (caar x) '%lsum) "\\sum_{")
 		  ;; extend here
 		  ))
-	;; gotta be one of those above 
+	;; gotta be one of those above
 	(s1 (tex (cadr x) nil nil 'mparen rop))	;; summand
 	(index ;; "index = lowerlimit"
 	 (tex `((min simp) , (caddr x), (cadddr x))  nil nil 'mparen 'mparen)))
@@ -189,15 +189,6 @@
 
 ;; create an inline figure, based on a .ps/.eps filename
 (defmfun $ps_out (filename)
-  ;; wait for the completion of the ps file
-  (let ((len1) (len2 -1))
-    (with-open-file (stream filename)
-                    (setq len1 (file-length stream)))
-    (loop while (/= len1 len2)
-          do (sleep 0.1)
-          (setq len2 len1)
-          (with-open-file (stream filename)
-                          (setq len1 (file-length stream)))))
   ;; delete a previous temporary file
   (tm-delete-file filename)
   ;; create an inline figure
@@ -261,21 +252,12 @@
       ($set_plot_option gp-term)        ; restore $gnuplot_term
       ($set_plot_option p-format)       ; restore $plot_format
       ;; return if an error occurs
-      (if ($emptyp ret) (return-from nil)) 
-      ;; try to read the ps file again if it does not exist
-      (tagbody
-       start
-       (setq d-time (- (get-tm-internal-real-time) s-time))
-       (handler-bind ((file-error #'(lambda (condition)
-                                      (cond ((> d-time tm-time-out)
-                                             (format t "~A~%" condition)
-                                             (go finish))
-                                            (t
-                                             (sleep 0.1)
-                                             (go start))))))
-         (funcall '$ps_out (plot-file-path tmp-name)))
-       (return-from nil t)
-       finish))))
+      (if ($emptyp ret) (return-from nil))
+      (handler-bind ((file-error #'(lambda (condition)
+                                     (format t "~A~%" condition)
+                                     (return))))
+        (funcall '$ps_out (plot-file-path tmp-name)))
+      t)))
 
 ;; same as plot2d, but also create an inline figure
 (defmfun $tm_plot2d (&rest args)
